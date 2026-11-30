@@ -2,6 +2,7 @@
 id: COMMUNITY-CFFIRST404
 title: "A first Cloudflare deploy can stop at step 6: the new Worker's address still answers Cloudflare's own 404 page"
 status: fixed
+commit: 4ac1e805f
 severity: medium
 area: "`packages/nodegx-backend/cloudflare/deployCloudflare.ts` `adminCaller` (every step-6 call to the new backend's admin API)"
 found: 2026-11-30, `npx @nodegx/backend@0.1.5 deploy cloudflare . --name nodegx-cfthumb-test` (a first deploy, through the API route) on Richard's account
@@ -24,3 +25,10 @@ page means the call never reached the Worker, so nothing was done.
 **Measured.** The specs grade the three cases against a fake fetch. The live race itself was not reproduced on
 purpose (it needs a brand-new Worker each time). The redeploy that went through is the evidence that the Worker,
 once Cloudflare knows it, accepts the same PUT.
+
+**Release (npm 0.2.17, for Richard to publish with `scripts/own/publish-npm.sh`):** `@nodegx/backend` 0.1.6 (tarball
+shasum `f2a2594628fa46c4411de3bf87358d8a290e0718`), `@nodegx/mcp` 0.2.14 (`f77496bf0a6f9b3170513974c271be4775198ffd`),
+`create-nodegx` 0.2.17 (`5b4cb8e020a888a16fb4915c4efa3f69f2889894`), `-vibe` (`cefc2a043a825d7464a0462d121ee2349d9b088c`),
+`-cline` (`25ed4d79e9da5329115225e29c077e2a877f3726`). Both packed builds hold the quality, the cache tag and the
+retry. The packed backend 0.1.6, installed outside the checkout, deployed the test Worker live; a second photo
+(1024×640 JPEG, 216,556 B) then gave sm 3,530 B, md 20,084 B, lg 141,958 B, all `VP8` (lossy), ETags `webp-q80-…`.

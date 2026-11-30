@@ -17,6 +17,30 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## npm 0.2.17 · 2026-11-30
+
+**Thumbnails on Cloudflare are as small as they should be.**
+
+This release is `@nodegx/backend` 0.1.6, `@nodegx/mcp` 0.2.14, and `create-nodegx`, `create-nodegx-vibe` and
+`create-nodegx-cline` at 0.2.17. The editor and Studio are unchanged from 0.4.6. If your app is on Cloudflare, deploy
+it again to get the fix.
+
+### Fixed
+
+- **Thumbnails are a tenth of the size.** On a real Cloudflare account, 0.2.16's thumbnails came out in a lossless
+  format, so the large one could weigh more than the photo itself. They are now ordinary compressed WebP. For a
+  340 KB photo: 2 KB small, 10 KB medium, 36 KB large, where 0.2.16 made 7 KB, 73 KB and 492 KB. Thumbnails made by
+  0.2.16 are not reused: each is made again, the new way, the first time someone opens it.
+- **A first deploy to Cloudflare finishes.** Right after it puts a new app online, Cloudflare can take a moment to
+  know the new address everywhere. The deploy sometimes stopped on its last step with a page of HTML. It now waits
+  for the address, for up to a minute.
+
+### New
+
+- **Claude knows five more traps when it makes a 3D game**: walls between rooms that flicker, a lit room too bright
+  to see in, a speed check that passes only on a computer without a graphics card, a character who walks mirrored,
+  and Blender breaking a downloaded character. New folders get it.
+
 ## npm 0.2.16 · 2026-11-30
 
 **Photos show on Cloudflare: small thumbnails, made once.**
