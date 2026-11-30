@@ -69,6 +69,17 @@ describe('ISL-042 P78 D84 — a child that answers on stdout keeps logs off it',
     expect({ status: r.status, parses: parses(r.stdout), head: r.stdout.slice(0, 15) }).toEqual({ status: 0, parses: true, head: '{"bundleName":"' });
   });
 
+  it('COMMUNITY-CFBUNDLE64K: the cloud bundler answers the whole JSON when it is longer than a pipe holds', () => {
+    // The marketplace's functions answer ~158 KB. On macOS a write to a pipe completes later, and the bundler used to
+    // exit straight after it: the parent read 65,510 characters and JSON.parse failed (measured 2026-11-30, the
+    // Cloudflare deploy's step 1). Linux writes to a pipe synchronously, so there this grades the size only.
+    const project = path.join(tmp, 'marketplace');
+    fs.cpSync(path.join(PKG, '..', '..', 'templates', 'marketplace'), project, { recursive: true });
+    const r = run(cloudBundle, project);
+    expect(r.stdout.length).toBeGreaterThan(64 * 1024); // the known-firing arm: bigger than the pipe
+    expect({ status: r.status, parses: parses(r.stdout) }).toEqual({ status: 0, parses: true });
+  });
+
   it('the kit extractor answers JSON when a kit logs as it loads', () => {
     const project = path.join(tmp, 'logging-kit');
     fs.cpSync(path.join(__dirname, 'fixtures', 'kit-app'), project, { recursive: true });

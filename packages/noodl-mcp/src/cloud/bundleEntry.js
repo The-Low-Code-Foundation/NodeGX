@@ -121,11 +121,13 @@ async function main() {
   prepareProjectForCloudExport(project);
 
   const parts = await buildCloudBundlePartsWithKits(project);
-  process.stdout.write(JSON.stringify({ bundleName: cloudBundleName(project), projectId: project.id, parts }));
+  return JSON.stringify({ bundleName: cloudBundleName(project), projectId: project.id, parts });
 }
 
+// COMMUNITY-CFBUNDLE64K: on macOS a write to a pipe completes later, so exiting right after it cut the answer at the
+// pipe's 64 KB and the deploy read half a JSON document. Exit once the write has drained.
 main().then(
-  () => process.exit(0),
+  (answer) => process.stdout.write(answer, () => process.exit(0)),
   (e) => {
     process.stderr.write(String((e && e.stack) || e));
     process.exit(1);
