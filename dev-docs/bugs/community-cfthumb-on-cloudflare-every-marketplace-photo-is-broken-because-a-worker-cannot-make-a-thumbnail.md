@@ -2,7 +2,7 @@
 id: COMMUNITY-CFTHUMB
 title: "On Cloudflare every marketplace photo shows broken: a Worker can never make a thumbnail, and the marketplace asks for one"
 status: fixed
-commit: (uncommitted, 2026-11-30)
+commit: f330aec9f
 regression: packages/nodegx-backend/tests/community-cfthumb-images-binding.test.ts
 severity: blocker
 area: "`packages/nodegx-backend/src/server/files.ts` `serveThumbnail` (BAK-006's 501), `src/storage/transform.ts`, `cloudflare/deployCloudflare.ts:347` (`sharp` external); `templates/marketplace` (`thumb(f, 'sm'|'md'|'lg')` in 21 components)"
@@ -51,18 +51,24 @@ the cost that matters, not whether the photo shows.
   `cloudflareImagesTransformer(env.IMAGES)`; `wranglerConfig` always writes `[images] binding = "IMAGES"`.
 - `BucketBinding`: `put` takes `httpMetadata`, `get` returns it, `list` takes `prefix` (all R2's own options).
 
-**Measured:** the regression spec (10/10: the adapter against a fake binding; the whole service over a fake bucket with
-a host resizer, including the cache hit, the sweep, the delete and the 502); the eight file and Cloudflare suites
-(127 tests, 116 passed, 10 skipped, as before); `tsc` clean; `bundleWorker` builds the Worker (4.89 MB) with the
-adapter wired. **Not measured:** the real Images binding. `wrangler` is not installed here, and the adapter's API shape is
-from Cloudflare's docs (bindings page, 2026-11-25). The first real check is a `wrangler dev` (offline: width, height
-and format only) or the builder's redeploy.
+**Fallback (Richard, 2026-11-30):** when Cloudflare refuses (the Free plan's 5,000 a month spent, Images not switched
+on), `?thumb=` answers the original with `X-NodeGX-Thumb: original` and the reason, no ETag, `max-age=86400`, and
+nothing kept as the thumbnail, so the thumbnail comes back within a day of the allowance renewing. Billing: one credit per
+photo per size the first time anyone asks for it; every later viewer gets the copy in the bucket.
 
-**To reach the builder:** a release of `@nodegx/backend` (and of `@nodegx/mcp`, whose pack carries the prebuilt
-Worker), then he redeploys. The redeploy adds the binding. A Worker deployed before this has no `IMAGES` binding and
-keeps answering 501 until it is redeployed. Open question: what the binding answers on an account where Images was
-never touched. Cloudflare says the Free plan includes it with no subscribe step; if it refuses, the 502 carries
-Cloudflare's sentence.
+**Measured:**
+- `tests/community-cfthumb-images-binding.test.ts` 10/10. The file and Cloudflare suites: 10 suites, 131 passed,
+  10 skipped (as before). `tsc` clean.
+- The marketplace on workerd (`deploy.mjs --local`, wrangler 4.169, `env.IMAGES` local): a 1200 × 800 JPEG gives
+  `sm` 64×64, `md` 256×256 and `lg` 1024×683 WebP, all three kept in R2 under `thumbs/<hash>/`, and a second read
+  served from there.
+- The packed `@nodegx/backend` 0.1.5 tarball (shasum `70475c88e85cb5c011de968bc20fa7a970eae82f`), installed outside
+  the checkout: all six steps on workerd with npm's production viewer. A 3000 × 2000, 2.86 MB JPEG came out as 288 B
+  (`sm`), 3.3 KB (`md`) and 128 KB (`lg`). wrangler's offline Images is lower fidelity than Cloudflare's, so the live
+  sizes will differ somewhat.
+- Not measured: the live Images service, and the fallback against a real 9422. The first live check is the builder's
+  redeploy.
 
-**Open for Richard:** past 5,000 new thumbnails in a month (Free plan, error 9422) a new thumbnail is a 502 and draws
-broken. Serving the original only in that case would keep photos showing at a byte cost.
+**Release:** `@nodegx/backend` 0.1.5 (`d6fa9507e`, pushed to `cline-dev`), published by Richard with
+`scripts/own/publish-npm.sh`. `@nodegx/mcp` 0.2.12 (Claude's deploy) still carries the old Worker until its next cut.
+

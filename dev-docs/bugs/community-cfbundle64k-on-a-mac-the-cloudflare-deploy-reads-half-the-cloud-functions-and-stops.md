@@ -2,7 +2,7 @@
 id: COMMUNITY-CFBUNDLE64K
 title: "On a Mac the Cloudflare deploy stops at step 1 for an app whose cloud functions are over 64 KB: the bundler exits before its answer is written"
 status: fixed
-commit: (uncommitted, 2026-11-30)
+commit: 6c6960c1e
 severity: blocker
 area: "`packages/noodl-mcp/src/cloud/bundleEntry.js` (built into `dist/cloud-bundle.cjs`, shipped in `@nodegx/mcp` and `@nodegx/backend`); read by `nodegx-backend/cloudflare/deployCloudflare.ts` `cloudFunctions` and noodl-mcp's `deploy_cloud_functions`"
 found: 2026-11-30, while running the marketplace locally on workerd for COMMUNITY-CFTHUMB (`deploy.mjs <copy of templates/marketplace> --local`) on macOS
@@ -23,4 +23,5 @@ never cut.
 it passes, and its known-firing arm shows the answer is over 64 KB. The marketplace then deployed locally on workerd
 through all six steps.
 
-Ships with `@nodegx/backend` and `@nodegx/mcp`, both of which carry `cloud-bundle.cjs`.
+Released in `@nodegx/backend` 0.1.5 (`d6fa9507e`; the packed tarball deployed the marketplace locally from an install
+outside the checkout). `@nodegx/mcp` 0.2.12 still carries the old bundler until its next cut.
