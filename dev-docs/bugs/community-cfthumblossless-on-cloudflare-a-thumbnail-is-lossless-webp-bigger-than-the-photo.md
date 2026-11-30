@@ -34,7 +34,7 @@ fake bucket.
 
 No builder had 0.1.5 thumbnails yet. The one who reported COMMUNITY-CFTHUMB had not redeployed.
 
-**Release (npm 0.2.17, for Richard to publish with `scripts/own/publish-npm.sh`):** `@nodegx/backend` 0.1.6 (tarball
+**Release (npm 0.2.17, published by Richard 2026-11-30, live: the registry's full documents carry every shasum below and `latest` points at each):** `@nodegx/backend` 0.1.6 (tarball
 shasum `f2a2594628fa46c4411de3bf87358d8a290e0718`), `@nodegx/mcp` 0.2.14 (`f77496bf0a6f9b3170513974c271be4775198ffd`),
 `create-nodegx` 0.2.17 (`5b4cb8e020a888a16fb4915c4efa3f69f2889894`), `-vibe` (`cefc2a043a825d7464a0462d121ee2349d9b088c`),
 `-cline` (`25ed4d79e9da5329115225e29c077e2a877f3726`). Both packed builds hold the quality, the cache tag and the
