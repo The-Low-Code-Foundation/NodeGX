@@ -17,6 +17,31 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## `@nodegx/backend` 0.1.5 · 2026-11-30
+
+**Photos show on Cloudflare: small thumbnails, made once.**
+
+This release is `@nodegx/backend` 0.1.5 only. The editor, Studio, `@nodegx/mcp` and the `create-nodegx` kits are
+unchanged from 0.4.6. Deploy your app again with it to get the fix.
+
+### Fixed
+
+- **Photos show on an app on Cloudflare.** The marketplace shows each photo as a small thumbnail. On Cloudflare every
+  thumbnail failed, so every photo was a broken image. Cloudflare's own image service now makes them.
+- **Thumbnails are small.** They are WebP, the smallest format every current browser shows: a 64 px thumbnail is
+  a few hundred bytes. That matters on a slow connection, or one you pay for by the gigabyte.
+- **A Mac can deploy an app with a lot of cloud functions.** On a Mac, the deploy stopped at its first step with a
+  JSON error when an app's cloud functions came to more than 64 KB, as the marketplace's do.
+
+### Good to know
+
+- **Each thumbnail is made once.** It is kept in your app's bucket. A thousand people opening the same product page
+  use one thumbnail, made the first time anyone opened it.
+- **Cloudflare makes 5,000 new thumbnails a month for free.** Each photo uses up to three: small, medium and large.
+  Past that, on the Free plan, Cloudflare makes no more until the next month, and charges nothing. Your app then shows
+  the original photo instead of a thumbnail, so nothing looks broken. Thumbnails come back within a day of the new
+  month.
+
 ## 0.4.6 · 2026-11-28
 
 **A small release so you can delete a prefab you cloned.**
