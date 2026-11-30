@@ -48,9 +48,18 @@ const RESIZABLE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp',
 
 export const THUMB_FORMAT = 'image/webp';
 
+/**
+ * COMMUNITY-CFTHUMBLOSSLESS: the quality is always sent. Cloudflare's docs give WebP quality 85 by default, but the live
+ * binding, asked for WebP with no quality, answered LOSSLESS WebP (`VP8L`): a 1024 px thumbnail of a 340 KB JPEG came
+ * to 492 KB. `wrangler dev` offline answered lossy, so only a deployed Worker shows it.
+ */
+export const THUMB_QUALITY = 80;
+const CACHE_TAG = `webp-q${THUMB_QUALITY}`;
+
 export function cloudflareImagesTransformer(images: ImagesBinding): HostImageTransformer {
   return {
     name: 'Cloudflare Images',
+    cacheTag: CACHE_TAG,
     async render(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb> {
       if (sourceContentType === 'image/svg+xml') return { buffer: source, contentType: sourceContentType };
       if (!RESIZABLE.has(sourceContentType)) {
@@ -62,7 +71,7 @@ export function cloudflareImagesTransformer(images: ImagesBinding): HostImageTra
         const out = await images
           .input(stream)
           .transform({ width: spec.width, height: spec.height, fit: spec.fit === 'cover' ? 'cover' : 'scale-down' })
-          .output({ format: THUMB_FORMAT, anim: false });
+          .output({ format: THUMB_FORMAT, quality: THUMB_QUALITY, anim: false });
         res = out.response();
       } catch (e) {
         throw new TransformServiceError(`Cloudflare Images refused: ${e instanceof Error ? e.message : String(e)}`);

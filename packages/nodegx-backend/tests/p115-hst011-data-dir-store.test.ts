@@ -191,10 +191,11 @@ describe('P115 HST-011 — the data dir kept in a store the host hands in', () =
       'cli.ts': 'the command line: a machine with a disk',
       'migrate/move.ts': 'moving records between stores (command line)',
       'migrate/verify.ts': 'checking a move (command line)',
-      'server/files.ts': 'the thumbnail cache, rebuilt on a miss',
-      'storage/FileSubsystem.ts': 'clears the thumbnail cache',
       'storage/LocalDriver.ts': 'file bytes: the file driver (HST-012)',
-      'storage/S3Driver.ts': 'file bytes in a bucket (HST-012)'
+      'storage/S3Driver.ts': 'file bytes in a bucket (HST-012)',
+      // COMMUNITY-CFTHUMB moved the thumbnail cache out of files.ts and FileSubsystem.ts. Its disk cache serves a host
+      // with no bucket; a Worker always has one and keeps its thumbnails there (BucketThumbCache).
+      'storage/thumbCache.ts': 'the thumbnail cache on a disk, rebuilt on a miss; a Worker keeps it in its bucket'
     };
     const src = path.join(__dirname, '..', 'src');
     const writes = /\b(writeFileSync|renameSync|unlinkSync|rmSync|appendFileSync|copyFileSync|createWriteStream)\(|fs\.(promises\.)?(writeFile|unlink|rename|rm|appendFile|copyFile)\(/;

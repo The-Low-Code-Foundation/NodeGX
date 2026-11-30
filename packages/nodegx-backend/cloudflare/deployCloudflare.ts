@@ -447,21 +447,41 @@ async function waitFor(url: string, seconds: number): Promise<void> {
 // ---------------------------------------------------------------------------------------------------------------------
 // 6. The project onto the running backend
 
-function adminCaller(base: string, token: string): AdminCall {
+/**
+ * COMMUNITY-CFFIRST404: right after a first deploy, Cloudflare's edge can still answer some requests for the new
+ * `workers.dev` address with its own HTML 404 page (measured 2026-11-30: the roles went in, and the cloud-functions PUT
+ * a moment later got the HTML page, so the deploy stopped at step 6; the same PUT a few minutes later went through).
+ * The Worker answers every route, a missing one included, in JSON, so an HTML 404 is never the backend's answer: wait
+ * and ask again, for up to about a minute, and only then hand it on.
+ */
+export function adminCaller(
+  base: string,
+  token: string,
+  opts: { fetch?: typeof fetch; wait?: (ms: number) => Promise<void>; tries?: number } = {}
+): AdminCall {
+  const doFetch = opts.fetch ?? fetch;
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const tries = opts.tries ?? 12;
   return async (method, p, body) => {
-    const res = await fetch(base + p, {
-      method,
-      headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    const text = await res.text();
-    let json: unknown = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      /* not JSON */
+    for (let attempt = 1; ; attempt++) {
+      const res = await doFetch(base + p, {
+        method,
+        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      const text = await res.text();
+      let json: unknown = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        /* not JSON */
+      }
+      if (res.status === 404 && json === null && attempt < tries) {
+        await wait(5000);
+        continue;
+      }
+      return { status: res.status, json, text };
     }
-    return { status: res.status, json, text };
   };
 }
 

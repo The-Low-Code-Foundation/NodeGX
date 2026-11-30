@@ -407,6 +407,12 @@ export class FileSubsystem {
    * A thumbnail of `source`: by the host's resizer when it handed one in, else by sharp. Throws
    * `TransformUnavailableError` when neither can (the route's 501).
    */
+  /** The key a thumbnail is kept under and its ETag names: the host resizer's encoding in front of the spec's key. */
+  thumbKey(specKey: string): string {
+    const tag = this.deps.imageTransformer?.cacheTag;
+    return tag ? `${tag}-${specKey}` : specKey;
+  }
+
   renderThumbnail(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb> {
     const host = this.deps.imageTransformer;
     if (host) return host.render(source, sourceContentType, spec);

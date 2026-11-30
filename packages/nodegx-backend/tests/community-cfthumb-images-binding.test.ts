@@ -81,7 +81,7 @@ function fakeImages(answer: () => Response | Promise<Response>, opts: { throwOnO
 const webpAnswer = () => new Response(WEBP_BYTES, { headers: { 'content-type': 'image/webp' } });
 
 describe('COMMUNITY-CFTHUMB: the Images binding adapter', () => {
-  it('asks the binding for the preset box as WebP, cover as cover and contain as scale-down, no animation', async () => {
+  it('asks the binding for the preset box as lossy WebP (quality sent), cover as cover and contain as scale-down, no animation', async () => {
     const { binding, calls } = fakeImages(webpAnswer);
     const t = cloudflareImagesTransformer(binding);
     const md = await t.render(PNG, 'image/png', { width: 256, height: 256, fit: 'cover' });
@@ -92,7 +92,9 @@ describe('COMMUNITY-CFTHUMB: the Images binding adapter', () => {
     expect(calls[0].inputBytes).toBe(PNG.length);
     expect(calls[0].transform).toEqual([{ width: 256, height: 256, fit: 'cover' }]);
     expect(calls[1].transform).toEqual([{ width: 1024, height: 1024, fit: 'scale-down' }]);
-    expect(calls[0].output).toEqual({ format: 'image/webp', anim: false });
+    // COMMUNITY-CFTHUMBLOSSLESS: with no quality the live binding answered lossless WebP, bigger than the photo.
+    expect(calls[0].output).toEqual({ format: 'image/webp', quality: 80, anim: false });
+    expect(t.cacheTag).toBe('webp-q80');
   });
 
   it('answers an SVG as it is, and never calls the binding for it', async () => {
@@ -133,6 +135,7 @@ describe('COMMUNITY-CFTHUMB: the Images binding adapter', () => {
 function countingResizer(): HostImageTransformer & { renders: ThumbSpec[]; fail: Error | null } {
   const r = {
     name: 'test resizer',
+    cacheTag: 'webp-q80',
     renders: [] as ThumbSpec[],
     fail: null as Error | null,
     async render(_source: Buffer, _type: string, spec: ThumbSpec): Promise<RenderedThumb> {
@@ -187,7 +190,8 @@ describe('COMMUNITY-CFTHUMB: ?thumb= on a backend with a host resizer and a buck
   });
 
   it('keeps it in the bucket under thumbs/, typed, and does not make it again', async () => {
-    expect(thumbKeys()).toEqual([expect.stringMatching(/^thumbs\/[0-9a-f]{64}\/md-256x256-cover$/)]);
+    // The key carries the resizer's encoding (COMMUNITY-CFTHUMBLOSSLESS): 0.1.5's untagged lossless ones are never read.
+    expect(thumbKeys()).toEqual([expect.stringMatching(/^thumbs\/[0-9a-f]{64}\/webp-q80-md-256x256-cover$/)]);
     expect(bucket.objects.get(thumbKeys()[0])?.contentType).toBe('image/webp');
 
     const again = await get(thumbPath('md'));
@@ -201,6 +205,19 @@ describe('COMMUNITY-CFTHUMB: ?thumb= on a backend with a host resizer and a buck
     const report = await files.runSweepNow(true);
     expect(report.orphanBlobs.filter((k) => k.startsWith('thumbs/'))).toEqual([]);
     expect(thumbKeys()).toHaveLength(1);
+  });
+
+  it('never serves a thumbnail kept under the old untagged key (0.1.5 kept lossless WebP there)', async () => {
+    const hash = thumbKeys()[0].split('/')[1];
+    const old = `thumbs/${hash}/sm-64x64-cover`;
+    const lossless = Buffer.from('RIFF....WEBPVP8L lossless-from-0.1.5', 'latin1');
+    await bucket.put(old, lossless, { httpMetadata: { contentType: 'image/webp' } });
+    const before = resizer.renders.length;
+    const res = await get(thumbPath('sm'));
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(WEBP_BYTES);
+    expect(res.headers.get('etag')).toMatch(/-webp-q80-sm-64x64-cover"$/);
+    expect(resizer.renders.length).toBe(before + 1);
+    bucket.objects.delete(old);
   });
 
   it('a resizer that refuses (the monthly allowance spent) answers the original, said so, kept a day, not cached', async () => {

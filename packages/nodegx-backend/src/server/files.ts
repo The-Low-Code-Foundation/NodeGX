@@ -351,7 +351,8 @@ export class FileRoutes {
 
   private async serveThumbnail(ctx: RequestContext, record: FileRecord, rawSpec: string): Promise<void> {
     const spec = this.resolveThumbSpec(ctx, rawSpec);
-    const etag = `"${record.hash}-${spec.key}"`;
+    const cacheKey = this.subsystem.thumbKey(spec.key);
+    const etag = `"${record.hash}-${cacheKey}"`;
     if (ctx.req.headers['if-none-match'] === etag) {
       ctx.res.writeHead(304, { ETag: etag });
       ctx.res.end();
@@ -359,7 +360,7 @@ export class FileRoutes {
     }
 
     // A cache read that fails is a miss: the thumbnail is made again, never refused for the cache's sake.
-    let thumb: RenderedThumb | null = await this.subsystem.thumbCache.read(record.hash, spec.key).catch(() => null);
+    let thumb: RenderedThumb | null = await this.subsystem.thumbCache.read(record.hash, cacheKey).catch(() => null);
     if (!thumb) {
       const status = this.subsystem.transformStatus();
       if (!status.available) {
@@ -399,7 +400,7 @@ export class FileRoutes {
         throw new HttpError(400, `Could not render a thumbnail for this file: ${why}`);
       }
       try {
-        await this.subsystem.thumbCache.write(record.hash, spec.key, thumb);
+        await this.subsystem.thumbCache.write(record.hash, cacheKey, thumb);
       } catch (e) {
         // eslint-disable-next-line no-console
         console.error(`[nodegx-backend] a thumbnail of "${record.storedName}" was made but not kept: ${e instanceof Error ? e.message : e}`);

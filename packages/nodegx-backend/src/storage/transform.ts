@@ -114,6 +114,12 @@ export class TransformUnavailableError extends Error {
 export interface HostImageTransformer {
   /** Who resizes, for the admin dashboard's "transforms available" line. */
   readonly name: string;
+  /**
+   * How it encodes (`webp-q80`), put in front of every thumbnail's cache key and ETag. Thumbnails are kept for good, so
+   * a change of encoding must be a new key, or every thumbnail made the old way is served the old way for ever
+   * (COMMUNITY-CFTHUMBLOSSLESS: 0.1.5 kept lossless WebP).
+   */
+  readonly cacheTag?: string;
   render(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb>;
 }
 
