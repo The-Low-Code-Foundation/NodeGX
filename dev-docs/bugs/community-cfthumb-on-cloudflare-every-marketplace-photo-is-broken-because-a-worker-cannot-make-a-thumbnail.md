@@ -81,3 +81,6 @@ Worker's bindings itself and left IMAGES out, so a Worker deployed that way woul
   on workerd from its own `dist/cloudflare/deploy.cjs`, prebuilt Worker and bundler, with npm's `@nodegx/preview` engine:
   the same 288 B / 3.3 KB / 128 KB WebP thumbnails.
 - Both carry COMMUNITY-CFBUNDLE64K's fix. Folders made with create-nodegx 0.2.15 or earlier keep mcp 0.2.12.
+- Live on npm 2026-11-30, all five `latest`. The registry's shasum for each matches the tarball tested here (read from
+  the registry's own document, not `npm view`): backend `e60d2ea3…`, mcp `cdcc12d8…`, create-nodegx `d5969559…`, vibe
+  `18da338b…`, cline `22054f34…`. The builder redeploys with `npx @nodegx/backend@latest deploy cloudflare`.

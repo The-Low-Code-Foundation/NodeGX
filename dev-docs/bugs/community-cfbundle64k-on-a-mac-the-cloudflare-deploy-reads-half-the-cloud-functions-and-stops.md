@@ -24,4 +24,5 @@ it passes, and its known-firing arm shows the answer is over 64 KB. The marketpl
 through all six steps.
 
 Released in npm 0.2.16: `@nodegx/backend` 0.1.5 (`d6fa9507e`) and `@nodegx/mcp` 0.2.13 (`a1918b338`). Each packed
-tarball deployed the marketplace locally from an install outside the checkout.
+tarball deployed the marketplace locally from an install outside the checkout. Both are live on npm (2026-11-30),
+`latest`, with registry shasums matching the tested tarballs (backend `e60d2ea3…`, mcp `cdcc12d8…`).
