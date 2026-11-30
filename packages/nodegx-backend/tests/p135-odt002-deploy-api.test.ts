@@ -233,6 +233,7 @@ test('a first deploy: the bucket, every site file, the modules, the migration an
   expect(meta.bindings).toEqual([
     { type: 'durable_object_namespace', name: 'BACKEND', class_name: 'NodegxBackend' },
     { type: 'assets', name: 'ASSETS' },
+    { type: 'images', name: 'IMAGES' },
     { type: 'r2_bucket', name: 'FILES', bucket_name: 'campus-files' },
     { type: 'secret_text', name: 'NODEGX_ADMIN_TOKEN', text: ADMIN }
   ]);
