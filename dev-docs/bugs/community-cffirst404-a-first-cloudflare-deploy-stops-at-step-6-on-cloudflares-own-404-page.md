@@ -26,6 +26,11 @@ page means the call never reached the Worker, so nothing was done.
 purpose (it needs a brand-new Worker each time). The redeploy that went through is the evidence that the Worker,
 once Cloudflare knows it, accepts the same PUT.
 
+**Live after the release.** `npx @nodegx/backend@latest deploy cloudflare .` (0.1.6 from npm) made a brand-new Worker
+(`the-marketplace`, on Richard's account) and went through step 6 whole: roles made, all 21 cloud functions deployed.
+Whether the retry was needed that time is not known: the caller waits without printing, and a new address does not
+always lag. One clean first deploy, not a measured race.
+
 **Release (npm 0.2.17, published by Richard 2026-11-30, live: the registry's full documents carry every shasum below and `latest` points at each):** `@nodegx/backend` 0.1.6 (tarball
 shasum `f2a2594628fa46c4411de3bf87358d8a290e0718`), `@nodegx/mcp` 0.2.14 (`f77496bf0a6f9b3170513974c271be4775198ffd`),
 `create-nodegx` 0.2.17 (`5b4cb8e020a888a16fb4915c4efa3f69f2889894`), `-vibe` (`cefc2a043a825d7464a0462d121ee2349d9b088c`),
