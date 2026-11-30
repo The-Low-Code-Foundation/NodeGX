@@ -2,7 +2,7 @@
 id: COMMUNITY-CFTHUMB
 title: "On Cloudflare every marketplace photo shows broken: a Worker can never make a thumbnail, and the marketplace asks for one"
 status: fixed
-commit: f330aec9f
+commit: f330aec9f, 12e60ae5c
 regression: packages/nodegx-backend/tests/community-cfthumb-images-binding.test.ts
 severity: blocker
 area: "`packages/nodegx-backend/src/server/files.ts` `serveThumbnail` (BAK-006's 501), `src/storage/transform.ts`, `cloudflare/deployCloudflare.ts:347` (`sharp` external); `templates/marketplace` (`thumb(f, 'sm'|'md'|'lg')` in 21 components)"
@@ -62,13 +62,22 @@ photo per size the first time anyone asks for it; every later viewer gets the co
 - The marketplace on workerd (`deploy.mjs --local`, wrangler 4.169, `env.IMAGES` local): a 1200 × 800 JPEG gives
   `sm` 64×64, `md` 256×256 and `lg` 1024×683 WebP, all three kept in R2 under `thumbs/<hash>/`, and a second read
   served from there.
-- The packed `@nodegx/backend` 0.1.5 tarball (shasum `70475c88e85cb5c011de968bc20fa7a970eae82f`), installed outside
+- The packed `@nodegx/backend` 0.1.5 tarball (first pack, before 12e60ae5c), installed outside
   the checkout: all six steps on workerd with npm's production viewer. A 3000 × 2000, 2.86 MB JPEG came out as 288 B
   (`sm`), 3.3 KB (`md`) and 128 KB (`lg`). wrangler's offline Images is lower fidelity than Cloudflare's, so the live
   sizes will differ somewhat.
 - Not measured: the live Images service, and the fallback against a real 9422. The first live check is the builder's
   redeploy.
 
-**Release:** `@nodegx/backend` 0.1.5 (`d6fa9507e`, pushed to `cline-dev`), published by Richard with
-`scripts/own/publish-npm.sh`. `@nodegx/mcp` 0.2.12 (Claude's deploy) still carries the old Worker until its next cut.
+**The API route (12e60ae5c).** `deployApi.ts` (ODT-002: a NodeGX sign-in, no wrangler, Claude Desktop's road) builds the
+Worker's bindings itself and left IMAGES out, so a Worker deployed that way would have kept the 501. It now sends
+`{ type: 'images', name: 'IMAGES' }`, the entry wrangler 4.169 sends for `[images]`. Graded by
+`p135-odt002-deploy-api`; not run against the live API.
 
+**Release (npm 0.2.16, published by Richard with `scripts/own/publish-npm.sh`):**
+- `@nodegx/backend` 0.1.5, `d6fa9507e` + `12e60ae5c`, tarball shasum `e60d2ea32bf9c05b5d1ac7c42f7e0b43ea3ed9ab`.
+- `@nodegx/mcp` 0.2.13 and `create-nodegx`, `-vibe`, `-cline` 0.2.16 pinning it, `a1918b338`. The mcp tarball (shasum
+  `cdcc12d85fb0b4c059b6ff782e176ab800b18710`), installed outside the checkout, ran the marketplace through all six steps
+  on workerd from its own `dist/cloudflare/deploy.cjs`, prebuilt Worker and bundler, with npm's `@nodegx/preview` engine:
+  the same 288 B / 3.3 KB / 128 KB WebP thumbnails.
+- Both carry COMMUNITY-CFBUNDLE64K's fix. Folders made with create-nodegx 0.2.15 or earlier keep mcp 0.2.12.

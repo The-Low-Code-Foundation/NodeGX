@@ -23,5 +23,5 @@ never cut.
 it passes, and its known-firing arm shows the answer is over 64 KB. The marketplace then deployed locally on workerd
 through all six steps.
 
-Released in `@nodegx/backend` 0.1.5 (`d6fa9507e`; the packed tarball deployed the marketplace locally from an install
-outside the checkout). `@nodegx/mcp` 0.2.12 still carries the old bundler until its next cut.
+Released in npm 0.2.16: `@nodegx/backend` 0.1.5 (`d6fa9507e`) and `@nodegx/mcp` 0.2.13 (`a1918b338`). Each packed
+tarball deployed the marketplace locally from an install outside the checkout.
