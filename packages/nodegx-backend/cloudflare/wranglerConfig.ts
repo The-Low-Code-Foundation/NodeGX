@@ -103,6 +103,13 @@ export function wranglerConfig(input: WranglerConfigInput): string {
       ``
     );
   }
+  lines.push(
+    `# Thumbnails (?thumb=): a Worker cannot run sharp, so the Images binding resizes. Free up to 5,000 new thumbnails a`,
+    `# month, never charged on the Free plan; each is kept in the bucket, so it is made once (COMMUNITY-CFTHUMB).`,
+    `[images]`,
+    `binding = "IMAGES"`,
+    ``
+  );
   if (input.domain) {
     lines.push(
       `# The app's own domain (a Custom Domain: Cloudflare makes its DNS record and certificate). workers.dev still answers.`,

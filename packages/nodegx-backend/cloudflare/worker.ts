@@ -10,6 +10,7 @@
  *                  history is the same database (`nodeSqlite.ts`, resolved at build)
  *   dataDirStore   the data dir's files (rules, secrets, sign-in settings, functions) in a table beside them (HST-011)
  *   filesBucket    uploads in the app's own R2 bucket, through a binding: no keys anywhere (HST-012)
+ *   imageTransformer  `?thumb=` by the Images binding: a Worker cannot load sharp (COMMUNITY-CFTHUMB)
  *   loopbackFetch  the cloud runtime's calls to its own backend, given to the in-process handler (HST-010)
  *
  *   scheduleWake   every schedule (triggers, backups, the orphan sweep) on the object's ALARM (HST-016): an idle object
@@ -39,6 +40,7 @@ import * as path from 'node:path';
 import { BackendService } from '../src/service';
 import { ADMIN_TOKEN_ENV } from '../src/config/provisioned-secrets';
 import type { BucketBinding } from '../src/storage/BindingDriver';
+import { cloudflareImagesTransformer, type ImagesBinding } from './imagesTransformer';
 import { dataDirTable } from './dataDirTable';
 import { durableObjectEngine, newLedger, type DoStorage } from './durableObjectSql';
 import { setStorage } from './nodeSqlite';
@@ -50,6 +52,8 @@ interface Env extends AlertEnv {
   BACKEND: { idFromName(name: string): unknown; get(id: unknown): Fetcher };
   ASSETS: Fetcher;
   FILES?: BucketBinding;
+  /** COMMUNITY-CFTHUMB: absent on a Worker deployed before it, whose `?thumb=` keeps answering 501 until a redeploy. */
+  IMAGES?: ImagesBinding;
   NODEGX_ADMIN_TOKEN?: string;
 }
 
@@ -176,6 +180,7 @@ export class NodegxBackend extends DurableObject {
       recordEngine: durableObjectEngine(storage, adapterLedger),
       dataDirStore: dataDirTable(storage.sql),
       filesBucket: env.FILES ?? null,
+      imageTransformer: env.IMAGES ? cloudflareImagesTransformer(env.IMAGES) : null,
       loopbackFetch,
       scheduleWake: (at) => this.wake(at)
     });

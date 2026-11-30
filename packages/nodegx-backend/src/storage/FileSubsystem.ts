@@ -25,7 +25,6 @@
  */
 
 import * as crypto from 'crypto';
-import * as fs from 'fs';
 import * as path from 'path';
 
 import type { ExecutionHistory } from '../execution/ExecutionStore';
@@ -52,7 +51,9 @@ import { MetadataStore } from './MetadataStore';
 import { FileMover } from './moveToBucket';
 import type { FileRecord } from './MetadataStore';
 import { runOrphanSweep } from './orphanSweep';
-import { loadTransformer } from './transform';
+import { loadTransformer, renderThumbnail } from './transform';
+import type { HostImageTransformer, RenderedThumb, ThumbSpec } from './transform';
+import { BucketThumbCache, DiskThumbCache, type ThumbCache } from './thumbCache';
 
 export const FILE_SWEEP_TRIGGER_ID = '__file_orphan_sweep__';
 export const FILES_SECRETS_NAMESPACE = 'files';
@@ -211,6 +212,11 @@ export interface FileSubsystemDeps {
    * whose disk outlives the process. See `BindingDriver`.
    */
   filesBucket?: BucketBinding | null;
+  /**
+   * COMMUNITY-CFTHUMB: a resizer the host hands in (on a Cloudflare Worker, the Images binding), used instead of
+   * sharp, which a Worker can never load. null (every Node spawner) = sharp or BAK-006's 501, as before.
+   */
+  imageTransformer?: HostImageTransformer | null;
   /** P115 HST-016: the host keeps the clock for the orphan sweep (see `CronScheduler`'s `wake`). */
   wake?: (at: Date | null) => void;
 }
@@ -230,6 +236,8 @@ export class FileSubsystem {
   private bucket: S3Driver | null = null;
   /** Where the NEXT upload goes: the bucket when configured, else the local store. */
   private driver: StorageDriver;
+  /** Where rendered thumbnails are kept: the host's bucket when it handed one (made once), else the disk. */
+  readonly thumbCache: ThumbCache;
   private readonly registry: SweepScheduleRegistry;
   private readonly scheduler: CronScheduler;
 
@@ -239,6 +247,9 @@ export class FileSubsystem {
     this.metadata = new MetadataStore(deps.facade);
     this.local = new LocalDriver(path.join(deps.dataDir, 'files', 'blobs'));
     this.hostBucket = deps.filesBucket ? new BindingDriver(deps.filesBucket) : null;
+    this.thumbCache = deps.filesBucket
+      ? new BucketThumbCache(deps.filesBucket)
+      : new DiskThumbCache(path.join(deps.dataDir, 'files', 'thumbs'));
     this.driver = this.defaultStore();
     this.applyDriver(this.config.get().driver);
     this.mover = new FileMover({ facade: deps.facade, local: this.local, bucket: () => this.bucket });
@@ -385,10 +396,21 @@ export class FileSubsystem {
     return this.signingProvenance || { source: 'absent', persisted: false };
   }
 
-  /** Whether image transforms are available right now (sharp loaded), and why not if not. */
-  transformStatus(): { available: boolean; reason?: string } {
+  /** Whether image transforms are available right now (the host's resizer, or sharp loaded), and why not if not. */
+  transformStatus(): { available: boolean; reason?: string; by?: string } {
+    if (this.deps.imageTransformer) return { available: true, by: this.deps.imageTransformer.name };
     const loaded = loadTransformer();
-    return loaded.available ? { available: true } : { available: false, reason: loaded.reason };
+    return loaded.available ? { available: true, by: 'sharp' } : { available: false, reason: loaded.reason };
+  }
+
+  /**
+   * A thumbnail of `source`: by the host's resizer when it handed one in, else by sharp. Throws
+   * `TransformUnavailableError` when neither can (the route's 501).
+   */
+  renderThumbnail(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb> {
+    const host = this.deps.imageTransformer;
+    if (host) return host.render(source, sourceContentType, spec);
+    return renderThumbnail(source, sourceContentType, spec);
   }
 
   setS3Credentials(accessKeyId: string, secretAccessKey: string): void {
@@ -431,15 +453,6 @@ export class FileSubsystem {
   }
 
   /**
-   * Where `FileRoutes` caches a file's rendered thumbnails, by content hash.
-   * One spelling, here, so the two deleters (the public route and BMG-011's
-   * admin route) invalidate the same directory.
-   */
-  thumbCacheDir(hash: string): string {
-    return path.join(this.deps.dataDir, 'files', 'thumbs', hash);
-  }
-
-  /**
    * Remove a stored file: the blob, its metadata row, and its cached
    * thumbnails (BMG-011). The one implementation behind `DELETE /files/:name`
    * and `DELETE /admin/files/:name`; the callers decide WHO may, this decides
@@ -449,8 +462,12 @@ export class FileSubsystem {
   async deleteStored(record: FileRecord): Promise<void> {
     await this.driverFor(record).delete(record.key);
     await this.metadata.deleteById(record.objectId);
-    const cacheDir = this.thumbCacheDir(record.hash);
-    if (fs.existsSync(cacheDir)) fs.rmSync(cacheDir, { recursive: true, force: true });
+    try {
+      await this.thumbCache.clear(record.hash);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error(`[nodegx-backend] the thumbnails of "${record.storedName}" were not cleared: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   /** Run the sweep right now, outside the schedule (admin/MCP "run now"). */

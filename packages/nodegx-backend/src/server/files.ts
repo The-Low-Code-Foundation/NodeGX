@@ -63,7 +63,6 @@
  */
 
 import * as crypto from 'crypto';
-import * as fs from 'fs';
 import * as path from 'path';
 
 import type { RequestContext } from './HttpServer';
@@ -75,7 +74,7 @@ import type { FileSubsystem } from '../storage/FileSubsystem';
 import type { FileRecord } from '../storage/MetadataStore';
 import { sniff } from '../storage/sniff';
 import { signFileAccess, verifyFileAccess } from '../storage/signing';
-import { renderThumbnail, TransformUnavailableError, type FitMode } from '../storage/transform';
+import { TransformServiceError, TransformUnavailableError, type FitMode, type RenderedThumb } from '../storage/transform';
 import type { ByteRange } from '../storage/types';
 
 /**
@@ -147,11 +146,7 @@ interface ThumbSpec {
 }
 
 export class FileRoutes {
-  private readonly thumbsDir: string;
-
-  constructor(private readonly dataDir: string, private readonly subsystem: FileSubsystem) {
-    this.thumbsDir = path.join(dataDir, 'files', 'thumbs');
-  }
+  constructor(_dataDir: string, private readonly subsystem: FileSubsystem) {}
 
   // ==========================================================================
   // Upload
@@ -363,16 +358,9 @@ export class FileRoutes {
       return;
     }
 
-    const cacheDir = path.join(this.thumbsDir, record.hash);
-    const cacheFile = path.join(cacheDir, `${spec.key}.bin`);
-    const cacheMetaFile = path.join(cacheDir, `${spec.key}.meta.json`);
-
-    let buffer: Buffer;
-    let contentType: string;
-    if (fs.existsSync(cacheFile) && fs.existsSync(cacheMetaFile)) {
-      buffer = fs.readFileSync(cacheFile);
-      contentType = (JSON.parse(fs.readFileSync(cacheMetaFile, 'utf-8')) as { contentType: string }).contentType;
-    } else {
+    // A cache read that fails is a miss: the thumbnail is made again, never refused for the cache's sake.
+    let thumb: RenderedThumb | null = await this.subsystem.thumbCache.read(record.hash, spec.key).catch(() => null);
+    if (!thumb) {
       const status = this.subsystem.transformStatus();
       if (!status.available) {
         sendJSON(ctx.res, 501, {
@@ -383,20 +371,41 @@ export class FileRoutes {
       }
       const source = await this.subsystem.driverFor(record).get(record.key);
       try {
-        const rendered = await renderThumbnail(source, record.contentType, spec);
-        buffer = rendered.buffer;
-        contentType = rendered.contentType;
+        thumb = await this.subsystem.renderThumbnail(source, record.contentType, spec);
       } catch (e) {
         if (e instanceof TransformUnavailableError) {
           sendJSON(ctx.res, 501, { error: 'Image transforms are unavailable on this backend.', reason: e.reason });
           return;
         }
-        throw new HttpError(400, `Could not render a thumbnail for this file: ${e instanceof Error ? e.message : e}`);
+        // COMMUNITY-CFTHUMB: the host's resizer said no (Cloudflare's monthly allowance spent, Images not switched
+        // on, the service down). The file is fine, so the photo is shown: the original, said so in two headers and
+        // the log. Richard's ruling (2026-11-30): a photo that costs more bytes beats a broken one. Nothing is cached
+        // as the thumbnail, there is no ETag (a revalidation must not pin the original under the thumbnail's URL),
+        // and the browser keeps it a day, so thumbnails come back within a day of the allowance renewing.
+        if (e instanceof TransformServiceError) {
+          // eslint-disable-next-line no-console
+          console.error(`[nodegx-backend] thumbnail "${spec.key}" of "${record.storedName}" served as the original: ${e.message}`);
+          ctx.res.writeHead(200, {
+            'Content-Type': record.contentType,
+            'Content-Length': source.length,
+            'Cache-Control': record.private ? 'private, no-store' : 'public, max-age=86400',
+            'X-NodeGX-Thumb': 'original',
+            'X-NodeGX-Thumb-Reason': e.message.replace(/[^\x20-\x7e]/g, ' ').slice(0, 200)
+          });
+          ctx.res.end(source);
+          return;
+        }
+        const why = e instanceof Error ? e.message : String(e);
+        throw new HttpError(400, `Could not render a thumbnail for this file: ${why}`);
       }
-      fs.mkdirSync(cacheDir, { recursive: true });
-      fs.writeFileSync(cacheFile, buffer);
-      fs.writeFileSync(cacheMetaFile, JSON.stringify({ contentType }));
+      try {
+        await this.subsystem.thumbCache.write(record.hash, spec.key, thumb);
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error(`[nodegx-backend] a thumbnail of "${record.storedName}" was made but not kept: ${e instanceof Error ? e.message : e}`);
+      }
     }
+    const { buffer, contentType } = thumb;
 
     ctx.res.writeHead(200, {
       'Content-Type': contentType,

@@ -16,6 +16,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { DataDirStore } from './config/dataDirStore';
 import type { BucketBinding } from './storage/BindingDriver';
+import type { HostImageTransformer } from './storage/transform';
 import type { RecordEngine } from './persistence/createAdapter';
 
 /** Fully-resolved options a BackendService runs with. */
@@ -134,6 +135,11 @@ export interface BackendServiceOptions {
    */
   filesBucket: BucketBinding | null;
   /**
+   * COMMUNITY-CFTHUMB — a resizer the host hands in for `?thumb=` (on a Cloudflare Worker, the Images binding: a
+   * Worker cannot load sharp). null (every Node spawner) = sharp, or BAK-006's 501 without it. Not a CLI flag.
+   */
+  imageTransformer: HostImageTransformer | null;
+  /**
    * P115 HST-014 — the SQLite engine the records live in, handed in by the host. null (every Node spawner) = the
    * runtime's own resolver (`node:sqlite`, then better-sqlite3), as before. A Cloudflare Durable Object hands in its
    * own database (`ctx.storage.sql`, synchronous like `node:sqlite`), whose transactions are `transactionSync`.
@@ -186,6 +192,7 @@ const DEFAULTS: BackendServiceOptions = {
   loopbackFetch: null,
   dataDirStore: null,
   filesBucket: null,
+  imageTransformer: null,
   recordEngine: null,
   scheduleWake: null
 };

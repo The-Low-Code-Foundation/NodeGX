@@ -6,29 +6,30 @@
 import type { BucketBinding, BucketBindingObject } from '../../src/storage/BindingDriver';
 
 export interface FakeBucket extends BucketBinding {
-  objects: Map<string, { bytes: Uint8Array; uploaded: Date }>;
+  objects: Map<string, { bytes: Uint8Array; uploaded: Date; contentType?: string }>;
   calls: string[];
   /** The ranges `get` was asked for, in order. */
   ranges: Array<{ offset: number; length: number }>;
 }
 
 export function fakeBucket(pageSize = 2): FakeBucket {
-  const objects = new Map<string, { bytes: Uint8Array; uploaded: Date }>();
+  const objects = new Map<string, { bytes: Uint8Array; uploaded: Date; contentType?: string }>();
   const calls: string[] = [];
   const ranges: Array<{ offset: number; length: number }> = [];
-  const asObject = (bytes: Uint8Array, uploaded: Date): BucketBindingObject => ({
+  const asObject = (bytes: Uint8Array, uploaded: Date, contentType?: string): BucketBindingObject => ({
     size: bytes.byteLength,
     uploaded,
-    arrayBuffer: async () => bytes.slice().buffer
+    arrayBuffer: async () => bytes.slice().buffer,
+    ...(contentType ? { httpMetadata: { contentType } } : {})
   });
   return {
     objects,
     calls,
     ranges,
-    async put(key, value) {
+    async put(key, value, options) {
       calls.push('put ' + key);
       const bytes = value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array(value.slice(0));
-      objects.set(key, { bytes, uploaded: new Date() });
+      objects.set(key, { bytes, uploaded: new Date(), contentType: options?.httpMetadata?.contentType });
       return {};
     },
     async get(key, options) {
@@ -40,7 +41,7 @@ export function fakeBucket(pageSize = 2): FakeBucket {
         const { offset, length } = options.range;
         return asObject(o.bytes.slice(offset, offset + length), o.uploaded);
       }
-      return asObject(o.bytes, o.uploaded);
+      return asObject(o.bytes, o.uploaded, o.contentType);
     },
     async head(key) {
       calls.push('head ' + key);
@@ -53,7 +54,7 @@ export function fakeBucket(pageSize = 2): FakeBucket {
     },
     async list(options) {
       calls.push('list ' + (options?.cursor || ''));
-      const keys = [...objects.keys()].sort();
+      const keys = [...objects.keys()].filter((k) => !options?.prefix || k.startsWith(options.prefix)).sort();
       const start = options?.cursor ? Number(options.cursor) : 0;
       const page = keys.slice(start, start + pageSize);
       const next = start + pageSize;

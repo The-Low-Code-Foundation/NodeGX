@@ -18,6 +18,7 @@ export { BackendServiceOptions, resolveOptions, requiresAuth, generateAuthToken 
 export { DataDirStore } from './config/dataDirStore';
 export { BindingDriver } from './storage/BindingDriver';
 export type { BucketBinding, BucketBindingObject } from './storage/BindingDriver';
+export type { HostImageTransformer, RenderedThumb, ThumbSpec } from './storage/transform';
 export { HttpServer, ListenInfo, RequestContext, RouteAccess, RouteInfo } from './server/HttpServer';
 export { WorkflowRunner } from './workflow/WorkflowRunner';
 export { ExecutionHistory } from './execution/ExecutionStore';

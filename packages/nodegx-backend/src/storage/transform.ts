@@ -104,6 +104,35 @@ export class TransformUnavailableError extends Error {
   }
 }
 
+/**
+ * COMMUNITY-CFTHUMB: a resizer the HOST hands in, for a host where sharp can never load (a Cloudflare Worker cannot
+ * run a native module; its resizer is the Images binding, `cloudflare/imagesTransformer.ts`). Not a fallback beside
+ * sharp: a host that hands one in resizes with it, and a host that hands in none keeps BAK-006's posture exactly.
+ * It throws `TransformRefusedError` when the source is not an image it can resize (the route's 400), and
+ * `TransformServiceError` when the service itself refused (the route answers the original, and says so).
+ */
+export interface HostImageTransformer {
+  /** Who resizes, for the admin dashboard's "transforms available" line. */
+  readonly name: string;
+  render(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb>;
+}
+
+/** The source is not something this resizer makes a thumbnail of (a PDF, a video). */
+export class TransformRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TransformRefusedError';
+  }
+}
+
+/** The resizing service refused or failed (its monthly allowance spent, not switched on, down). */
+export class TransformServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TransformServiceError';
+  }
+}
+
 export async function renderThumbnail(source: Buffer, sourceContentType: string, spec: ThumbSpec): Promise<RenderedThumb> {
   const loaded = loadTransformer();
   if (!loaded.available) throw new TransformUnavailableError(loaded.reason);
