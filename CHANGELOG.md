@@ -17,12 +17,12 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
-## `@nodegx/backend` 0.1.5 · 2026-11-30
+## npm 0.2.16 · 2026-11-30
 
 **Photos show on Cloudflare: small thumbnails, made once.**
 
-This release is `@nodegx/backend` 0.1.5 only. The editor, Studio, `@nodegx/mcp` and the `create-nodegx` kits are
-unchanged from 0.4.6. Deploy your app again with it to get the fix.
+This release is `@nodegx/backend` 0.1.5, `@nodegx/mcp` 0.2.13, and `create-nodegx`, `create-nodegx-vibe` and
+`create-nodegx-cline` at 0.2.16. The editor and Studio are unchanged from 0.4.6. Deploy your app again to get the fix.
 
 ### Fixed
 
@@ -41,6 +41,9 @@ unchanged from 0.4.6. Deploy your app again with it to get the fix.
   Past that, on the Free plan, Cloudflare makes no more until the next month, and charges nothing. Your app then shows
   the original photo instead of a thumbnail, so nothing looks broken. Thumbnails come back within a day of the new
   month.
+- **New folders get the fixed server.** A folder made with `npm create nodegx` (or `-vibe`, `-cline`) 0.2.16 runs
+  `@nodegx/mcp` 0.2.13, whose deploy has both fixes. A folder made before keeps the version it was made with.
+- **The kit's skills are unchanged from 0.2.15.**
 
 ## 0.4.6 · 2026-11-28
 
