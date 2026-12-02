@@ -6,8 +6,8 @@ severity: medium
 area: CI / `.github/workflows/pr.yml` job `test-packages` (`lerna run test --no-bail`); `packages/noodl-runtime`, `packages/nodegx-export`
 found: overnight CI fix, 2026-12-03 — after every failure listed in cline-dev run 46508508297 went green locally
 evidence: `npx lerna run test --no-bail --scope @noodl/nodegx-backend --scope @nodegx/export --scope @nodegx/kit-scaffold --scope @nodegx/mcp --scope @noodl/runtime --scope @noodl/cloud-runtime --scope @noodl/noodl-viewer-react` (niced, one job at a time) at 5d6b5e09d's parent — runtime "Tests: 6 failed, 3883 passed"; export "Tests: 16 failed, 5616 passed" in 7 suites; nodegx-backend, mcp, cloud-runtime, viewer-react "not run" (they depend on runtime)
-kit: ci
-regression: the PR workflow itself
+kit: core
+regression: packages/noodl-runtime/test/node-spec/conformance.test.ts
 ---
 
 What it costs a person: nothing directly. The PR job stays red after tonight's fixes, so a new break in any of these
