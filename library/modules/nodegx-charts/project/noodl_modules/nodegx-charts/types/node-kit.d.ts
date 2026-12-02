@@ -703,6 +703,11 @@ export interface ReactOutputPropDefinition extends Omit<OutputPortDefinition, 'g
    * {@link ReactInputPropDefinition.set}.
    */
   get?: (this: ReactNodeInstance) => unknown;
+  /**
+   * A signal routed through the runtime's press guard: one press that starts a save is taken once,
+   * not again while the save is in flight. Set by the runtime's own controls; a kit rarely writes it.
+   */
+  takenOnceWhileSaving?: boolean;
 }
 
 /**
@@ -832,6 +837,8 @@ export interface ReactNodeDefinition {
   category?: string;
   /** Marks the node deprecated in the runtime definition and the catalog. */
   deprecated?: boolean;
+  /** For a deprecated node: the type that replaced it. */
+  replacedBy?: string;
   /** Server-side-rendering compatibility; forwarded to the catalog. */
   ssr?: NodeSSRCompat;
 
@@ -955,6 +962,8 @@ export interface NodeDefinitionOptions {
   version?: string;
   /** Hides the node from the picker while keeping existing projects working. */
   deprecated?: boolean;
+  /** For a deprecated node: the type that replaced it, which the agent's checker names. */
+  replacedBy?: string;
   /** Server-side-rendering compatibility. Absent means `safe`. */
   ssr?: NodeSSRCompat;
 
