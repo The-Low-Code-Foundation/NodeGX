@@ -12,7 +12,7 @@
  * <span shown/> </div></div>.
  */
 
-const { optionsOf, text } = require('./options');
+const { optionsOf, offersValue, text } = require('./options');
 
 const DEFAULT_ITEMS = [
   { Label: 'Option 1', Value: 'Option 1' },
@@ -88,6 +88,9 @@ class Dropdown {
     this.pressed = false;
     this.focused = false;
     this.value = 'Option 1';
+    // Not the stranger's line: Dropdown v11 (P121-TWO005-DROPDOWNSTALE) — the value is the placed node's seed until a Value
+    // write or a person's pick
+    this.seeded = true;
     this.items = DEFAULT_ITEMS;
     // the page: nothing drawn yet
     this.root = null;
@@ -123,11 +126,20 @@ class Dropdown {
         return ['enabled'];
       }
       case 'items':
-        if (v !== undefined) this.items = v;
+        if (v === undefined) return [];
+        this.items = v;
+        // Not the stranger's line: Dropdown v11 (P121-TWO005-DROPDOWNSTALE) — Items that do not offer the seed clear Value to ''
+        // and send it
+        if (this.seeded && !offersValue(v, this.value)) {
+          this.value = '';
+          this.seeded = false;
+          return ['value'];
+        }
         return [];
       case 'value': {
         if (v === null) return [];
         const value = v === undefined ? undefined : text(v);
+        this.seeded = false; // not the stranger's line (v11, above): any Value write ends the seed
         if (value === this.value) return [];
         this.value = value;
         return ['value'];
@@ -137,6 +149,9 @@ class Dropdown {
         return [];
       case 'visible':
         this.visible = !!v;
+        // Not the stranger's line: Dropdown v13 (BETA-S7-DROPDOWNFOCUSDIVERGE) — Visible is written onto the element at once, so
+        // a Focus in the same frame meets it; v4, the spec this round was handed, drew it at the next paint
+        if (this.root) this.drawVisibility();
         return [];
       default:
         // useLabel, Label, Placeholder and every look input: stored and drawn at the next paint. A plain store SENDS
@@ -212,18 +227,12 @@ class Dropdown {
     }
     const select = this.select;
     select.disabled = !this.enabled;
-    const visibility = this.visible ? '' : 'hidden';
-    this.root.style.visibility = visibility;
-    select.style.visibility = visibility;
+    this.drawVisibility();
     this.drawLabel();
     this.drawDataAttributes();
     this.drawLook();
 
     // the options, and what the element is told to select
-    const held = fresh ? '' : select.value;
-    // Not the stranger's line: Dropdown v7 (P109 ISL-045, row P109-S21-DROPDOWNEMPTYRESET) — read before the rebuild, which
-    // the DOM's own selectedness rules would answer for it
-    const heldNothing = !fresh && select.selectedIndex === -1;
     const options = optionsOf(this.items);
     while (select.options.length > 1) select.remove(1);
     for (const o of options) {
@@ -235,20 +244,10 @@ class Dropdown {
     }
     const offered = (v) => options.some((o) => o.value === v);
     const inList = this.value !== undefined && offered(this.value);
-    let selected = held;
-    // Not the stranger's line: Dropdown v7 (P109 ISL-045, row P109-S21-DROPDOWNEMPTYRESET) — with no enabled option left the
-    // element selects nothing (`null`, selectedIndex -1), and the next enabled option to arrive is selected as it arrives; v6,
-    // the spec this round was handed, kept the hidden option selected in both places
-    const firstEnabled = () => {
-      const first = options.find((o) => !o.disabled);
-      return first ? first.value : null;
-    };
-    if (fresh) selected = inList ? this.value : '';
-    else if (inList) selected = this.value;
-    else if (held !== '' && !offered(held)) selected = firstEnabled();
-    else if (heldNothing) selected = firstEnabled();
-    if (selected === null) select.selectedIndex = -1;
-    else select.value = selected;
+    // Not the stranger's line: Dropdown v12 (BETA-S7-DROPDOWNFIRSTPICK) — the element is told the node's value while an option
+    // carries it, and '' (the hidden empty option) otherwise, so every option is a pick. v6, the spec this round was handed,
+    // and v7 (P109-S21-DROPDOWNEMPTYRESET) let the browser keep what it had, handing the selection to the first enabled option
+    select.value = inList ? this.value : '';
     this.drawShown();
   }
 
@@ -330,10 +329,18 @@ class Dropdown {
     });
     on('change', () => {
       this.value = select.value;
+      this.seeded = false; // not the stranger's line (v11): a person's pick ends the seed
       frame.sent('value');
       frame.pulse('onChange');
       this.drawShown();
     });
+  }
+
+  /** Not the stranger's line (v13, see `write('visible')`): shown or hidden, its space kept. */
+  drawVisibility() {
+    const visibility = this.visible ? '' : 'hidden';
+    this.root.style.visibility = visibility;
+    this.select.style.visibility = visibility;
   }
 
   drawLabel() {
