@@ -67,7 +67,9 @@ export function cloudflareImagesTransformer(images: ImagesBinding): HostImageTra
       }
       let res: Response;
       try {
-        const stream = new Blob([source]).stream() as ReadableStream<Uint8Array>;
+        // A Node Buffer is typed over ArrayBufferLike (it may sit on a SharedArrayBuffer), which BlobPart refuses;
+        // the Uint8Array copy is backed by a plain ArrayBuffer.
+        const stream = new Blob([new Uint8Array(source)]).stream() as ReadableStream<Uint8Array>;
         const out = await images
           .input(stream)
           .transform({ width: spec.width, height: spec.height, fit: spec.fit === 'cover' ? 'cover' : 'scale-down' })
