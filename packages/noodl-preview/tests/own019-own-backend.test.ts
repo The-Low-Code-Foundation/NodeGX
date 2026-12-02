@@ -16,7 +16,13 @@ import * as path from 'path';
 
 import { assertPrerequisites, scratchCopy, startPreview, writeJson } from './helpers';
 
-beforeAll(() => assertPrerequisites());
+beforeAll(() => {
+  assertPrerequisites();
+  // The preview starts the backend from its service bundle (`resolveServiceEntry`). Without one it starts nothing and
+  // says "no backend service to start it with", which every assertion below would misread as a broken start.
+  const entry = process.env.NODEGX_BACKEND_ENTRY || path.resolve(__dirname, '..', '..', 'nodegx-backend', 'dist', 'cli.js');
+  if (!fs.existsSync(entry)) throw new Error(`Missing the backend service bundle ${entry}. Build it: npm --prefix packages/nodegx-backend run build`);
+});
 
 const ID = 'backend_own019test';
 const freePort = () =>

@@ -227,6 +227,11 @@ jobs:
         run: npm --prefix packages/noodl-preview run build
       - name: Build the deployed viewer runtime
         run: npm run build:editor:_viewer
+      # The preview starts an app's own local backend from `packages/nodegx-backend/dist/cli.js`
+      # (P112-OWN019-BACKENDSESSION). Without the bundle it starts nothing, and `own019-own-backend.test.ts`
+      # failed here on every run while passing on any machine that had built the backend once.
+      - name: Build the backend service
+        run: npm --prefix packages/nodegx-backend run build
       # Six jest suites (~1,050 specs) that ran only on developer machines until
       # RUN-004's close-out: the runtime (incl. the local-SQLite persistence
       # integrity test), nodegx-backend, the viewer's SSR/hydration specs, the
