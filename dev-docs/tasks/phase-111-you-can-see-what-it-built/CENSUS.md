@@ -9,17 +9,19 @@ The gate (`packages/nodegx-node-spec/tests/see-census.test.ts`) fails when a tem
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `bot-garden` | 2,123,528 | 406 | 135 | 1,112 | 1,247 | 3,586 | 91 | 5,898 | 804 | 104 (13) | 6 | 197 | **88.5%** | 12% |
 | `digital-bricks-training` | 1,596,166 | 247 | 82 | 944 | 1,026 | 1,390 | 136 | 7,672 | 578 | 285 (148) | 20 | 60 | **67%** | 6.9% |
-| `digital-bricks-training-demo` | 1,008,142 | 112 | 37 | 449 | 486 | 719 | 70 | 3,402 | 275 | 131 (60) | 13 | 29 | **67.7%** | 7.4% |
+| `digital-bricks-training-demo` | 1,006,201 | 112 | 37 | 447 | 484 | 716 | 68 | 3,389 | 275 | 129 (60) | 13 | 29 | **68.1%** | 7.4% |
+| `digital-bricks-university` | 1,936,912 | 499 | 166 | 2,231 | 2,397 | 3,328 | 168 | 5,175 | 1,411 | 629 (451) | 14 | 176 | **69.2%** | 18.9% |
+| `digital-bricks-university-demo` | 1,497,091 | 331 | 110 | 1,961 | 2,071 | 2,743 | 105 | 2,002 | 1,220 | 566 (451) | 14 | 160 | **68.3%** | 29.7% |
 | `gram` | 767,481 | 136 | 45 | 724 | 769 | 840 | 84 | 3,845 | 602 | 84 (0) | 16 | 21 | **87.8%** | 13.5% |
 | `landing-pages` | 300,515 | 85 | 28 | 494 | 522 | 213 | 5 | 43 | 397 | 18 (0) | 3 | 75 | **95.7%** | 87.6% |
 | `learn-with-simple-rick` | 3,304 | 7 | 2 | 3 | 5 | 0 | 0 | 0 | 2 | 0 (0) | 1 | 0 | **100%** | 100% |
-| `marketplace` | 1,004,734 | 217 | 72 | 1,016 | 1,088 | 1,049 | 98 | 3,968 | 849 | 99 (0) | 20 | 47 | **89.6%** | 17.6% |
-| `members-area` | 425,874 | 97 | 32 | 573 | 605 | 505 | 50 | 564 | 478 | 50 (0) | 13 | 32 | **90.5%** | 45.9% |
+| `marketplace` | 1,006,696 | 217 | 72 | 1,017 | 1,089 | 1,057 | 99 | 3,968 | 849 | 100 (0) | 20 | 47 | **89.5%** | 17.6% |
+| `members-area` | 425,873 | 97 | 32 | 573 | 605 | 505 | 50 | 564 | 478 | 50 (0) | 13 | 32 | **90.5%** | 45.9% |
 | `pixel-game` | 83,834 | 28 | 9 | 97 | 106 | 139 | 5 | 192 | 64 | 14 (4) | 1 | 17 | **82.1%** | 24.2% |
 | `planning` | 1,640,008 | 226 | 75 | 973 | 1,048 | 2,748 | 93 | 8,918 | 810 | 93 (0) | 2 | 67 | **89.7%** | 8.3% |
 | `planning-demo` | 1,770,954 | 223 | 74 | 940 | 1,014 | 2,717 | 130 | 10,401 | 742 | 130 (0) | 1 | 66 | **85.1%** | 6.7% |
-| `rocket-school` | 2,031,273 | 316 | 105 | 1,187 | 1,292 | 3,169 | 66 | 6,026 | 762 | 216 (22) | 9 | 199 | **77.9%** | 11% |
-| `star-class` | 2,224,126 | 316 | 105 | 1,190 | 1,295 | 3,173 | 67 | 6,776 | 764 | 218 (22) | 9 | 198 | **77.8%** | 9.9% |
+| `rocket-school` | 2,379,943 | 361 | 120 | 1,376 | 1,496 | 3,713 | 70 | 7,373 | 888 | 230 (24) | 11 | 246 | **79.4%** | 10.5% |
+| `star-class` | 2,572,604 | 361 | 120 | 1,373 | 1,493 | 3,706 | 71 | 8,123 | 886 | 232 (24) | 11 | 243 | **79.2%** | 9.7% |
 | `story-engine` | 81,916 | 28 | 9 | 88 | 97 | 84 | 5 | 186 | 74 | 6 (0) | 2 | 5 | **92.5%** | 28.4% |
 | `todo-list` | 1,213,442 | 241 | 80 | 888 | 968 | 2,042 | 95 | 6,359 | 690 | 95 (0) | 2 | 100 | **87.9%** | 9.8% |
 | `todo-list-demo` | 1,186,181 | 238 | 79 | 857 | 936 | 1,994 | 116 | 5,854 | 640 | 116 (0) | 1 | 99 | **84.7%** | 9.9% |
@@ -44,17 +46,19 @@ Inputs read: 141 known types (registry specs that are not contracts, plus graph-
 |---|---|---|
 | `bot-garden` | JavaScriptFunction 91, garden-kit.Garden 5, game-kit.Avatar 2, garden-3d-kit.Garden3D 2, game-kit.KeepStorage 1, garden-kit.BlockList 1, garden-kit.Blocks 1, garden-kit.Divider 1 | Page 6 |
 | `digital-bricks-training` | JavaScriptFunction 136, Translation 131, Language Bundle 8, dbt-lesson.PaceTracker 2, dbt-lesson.ConversationPanel 1, dbt-lesson.DossierReveal 1, dbt-lesson.DossierSegment 1, dbt-lesson.RatingGauge 1, dbt-lesson.Section 1, dbt-lesson.TimelineRow 1, Expression 1, i18next 1 | Page 11, Variable 9 |
-| `digital-bricks-training-demo` | JavaScriptFunction 70, Translation 43, Language Bundle 8, dbt-lesson.PaceTracker 2, dbt-lesson.ConversationPanel 1, dbt-lesson.DossierReveal 1, dbt-lesson.DossierSegment 1, dbt-lesson.RatingGauge 1, dbt-lesson.Section 1, dbt-lesson.TimelineRow 1, Expression 1, i18next 1 | Variable 7, Page 6 |
+| `digital-bricks-training-demo` | JavaScriptFunction 68, Translation 43, Language Bundle 8, dbt-lesson.PaceTracker 2, dbt-lesson.ConversationPanel 1, dbt-lesson.DossierReveal 1, dbt-lesson.DossierSegment 1, dbt-lesson.RatingGauge 1, dbt-lesson.Section 1, dbt-lesson.TimelineRow 1, Expression 1, i18next 1 | Variable 7, Page 6 |
+| `digital-bricks-university` | Translation 448, JavaScriptFunction 168, Expression 5, Javascript2 5, Language Bundle 2, Markdown 1 | Page 14 |
+| `digital-bricks-university-demo` | Translation 448, JavaScriptFunction 105, Expression 5, Javascript2 5, Language Bundle 2, Markdown 1 | Page 14 |
 | `gram` | JavaScriptFunction 84 | Page 16 |
 | `landing-pages` | Expression 13, JavaScriptFunction 5 | Page 3 |
 | `learn-with-simple-rick` | — | Page 1 |
-| `marketplace` | JavaScriptFunction 98, Expression 1 | Page 20 |
+| `marketplace` | JavaScriptFunction 99, Expression 1 | Page 20 |
 | `members-area` | JavaScriptFunction 50 | Page 13 |
 | `pixel-game` | Expression 5, JavaScriptFunction 5, keyboard-shortcuts.KeyboardShortcut 4 | Page 1 |
 | `planning` | JavaScriptFunction 93 | Page 2 |
 | `planning-demo` | JavaScriptFunction 130 | Page 1 |
-| `rocket-school` | Expression 128, JavaScriptFunction 66, game-kit.Sound 7, game-kit.Alien 4, keyboard-shortcuts.KeyboardShortcut 4, game-kit.RaceTrack 3, game-kit.AnswerPad 1, game-kit.Avatar 1, game-kit.KeepStorage 1, game-kit.KeyboardMap 1 | Page 9 |
-| `star-class` | Expression 129, JavaScriptFunction 67, game-kit.Sound 7, game-kit.Alien 4, keyboard-shortcuts.KeyboardShortcut 4, game-kit.RaceTrack 3, game-kit.AnswerPad 1, game-kit.Avatar 1, game-kit.KeepStorage 1, game-kit.KeyboardMap 1 | Page 9 |
+| `rocket-school` | Expression 136, JavaScriptFunction 70, game-kit.Sound 7, game-kit.Alien 6, keyboard-shortcuts.KeyboardShortcut 4, game-kit.RaceTrack 3, game-kit.AnswerPad 1, game-kit.Avatar 1, game-kit.KeepStorage 1, game-kit.KeyboardMap 1 | Page 11 |
+| `star-class` | Expression 137, JavaScriptFunction 71, game-kit.Sound 7, game-kit.Alien 6, keyboard-shortcuts.KeyboardShortcut 4, game-kit.RaceTrack 3, game-kit.AnswerPad 1, game-kit.Avatar 1, game-kit.KeepStorage 1, game-kit.KeyboardMap 1 | Page 11 |
 | `story-engine` | JavaScriptFunction 5, Expression 1 | Page 2 |
 | `todo-list` | JavaScriptFunction 95 | Page 2 |
 | `todo-list-demo` | JavaScriptFunction 116 | Page 1 |
@@ -72,6 +76,12 @@ Inputs read: 141 known types (registry specs that are not contracts, plus graph-
 | `digital-bricks-training-demo` | `/Logic/Standing` | Count, pace, trajectory | 611 |
 | `digital-bricks-training-demo` | `/Logic/Ordered timeline` | Order, group, fold, preview | 341 |
 | `digital-bricks-training-demo` | `/Logic/Dossier` | What each objective holds | 235 |
+| `digital-bricks-university` | `/Date Picker` | Draw the field and calendar | 353 |
+| `digital-bricks-university` | `/#__cloud__/saveStep` | Check every field, then save | 208 |
+| `digital-bricks-university` | `/#__cloud__/shared/Message mail` | Group, hold or send, then stamp | 173 |
+| `digital-bricks-university-demo` | `/Date Picker` | Draw the field and calendar | 353 |
+| `digital-bricks-university-demo` | `/Home/Home in words` | Home, in keys and values | 114 |
+| `digital-bricks-university-demo` | `/Plan/Plan in words` | The plan, in the reader's words | 111 |
 | `gram` | `/UI/DatePicker` | Draw the field and calendar | 353 |
 | `gram` | `/Pages/Member` | Their profile and posts | 238 |
 | `gram` | `/Pages/Admin/Queue` | What is reported, hidden and blocked | 226 |
@@ -94,11 +104,11 @@ Inputs read: 141 known types (registry specs that are not contracts, plus graph-
 | `planning-demo` | `/Logic/Money` | Draw the money | 654 |
 | `planning-demo` | `/Commands/Edit project` | Is there anything to write? | 523 |
 | `rocket-school` | `/Logic/Pick next question` | Pick next question | 813 |
-| `rocket-school` | `/Logic/Grade answer` | Grade answer | 330 |
-| `rocket-school` | `/Logic/Hunt move` | Hunt move | 268 |
+| `rocket-school` | `/Logic/Trip act` | Trip act | 361 |
+| `rocket-school` | `/Logic/Moon act` | Moon act | 353 |
 | `star-class` | `/Logic/Pick next question` | Pick next question | 1127 |
-| `star-class` | `/Logic/Grade answer` | Grade answer | 372 |
-| `star-class` | `/Logic/Hunt move` | Hunt move | 294 |
+| `star-class` | `/Logic/Grade answer` | Grade answer | 380 |
+| `star-class` | `/Logic/Trip act` | Trip act | 361 |
 | `story-engine` | `/Pages/Remix` | Read what was pasted | 65 |
 | `story-engine` | `/Pages/Read` | The passage you are in | 33 |
 | `story-engine` | `/Story/Source` | Which story is being read | 33 |
