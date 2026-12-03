@@ -18,6 +18,13 @@ import { installPresetFonts, installStarterAssets } from '../models/template/sta
 import { GitHubOAuthService } from '../services/GitHubOAuthService';
 import { isV2FormatEnabled } from '../services/ProjectStructure/featureFlags';
 import {
+  knownProjectsRegistryFile,
+  mergeKnownProjects,
+  readKnownProjectsRegistry,
+  recordDismissal,
+  type DismissedProjects
+} from './knownProjectsRegistry';
+import {
   dedupeProjectRowsByDirectory,
   findDurableIdCollisions,
   idForOpenedFolder,
@@ -78,7 +85,13 @@ export class LocalProjectsModel extends Model {
     this.loadRuntimeCache();
 
     // Fetch projects from local storage and verify project folders
-    const folders = (this.recentProjectsStore.get('recentProjects') || []) as ProjectItem[];
+    const stored = (this.recentProjectsStore.get('recentProjects') || []) as ProjectItem[];
+
+    // GH28-RECENTMERGE. A project an agent made or opened through the MCP server is in the server's own list
+    // (`~/.noodl/known-projects.json`), never in this store. Fold the ones not here yet in, as ordinary rows, so the
+    // project `create_project` just made is on this screen. A removed project stays removed until an agent opens it
+    // again (`dismissedKnownProjects`); a missing or corrupt registry adds nothing. See `knownProjectsRegistry`.
+    const folders = this.withKnownProjects(stored);
 
     const existingFolders = folders.filter((x) => filesystem.exists(x.retainedProjectDirectory));
 
@@ -106,6 +119,19 @@ export class LocalProjectsModel extends Model {
       this.store();
 
       this.notifyListeners('myProjectsChanged');
+    }
+  }
+
+  /** GH28-RECENTMERGE — the stored rows plus the registry's. Never throws: the launcher must open whatever is in that file. */
+  private withKnownProjects(stored: ProjectItem[]): ProjectItem[] {
+    try {
+      const dismissed = (this.recentProjectsStore.get('dismissedKnownProjects') || {}) as DismissedProjects;
+      const registry = readKnownProjectsRegistry(knownProjectsRegistryFile());
+      if (registry.length === 0) return stored;
+      return mergeKnownProjects(stored, registry, { dismissed, mintId: guid }).rows as ProjectItem[];
+    } catch (err) {
+      console.warn('Could not read the projects an agent made (known-projects.json)', err);
+      return stored;
     }
   }
 
@@ -271,6 +297,17 @@ export class LocalProjectsModel extends Model {
   removeProject(projectId: string) {
     const idx = this.projectEntries.findIndex((p) => p.id === projectId);
     if (idx !== -1) {
+      // GH28-RECENTMERGE. Remembered, so the agent's list (`known-projects.json`) does not put it back on the next
+      // start; it comes back only once an agent opens it again after now.
+      try {
+        const dismissed = (this.recentProjectsStore.get('dismissedKnownProjects') || {}) as DismissedProjects;
+        this.recentProjectsStore.set(
+          'dismissedKnownProjects',
+          recordDismissal(dismissed, this.projectEntries[idx].retainedProjectDirectory, Date.now())
+        );
+      } catch (err) {
+        console.warn('Could not remember the removed project', err);
+      }
       this.projectEntries.splice(idx, 1);
       this.store();
       this.notifyListeners('myProjectsChanged');
