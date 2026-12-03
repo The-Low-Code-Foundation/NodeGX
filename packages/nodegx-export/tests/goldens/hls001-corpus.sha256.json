@@ -196,7 +196,7 @@
     "src/App.tsx": "4c325498bb21e3a755517c43c2cb6ff7cdac33ff379edce259bd89453b1d14f2",
     "src/components/Picked.module.css": "4c554c044fd3f85ed4bb81fd30355fd77ead7c3ffa716e201b9db0ac91613208",
     "src/components/Picked.tsx": "bde8b6f9589b8e4fee643f1b55db21c1dd5f246455046c8e0bd73a53ae649cc5",
-    "src/kits/NodegxCharts.tsx": "759d0637f086f115cd0b2fdca7ed52d107096e251ddf53def145c994b5112e3b",
+    "src/kits/NodegxCharts.tsx": "7d28e4e0774e5e096e73387d73c64c3299fbbb26dc2452b2b8af0181cbed0a30",
     "src/kits/runtime.tsx": "3845fcae05ff2dbf5b8cb97d07442cc7b5da48a4506eb71b5c16d2f6683b98f2",
     "src/lib/popupDialog.ts": "2ff78ca02d9c0337283249df18ff2053df04e421c9e000c2c8e6b36e2a6efea1",
     "src/main.tsx": "505969740deeb6eafacd9c9f802c287fe2dcbd3a1db237b5ebfcae8696dc4cd8",

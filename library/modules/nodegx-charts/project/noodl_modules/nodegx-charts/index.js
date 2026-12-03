@@ -226,6 +226,14 @@
     );
   }
 
+  /**
+   * A chart's accessible name: the author's Accessible Label when there is one, the numbers read out otherwise.
+   * Whitespace alone is no label — an author who cleared the field did not mean "say nothing".
+   */
+  function spokenName(ariaLabel, generated) {
+    return typeof ariaLabel === 'string' && ariaLabel.trim() !== '' ? ariaLabel : generated;
+  }
+
   // ── Bar Chart ────────────────────────────────────────────────────────────
 
   function BarChartComponent(props) {
@@ -316,12 +324,27 @@
       );
     });
 
+    // What a screen reader hears — the Line Chart's rule (GH39-CHARTSA11Y): the row is one image whose name reads
+    // every bar out, with its label, and an author who would rather say what the bars MEAN says it on Accessible Label.
+    var spoken = spokenName(
+      props.ariaLabel,
+      'Bar chart, ' + numbers.length + (numbers.length === 1 ? ' bar: ' : ' bars: ') +
+        numbers
+          .map(function (n, i) {
+            var label = labels[i];
+            return (label ? label + ' ' : '') + (n === null ? 'no value' : String(n));
+          })
+          .join(', ')
+    );
+
     return h(
       'div',
       {
         ref: el,
         className: props.className,
         style: { display: 'flex', alignItems: 'flex-end', gap: props.barGap, width: '100%' },
+        role: 'img',
+        'aria-label': spoken,
         'data-chart': 'bar'
       },
       bars
@@ -451,6 +474,13 @@
         group: 'Labels',
         default: 'No data',
         description: 'Shown instead of an empty box when the series has no rows.'
+      },
+      ariaLabel: {
+        type: 'string',
+        displayName: 'Accessible Label',
+        group: 'Labels',
+        default: '',
+        description: 'What a screen reader says for the chart. Empty reads the bars out, with their labels.'
       }
     },
 
@@ -583,6 +613,17 @@
           height: '100%',
           viewBox: '0 0 100 100',
           preserveAspectRatio: 'none',
+          // A shape with no labels, so its name is the numbers alone, in order (GH39-CHARTSA11Y).
+          role: 'img',
+          'aria-label': spokenName(
+            props.ariaLabel,
+            'Sparkline, ' + numbers.length + (numbers.length === 1 ? ' point: ' : ' points: ') +
+              numbers
+                .map(function (n) {
+                  return n === null ? 'no value' : String(n);
+                })
+                .join(', ')
+          ),
           style: { display: 'block', overflow: 'visible' }
         },
         children
@@ -659,7 +700,14 @@
         group: 'Labels',
         default: 'var(--text-xs)'
       },
-      emptyText: { type: 'string', displayName: 'Empty Text', group: 'Labels', default: '—' }
+      emptyText: { type: 'string', displayName: 'Empty Text', group: 'Labels', default: '—' },
+      ariaLabel: {
+        type: 'string',
+        displayName: 'Accessible Label',
+        group: 'Labels',
+        default: '',
+        description: 'What a screen reader says for the sparkline. Empty reads the numbers out, in order.'
+      }
     }
   };
 

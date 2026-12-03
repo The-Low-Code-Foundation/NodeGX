@@ -107,6 +107,15 @@ describe('the kit parses into the two new visual nodes, with the ports the graph
     );
   });
 
+  test('the Bar Chart and the Sparkline take an Accessible Label too, as the Line Chart and the Gauge do (GH39-CHARTSA11Y)', () => {
+    for (const type of ['nodegx.charts.BarChart', 'nodegx.charts.Sparkline']) {
+      const port = nodeOf(type)!.inputs.find((i) => i.name === 'ariaLabel');
+      expect(`${type} ${port?.type}`).toBe(`${type} string`);
+    }
+    expect(kitFile.slice(kitFile.indexOf('export interface BarChartProps {'))).toMatch(/^[^}]*ariaLabel\?: string;/);
+    expect(kitFile.slice(kitFile.indexOf('export interface SparklineProps {'))).toMatch(/^[^}]*ariaLabel\?: string;/);
+  });
+
   test('every colour port of every chart node defaults to a design token (or transparent), never a raw colour', () => {
     // The positive half first: there ARE colour ports to grade, on all four nodes.
     const colours = module.nodes.flatMap((n) => n.inputs.filter((i) => i.type === 'color').map((i) => ({ node: n.type, port: i.name, value: i.default })));
@@ -335,6 +344,48 @@ describe('the render — the shipped script, run through the exported runtime', 
       expect(host.querySelector('[data-chart-value]').textContent).toBe('42 %');
       expect(host.querySelector('[role="meter"]').getAttribute('aria-valuetext')).toBe('42 %');
       await act(async () => root.unmount());
+    });
+  });
+
+  // GH39-CHARTSA11Y: the first two charts said nothing to a screen reader — a Bar Chart was a run of unnamed divs, a
+  // Sparkline an unnamed svg. They now speak as the Line Chart does: an image whose name reads the numbers out, unless
+  // an author says what the chart means on Accessible Label.
+  describe('Bar Chart and Sparkline — what a screen reader hears (GH39-CHARTSA11Y)', () => {
+    test('the Bar Chart is an image whose name reads every bar out, with its label', async () => {
+      const { host, root } = await draw('nodegx.charts.BarChart', { series: ROWS, valueKey: 'revenue', labelKey: 'month' });
+      const chart = host.querySelector('[data-chart="bar"]');
+      expect(chart.getAttribute('role')).toBe('img');
+      expect(chart.getAttribute('aria-label')).toBe('Bar chart, 4 bars: Jan 32, Feb 48, Mar 41, Apr 67');
+      await act(async () => root.unmount());
+    });
+
+    test('a Bar Chart gap is read as "no value", never as a zero; one bar is "1 bar"', async () => {
+      const gap = await draw('nodegx.charts.BarChart', { series: [{ v: 10 }, { v: 'n/a' }, { v: 20 }], valueKey: 'v' });
+      expect(gap.host.querySelector('[data-chart="bar"]').getAttribute('aria-label')).toBe('Bar chart, 3 bars: 1 10, 2 no value, 3 20');
+      await act(async () => gap.root.unmount());
+      const one = await draw('nodegx.charts.BarChart', { series: [5] });
+      expect(one.host.querySelector('[data-chart="bar"]').getAttribute('aria-label')).toBe('Bar chart, 1 bar: 1 5');
+      await act(async () => one.root.unmount());
+    });
+
+    test('the Sparkline’s svg is an image whose name reads the numbers out, in order', async () => {
+      const { host, root } = await draw('nodegx.charts.Sparkline', { series: ROWS, valueKey: 'revenue' });
+      const svg = host.querySelector('svg');
+      expect(svg.getAttribute('role')).toBe('img');
+      expect(svg.getAttribute('aria-label')).toBe('Sparkline, 4 points: 32, 48, 41, 67');
+      await act(async () => root.unmount());
+      const gap = await draw('nodegx.charts.Sparkline', { series: [3, null, 4] });
+      expect(gap.host.querySelector('svg').getAttribute('aria-label')).toBe('Sparkline, 3 points: 3, no value, 4');
+      await act(async () => gap.root.unmount());
+    });
+
+    test('an author can say what either chart means instead, on Accessible Label', async () => {
+      const bar = await draw('nodegx.charts.BarChart', { series: ROWS, valueKey: 'revenue', ariaLabel: 'April was the best month' });
+      expect(bar.host.querySelector('[data-chart="bar"]').getAttribute('aria-label')).toBe('April was the best month');
+      await act(async () => bar.root.unmount());
+      const spark = await draw('nodegx.charts.Sparkline', { series: ROWS, valueKey: 'revenue', ariaLabel: 'Revenue is up' });
+      expect(spark.host.querySelector('svg').getAttribute('aria-label')).toBe('Revenue is up');
+      await act(async () => spark.root.unmount());
     });
   });
 });

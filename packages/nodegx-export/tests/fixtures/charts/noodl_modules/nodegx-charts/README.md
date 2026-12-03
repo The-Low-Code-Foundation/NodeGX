@@ -90,11 +90,13 @@ that arrives later has nowhere to go. The Gauge works its arc out when it draws.
 
 ## What a screen reader hears
 
-The Line Chart is an image whose name reads the numbers out, with their labels
-("Line chart, 4 points: Jan 32, Feb 48, …"). The Gauge is a `meter`: its name is
-**Label**, and its value and scale are read out. Both take an **Accessible Label**
-for when you would rather say what the chart means. (The Bar Chart and the
-Sparkline do not yet: GH39-CHARTSA11Y.)
+The Bar Chart and the Line Chart are each an image whose name reads the numbers
+out, with their labels ("Bar chart, 4 bars: Jan 32, Feb 48, …", "Line chart, 4
+points: …"). The Sparkline has no labels, so its name is the numbers alone, in
+order ("Sparkline, 4 points: 32, 48, 41, 67"). A gap is read as "no value", never
+as a zero. The Gauge is a `meter`: its name is **Label**, and its value and scale
+are read out. All four take an **Accessible Label** for when you would rather say
+what the chart means ("Revenue doubled since January").
 
 ## What the Bar Chart sends back
 

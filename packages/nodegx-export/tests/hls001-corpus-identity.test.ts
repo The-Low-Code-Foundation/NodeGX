@@ -451,6 +451,9 @@ describe('HLS-001 AC3 — emitApp over the corpus is byte-identical', () => {
     // one of each (the Gauge's value wired from the Line Chart). No exporter source changed. Predicted: charts'
     // `src/kits/NodegxCharts.tsx` (two more wrappers) and `src/pages/Home.tsx` (two more elements), nothing else. The red
     // run named exactly those two; regenerated, 2 lines out and those 2 back in.
+    // Still 65 on 2026-12-03 (GH39-CHARTSA11Y): the Bar Chart and the Sparkline gained an Accessible Label port. No
+    // exporter source changed. Predicted: charts' `src/kits/NodegxCharts.tsx` alone (one more prop on two wrappers). The
+    // red run named exactly that key; regenerated, 1 line out and 1 in.
     expect(corpusProjects().length).toBe(65);
     expect(Object.keys(golden).sort()).toEqual(corpusProjects());
   });
