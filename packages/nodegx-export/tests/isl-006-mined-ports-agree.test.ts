@@ -7,8 +7,9 @@
  * `jsfun.ts` held "verbatim clones" of the runtime's regexes that no test compared (s19 added the first comparison
  * against the old parser; slice 2 moved both readers onto the shared module).
  *
- * The one deliberate difference is asserted on its own: the exporter also reads `Outputs.x.send()` as a signal, the
- * documented second spelling, where the runtime's reader makes `x` a `*` value port.
+ * `Outputs.x.send()`, the documented second spelling, was the one deliberate difference (the runtime's reader made `x` a
+ * `*` value port) until e61dbbf6a (P107-S83-SENDFORM, 2026-10-24) taught the shared reader it is a signal: it is in the
+ * corpus now, and its own row pins that both read a signal.
  */
 import { functionScriptPortNames } from '@nodegx/project-contract/function-ports';
 
@@ -28,6 +29,7 @@ const CORPUS = [
   'const snake_case = Inputs.first_name + Inputs.last_name;\nOutputs.full_name = snake_case;',
   // Ruling 3's shapes, and the strings a comment strip must leave alone.
   'Outputs.do_it();',
+  'Outputs.ready.send();\nOutputs["done"].send();',
   'const both = Inputs["a"] + Inputs["b"];',
   '// Inputs.commented\n/* Outputs.gone */\nOutputs.x = 1;',
   'const url = "https://api.example.com/v1/" + Inputs.id;\nOutputs.ok = true;',
@@ -48,9 +50,9 @@ describe('ISL-006 — the exporter mines a Function the way the runtime does', (
     expect(functionMinedPortsOf('f("https://x.io/" + Inputs.id)').inputs).toEqual(['id']);
   });
 
-  it('the one deliberate difference: `Outputs.x.send()` is a signal to the exporter, a value to the runtime', () => {
+  it('`Outputs.x.send()` is a signal to both — no longer a difference since e61dbbf6a (P107-S83-SENDFORM)', () => {
     const script = 'Outputs.ready.send();';
     expect(functionMinedPortsOf(script).signals).toEqual(['ready']);
-    expect(functionScriptPortNames(script)).toEqual({ inputs: [], signals: [], outputs: ['ready'] });
+    expect(functionScriptPortNames(script)).toEqual({ inputs: [], signals: ['ready'], outputs: [] });
   });
 });
