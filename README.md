@@ -3,10 +3,12 @@
 [![PR](https://github.com/The-Low-Code-Foundation/NodeGX/actions/workflows/pr.yml/badge.svg?branch=cline-dev)](https://github.com/The-Low-Code-Foundation/NodeGX/actions/workflows/pr.yml)
 
 <!-- canon: What NodeGX is for -->
-Your AI coder can already build you a whole app. NodeGX is about what happens around that.
+Your AI coder can already build you a whole app. NodeGX is the part of it that has to stay right: the backend and the
+back office. Your AI coder builds them through gates it can't route around, you can see and change them yourself, and
+they go online free on your own Cloudflare account.
 
-This repository is NodeGX itself: the visual editor, the runtime and the backend NodeGX apps run on, and
-`@nodegx/mcp`, the server your AI coder builds them with. It's a fork of [Noodl](https://noodl.net)
+This repository is NodeGX itself: the backend NodeGX apps run on, `@nodegx/mcp`, the server your AI coder builds
+them with, the runtime, and the visual editor. It's a fork of [Noodl](https://noodl.net)
 (GPL-3.0), continued and extended by The Low Code Foundation after the original project
 stopped shipping.
 

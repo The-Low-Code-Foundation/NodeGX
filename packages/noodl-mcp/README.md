@@ -1,7 +1,9 @@
 # @nodegx/mcp — NodeGX MCP Server
 
 <!-- canon: What NodeGX is for -->
-Your AI coder can already build you a whole app. NodeGX is about what happens around that.
+Your AI coder can already build you a whole app. NodeGX is the part of it that has to stay right: the backend and the
+back office. Your AI coder builds them through gates it can't route around, you can see and change them yourself, and
+they go online free on your own Cloudflare account.
 
 This package is the [Model Context Protocol](https://modelcontextprotocol.io) server your AI coder builds NodeGX
 apps with: it opens, reads, authors and validates a project's files (no editor process, no whole-project context)

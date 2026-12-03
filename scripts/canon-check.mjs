@@ -38,7 +38,7 @@ const FOR = 'What NodeGX is for';
 const RULES = 'For the agent (the rules, not copy)';
 const WIRING = 'The wiring underneath';
 const WHICH = 'Which AI coder';
-const WAYS = 'Three ways to touch your app';
+const WAYS = 'Ways to touch your app';
 
 /** The register: place → the canon headings it quotes. */
 const PLACES = [

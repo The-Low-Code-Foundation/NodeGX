@@ -223,7 +223,7 @@ function hasMachinePaths(registration: AgentServerRegistration): boolean {
 }
 
 /**
- * P128 S1 (CCN-009) — "Where the person sees this app": the three surfaces, a fixed list, and the offer for a part
+ * P128 S1 (CCN-009) — "Where the person sees this app": the surfaces (an editor made for them first), a fixed list, and the offer for a part
  * Studio does not edit. Agent-agnostic (this is AGENTS.md too). The two quotes are `docs/CANON.md` through the pinned
  * copy, each under the `<!-- canon: <heading> -->` marker `scripts/canon-check.mjs` reads; the quoted block is the
  * lines after the marker up to the next blank line, a verbatim run of that canon section.
@@ -236,10 +236,12 @@ function whereThePersonSeesIt(): string[] {
   return [
     '## Where the person sees this app',
     '',
-    'The person this app is for may not read code. They see it in NodeGX Studio (inside the conversation where ' +
-      'the agent app can show it, otherwise in its own window), or one part at a time in a mini editor when there ' +
-      'is something to decide; the NodeGX editor shows every node and wire. The authoring server\'s ' +
-      '`get_project_info` section `surfaces` has the whole of it.',
+    'The person this app is for may not read code. Day to day they work in an editor made for them: a page or ' +
+      'window in this app over its records, with only what they check, change or approve; offer to build it. While ' +
+      'you build, they see one part at a time in a mini editor when there is something to decide, or the whole app ' +
+      'in NodeGX Studio (inside the conversation where the agent app can show it, otherwise in its own window); the ' +
+      'NodeGX editor shows every node and wire. The authoring server\'s `get_project_info` section `surfaces` has ' +
+      'the whole of it.',
     '',
     `<!-- canon: ${rules} -->`,
     fixedList,
