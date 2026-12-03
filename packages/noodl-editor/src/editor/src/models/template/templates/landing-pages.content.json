@@ -5610,6 +5610,10 @@
                 "y": 280,
                 "parameters": {
                   "sizeMode": "contentSize",
+                  "maxWidth": {
+                    "value": 100,
+                    "unit": "%"
+                  },
                   "flexDirection": "row",
                   "alignItems": "center",
                   "columnGap": "var(--space-2)",
@@ -6639,6 +6643,10 @@
                                 "y": 880,
                                 "parameters": {
                                   "sizeMode": "contentSize",
+                                  "maxWidth": {
+                                    "value": 100,
+                                    "unit": "%"
+                                  },
                                   "flexDirection": "row",
                                   "alignItems": "center",
                                   "columnGap": "var(--space-2)",
@@ -8165,6 +8173,10 @@
                                 "y": 880,
                                 "parameters": {
                                   "sizeMode": "contentSize",
+                                  "maxWidth": {
+                                    "value": 100,
+                                    "unit": "%"
+                                  },
                                   "flexDirection": "row",
                                   "alignItems": "center",
                                   "columnGap": "var(--space-2)",
@@ -9631,6 +9643,10 @@
                                         "y": 1120,
                                         "parameters": {
                                           "sizeMode": "contentSize",
+                                          "maxWidth": {
+                                            "value": 100,
+                                            "unit": "%"
+                                          },
                                           "flexDirection": "row",
                                           "alignItems": "center",
                                           "columnGap": "var(--space-2)",

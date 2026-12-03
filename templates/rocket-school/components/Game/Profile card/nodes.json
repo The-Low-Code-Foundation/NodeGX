@@ -143,6 +143,10 @@
       ],
       "parameters": {
         "sizeMode": "contentSize",
+        "maxWidth": {
+          "value": 100,
+          "unit": "%"
+        },
         "flexDirection": "row",
         "alignItems": "center",
         "columnGap": "var(--space-2)",
