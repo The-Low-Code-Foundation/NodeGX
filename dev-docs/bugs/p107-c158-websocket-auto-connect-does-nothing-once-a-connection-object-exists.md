@@ -1,11 +1,13 @@
 ---
 id: P107-C158
 title: WebSocket — Auto Connect does nothing once a connection object exists: a Send that lands before the first rebuild leaves its message queued forever, and turning Auto Connect on after a Disconnect or a failure never connects
-status: open
+status: fixed
+commit: 7686679eb
 severity: high
 area: runtime / WebSocket (noodl-runtime/src/nodes/std-library/agent/websocket.ts `rebuild` :791-834, the identity short-circuit :800-802)
 found: P107 NSP-018 s77, 2026-10-10 — writing the node's rules in words
 kit: node-spec
+regression: packages/nodegx-node-spec/scenarios/net.noodl.WebSocket.json "A Send in the frame the URL arrives: the message is queued, the frame-end rebuild connects, and the message goes out on open (row C158)"
 evidence: read on the runtime 2026-10-10 — websocket.ts :800-802 `if (existing && !identityChanged(existing.getConfig(), internal.config)) return;` (`identityChanged` compares url and protocols only); :224-235 the Auto Connect setter schedules a rebuild; :166 `autoConnect = true` at initialize; :397 Send calls `getConnection()`, which builds a `new WebSocketConnection` in state `idle` (websocket-connection.ts :300) without connecting, and its `send` queues when not open (:580-608, `queue` is the default policy); :831-833 the only auto-connect call for a fresh node sits after the short-circuit; `disconnect()` (:496-530) leaves the object in state `closed`, not disposed. The spec says the same (packages/nodegx-node-spec/src/nodes/websocket.ts `rebuild` :339-358)
 ---
 
@@ -42,3 +44,16 @@ same arm with its own `says`, `version` up with a `changes` entry naming this ro
 `packages/nodegx-node-spec/scenarios/net.noodl.WebSocket.json`: "a Send in the frame the URL arrives: the message is queued,
 the frame-end rebuild connects, and the message goes out on open (row C158)" and "Auto Connect turned on after a Disconnect
 connects to the same URL (row C158)".
+
+**Fixed 2026-12-03 (7686679eb).** Re-measured on HEAD first: both cases reproduced (two new runtime tests in
+`packages/noodl-runtime/test/websocket-node.test.ts` failed before the fix: 0 sockets after a Send in the URL's frame; 1
+socket, not 2, after Auto Connect turned on over a Disconnect). The fix is narrower than the proposed answer: the kept
+connection connects when it is **idle** (a Send made it), or when it is **closed or failed and Auto Connect was just turned
+on from off** (`autoConnectTurnedOn`, set by the setter, spent by the rebuild). A write of Auto Connect on when it is already
+on, or the same URL written again, does not undo a Disconnect — so the URL port's rule "a closed or failed connection is not
+retried by setting its URL again" still holds. Spec `net.noodl.WebSocket` v2 with its `changes` entry (migration: none);
+four scenarios (row C158), golden regenerated; five new equivalent mutants named in `equivalent-mutants.ts` (the turn flag
+written false over false, an Auto Connect off write's rebuild that cannot act). The exported app had the same short-circuit
+(`packages/nodegx-export/src/emit/websocketLib.ts` `rebuild`); fixed the same way, regression E14 in
+`packages/nodegx-export/tests/websocket.test.ts` (failed before). Note: a closed connection reopened this way is the same
+connection object, so its open fires On Reconnect as well as On Open.
