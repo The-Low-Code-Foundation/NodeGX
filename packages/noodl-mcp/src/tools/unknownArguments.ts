@@ -18,11 +18,12 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
+import { ToolError } from '../errors';
 import { normalizeArguments } from './argumentAliases';
 import type { ToolErrorPayload } from './responses';
 
 /** The keys a zod v3 object declares, or `undefined` when it takes keys it does not declare (or is not an object). */
-function declaredKeys(schema: unknown): string[] | undefined {
+export function declaredKeys(schema: unknown): string[] | undefined {
   const def = (schema as { _def?: { typeName?: string; unknownKeys?: string; catchall?: { _def?: { typeName?: string } } } })?._def;
   if (!def || def.typeName !== 'ZodObject') return undefined;
   if (def.unknownKeys !== 'strip' && def.unknownKeys !== 'strict') return undefined;
@@ -162,8 +163,15 @@ export function refuseUnknownArguments(server: McpServer): void {
   (server as unknown as HintedServer)[HINTERS] ??= new Map();
   const original = s.validateToolInput.bind(server);
   s.validateToolInput = async (tool, sent, toolName) => {
-    // FIX-04 C — a spelling whose meaning is not in doubt becomes the call it means (`argumentAliases.ts`).
-    const args = normalizeArguments(toolName, sent);
+    // FIX-04 C — a spelling whose meaning is not in doubt becomes the call it means (`argumentAliases.ts`); FLD-014 —
+    // so does the other dialect of a declared key (`planId` for `plan_id`, `role_name` for `roleName`).
+    let args: unknown;
+    try {
+      args = normalizeArguments(toolName, sent, declaredKeys(tool.inputSchema));
+    } catch (error) {
+      if (!(error instanceof ToolError)) throw error;
+      throw new Error(JSON.stringify({ error: { code: error.code, message: error.message, ...(error.data ? { details: error.data } : {}) } }, null, 2));
+    }
     const unknown = unknownArgumentKeys(tool.inputSchema, args);
     if (unknown.length > 0) {
       const hint = refusalHintFor(server, toolName, args, unknown);

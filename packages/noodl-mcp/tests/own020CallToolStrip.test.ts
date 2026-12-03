@@ -102,9 +102,10 @@ describe('P112-OWN020-CALLTOOLSTRIP — call_tool refuses an argument the tool d
   });
 
   it('offers the declared spelling, as a direct call does', async () => {
-    const res = await callTool(client, 'create_component', { path: 'Pages/Two', nodes: NODES, visualRoots: ['hm_page'] });
+    // P84 FLD-014 — `visualRoots` (case and underscores only) is now taken as `visual_roots`; a misspelling is not.
+    const res = await callTool(client, 'create_component', { path: 'Pages/Two', nodes: NODES, visualRoot: ['hm_page'] });
     expect(res.data.ok).toBe(false);
-    expect(res.data.error.details.didYouMean).toEqual({ visualRoots: 'visual_roots' });
+    expect(res.data.error.details.didYouMean).toEqual({ visualRoot: 'visual_roots' });
     expect(fs.existsSync(path.join(dir, 'components', 'Pages', 'Two'))).toBe(false);
   });
 

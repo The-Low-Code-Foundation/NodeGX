@@ -26,13 +26,25 @@ describe('P109-S12 — a misnamed argument is refused by name, not dropped', () 
     await session.close();
   });
 
-  it("refuses create_component's visualRoots, names visual_roots, and writes nothing — the stranger round's call", async () => {
-    const res = await call<ToolErrorPayload>(session, 'create_component', { path: 'Widgets/Pad', nodes: PAD, visualRoots: '["pad"]' });
+  // P84 FLD-014 / GH #43 — `visualRoots` is the spelling every response uses, so it is now taken as `visual_roots`
+  // (`argumentAliases.ts`, `foldDialects`) instead of refused. The stranger round's call still writes nothing: its
+  // value was a JSON string, which the schema refuses. A key that differs by more than case and underscores is still
+  // refused by name, which is what this spec pins.
+  it("refuses a misspelt visual_roots by name, names visual_roots, and writes nothing", async () => {
+    const res = await call<ToolErrorPayload>(session, 'create_component', { path: 'Widgets/Pad', nodes: PAD, visualRoot: ['pad'] });
 
     expect(res.isError).toBe(true);
     expect(res.data.error.code).toBe('invalid-argument');
-    expect(res.data.error.message).toContain('create_component has no argument "visualRoots" (did you mean "visual_roots"?)');
-    expect(res.data.error.details).toEqual({ unknownArguments: ['visualRoots'], didYouMean: { visualRoots: 'visual_roots' } });
+    expect(res.data.error.message).toContain('create_component has no argument "visualRoot" (did you mean "visual_roots"?)');
+    expect(res.data.error.details).toEqual({ unknownArguments: ['visualRoot'], didYouMean: { visualRoot: 'visual_roots' } });
+    expect(exists(dir, 'components/Widgets/Pad/nodes.json')).toBe(false);
+  });
+
+  it("the stranger round's own call (visualRoots holding a JSON string) still writes nothing", async () => {
+    const res = await call<{ raw?: string }>(session, 'create_component', { path: 'Widgets/Pad', nodes: PAD, visualRoots: '["pad"]' });
+
+    expect(res.isError).toBe(true);
+    expect(res.data.raw ?? JSON.stringify(res.data)).toContain('visual_roots');
     expect(exists(dir, 'components/Widgets/Pad/nodes.json')).toBe(false);
   });
 
