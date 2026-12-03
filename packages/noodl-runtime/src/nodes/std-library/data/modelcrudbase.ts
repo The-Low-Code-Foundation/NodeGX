@@ -372,10 +372,14 @@ function _addInputProperties(def: MixinNodeModule) {
             for (const i in properties) {
               const p = properties[i];
 
-              // Property input
+              // Property input. Its type is the property's Type when that is one of the seven the selector offers, and
+              // Any otherwise — as the spec draws it (object-crud-base.ts `propertyValueInput`). A saved `type-x` of
+              // "String" (the label, not the value) was announced as a port type of "String" that no editor knows
+              // (CI1203-UNREACHED, the Digital Bricks University templates); the write already read it as Any.
+              const declaredType = node.parameters['type-' + p];
               ports.push({
                 type: {
-                  name: node.parameters['type-' + p] === undefined ? '*' : (node.parameters['type-' + p] as string)
+                  name: _types.some((t) => t.value === declaredType) ? (declaredType as string) : '*'
                 },
                 plug: 'input',
                 group: 'Property Values',
