@@ -119,7 +119,7 @@
       "label": "Keep the words",
       "parameters": {
         "properties": "text",
-        "type-text": "String"
+        "type-text": "string"
       },
       "metadata": {
         "comment": "One node per field: a node writing both would write the other field as it stood when this one changed, and the first change can come before the other has a value."
@@ -133,7 +133,7 @@
       "label": "Keep the tick",
       "parameters": {
         "properties": "required",
-        "type-required": "Boolean"
+        "type-required": "boolean"
       },
       "x": 350,
       "y": 520

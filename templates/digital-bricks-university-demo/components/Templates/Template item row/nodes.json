@@ -378,7 +378,7 @@
       "y": 400,
       "parameters": {
         "properties": "title",
-        "type-title": "String"
+        "type-title": "string"
       },
       "metadata": {
         "comment": "One node per field, as in Library/Checklist row: a node writing two fields would write the other as it stood when this one changed."
@@ -392,7 +392,7 @@
       "y": 640,
       "parameters": {
         "properties": "dayOffset",
-        "type-dayOffset": "String"
+        "type-dayOffset": "string"
       }
     },
     {
@@ -403,7 +403,7 @@
       "y": 880,
       "parameters": {
         "properties": "durationMin",
-        "type-durationMin": "String"
+        "type-durationMin": "string"
       }
     },
     {
@@ -414,7 +414,7 @@
       "y": 1120,
       "parameters": {
         "properties": "libraryItem",
-        "type-libraryItem": "String"
+        "type-libraryItem": "string"
       }
     },
     {

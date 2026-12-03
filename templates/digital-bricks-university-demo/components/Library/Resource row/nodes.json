@@ -298,7 +298,7 @@
       "label": "Keep the label",
       "parameters": {
         "properties": "label",
-        "type-label": "String"
+        "type-label": "string"
       },
       "x": 410,
       "y": 640
@@ -309,7 +309,7 @@
       "label": "Keep the address",
       "parameters": {
         "properties": "url",
-        "type-url": "String"
+        "type-url": "string"
       },
       "x": 410,
       "y": 880
