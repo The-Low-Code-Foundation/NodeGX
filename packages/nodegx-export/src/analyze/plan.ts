@@ -12542,9 +12542,12 @@ function planComponent(
       const fields = def.outputs.map(
         (o) => `${/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(o.name) ? o.name : JSON.stringify(o.name)}?: ${o.tsType}`
       );
+      // A run whose outputs are all signals still writes them into its record (`run.outputs` carries each signal's
+      // function), so its row is `Record<string, unknown>`, not `Record<string, never>`, which no spread of them fits
+      // (TS2345, the marketplace's tab bar, CI1203-UNREACHED).
       const tsType =
         def.kind !== 'expression'
-          ? `${fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, never>'} | undefined`
+          ? `${fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, unknown>'} | undefined`
           : 'any';
       const stateVar = allocStateVar(
         `${def.fnName}Out`,
