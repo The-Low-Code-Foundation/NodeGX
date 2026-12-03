@@ -111,7 +111,8 @@ describe('DEF-007 AC4 — the project-load seam is registered, not remembered', 
     const found = findCallSites();
 
     expect(found).toContain('packages/noodl-editor/src/editor/src/models/projectmodel.editor.ts');
-    expect(found).toContain('packages/noodl-preview/src/loader.ts');
+    // The headless render's call moved from `loader.ts` to `projectExport.ts` in 0aa8954f1 (OWN-004).
+    expect(found).toContain('packages/noodl-preview/src/projectExport.ts');
     expect(found.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -197,13 +198,27 @@ const GRAPH_SCANNED_PACKAGES = [
   'noodl-viewer-cloud'
 ];
 
+/**
+ * Shipped source that is not under a package's `src/`.
+ *
+ * 🔴 `@nodegx/project-contract` keeps its source at the package root, and its `format/store.ts` is
+ * the v2 store the MCP server's `ProjectStore` and the in-page preview have read through since
+ * 6e88589d0 (OWN-001/OWN-006). With the `src/` roots alone the MCP's graph read left the scan the
+ * day it moved there, and its row read "vanished" though nothing about it had changed.
+ */
+const GRAPH_SCANNED_EXTRA_ROOTS = ['packages/nodegx-project-contract/format'];
+
 /** A read of a component's graph file, as every v2 reader spells it. */
 const GRAPH_FILE = /['"`]nodes\.json['"`]/;
 
 function findGraphReaders(): string[] {
   const found: string[] = [];
-  for (const pkg of GRAPH_SCANNED_PACKAGES) {
-    for (const file of walk(path.join(REPO_ROOT, 'packages', pkg, 'src'))) {
+  const roots = [
+    ...GRAPH_SCANNED_PACKAGES.map((pkg) => path.join(REPO_ROOT, 'packages', pkg, 'src')),
+    ...GRAPH_SCANNED_EXTRA_ROOTS.map((root) => path.join(REPO_ROOT, root))
+  ];
+  for (const root of roots) {
+    for (const file of walk(root)) {
       if (GRAPH_FILE.test(stripComments(fs.readFileSync(file, 'utf8')))) {
         found.push(path.relative(REPO_ROOT, file).split(path.sep).join('/'));
       }
@@ -222,7 +237,7 @@ describe('HLS-003 — every reader of a project graph has a disposition', () => 
     const found = findGraphReaders();
 
     expect(found).toContain('packages/nodegx-export/src/parse/parseProject.ts');
-    expect(found).toContain('packages/noodl-mcp/src/project/ProjectStore.ts');
+    expect(found).toContain('packages/nodegx-project-contract/format/store.ts');
     expect(found.length).toBeGreaterThanOrEqual(10);
   });
 
@@ -259,9 +274,12 @@ describe('HLS-003 — every reader of a project graph has a disposition', () => 
   test('the readers still on the wrong side of the seam are the ones we know about', () => {
     const open = GRAPH_READER_SITES.filter((s) => s.disposition === 'does-not-apply').map((s) => s.file);
 
+    // The same two readers as when this was written, at the files their reads moved to: the
+    // headless preview's (`loader.ts` → `readProject.ts`, 9e40fc5ab) and the MCP server's store
+    // (`ProjectStore.ts` → the contract's `format/store.ts`, 6e88589d0).
     expect(open).toEqual([
-      'packages/noodl-preview/src/loader.ts',
-      'packages/noodl-mcp/src/project/ProjectStore.ts'
+      'packages/noodl-preview/src/readProject.ts',
+      'packages/nodegx-project-contract/format/store.ts'
     ]);
   });
 });

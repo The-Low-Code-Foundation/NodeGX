@@ -123,15 +123,19 @@ describe('SEE-001 editor — the walk reads the population the ledger and the MC
     expect(headerHonesty(h)?.text).toBe(`${ledger.percent}% known`);
   });
 
-  it('over the registry (what the editor loads), it is the number the MCP reports — 66% (475 known, 245 script, 20 unspecced)', () => {
+  // The registry once listed 49 of the template's 82 component folders, its 33 `__cloud__/…` functions left out, so the
+  // editor read 66% (475 known, 245 script, 20 unspecced) where the census read 67%. adc63eacf registered them
+  // (P111-SEE001-DBTCLOUDUNREGISTERED) and moved the MCP's twin of this test (`see001Honesty.test.ts`) to 82; this one
+  // was left at 49. Registry, folders and ledger are now one population, so the number is the ledger's.
+  it('over the registry (what the editor loads), it is the number the MCP reports — 67% (578 known, 285 script, 20 unspecced)', () => {
     const registered = training.filter((c) => c.registered);
-    expect(registered).toHaveLength(49);
+    expect(registered).toHaveLength(82);
     const h = readProjectHonesty(
       registered.map((c) => liveComponent(c.name, c.nodes)),
       coreTypes
     );
-    expect({ percent: h.percent, known: h.known, script: h.script, unspecced: h.unspecced }).toEqual({ percent: 66, known: 475, script: 245, unspecced: 20 });
-    expect(headerHonesty(h)?.text).toBe('66% known');
+    expect({ percent: h.percent, known: h.known, script: h.script, unspecced: h.unspecced }).toEqual({ percent: 67, known: 578, script: 285, unspecced: 20 });
+    expect(headerHonesty(h)?.text).toBe('67% known');
   });
 
   it('the walk reaches every node at any depth: per component, it equals the rule over the flat file', () => {
@@ -167,8 +171,8 @@ describe('SEE-001 editor — what the header, a row and the popovers say', () =>
 
   it('the header: the number and one word, the counts and the line weight on hover', () => {
     const header = headerHonesty(h);
-    expect(header?.text).toBe('66% known');
-    expect(header?.menuTitle).toBe('Honesty: 66% known (475 known, 245 script, 20 unspecced)');
+    expect(header?.text).toBe('67% known');
+    expect(header?.menuTitle).toBe('Honesty: 67% known (578 known, 285 script, 20 unspecced)');
     expect(header?.title).toContain(`${h.percentByLines}% weighed by script lines (${h.scriptLines} lines)`);
     expect(header?.title).toContain('It is not a quality score');
     expect(header?.components).toHaveLength(HEADER_COMPONENTS_SHOWN);
@@ -221,7 +225,7 @@ describe('SEE-001 editor — what the header, a row and the popovers say', () =>
     const now = after.components.find((c) => c.component === '/Logic/Standing');
     expect(now?.script).toBe((before?.script ?? 0) + 1);
     expect(after.script).toBe(h.script + 1);
-    expect(headerHonesty(after)?.menuTitle).toBe('Honesty: 65.9% known (475 known, 246 script, 20 unspecced)');
+    expect(headerHonesty(after)?.menuTitle).toBe('Honesty: 66.9% known (578 known, 286 script, 20 unspecced)');
     expect(rowHonesty(now as NonNullable<typeof now>)?.parts.map((p) => p.label)).toContain('Planted by SEE-001');
   });
 
