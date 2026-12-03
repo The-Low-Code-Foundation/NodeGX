@@ -2,8 +2,8 @@
 
 When you deploy, NodeGX copies your **project folder** into the output
 directory before it writes the built app on top. That copy is what puts your
-images, fonts, `.htaccess`, `robots.txt` and anything else you keep beside your
-project into the deployed site.
+images, fonts, `robots.txt`, `.well-known/` and anything else you keep beside your
+project into the deployed site. Hidden files (a name starting with `.`) are the exception: they stay behind.
 
 It also means that, unless something stops it, everything else in that folder
 ships too — scratch notes, a client's PDF, a credentials file. This page is what
@@ -11,8 +11,9 @@ stops it, and how to adjust it.
 
 ## The short version
 
-- A set of **default rules** is always applied. Your `docs/` folder, `.git/`,
-  `node_modules/`, `.env` and a handful of others are never deployed.
+- A set of **default rules** is always applied. Every hidden file and folder
+  (`.env`, `.git/`, `.accounts.json`, `.previews/`…) except `.well-known/`,
+  your `docs/` folder, `node_modules/` and a handful of others are never deployed.
 - If you want more excluded, add a **`.noodlignore`** file to your project root.
   It uses **gitignore syntax**, exactly.
 - Your file **extends** the defaults; it does not replace them. To un-ignore
@@ -26,6 +27,8 @@ Applied to every deploy, whether or not you have a `.noodlignore`.
 
 | Rule | Why |
 |---|---|
+| `.*` | any hidden file or folder, at any depth: where people keep what is theirs (`.accounts.json`, `.env`), and an app never needs one served |
+| `!/.well-known/` | the exception: the web serves `/.well-known/` on purpose (`security.txt`, `assetlinks.json`, `apple-app-site-association`) |
 | `.noodlignore` | the ignore file itself |
 | `.git/`, `.gitignore`, `.gitattributes`, `.gitmodules`, `.github/`, `.svn/`, `.hg/` | version control metadata |
 | `.DS_Store`, `Thumbs.db`, `desktop.ini` | operating system metadata |
@@ -41,6 +44,10 @@ For a **v2 project** (one with `nodegx.project.json` and a `components/`
 folder), the project source is excluded too: `nodegx.project.json`,
 `nodegx.routes.json`, `nodegx.styles.json` and `components/`. A legacy project's
 `components/` folder is left alone — there it is just a folder you named.
+
+The named hidden rules below `.*` (`.env`, `.git/`…) only change the reason the
+deploy gives. To publish one hidden file anyway, say so with a `!` line in your
+`.noodlignore` (`!.htaccess`). Your `.gitignore` is not read.
 
 Everything not on this list is deployed. `notes.txt` in your project root will
 be on the internet after your next deploy unless you say otherwise.

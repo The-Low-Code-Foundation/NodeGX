@@ -162,6 +162,24 @@ describe('HLS-015 — the engine stage decides the exit code', () => {
     );
     expect(grade.lines.join('\n')).toContain('.env — .env (environment / credential file)');
   });
+
+  it('P115-HST014: every hidden file left out is named, however many other exclusions there are', () => {
+    // `.accounts.json` (two passwords) was published; now it stays behind, and a person must be able to see that it
+    // did, not find it folded into "… and 12 more" behind a dozen component files.
+    const components = Array.from({ length: 12 }, (_, i) => ({ path: `components/c${i}.json`, rule: 'components/' }));
+    const hiddenRule = { rule: '.*', reason: 'a hidden file or folder: never published (except /.well-known/)' };
+    const grade = gradeDeploy(
+      good({
+        excluded: [...components, { path: '.accounts.json', ...hiddenRule }, { path: 'assets/.cache/', ...hiddenRule }]
+      }),
+      '/out'
+    );
+    const text = grade.lines.join('\n');
+    expect(text).toContain('14 project file(s) deliberately not published');
+    expect(text).toContain('.accounts.json — .* (a hidden file or folder');
+    expect(text).toContain('assets/.cache/ — .*');
+    expect(text).toContain('… and 2 more');
+  });
 });
 
 describe('HLS-015 AC3 / C72 — resolving the deploy engine', () => {

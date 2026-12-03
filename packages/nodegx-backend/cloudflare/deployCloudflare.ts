@@ -309,7 +309,7 @@ function buildSite(project: Project, name: string, siteDir: string, o: DeployOpt
     for (const f of NOT_FOR_THE_HOST) fs.rmSync(path.join(out, f), { force: true });
     // A hidden file is never part of an app, and is where a person keeps what is theirs (`.accounts.json`, `.env`,
     // `.mcp.json`): `nodegx deploy` reads `.noodlignore` but not `.gitignore`, so a gitignored one was published.
-    const hidden = filesUnder(out).filter((f) => path.relative(out, f).split(path.sep).some((part) => part.startsWith('.')));
+    const hidden = filesUnder(out).filter((f) => leftOutAsHidden(path.relative(out, f).split(path.sep).join('/')));
     for (const f of hidden) fs.rmSync(f, { force: true });
     if (hidden.length) notes.push(`left out (hidden files are never published): ${hidden.map((f) => path.relative(out, f)).join(', ')}`);
     fs.rmSync(siteDir, { recursive: true, force: true });
@@ -388,6 +388,16 @@ export async function buildWorker(
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 4. What would be uploaded, searched
+
+/**
+ * Whether a site file (`/`-separated, relative to the site) is left out as hidden: any segment starting with `.`,
+ * except the root `.well-known/` folder, which the web serves on purpose (security.txt, assetlinks.json,
+ * apple-app-site-association). The same rule as the shared deploy defaults (`noodl-editor/…/build/ignore.ts`
+ * `.*` and `!/.well-known/`, P115-HST014-GITIGNOREDPUBLISHED), so both deploy routes publish the same files.
+ */
+export function leftOutAsHidden(relativePath: string): boolean {
+  return relativePath.split('/').some((part, i) => part.startsWith('.') && !(i === 0 && part === '.well-known'));
+}
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];

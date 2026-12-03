@@ -15,6 +15,7 @@ import * as path from 'path';
 
 import { applyProject, type AdminCall, type ProjectBackendState } from '../cloudflare/applyProject';
 import { dataDirTable } from '../cloudflare/dataDirTable';
+import { leftOutAsHidden } from '../cloudflare/deployCloudflare';
 import { FAMILIES_PATH, isPageAddress, routeFamilies, routeOf } from '../cloudflare/routing';
 import { domainProblem, workerNameFrom, workerNameProblem, wranglerConfig } from '../cloudflare/wranglerConfig';
 import { BackendService } from '../src/service';
@@ -271,4 +272,16 @@ describe('wranglerConfig', () => {
       expect(domainProblem(bad)).toMatch(/cannot be a domain/);
     }
   });
+});
+
+describe('leftOutAsHidden: the site keeps no hidden file but /.well-known/ (P115-HST014-GITIGNOREDPUBLISHED)', () => {
+  it.each(['.accounts.json', '.previews/shots/home.png', 'assets/.cache/thumb.bin', '.well-known/.notes', 'assets/.well-known/x'])(
+    'leaves out %s',
+    (file) => expect(leftOutAsHidden(file)).toBe(true)
+  );
+
+  it.each(['.well-known/security.txt', '.well-known/assetlinks.json', 'index.html', 'assets/my.noodly-notes.txt'])(
+    'publishes %s — the same answer `nodegx deploy` gives',
+    (file) => expect(leftOutAsHidden(file)).toBe(false)
+  );
 });
