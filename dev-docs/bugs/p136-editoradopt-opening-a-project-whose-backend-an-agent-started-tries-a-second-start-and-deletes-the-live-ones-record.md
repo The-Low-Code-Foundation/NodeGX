@@ -50,4 +50,6 @@ plan above, all three parts:
 Not changed: the editor's proxied data calls (`requireRunning`) still need a child the editor spawned, so an adopted
 backend's Data/query IPC answers "must be running". Not measured as a person-visible defect here; noted for whoever
 drives the agent path next.
+2026-12-03, later: measured and fixed as P136-ADOPTEDDATA (5449111c1): all 19 proxied handlers refused; they now reach
+the adopted backend. The list handlers that still miss it are P136-ADOPTEDLISTS.
 The `kit: editor` line was dropped: `editor` is not a kit `bugs.js check` knows, and the defect is in the editor app, not a published package.
