@@ -97,3 +97,10 @@ re-run at 82267fd2f~1 in a scratch worktree (drives excepted: no viewer bundle t
 | def018-def020-layout-drive D28 | the overlap it pins measures 0 | CI1203-MCPD28GONE |
 
 After a341773d4 the four ours pass (332/332 in those files).
+
+## 2026-12-03 16:30 — `@nodegx/mcp` after the eight rows
+
+The table's eight rows each closed in their own file (six stale pins moved with the commit that moved them; D28's
+drive rebuilt its shape after 73d7696ec; DEF-038 now asks the format version, as the editor does since ISL-018). Full
+run, niced, in band: **4 failed / 5194 passed in 2 of 301 files**, every red the untracked `templates/nightbook`
+(tpl011Template ×3, def038 nightbook): a peer's, environment for this checkout.
