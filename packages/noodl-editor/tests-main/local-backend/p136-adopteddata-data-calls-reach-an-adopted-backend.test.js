@@ -179,7 +179,8 @@ describe('P136-ADOPTEDDATA — data calls reach a backend the editor adopted', (
   });
 
   it('Stop on an adopted backend signals nothing and leaves its record alone (it stays running)', async () => {
-    await mockHandlers.get('backend:stop')(null, ID);
+    // P136-ADOPTEDSTOP: it says so now, instead of answering { running: false }.
+    await expect(mockHandlers.get('backend:stop')(null, ID)).rejects.toThrow(/in use by another process/);
     expect(fs.readFileSync(recordFile, 'utf-8')).toBe(recordBytes);
     expect(manager.registry.heartbeats.size).toBe(0);
     const status = await mockHandlers.get('backend:status')(null, ID);

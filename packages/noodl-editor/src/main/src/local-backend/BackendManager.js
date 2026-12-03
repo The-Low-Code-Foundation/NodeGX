@@ -474,6 +474,13 @@ class BackendManager {
     // Stop if running
     if (this.runningBackends.has(id)) {
       await this.stopBackend(id);
+    } else {
+      // P136-ADOPTEDDELETE: a backend another process started (an agent's
+      // `provision_backend`, another editor) is running from this very dir. The
+      // `fs.rm` below would take its database, its admin secret and the shared
+      // record out from under the live process, so refuse instead.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) throw this.inUseElsewhere(adoptable.record.owner, 'delete');
     }
 
     const backendPath = path.join(this.backendsPath, id);
@@ -658,6 +665,11 @@ class BackendManager {
   async stopBackend(id) {
     const supervisor = this.runningBackends.get(id);
     if (!supervisor) {
+      // P136-ADOPTEDSTOP: not our child, but it may be one another process
+      // started and this editor adopted. Answering `{ running: false }` there
+      // left the badge on Running with nothing saying why; say why instead.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) throw this.inUseElsewhere(adoptable.record.owner, 'stop');
       safeLog(`Backend ${id} not running`);
       return { running: false };
     }
@@ -742,6 +754,34 @@ class BackendManager {
       persistence: health.persistence || { mode: 'unknown', persistent: false, ephemeral: false, error: null },
       workflows: health.workflows
     };
+  }
+
+  /**
+   * The refusal Delete and Stop give on a backend another process started
+   * (P136-ADOPTEDDELETE, P136-ADOPTEDSTOP). It names the starter from the same
+   * `owner` `getStatus` reports, and says where the stop has to happen. The
+   * message is the whole contract: Electron passes only `message` to the
+   * renderer, so `code` is for callers in this process.
+   * @private
+   */
+  inUseElsewhere(owner, verb) {
+    const kind = (owner && owner.kind) || 'another process';
+    const pid = owner && owner.pid ? `, process ${owner.pid}` : '';
+    const who =
+      kind === 'noodl-mcp'
+        ? `an agent (noodl-mcp${pid})`
+        : kind === 'editor'
+        ? `another NodeGX editor (editor${pid})`
+        : `${kind}${pid ? ` (${pid.slice(2)})` : ''}`;
+    const message =
+      verb === 'delete'
+        ? `This backend is in use by another process: ${who} started it and is still running it. ` +
+          'Stop it there first, then delete it here.'
+        : `This backend is in use by another process: ${who} started it, so this editor cannot stop it. ` +
+          'Stop it there first.';
+    const error = new Error(message);
+    error.code = 'BACKEND_IN_USE_ELSEWHERE';
+    return error;
   }
 
   /**
