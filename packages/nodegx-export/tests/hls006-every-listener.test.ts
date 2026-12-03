@@ -59,6 +59,9 @@ const ENROLLED: Record<string, string> = {
     '`requiresAuth`. This one got it right before HLS-006 and is the model the editor was not.',
   'noodl-git/src/core/trampoline/trampoline-server.ts': 'Literal 127.0.0.1, port 0. Git asks it for credentials.',
   'noodl-mcp/src/backend/provision.ts': 'Literal 127.0.0.1.',
+  'noodl-mcp/src/studio/studioProxy.ts':
+    'P125 CCN-001 (b649f2efd): literal 127.0.0.1, the port it had last time or 0. It forwards the MCP host`s ' +
+    'panel to the Studio `open_studio` started; enrolled 2026-12-03 (CI1203-UNREACHED), unenrolled since 2026-10-23.',
 
   // ── Not a local listener ───────────────────────────────────────────────────────────────────
   // 🔴 Two rows used to sit here for the SSR deploy template under `noodl-editor/src/external`.
