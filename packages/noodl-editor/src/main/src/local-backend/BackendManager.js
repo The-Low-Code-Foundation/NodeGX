@@ -500,6 +500,18 @@ class BackendManager {
     // record we had just overwritten.
     if (this.sweepPromise) await this.sweepPromise;
 
+    // P136-EDITORADOPT: another spawner's backend for this id is alive and
+    // answering `/health`. A second copy would die on its port, so adopt it.
+    const adoptable = await this.registry.findAdoptable(id);
+    if (adoptable) {
+      safeLog(`Backend ${id} is already running (started by ${adoptable.record.owner.kind}); adopting it`);
+      this.startErrors.delete(id);
+      return this.adoptedStatus(adoptable);
+    }
+    // Whatever record is there now (a backend still coming up, a stale one the
+    // sweep will settle) is put back exactly as it was if this start fails.
+    const priorRecordText = this.registry.readRecordText(id);
+
     // Load config
     const config = await this.getBackend(id);
     if (!config) {
@@ -582,8 +594,10 @@ class BackendManager {
       }
     } catch (e) {
       // The child either never existed or is on its way out; either way the
-      // record must not survive this call.
-      this.registry.forgetSpawn(id);
+      // record must not survive this call. A record that was there BEFORE this
+      // call is not ours to delete: it goes back byte-for-byte (P136-EDITORADOPT).
+      if (priorRecordText !== null) this.registry.restoreRecordText(id, priorRecordText);
+      else this.registry.forgetSpawn(id);
       // Remember the failure so getStatus() can report "persistence unavailable"
       // for this stopped backend, and rethrow so backend:start rejects loudly.
       this.startErrors.set(id, {
@@ -648,6 +662,12 @@ class BackendManager {
   async getStatus(id) {
     const supervisor = this.runningBackends.get(id);
     if (!supervisor || !supervisor.isRunning()) {
+      // P136-EDITORADOPT: not OUR child — but noodl-mcp (or another editor) may
+      // have started it, and the shared record plus `/health` says so. Reported
+      // as running, with who started it, so the project lifecycle adopts it
+      // instead of spawning a second copy onto the same port.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) return this.adoptedStatus(adoptable);
       // Not running. If the last start attempt failed, surface why so the UI
       // can distinguish "stopped" from "could not persist". A child that died
       // after starting shows its exit + log tail.
@@ -684,6 +704,23 @@ class BackendManager {
         : { mode: 'unknown', persistent: false, ephemeral: false, error: { message: 'health check unreachable' } },
       workflows: health ? health.workflows : undefined,
       ...(supervisor.schemaProblem ? { schemaProblem: supervisor.schemaProblem } : {})
+    };
+  }
+
+  /**
+   * The status of a backend another spawner started (P136-EDITORADOPT), from
+   * its shared record and the `/health` it just answered.
+   * @private
+   */
+  adoptedStatus({ record, health }) {
+    return {
+      running: true,
+      port: record.port,
+      endpoint: record.endpoint || `http://127.0.0.1:${record.port}`,
+      pid: record.pid,
+      owner: { kind: record.owner.kind, pid: record.owner.pid },
+      persistence: health.persistence || { mode: 'unknown', persistent: false, ephemeral: false, error: null },
+      workflows: health.workflows
     };
   }
 

@@ -272,9 +272,14 @@ async function terminate(pid, isAlive, kill) {
 
 /** Write JSON so a reader never sees half of it. 0600, like everything under a backend dir. */
 function writeJsonAtomic(filePath, value) {
+  writeJsonAtomicText(filePath, JSON.stringify(value, null, 2) + '\n');
+}
+
+/** The same atomic write, of text already serialised (a record put back byte-for-byte). */
+function writeJsonAtomicText(filePath, text) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+  fs.writeFileSync(tmp, text, { mode: 0o600 });
   fs.renameSync(tmp, filePath);
   try {
     fs.chmodSync(filePath, 0o600);
@@ -416,6 +421,51 @@ class BackendProcessRegistry {
     } catch (e) {
       return null;
     }
+  }
+
+  /** The record file's exact bytes, or null when there is none. Never throws. */
+  readRecordText(backendId) {
+    try {
+      return fs.readFileSync(this.recordPath(backendId), 'utf-8');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Put a record back exactly as it was read, and stop heartbeating it: the
+   * record belongs to whoever wrote it, not to us (P136-EDITORADOPT).
+   */
+  restoreRecordText(backendId, text) {
+    this.stopHeartbeat(backendId);
+    try {
+      writeJsonAtomicText(this.recordPath(backendId), text);
+    } catch (e) {
+      safeLog(`Could not restore the record of ${backendId}: ${e.message}`);
+    }
+  }
+
+  /**
+   * P136-EDITORADOPT — is there a backend for this id that another spawner
+   * (noodl-mcp, a previous editor) started, which is alive and healthy right
+   * now? The adopt verdict the header above describes: the record's owner is
+   * alive with a fresh heartbeat, the recorded pid is alive, and `GET /health`
+   * on the recorded port answers for THIS backendId. Adopting needs no kill
+   * proof, so `/health` is enough here; it is never used to signal anything.
+   *
+   * @param {string} backendId
+   * @returns {Promise<{ record: object, health: object } | null>}
+   */
+  async findAdoptable(backendId, now = Date.now()) {
+    // A record this session is heartbeating is one of our own starts, not another spawner's.
+    if (this.heartbeats.has(backendId)) return null;
+    const record = this.readRecord(backendId);
+    if (!record || !record.owner) return null;
+    if (!this.isAlive(record.owner.pid) || !heartbeatIsFresh(record, now)) return null;
+    if (!this.isAlive(record.pid)) return null;
+    const health = await this.probeHealth(record.port);
+    if (!health || health.backendId !== backendId) return null;
+    return { record, health };
   }
 
   /** Every readable record under the root. A corrupt one is skipped, not fatal. */
