@@ -1,7 +1,8 @@
 ---
 id: OVN1203-KITDOCSPAGE
 title: A node kit whose README sits inside its project (`library/modules/<kit>/project/noodl_modules/<kit>/README.md`) gets no library docs page — Charts, Game Kit, Garden Kit, Garden 3D Kit and the Example Node Kit have none, and no check notices
-status: open
+status: fixed
+commit: 8718029ba
 severity: medium
 area: docs-site / library docs (`scripts/generate-library-docs.js` `gather()`; `packages/noodl-editor/tests-unit/hlt-013/libraryDocs.test.ts` "never leaves an entry authored in this repo without its page")
 found: 2026-12-03, overnight, fixing GH39-CHARTSA11Y — looking for the Charts kit's docs page to say the Bar Chart and Sparkline now speak
@@ -23,3 +24,13 @@ exports) and the Game / Garden kits' READMEs are reachable only by installing th
 `npm run docs:library` and commit the five new pages and the manifest. Check that each nested README's relative links
 resolve under `onBrokenLinks: 'throw'` (the generator unlinks dead ones). The untracked `library/modules/nightbook-kit/`
 (a peer's work in progress) has the same shape and would be picked up once committed.
+
+**Fixed 2026-12-03 (8718029ba).** Re-measured first: `docs:library:check` clean at 74 entries with no page for any of the
+five, and hlt-013 11/11 green. With hlt-013 reading the kit's README (new `authoredReadme`, the generator's rule) the
+gate went red on all five plus the peer's untracked `nightbook-kit`, and the new five-kits arm went red. The generator's
+`gather()` now falls back to `project/noodl_modules/<slug>/README.md`, or else the only `noodl_modules/*` folder with a
+README. Regenerated from a clean extract of HEAD (so the peer's untracked kit got no page): 79 entries, five new pages,
+the manifest, and the "prose exists nowhere" list drops `example-node-kit` and `nodegx-charts`. On a clean extract of
+the commit `--check` is clean. In the shared checkout `--check` and hlt-013's "never leaves an entry…" both name only
+`modules/nightbook-kit`, which is the gate doing its job: whoever commits that kit runs `npm run docs:library` with it.
+None of the five READMEs had a relative link to unlink; their two external links are kept.
