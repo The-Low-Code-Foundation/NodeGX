@@ -103,13 +103,27 @@ export function exportCoverage(): ExportCoverage {
 /**
  * The alpha sentence, shared by the pre-flight modal, the settings section and the emitted README —
  * one wording, three readers, so it cannot say three different things.
+ *
+ * 🔴 NPMAUDIT-EXPORTDEADCOUNTER. `leftOut` is given by a reader that has an export in hand — the README — and then the
+ * sentence is about **that export**, never the picker. "All 130 nodes you can place export today" sat beside 13 to 23
+ * refusals on six small projects in the 2026-10-23 audit: every node has *a* rule, not a rule for every way of wiring
+ * it, and a README beside a dead page is the wrong place to say the first. The two readers before an export (the modal,
+ * the settings section) have no count yet and keep the picker number.
  */
-export function alphaNotice(): string {
+export function alphaNotice(leftOut?: number): string {
+  const tail = 'Explore the code and build on it, but do not ship a production app from it yet.';
+  if (leftOut !== undefined) {
+    const exported =
+      leftOut === 0
+        ? 'This export left nothing out. '
+        : `This export left ${leftOut} thing${leftOut === 1 ? '' : 's'} out — \`EXPORT-REPORT.md\` lists each one. `;
+    return `Code export is in alpha. ${exported}${tail}`;
+  }
   const c = exportCoverage();
   // EXP-011 §79 took the picker to 130 of 130: with nothing left out, "the rest are left out by name" named nothing.
   const coverage =
     c.exportable >= c.placeable
       ? `All ${c.placeable} nodes you can place export today. `
       : `${c.exportable} of the ${c.placeable} nodes you can place export today (${c.percent}%); the rest are left out by name. `;
-  return `Code export is in alpha. ${coverage}Explore the code and build on it, but do not ship a production app from it yet.`;
+  return `Code export is in alpha. ${coverage}${tail}`;
 }

@@ -36,7 +36,7 @@
  */
 
 import { alphaNotice } from '../ledger';
-import { ExportReportData, backendMode, nextSteps, renderSteps } from './report';
+import { ExportReportData, backendMode, leftOutCountOf, nextSteps, renderSteps } from './report';
 
 export const README_PATH = 'README.md';
 
@@ -66,10 +66,9 @@ export function renderReadme(data: ExportReportData, backend: ReadmeBackend | nu
   );
   out.push('');
 
-  // The alpha notice — the same sentence the editor shows before the export, with the picker
-  // number read from the ledger. It moves when a slice lands, which is the point: the README
-  // says how far along the export was on the day it was written.
-  out.push(`> **${alphaNotice()}**`);
+  // The alpha notice — the editor's sentence, with this export's own count where the editor puts the picker's
+  // (NPMAUDIT-EXPORTDEADCOUNTER): a README is about the code beside it, and the count is the one the report lists.
+  out.push(`> **${alphaNotice(leftOutCountOf(data))}**`);
   out.push('');
 
   out.push('## Run it');

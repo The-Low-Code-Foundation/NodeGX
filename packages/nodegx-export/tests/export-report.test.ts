@@ -85,7 +85,9 @@ describe('the report and the notes are two accounts of one set of facts', () => 
    * section added with a `slice(0, 5)` in it, or a heading whose loop is never entered, fails
    * here and passes every other row in this file.
    */
-  test.each(['puppy-test-3', 'quote-desk', 'kits', 'variable-dial'])(
+  // variable-dial was the fourth until NPMAUDIT-EXPORTDEADCOUNTER translated its Set-latched String: it refuses
+  // nothing now, so the population control below would fail on a true reading. task-desk keeps a refusal.
+  test.each(['puppy-test-3', 'quote-desk', 'kits', 'task-desk'])(
     'every refusal recorded for %s is printed in the report',
     (fixture) => {
       const app = exportOf(fixture);
@@ -111,7 +113,7 @@ describe('the report and the notes are two accounts of one set of facts', () => 
    * refusal of its own. Counting it as a missing bullet is what the first draft of this row did,
    * and it read as a defect in the renderer. It is stated as a term in the sum instead.
    */
-  test.each(['puppy-test-3', 'quote-desk', 'kits', 'variable-dial'])(
+  test.each(['puppy-test-3', 'quote-desk', 'kits', 'task-desk'])(
     'in %s, each component accounts for exactly its own notes',
     (fixture) => {
       const app = exportOf(fixture);

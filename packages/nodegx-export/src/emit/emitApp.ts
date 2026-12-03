@@ -653,6 +653,10 @@ function apiModules(
       entry.fetchName = query.fetchName;
       entry.querySites.push({ componentPath: plan.path, nodeId: query.nodeId });
       if (query.params !== undefined) entry.queryParams = true;
+      // NPMAUDIT-EXPORTQUERYFIELD. The fields a repeater maps off this query's rows, where no schema declares them.
+      for (const field of query.rowFields ?? []) {
+        if (!entry.reads.has(field.name)) entry.reads.set(field.name, field.tsType);
+      }
     }
     // EXP-011 §43. A Record's read joins its class's module — one module per class, the query's rule.
     for (const read of plan.recordReads) {

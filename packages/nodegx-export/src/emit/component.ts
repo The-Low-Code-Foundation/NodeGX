@@ -3060,6 +3060,33 @@ export function emitComponent(
     }
     return [`if (${m.stateName} === null) {`, ...guard, `${at}} else {`, ...elseLines.map((l) => `${inner}${l}`), `${at}}`].join('\n');
   };
+  /**
+   * NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set, as `variablebase.setValueTo(latestValue)` stores it: `undefined`
+   * keeps the stored value, `null` stores the `Treat empty as` value, anything else is cast (a Number's `NaN` stores the
+   * empty value too). One expression — a functional update, so the kept value is the stored one — which keeps the press
+   * an arrow's expression body (`onClick={() => setCount(…)}`), never a statement this file would have to place.
+   * The updater's two names step aside for anything the value reads.
+   */
+  const latchWriteCode = (
+    setter: string,
+    value: string,
+    latch: NonNullable<Extract<HandlerAction, { kind: 'state-set' }>['latch']>
+  ): string => {
+    const free = (base: string): string => {
+      let name = base;
+      while (new RegExp(`\\b${name}\\b`).test(value)) name = `${name}_`;
+      return name;
+    };
+    const stored = free('stored');
+    const arrival = free('arrival');
+    const next = free('next');
+    const empty = tsLiteral(latch.empty);
+    const tail =
+      latch.cast === 'number'
+        ? `if (${arrival} === null) return ${empty}; const ${next} = Number(${arrival}); return Number.isNaN(${next}) ? ${empty} : ${next};`
+        : `return ${arrival} === null ? ${empty} : ${latch.cast === 'string' ? `String(${arrival})` : latch.cast === 'boolean' ? `Boolean(${arrival})` : `(${arrival} as string)`};`;
+    return `${setter}((${stored}) => { const ${arrival} = ${value}; if (${arrival} === undefined) return ${stored}; ${tail} })`;
+  };
   const actionCode = (action: HandlerAction, indent = 0): string => {
     // EXP-011 §90. A call a later action of its list follows runs on its own: started here, not waited for.
     if ('detached' in action && action.detached === true) {
@@ -3614,6 +3641,7 @@ export function emitComponent(
         if (action.op === 'toggle') return `${setter}((v) => !v)`;
         if (action.op === 'inc') return `${setter}((v) => v + 1)`;
         if (action.op === 'dec') return `${setter}((v) => v - 1)`;
+        if (action.latch !== undefined) return latchWriteCode(setter, exprCode(action.expr!, 'handler'), action.latch);
         return `${setter}(${exprCode(action.expr!, 'handler')})`;
       }
       // The first asynchronous action (RECORD-VERBS-TARGET §4a). The `done` chain follows the
@@ -6354,7 +6382,12 @@ export function emitComponent(
     // them (which the empty-value contract never delivers), and the emitted type has no key.
     const allowedFields = collection
       ? new Set(collection.keys.map((k) => k.key))
-      : new Set(['id', ...(ir.project.collections.find((c) => c.name === query!.collectionName)?.columns ?? []).map((c) => c.name)]);
+      : new Set([
+          'id',
+          ...(ir.project.collections.find((c) => c.name === query!.collectionName)?.columns ?? []).map((c) => c.name),
+          // NPMAUDIT-EXPORTQUERYFIELD. Undeclared columns the mapping is the evidence for, carried by the record type.
+          ...(query!.rowFields ?? []).map((f) => f.name)
+        ]);
     // EXP-011 §57. A query row's `id` is the record's own (always in `allowedFields`); a named array's rows have
     // one only when an inserter writes an `id` key typed string — otherwise the runtime mints a guid the app does not.
     const collectionIdReason =

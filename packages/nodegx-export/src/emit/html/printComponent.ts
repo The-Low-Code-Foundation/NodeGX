@@ -1182,6 +1182,23 @@ export function printComponent(plan: ComponentPlan, ctx: HtmlComponentContext): 
         if (a.op === 'dec') return one(`${s}.set(${s}.peek() - 1);`);
         const v = a.expr === undefined ? 'undefined' : expr(a.expr, scope);
         if (v === undefined) throw new Unprinted(`a write to ${a.name} from ${describe(a.expr!)}, which the HTML target does not print yet`);
+        // NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set (React's `latchWriteCode`): `undefined` keeps the row, `null`
+        // stores the `Treat empty as` value, anything else is cast (a Number's `NaN` stores the empty value too).
+        if (a.latch !== undefined) {
+          const free = (base: string): string => {
+            let name = base;
+            while (new RegExp(`\\b${name}\\b`).test(v)) name = `${name}_`;
+            return name;
+          };
+          const arrival = free('arrival');
+          const next = free('next');
+          const empty = js(a.latch.empty);
+          const store =
+            a.latch.cast === 'number'
+              ? `{ const ${next} = ${arrival} === null ? ${empty} : Number(${arrival}); ${s}.set(Number.isNaN(${next}) ? ${empty} : ${next}); }`
+              : `${s}.set(${arrival} === null ? ${empty} : ${a.latch.cast === 'string' ? `String(${arrival})` : a.latch.cast === 'boolean' ? `Boolean(${arrival})` : arrival});`;
+          return one(`{ const ${arrival} = ${v}; if (${arrival} !== undefined) ${store} }`);
+        }
         return one(`${s}.set(${v});`);
       }
       case 'jsfun-run': {
@@ -1821,7 +1838,8 @@ export function printComponent(plan: ComponentPlan, ctx: HtmlComponentContext): 
     if (query !== undefined) {
       // The React printer's rule (copied): a row carries its record's `id` and the collection's declared columns, and the
       // runtime feeds nothing outside them.
-      const allowed = new Set(['id', ...(ctx.columnsOf?.(query.collectionName) ?? [])]);
+      // NPMAUDIT-EXPORTQUERYFIELD. React's set: the declared columns, and the undeclared ones the mapping is evidence for.
+      const allowed = new Set(['id', ...(ctx.columnsOf?.(query.collectionName) ?? []), ...(query.rowFields ?? []).map((f) => f.name)]);
       for (const m of mapping) if (!allowed.has(m.field)) lose(id, `it maps "${m.input}" from the field "${m.field}", which no row of ${query.collectionName} is known to carry`);
       mapping = mapping.filter((m) => allowed.has(m.field));
     }

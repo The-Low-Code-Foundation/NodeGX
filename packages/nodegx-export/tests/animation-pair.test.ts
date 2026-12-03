@@ -1053,7 +1053,11 @@ describe('§B the translation — the fixture, then graphs mutated one fact at a
     const ir = cloneIr();
     wire(ir, GLOW, 'fade', 'currentValue', 'fadeBox', 'transformX');
     const built = emitApp(ir, catalog);
-    expect(glow(built)).not.toContain('transformX');
+    // NPMAUDIT-EXPORTDEADCOUNTER: the refusal now leaves a TODO(export) marker on the element, which names the port;
+    // the code outside the markers still binds nothing to it.
+    const code = glow(built).replace(/\{\/\* TODO\(export\)[\s\S]*?\*\/\}/g, '');
+    expect(code).not.toContain('transformX');
+    expect(glow(built)).toContain('the wire into "transformX", from net.noodl.animatetovalue fade.currentValue, was dropped');
     expect(built.notes.join('\n')).toContain('fade:currentValue->fadeBox:transformX');
   });
 

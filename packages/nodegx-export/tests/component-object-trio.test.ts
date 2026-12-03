@@ -646,7 +646,9 @@ describe('§F the Component Object in record mode — what changed against COMPO
     expect(disposition.reason).toContain('count');
     const src = fileOf(emitApp(ir, catalog), HOME_FILE);
     expect(src).not.toContain('useComponentObject');
-    expect(src).not.toContain('panelState.value');
+    // NPMAUDIT-EXPORTDEADCOUNTER: each dropped read now leaves a TODO(export) marker naming it; outside the markers, no read binds.
+    expect(src.replace(/\{\/\* TODO\(export\)[\s\S]*?\*\/\}/g, '')).not.toContain('panelState.value');
+    expect(src).toContain('from net.noodl.ComponentObject panelState.value-count, was dropped');
     // The Set and the descendants are refused / left with the reason named, never silently.
     expect(refusalOf(ir, HOME, 'setTitle')).toContain('its Component Object node is refused');
   });
