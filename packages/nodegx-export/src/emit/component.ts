@@ -5462,7 +5462,20 @@ export function emitComponent(
         defer(node.id, `the wire into "${port}"`, noSourceReason(source, sink.sink), source);
         continue;
       }
-      entries.push(`${sink.css}: ${expr}`);
+      /*
+       * CI1203-EXPRSTYLE. An Expression's own `result` (no fold) is its wrapper's return: the value, `null` from the load
+       * gate (a NaN or a throw before an input arrives) or `0` from the catch after one (`jsWrapperLines`). React types a
+       * colour to take neither, so the app's `tsc` stopped here. The colour takes the untyped Variable's `String(x ?? '')`,
+       * which React renders as it rendered the bare value: `null` and `''` both leave the property unset, and `0` prints
+       * "0" either way. Here only: a placed component's input takes the value as it is (EXP-021, the instance props).
+       */
+      const expressionResult =
+        sink.sink === 'string' &&
+        source.kind === 'computed' &&
+        source.expr.kind === 'jsfun-out' &&
+        source.expr.fold === undefined &&
+        jsFunByNode[source.expr.nodeId]?.kind === 'expression';
+      entries.push(`${sink.css}: ${expressionResult ? `String(${expr} ?? '')` : expr}`);
     }
     return entries.length === 0 ? [] : [`style={{ ${entries.join(', ')} }}`];
   };

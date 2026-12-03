@@ -443,4 +443,13 @@ describe('the typed Expression getters fold exactly as the runtime getters (expr
     const result = emitApp(mutated, catalog);
     expect(result.files['src/pages/Home.tsx']).toContain("String(hasLongNameOut ?? '')");
   });
+
+  // CI1203-EXPRSTYLE. The wrapper returns the value, or null from the load gate and 0 from its catch; a colour takes neither
+  // in React's types, so the app's tsc stopped. The string sink takes `String(x ?? '')`, which React renders the same.
+  test("result into a wired colour takes String(x ?? '') at the style sink, so the export typechecks", () => {
+    const mutated = cloneIr();
+    wire(mutated, 'Pages/Home', 'hasLongName', 'result', 'cheerPreview', 'color');
+    const result = emitApp(mutated, catalog);
+    expect(result.files['src/pages/Home.tsx']).toContain("color: String(hasLongNameOut ?? '')");
+  });
 });

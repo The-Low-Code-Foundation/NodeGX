@@ -38,9 +38,9 @@ const LEDGER: Record<string, number> = {
   'digital-bricks-training': 0,
   'digital-bricks-training-demo': 0,
   // Added 41c6e5963 (2026-11-12) without rows; entered at the measured 3 each, one defect (CI1203-EXPRSTYLE: an Expression
-  // into a colour, null and 0 into React's colour types). Lower to 0 with its fix.
-  'digital-bricks-university': 3,
-  'digital-bricks-university-demo': 3,
+  // into a colour, null and 0 into React's colour types), lowered to 0 with its fix.
+  'digital-bricks-university': 0,
+  'digital-bricks-university-demo': 0,
   gram: 0,
   'landing-pages': 0,
   'learn-with-simple-rick': 0,
