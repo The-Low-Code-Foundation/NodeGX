@@ -47,4 +47,5 @@ why. Safe; the wording is not addressed here.
   without a project". `owner.projectDir` was not used for it because the editor's own records write the backend's data
   dir there (`recordSpawn({ projectDir: backendPath })`), not a project.
 - Unmeasured: `deleteBackend` only stops a backend in `runningBackends`, then removes the whole data dir, so a Delete on
-  an adopted backend would remove the files under the agent's live process.
+  an adopted backend would remove the files under the agent's live process. Measured and fixed 2026-12-03: P136-ADOPTEDDELETE;
+  the silent Stop: P136-ADOPTEDSTOP (both 58d29884c).
