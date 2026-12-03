@@ -6,7 +6,6 @@ commit: 2647aa487
 severity: medium
 area: "packages/nodegx-backend/src/server/email-routes.ts `verifyEmail` (GET /apps/:appId/verify_email)"
 found: Beta sprint, 2026-11-07, the kit-learnings review (a lesson from another project, checked against NodeGX's own mails)
-kit: backend
 regression: packages/nodegx-backend/tests/email-flows.test.ts "a mail scanner opening the verify link changes nothing; the press on the page verifies"
 evidence: "READ 2026-11-07: `verifyEmail` (email-routes.ts:324–348) runs on the GET itself: `this.tokens.consume(token, 'verify', …)` then `rawSave('_User', userId, { emailVerified: true })` and a 200 'Successfully verified'. A second GET with the same token answers 400 'This verification link is invalid, expired, or already used.' Not driven against a real mail scanner."
 ---
