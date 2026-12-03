@@ -115,7 +115,9 @@ describe('AIX-012 create_project', () => {
     expect(names).toHaveLength(1);
     // 🔴 F94 — never the bare `nodegx`, which a user-scope entry shadows.
     expect(names[0]).toBe('nodegx-next-agent');
-    expect(registered.mcpServers[names[0]].args).toContain(directory);
+    // P112-OWN026-MCPJSONABSPATH — `.`, not the folder: the file moves and is copied with the project.
+    expect(registered.mcpServers[names[0]].args).toContain('.');
+    expect(registered.mcpServers[names[0]].args).not.toContain(directory);
     expect(registered.mcpServers[names[0]].args).toContain('--allow-writes');
 
     // Machine-specific by construction, so it must not reach a colleague's checkout.

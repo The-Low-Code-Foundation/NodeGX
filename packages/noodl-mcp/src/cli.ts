@@ -19,6 +19,7 @@ import { CLIENT_PROFILES, isClientProfileName } from './clientProfile';
 import { ToolError } from './errors';
 import { runGraphCli } from './graphText';
 import { parseReproducibleFlag, type ReproducibleOutput } from './project/writeClock';
+import { projectDirFromArgument } from './project/projectArgument';
 import { createServer } from './server';
 import { serverOutOfDate } from './serverBundle';
 import { clientLabel } from './studio/companion';
@@ -128,8 +129,12 @@ async function main(): Promise<void> {
         ? undefined
         : (portFileEnv ?? path.join(os.homedir(), '.noodl', 'studio-proxy-port'));
     const studioProxy = await startStudioProxy({ portFile });
+    // P112-OWN026-MCPJSONABSPATH — a project's `.mcp.json` names it as `.`; resolved here, where the client's
+    // `CLAUDE_PROJECT_DIR` is known, so a moved or copied project serves the folder the agent is in.
+    const project = projectDirFromArgument(positional[0]);
+    if (project.note) process.stderr.write(`noodl-mcp: ${project.note}\n`);
     const { server, binding, disclosure } = createServer({
-      projectDir: positional[0],
+      projectDir: project.dir,
       allowWrites,
       deferTools,
       screenshotsToFiles,

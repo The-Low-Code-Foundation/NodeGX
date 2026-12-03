@@ -197,7 +197,8 @@ export function renderAgentsMd(options: AgentConfigOptions): string {
  */
 function commandLine(registration: AgentServerRegistration): string {
   const quote = (a: string) => (/[\s"']/.test(a) ? JSON.stringify(a) : a);
-  const isFolder = (a: string) => isAbsolutePath(a) && !/\.c?js$/.test(a);
+  // `.` is how `.mcp.json` names the project since P112-OWN026-MCPJSONABSPATH; an older registration named it in full.
+  const isFolder = (a: string) => a === '.' || (isAbsolutePath(a) && !/\.c?js$/.test(a));
   const local = (a: string) => (isAbsolutePath(a) ? machinePlaceholder(a) : quote(a));
   const env = Object.entries(registration.env ?? {}).map(([k, v]) => `${k}=${local(v)} `);
   const args = registration.args.map((a) => (isFolder(a) ? '<this folder>' : local(a)));

@@ -50,7 +50,7 @@ import * as path from 'path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { authoringServerName, quoteArg } from '../editor-deps';
+import { authoringServerName, PROJECT_ARGUMENT, quoteArg } from '../editor-deps';
 import { ToolError } from '../errors';
 import { completeBind, type BindResult, type CreateProjectBinding } from './createProject';
 import { guarded, jsonResult } from './util';
@@ -122,7 +122,9 @@ export function registrationCommandFor(projectDir: string): string {
     '--',
     quoteArg(runtime.command),
     ...(entry ? [quoteArg(entry)] : []),
-    quoteArg(projectDir),
+    // P112-OWN026-MCPJSONABSPATH — `.`, not `projectDir`: the command is run in the project folder and writes its
+    // `.mcp.json`, which moves and is copied with the folder. The server resolves `.` when it starts.
+    PROJECT_ARGUMENT,
     '--allow-writes'
   ].join(' ');
 }

@@ -560,6 +560,7 @@ export type {
 // rule nobody should discover twice.
 export {
   authoringServerName,
+  PROJECT_ARGUMENT,
   projectSlug,
   quoteArg
 } from '../../noodl-editor/src/editor/src/views/panels/SettingsPanel/sections/mcpCommands';
