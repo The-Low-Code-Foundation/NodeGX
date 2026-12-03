@@ -16,3 +16,6 @@ deferred and the read-only capture. BWF-005 registered no tool (it changed descr
 
 Not fixed here: the right fix is to refresh both captures in the change that added the tool, or to make the count in
 the capture a placeholder so a new tool does not turn a briefing check red. Owner: whoever added the 68th backend tool.
+
+2026-12-03 (overnight mcp attribution): still red at 2592d8cce and at 82267fd2f~1 — the server now says "Its 69 tools"
+against the captures' 67, in instructions.test (deferred, readOnly) and sbr013Doctrine "did not grow the briefing".

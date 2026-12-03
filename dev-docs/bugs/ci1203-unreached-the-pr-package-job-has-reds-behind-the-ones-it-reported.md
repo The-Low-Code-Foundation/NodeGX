@@ -76,3 +76,24 @@ The four packages after runtime, each run alone (niced, in band):
 
 Marked fixed for runtime and export, the two packages this row measured. The PR job is not green: the backend and mcp
 reds above remain, and the day-seed class can redden the conformance run on another day.
+
+## 2026-12-03 07:35 — `@nodegx/mcp`, attributed
+
+Full run at 2592d8cce (`nice -n 19 npx jest --runInBand --json`): 21 failed / 5138 passed in 14 files. Each red file
+re-run at 82267fd2f~1 in a scratch worktree (drives excepted: no viewer bundle there).
+
+| file | cause | owner |
+|---|---|---|
+| tpl003Template, tpl007Template, tpl013Edition (2 of its files), own031GuidedPage | tonight's ef86313a2 (badge maxWidth 100%) — the artefacts drifted | ours: fixed a341773d4 |
+| tpl013Edition (the rest) | a peer's open tpl013Edition.ts / .test.ts (english-only) | peer session |
+| tpl011Template ×3, def038 nightbook | the untracked `templates/nightbook` + `tpl011*` files | peer session |
+| instructions ×2, sbr013Doctrine | briefing captures say 67 backend tools, 69 served | P132-BST006GOLDEN |
+| sbr009ThemeEditorDrive | a box reads "home" before a chip is clicked | P112-OWN026-SBR009HOME |
+| def038 digital-bricks-university ×2 | 282 unsettled runOnChange keys each (since 41c6e5963) | CI1203-MCPDBUDEF038 |
+| fld013ExportReach ×3 | pins an export picture from before Parse CSV etc. translated | CI1203-MCPFLD013 |
+| cmp001InterfaceDoctrine | corpus publish rate 35, constant 38 | CI1203-MCPCMP001RATE |
+| own020CallToolStrip | pins the refusal wording 328f1dd1d replaced | CI1203-MCPOWN020PIN |
+| own023ColdServer | build-cloudflare-copy's deliberate esbuild external (3d23e01f1) | CI1203-MCPCFEXTERNAL |
+| def018-def020-layout-drive D28 | the overlap it pins measures 0 | CI1203-MCPD28GONE |
+
+After a341773d4 the four ours pass (332/332 in those files).

@@ -10,3 +10,6 @@ evidence: "1 failed / 12 passed, `before.boxes.filter(v => v !== '')` → [\"hom
 
 Found while checking FIX-01 B did not break the template suites. Independent of it by the control arm above. Owner
 unknown: whoever last changed the theme editor template or the router's default page should read it first.
+
+2026-12-03 (overnight mcp attribution): still red at 2592d8cce, the same one test (`["home"]` before any chip). No
+commit tonight touched the theme editor, the router or the viewer.
