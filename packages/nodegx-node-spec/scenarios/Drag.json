@@ -1183,5 +1183,53 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "Snap To Y with a blank Duration: the snap lands at once — Position Y 1 at the frame's end, then 0 at the next",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left the snapToPositionY.duration drop-set alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "snapToPositionY.duration": "",
+      "inputPositionY": 1
+    },
+    "steps": [
+      {
+        "signal": "snapToPositionY.do"
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Snap To Y and Snap To X pressed in one frame: each Done once at the frame's end, and nothing at the next",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left the afterInputs drop-set on the both-snaps branch alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {},
+    "steps": [
+      {
+        "signal": "snapToPositionY.do"
+      },
+      {
+        "signal": "snapToPositionX.do"
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Snap To Y pressed, then its Y Value written with no value in the same frame: the empty write is ignored, Done, and nothing moves later",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seeds 20788 and 20791 left the snapToPositionY.value swap-branch (the empty write ↔ the written one) alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {},
+    "steps": [
+      {
+        "signal": "snapToPositionY.do"
+      },
+      {
+        "set": "snapToPositionY.value"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
   }
 ]
