@@ -113,6 +113,106 @@ function cssLength(value: unknown): string | undefined {
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text) ? `${text}px` : text;
 }
 
+export interface FlexInputsOptions {
+  /**
+   * Align Items' default on this node. Group's own (`flex-start`) is APPLIED as a style; a node given another
+   * default only shows it, so a node that gains these ports renders exactly as it did before it had them.
+   */
+  alignItemsDefault?: 'flex-start' | 'flex-end' | 'center' | 'stretch';
+}
+
+/** The four ports {@link flexInputCss} returns, by name. */
+export interface FlexInputCss {
+  alignItems: ReactInputCssDefinition;
+  justifyContent: ReactInputCssDefinition;
+  rowGap: ReactInputCssDefinition;
+  columnGap: ReactInputCssDefinition;
+}
+
+/**
+ * GH34-RADIOGROUPFLEX — how a flex container lays out its children: Align Items, Justify Content and the two gaps.
+ *
+ * These were declared inline in `group.ts`, so no other container could have them without a second copy that would
+ * drift. Fresh objects on every call: the compiler writes each port's `set` onto the object it is given
+ * (`react-component-node.ts`), so two nodes must never share one.
+ *
+ * `group.ts` places them by name inside its own `inputCss` literal rather than through {@link addFlexInputs}: Group
+ * interleaves `flexWrap` and `alignContent` between them, its gap conditions read `flexWrap` too, and key order is the
+ * order its ports reach the catalog. Group's compiled definition is pinned against the one it had before the
+ * extraction (`tests/gh34-radio-group-flex-ports.test.ts`).
+ */
+function flexInputCss(): FlexInputCss {
+  return {
+    alignItems: {
+      index: 13,
+      group: 'Align and justify content',
+      displayName: 'Align Items',
+      description: 'Where children sit across the layout direction',
+      type: {
+        name: 'enum',
+        enums: [
+          { label: 'Start', value: 'flex-start' },
+          { label: 'End', value: 'flex-end' },
+          { label: 'Center', value: 'center' },
+          // Without this, a row of cards could not be made equal-height at all:
+          // each sized to its own content, so one with a shorter description sat
+          // 23px proud of its neighbours. The only workaround was hand-computing
+          // a fixed height, which then breaks on the next content change.
+          { label: 'Stretch', value: 'stretch' }
+        ],
+        alignComp: 'align-items'
+      },
+      default: 'flex-start'
+    },
+    justifyContent: {
+      index: 14,
+      group: 'Align and justify content',
+      displayName: 'Justify Content',
+      description: 'Where children sit along the layout direction when they do not fill it',
+      type: {
+        name: 'enum',
+        enums: [
+          { label: 'Start', value: 'flex-start' },
+          { label: 'End', value: 'flex-end' },
+          { label: 'Center', value: 'center' },
+          { label: 'Space Between', value: 'space-between' },
+          { label: 'Space Around', value: 'space-around' },
+          { label: 'Space Evenly', value: 'space-evenly' }
+        ],
+        alignComp: 'justify-content'
+      },
+      default: 'flex-start',
+      applyDefault: false
+    },
+    rowGap: {
+      index: 17,
+      displayName: 'Vertical Gap',
+      description: 'Space between children on the vertical axis',
+      group: 'Layout',
+      type: {
+        name: 'number',
+        units: ['px', '%', 'em'],
+        defaultUnit: 'px'
+      },
+      default: 0,
+      applyDefault: false
+    },
+    columnGap: {
+      index: 18,
+      displayName: 'Horizontal Gap',
+      description: 'Space between children on the horizontal axis',
+      group: 'Layout',
+      type: {
+        name: 'number',
+        units: ['px', '%', 'em'],
+        defaultUnit: 'px'
+      },
+      default: 0,
+      applyDefault: false
+    }
+  };
+}
+
 export interface DimensionsOptions {
   defaultSizeMode?: 'explicit' | 'contentHeight' | 'contentWidth' | (string & {});
   /** Wording used in the size-mode enum labels, e.g. 'Content' vs 'Text'. */
@@ -775,6 +875,22 @@ export default {
     });
 
     addPositionAndAlignTooltips(definition);
+  },
+  flexInputCss,
+  /**
+   * GH34-RADIOGROUPFLEX — the four flex-container ports ({@link flexInputCss}) on a node whose children are laid out
+   * by its root element's `flexDirection` (its `Layout` input), each gap shown for the direction it spaces. For a
+   * container with no Multi Line Wrap; Group, which has one, places the ports itself (see `flexInputCss`).
+   */
+  addFlexInputs(definition: ReactNodeDefinition, opts?: FlexInputsOptions) {
+    const ports = flexInputCss();
+    if (opts?.alignItemsDefault !== undefined) {
+      ports.alignItems.default = opts.alignItemsDefault;
+      ports.alignItems.applyDefault = false;
+    }
+    addInputCss(definition, { ...ports });
+    addDynamicInputPorts(definition, 'flexDirection = row', ['columnGap']);
+    addDynamicInputPorts(definition, 'flexDirection = column', ['rowGap']);
   },
   addPointerEventOutputs(definition: ReactNodeDefinition) {
     addInputs(definition, {

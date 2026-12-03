@@ -25690,6 +25690,38 @@
       "allowAsExportRoot": true,
       "inputs": [
         {
+          "name": "alignItems",
+          "displayName": "Align Items",
+          "group": "Align and justify content",
+          "plug": "input",
+          "type": {
+            "name": "enum",
+            "alignComp": "align-items",
+            "enums": [
+              {
+                "label": "Start",
+                "value": "flex-start"
+              },
+              {
+                "label": "End",
+                "value": "flex-end"
+              },
+              {
+                "label": "Center",
+                "value": "center"
+              },
+              {
+                "label": "Stretch",
+                "value": "stretch"
+              }
+            ]
+          },
+          "isSignal": false,
+          "default": "stretch",
+          "description": "Where children sit across the layout direction",
+          "index": 13
+        },
+        {
           "name": "alignX",
           "displayName": "Align X",
           "group": "Alignment",
@@ -25768,6 +25800,25 @@
           "allowVisualStates": true
         },
         {
+          "name": "columnGap",
+          "displayName": "Horizontal Gap",
+          "group": "Layout",
+          "plug": "input",
+          "type": {
+            "name": "number",
+            "defaultUnit": "px",
+            "units": [
+              "px",
+              "%",
+              "em"
+            ]
+          },
+          "isSignal": false,
+          "default": 0,
+          "description": "Space between children on the horizontal axis",
+          "index": 18
+        },
+        {
           "name": "cssClassName",
           "displayName": "CSS Class",
           "group": "Advanced HTML",
@@ -25836,6 +25887,46 @@
           "description": "Height of the element; how the value is read depends on Size Mode",
           "index": 13,
           "allowVisualStates": true
+        },
+        {
+          "name": "justifyContent",
+          "displayName": "Justify Content",
+          "group": "Align and justify content",
+          "plug": "input",
+          "type": {
+            "name": "enum",
+            "alignComp": "justify-content",
+            "enums": [
+              {
+                "label": "Start",
+                "value": "flex-start"
+              },
+              {
+                "label": "End",
+                "value": "flex-end"
+              },
+              {
+                "label": "Center",
+                "value": "center"
+              },
+              {
+                "label": "Space Between",
+                "value": "space-between"
+              },
+              {
+                "label": "Space Around",
+                "value": "space-around"
+              },
+              {
+                "label": "Space Evenly",
+                "value": "space-evenly"
+              }
+            ]
+          },
+          "isSignal": false,
+          "default": "flex-start",
+          "description": "Where children sit along the layout direction when they do not fill it",
+          "index": 14
         },
         {
           "name": "marginBottom",
@@ -26206,6 +26297,25 @@
           "default": "relative",
           "description": "How the element is placed: In Layout follows its siblings, Absolute ignores them, Sticky pins to the parent edge on overflow, Fixed stays put and takes no space",
           "index": 11
+        },
+        {
+          "name": "rowGap",
+          "displayName": "Vertical Gap",
+          "group": "Layout",
+          "plug": "input",
+          "type": {
+            "name": "number",
+            "defaultUnit": "px",
+            "units": [
+              "px",
+              "%",
+              "em"
+            ]
+          },
+          "isSignal": false,
+          "default": 0,
+          "description": "Space between children on the vertical axis",
+          "index": 17
         },
         {
           "name": "scrollIntoView",
@@ -26607,6 +26717,18 @@
             "condition": "sizeMode = explicit OR sizeMode = contentWidth",
             "inputs": [
               "height"
+            ]
+          },
+          {
+            "condition": "flexDirection = row",
+            "inputs": [
+              "columnGap"
+            ]
+          },
+          {
+            "condition": "flexDirection = column",
+            "inputs": [
+              "rowGap"
             ]
           },
           {
@@ -44760,17 +44882,19 @@
       "rules": {
         "url": [
           "no connection yet: stored as text (nothing as blank); at the end of the frame one connects to it when Auto Connect is on and it is not blank — Connection State connecting, the Status outputs sent (a URL not starting with ws:// or wss:// fails at once instead: Connection State error, Last Error, On Error); with Auto Connect off it waits for a Connect",
-          "the URL the connection was made with (its Protocols too): stored; nothing else, now or at the end of the frame — a closed or failed connection is not retried by setting its URL again",
+          "the URL the connection was made with (its Protocols too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on, and nothing else happens — a closed or failed connection is not retried by setting its URL again",
           "a URL other than the connection's: stored; at the end of the frame that connection is dropped silently (its socket closed, its countdown and heartbeat stopped, no On Close; a Connect still waiting, or made before then against the old URL: Unchanged), the Status outputs sent, and a fresh one (Retry Count 0, Queue Size 0, Dropped 0) connects to this URL when it is not blank and Auto Connect is on or the old one was connecting, open or reconnecting — Connection State connecting (not starting with ws:// or wss://: error, Last Error, On Error); otherwise idle"
         ],
         "autoConnect": [
-          "on or off, with a connection (open, closed or failed alike): held for the next URL or Protocols change, after which the new one connects when this is on; nothing now or at the end of the frame — off closes nothing, on reopens nothing",
+          "off, with a connection: held for the next URL or Protocols change, after which the new one waits for a Connect unless the old one was connecting, open or reconnecting; nothing now or at the end of the frame — off closes nothing",
+          "on, from off, with a connection: at the end of the frame one that is idle, closed or failed connects to the URL when it is not blank — Connection State connecting, the Status outputs sent, a queued message goes out on the open (a URL not starting with ws:// or wss://: error, Last Error, On Error); one connecting, open or reconnecting is left alone",
+          "on, already on, with a connection: at the end of the frame an idle one (a Send made it) connects when the URL is not blank; a closed or failed one stays as it is, so a Disconnect is not undone — turn Auto Connect off and on, or Connect, to reopen it",
           "on, with no connection yet: at the end of the frame one connects when the URL is not blank — Connection State connecting, the Status outputs sent (a URL not starting with ws:// or wss://: error, Last Error, On Error); a blank URL: idle until one arrives",
           "off, with no connection yet: nothing — it waits for a Connect"
         ],
         "protocols": [
           "no connection yet: split on commas and trimmed (blank or not text: none), offered at the handshake when a connection is made — at the end of the frame when Auto Connect is on and there is a URL, else at the next Connect",
-          "the list the connection was made with (its URL too): stored; nothing else, now or at the end of the frame",
+          "the list the connection was made with (its URL too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on and the URL is not blank, and nothing else happens",
           "a list other than the connection's: stored; at the end of the frame that connection is dropped silently (no On Close; a Connect still waiting: Unchanged), the Status outputs sent, and a fresh one offering these connects when the URL is not blank and Auto Connect is on or the old one was connecting, open or reconnecting — Connection State connecting; otherwise idle"
         ],
         "autoReconnect": [

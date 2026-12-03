@@ -133,5 +133,9 @@ NodeSharedPortDefinitions.addTransformInputs(RadioButtonGroupNode);
 NodeSharedPortDefinitions.addMarginInputs(RadioButtonGroupNode);
 NodeSharedPortDefinitions.addPaddingInputs(RadioButtonGroupNode);
 NodeSharedPortDefinitions.addSharedVisualInputs(RadioButtonGroupNode);
+// GH34-RADIOGROUPFLEX — Align Items, Justify Content and the two gaps, shared with Group. They write the node's style,
+// as Layout (`flexDirection`) does, and RadioButtonGroup.tsx spreads that onto the one <div> that holds the buttons.
+// Align Items shows `stretch` and applies nothing: CSS's own default, so a group already placed renders unchanged.
+NodeSharedPortDefinitions.addFlexInputs(RadioButtonGroupNode, { alignItemsDefault: 'stretch' });
 
 export default createNodeFromReactComponent(RadioButtonGroupNode);
