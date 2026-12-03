@@ -38,11 +38,24 @@ const MODEL_URL = process.env.ISL010_MODEL_URL || 'http://127.0.0.1:11434';
 const MODEL = process.env.ISL010_MODEL || 'hf.co/unsloth/Qwen3.5-0.8B-GGUF:Q4_K_M';
 const COLOURS = ['red', 'blue', 'green', 'white', 'yellow', 'black'];
 
-/** Synchronous, so the describe can be skipped at collection time rather than passing empty. */
+/**
+ * Synchronous, so the describe can be skipped at collection time rather than passing empty.
+ *
+ * ⚠️ **The server answering is not enough: the OWL has to be on it.** CI has no model server, so arm A
+ * skips there; a Mac whose Ollama runs other models answered the old probe, ran arm A and failed it on
+ * "model not found" — a reading about what is installed, not about the app. So the probe asks the
+ * server's own model list for `MODEL`, the condition CI's skip stands for: no owl, no arm A.
+ * `ISL010_REQUIRE_MODEL=1` still turns a missing owl into a failure.
+ */
 function modelServerAnswers(): boolean {
   const probe = spawnSync(
     process.execPath,
-    ['-e', `fetch(${JSON.stringify(`${MODEL_URL}/v1/models`)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))`],
+    [
+      '-e',
+      `fetch(${JSON.stringify(`${MODEL_URL}/v1/models`)})` +
+        `.then(r=>r.ok?r.json():{data:[]})` +
+        `.then(j=>process.exit((j&&Array.isArray(j.data)?j.data:[]).some(m=>m&&m.id===${JSON.stringify(MODEL)})?0:1),()=>process.exit(1))`
+    ],
     { timeout: 5000 }
   );
   return probe.status === 0;
