@@ -22,3 +22,26 @@ sibling's open edit and may already be gone.
 | `hls009RecentProjectsCardinality.test.ts` | The one writer moved from `LocalProjectsModel.ts:114` to `:115`. | A line-number pin. A one-line edit above it moved it. |
 | `el-009/kit-renders-on-page-three.test.ts` | Desktop text elements: 1, expected 2 (both arms). | Not read further. A render test. Run it alone first. |
 | `vfn-011/drift-gate.spec.ts` | Bench and runtime disagree on whether a signal errors. | Not read further. |
+
+## 2026-12-03 — re-measured before a release: 27 red in 12 suites → 11 red in 4
+
+`npm run test:main` (the PR job's `tests-unit` + `tests-main` gate), niced, `--runInBand`, at `ced52e031` plus the
+shared checkout's open piles: **635 suites, 27 failed / 9,900 passed** before; **11 failed / 9,916 passed** after
+21a21d11a (tonight's three) and b66289a0c (four older). Each red file was also run in a worktree at `82267fd2f~1` (before the overnight run's commits) to
+say whose it was.
+
+| suite | cause | whose | action |
+|---|---|---|---|
+| `fb-021/portGateReason` | Radio Button Group's `columnGap`/`rowGap` gated on `flexDirection` (aa25c1e79) | tonight | 416 / 405, remainder still 11 |
+| `nsp-019/tryNode` (`--check`) | P107-C158 closed by c5f4783fe | tonight | table regenerated |
+| `chr-007/widgetDispatch` | RBG's 4 flex ports (aa25c1e79) on top of `addTo` + 2 × `repeatWhileSaving` (cb7e0d6e4, 10-23) | both | snapshot re-recorded, 7 additions, 0 changes |
+| `hlt-021/viewerPort` | red once in the full run, green alone, green with its 3 neighbours replayed in order, green in the second full run | ? (intermittent) | none; if it recurs, replay the ~130 suites before it in order (`--testSequencer`) |
+| `def007-project-load-seam` (DEF-007 + HLS-003) | readers moved: preview → `projectExport.ts`/`readProject.ts` (0aa8954f1, 9e40fc5ab), MCP store → contract `format/store.ts` (6e88589d0); `scriptTools.ts` new | older | rows re-pointed, scan walks `nodegx-project-contract/format`, `scriptTools.ts` `does-not-interpret` |
+| `see-001/honestyView` | adc63eacf registered 33 cloud functions (82 / 67%), the MCP twin moved, this one did not | older | 82 / 67% / 66.9% |
+| `hlt-012/portTokenRules` | Upload File `shrinkTo`, `photoQuality` (672b8b58c) | older | 169, 86 unchanged |
+| `cwf-005/backoffPreview` | "called once" reworded "the step runs once" (fed5b74d5) | older | matcher follows the words |
+| `el-009/kit-renders-on-page-three` (4) | page three draws 1 text, not 2; the kit-less control is not blank; the default sweep finds no blank page | older | **open** — a render defect or a render-report change, not a pin |
+| `vfn-011/drift-gate` (1) | bench and runtime disagree whether a signal errors | older | **open** — a real disagreement |
+| `exp-013/exportBadge` (5), `exp-013/codeExportModal` (1) | EXP-011 reached 130/130: no deferred population, notice says "All 130" | older | **needs a ruling** on what the badge and notice say now |
+
+`hls009RecentProjectsCardinality` and `hlt-013/libraryDocs` from the first table are green now.
