@@ -2799,5 +2799,194 @@
       }
     },
     "because": "ws :781-789 — one rebuild per frame"
+  },
+  {
+    "name": "A Send in the frame the URL arrives: the message is queued, the frame-end rebuild connects, and the message goes out on open (row C158)",
+    "params": {
+      "message": "early"
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/a"
+      },
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ],
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "because": "ws :397 — the Send makes an idle connection and queues; P107-C158: the frame-end rebuild keeps it and connects it, because Auto Connect is on; conn :693-744 — the queue flushes on open"
+  },
+  {
+    "name": "Auto Connect turned on after a Disconnect connects to the same URL (row C158)",
+    "params": {
+      "url": "ws://srv/a"
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      {
+        "signal": "disconnect"
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ],
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "because": "P107-C158 — Auto Connect from off to on: the rebuild keeps the closed connection (same URL) and connects it"
+  },
+  {
+    "name": "Auto Connect written on again after a Disconnect, with the same URL: the Disconnect stands (row C158)",
+    "params": {
+      "url": "ws://srv/a"
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "disconnect"
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      {
+        "set": "url",
+        "value": "ws://srv/a"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ],
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "because": "P107-C158 — Auto Connect was already on: a closed connection is reopened only when it is turned on from off"
+  },
+  {
+    "name": "Auto Connect turned on over an open socket changes nothing, and is spent: a Disconnect after it stands, and the same URL written again does not reopen it (row C158)",
+    "params": {
+      "autoConnect": false,
+      "url": "ws://srv/a"
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "signal": "disconnect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/a"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ],
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "because": "P107-C158 — a connection already open is left alone, and the turn from off to on is spent by the rebuild that saw it; a later rebuild finds a closed connection and Auto Connect merely on"
   }
 ]

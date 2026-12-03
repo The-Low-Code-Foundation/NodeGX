@@ -17,6 +17,8 @@
 import type { EquivalentMutant } from '../runner/conformance';
 
 const STUCK_FLAG = 'a stuck "scheduled" flag re-runs a silent run silently: no port of this node can show it';
+const WS_TURN_HELD = 'Auto Connect\'s turn from off to on is set only by its write, which schedules the rebuild that clears it: a frame end with no turn pending writes it false over false';
+const WS_OFF_WRITE = 'a write of Auto Connect off schedules a rebuild that cannot act: with it off the rebuild connects nothing, and a connection whose URL and Protocols changed was scheduled by those writes';
 const WS_SAME_VALUE = 'a same-value write of URL, Protocols or Auto Connect schedules a rebuild that cannot act (the frame end finds the connection matching, or no URL, or Auto Connect off)';
 const SSE_SAME_VALUE = 'a same-value write of URL or Auto Connect schedules a pass that cannot act (the connection was opened against this URL, or there is no URL, or Auto Connect is off)';
 const SSE_DEAD = 'a Connect that fails inside the call leaves a dead connection (error, no transport, no timer, 0 retries); which dead one is kept is invisible — a later Connect or pass replaces it, a Disconnect sends closed / false / 0 from either';
@@ -423,6 +425,15 @@ const DECLARED: Readonly<Record<string, EquivalentMutant[]>> = {
       { reducer, kind: 'swap-branch' as const, branch: '"set":["scheduled"],"emit":[]', swappedWith: '"set":[],"emit":[]', why: WS_SAME_VALUE },
       { reducer, kind: 'swap-branch' as const, branch: '"set":[],"emit":[]', swappedWith: '"set":["scheduled"],"emit":[]', why: WS_SAME_VALUE }
     ]),
+    // P107-C158 — Auto Connect's turn from off to on (`autoConnectTurnedOn`). Only the Auto Connect write sets it, and that write
+    // schedules the rebuild that clears it, so a frame end that runs no rebuild, or a rebuild handed a turn it did not have,
+    // writes it false over false; and a write of Auto Connect OFF schedules a rebuild that cannot act (off connects nothing,
+    // keeps nothing it would not keep), so dropping that schedule, or adding it where it is already set, is silent
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '{"set":[],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnectTurnedOn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: WS_TURN_HELD },
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '{"set":["scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnectTurnedOn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: WS_TURN_HELD },
+    { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: WS_OFF_WRITE },
+    { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: ALREADY_HELD('an Auto Connect write with a rebuild already scheduled') },
+    { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect","autoConnectTurnedOn"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect","autoConnectTurnedOn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: ALREADY_HELD('Auto Connect turned on with a rebuild already scheduled') },
     // a constructor the script refuses: the socket id the spec drew for it was never kept, so the counter is all that moved
     { reducer: 'connect', kind: 'drop-set', branch: '"set":["nextId"],"emit":["onError"],"outcome":"failure"', why: 'the spec\'s own id counter is all the branch moves (the refused socket was never kept); ids are not on the wire' },
     // Heartbeat Interval written blank again on a live connection: the connection's copy goes 0 → NaN, and both mean "no heartbeat"

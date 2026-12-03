@@ -372,6 +372,68 @@ describe('auto connect', () => {
     expect(FakeSocket.instances).toHaveLength(1);
     f.node._onNodeDeleted();
   });
+
+  it('connects at the frame end when a Send lands in the frame the url arrives, and the message goes out on open (P107-C158)', () => {
+    // The Send makes an idle connection before the frame-end rebuild runs; the rebuild
+    // used to find it, see the identity unchanged, and return: idle forever, message queued.
+    const f = createFixture();
+    f.node.queueInput('url', 'wss://example.test/agent');
+    f.node.queueInput('message', 'early');
+    f.node.queueInput('send', true);
+    f.update();
+
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(f.values.connectionState).toBe('connecting');
+    expect(f.values.queueSize).toBe(1);
+
+    f.lastSocket().fireOpen();
+    f.update();
+
+    expect(f.lastSocket().sent).toEqual(['early']);
+    expect(f.values.queueSize).toBe(0);
+    expect(f.log).toContain('onMessageSent');
+
+    f.node._onNodeDeleted();
+  });
+
+  it('connects to the same url when Auto Connect is turned on after a Disconnect (P107-C158)', () => {
+    const f = createFixture();
+    f.node.queueInput('url', 'wss://example.test/agent');
+    f.update();
+    f.lastSocket().fireOpen();
+    f.update();
+    f.node.queueInput('autoConnect', false);
+    f.node.queueInput('disconnect', true);
+    f.update();
+    expect(f.values.connectionState).toBe('closed');
+
+    f.node.queueInput('autoConnect', true);
+    f.update();
+
+    expect(FakeSocket.instances).toHaveLength(2);
+    expect(f.lastSocket().url).toBe('wss://example.test/agent');
+    expect(f.values.connectionState).toBe('connecting');
+
+    f.node._onNodeDeleted();
+  });
+
+  it('leaves a deliberate Disconnect alone when Auto Connect, already on, is written on again', () => {
+    // Only turning it on from off is a request to connect; a Disconnect is the author's word.
+    const f = createFixture();
+    f.node.queueInput('url', 'wss://example.test/agent');
+    f.update();
+    f.lastSocket().fireOpen();
+    f.update();
+    f.node.queueInput('disconnect', true);
+    f.update();
+
+    f.node.queueInput('autoConnect', true);
+    f.node.queueInput('url', 'wss://example.test/agent');
+    f.update();
+
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(f.values.connectionState).toBe('closed');
+  });
 });
 
 // ── actions ──────────────────────────────────────────────────────────────────
