@@ -6,7 +6,7 @@ severity: medium
 area: mcp / validate (`packages/noodl-mcp/src/validate.ts` `instanceValueDiagnostics`)
 found: GitHub issue #27 (The-Low-Code-Foundation/NodeGX), external report; measured on cline-dev 2026-12-03
 evidence: packages/noodl-mcp/tests/gh27InstanceValueReachesItsPort.test.ts (both arms red with the check unhooked; the render arm prints the table below)
-commit: PENDING
+commit: fa8cbc004
 kit: mcp
 regression: packages/noodl-mcp/tests/gh27InstanceValueReachesItsPort.test.ts "the door accepts the object form, and refuses a bare number and \"40px\" for `height` and `level` alike"
 ---
