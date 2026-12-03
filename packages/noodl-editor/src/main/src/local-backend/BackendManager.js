@@ -322,20 +322,54 @@ class BackendManager {
     const supervisor = this.runningBackends.get(id);
     if (supervisor && supervisor.isRunning()) return supervisor;
     const adoptable = await this.registry.findAdoptable(id);
-    if (adoptable) {
-      const { record } = adoptable;
-      const handle = new ServiceSupervisor({
-        id,
-        name: record.backendName || id,
-        // The same `<backendsPath>/<id>` dir both spawners give the service, so
-        // its `secrets.json` (the admin token) is the one this backend minted.
-        dataDir: path.join(this.backendsPath, id),
-        port: record.port
-      });
-      handle.endpoint = `http://127.0.0.1:${record.port}`;
-      return handle;
-    }
+    if (adoptable) return this.adoptedHandle(id, adoptable.record);
     throw new Error(`Backend must be running to ${action}`);
+  }
+
+  /**
+   * A handle on a backend another spawner started (P136-ADOPTEDDATA): a
+   * `ServiceSupervisor` that is never started and never put in
+   * `runningBackends`, so nothing here can stop or signal the process.
+   * @private
+   */
+  adoptedHandle(id, record) {
+    const handle = new ServiceSupervisor({
+      id,
+      name: record.backendName || id,
+      // The same `<backendsPath>/<id>` dir both spawners give the service, so
+      // its `secrets.json` (the admin token) is the one this backend minted.
+      dataDir: path.join(this.backendsPath, id),
+      port: record.port
+    });
+    handle.endpoint = `http://127.0.0.1:${record.port}`;
+    return handle;
+  }
+
+  /**
+   * Every backend the editor can talk to right now: its own running children,
+   * then each one another spawner started that `findAdoptable` verifies (live
+   * owner with a fresh heartbeat, live pid, `/health` answering this id). The
+   * lists — Workflows, workflow status, the proposals queue, Execution History
+   * — read this, so an adopted backend is in them (P136-ADOPTEDLISTS).
+   * @private
+   * @returns {Promise<{ id: string, name: string, supervisor: ServiceSupervisor }[]>}
+   */
+  async runningHandles() {
+    const own = [];
+    for (const [id, supervisor] of this.runningBackends) {
+      if (supervisor.isRunning()) own.push({ id, name: supervisor.config.name, supervisor });
+    }
+    const ownIds = new Set(own.map((h) => h.id));
+    const others = this.registry.listRecords().filter((r) => r && r.backendId && !ownIds.has(r.backendId));
+    const adopted = await Promise.all(
+      others.map(async (r) => {
+        const adoptable = await this.registry.findAdoptable(r.backendId).catch(() => null);
+        if (!adoptable) return null;
+        const supervisor = this.adoptedHandle(r.backendId, adoptable.record);
+        return { id: r.backendId, name: supervisor.config.name, supervisor };
+      })
+    );
+    return own.concat(adopted.filter(Boolean));
   }
 
   /**
@@ -793,21 +827,18 @@ class BackendManager {
    * dev-open no longer relaxes the admin gate. `ExecutionHistoryManager` fetches
    * those two paths itself rather than through `ServiceSupervisor.request`, so
    * this is the only place it can be handed the token.
-   * @returns {{ id: string, name: string, endpoint: string, adminToken: string|null }[]}
+   *
+   * P136-ADOPTEDLISTS: async, because it includes the backends another spawner
+   * started that this editor adopted, and verifying one costs a `/health`.
+   * @returns {Promise<{ id: string, name: string, endpoint: string, adminToken: string|null }[]>}
    */
-  getRunningEndpoints() {
-    const result = [];
-    for (const [id, supervisor] of this.runningBackends) {
-      if (supervisor.isRunning()) {
-        result.push({
-          id,
-          name: supervisor.config.name,
-          endpoint: supervisor.endpoint,
-          adminToken: supervisor.adminToken()
-        });
-      }
-    }
-    return result;
+  async getRunningEndpoints() {
+    return (await this.runningHandles()).map(({ id, name, supervisor }) => ({
+      id,
+      name,
+      endpoint: supervisor.endpoint,
+      adminToken: supervisor.adminToken()
+    }));
   }
 
   /**
@@ -1051,8 +1082,11 @@ class BackendManager {
    * @param {string} backendId - Backend ID
    */
   async getWorkflowStatus(backendId) {
-    const supervisor = this.runningBackends.get(backendId);
-    if (!supervisor || !supervisor.isRunning()) {
+    // P136-ADOPTEDLISTS: an adopted backend answers too.
+    let supervisor;
+    try {
+      supervisor = await this.requireRunning(backendId, 'read the workflow status');
+    } catch (e) {
       return { initialized: false, workflowCount: 0, functions: [] };
     }
     return supervisor.request('GET', '/admin/workflows');
@@ -1073,10 +1107,9 @@ class BackendManager {
    * @returns {Promise<{backendId: string, backendName: string, workflows: unknown[], error?: string}[]>}
    */
   async listAllWorkflowDefs() {
-    const running = this.getRunningEndpoints();
+    const running = await this.runningHandles();
     return Promise.all(
-      running.map(async ({ id, name }) => {
-        const supervisor = this.runningBackends.get(id);
+      running.map(async ({ id, name, supervisor }) => {
         const projectDir = supervisor && supervisor.config && supervisor.config.projectDir;
         try {
           const result = await supervisor.request('GET', '/admin/workflow-defs');
@@ -1334,7 +1367,7 @@ class BackendManager {
    * would be the half-wired UI this phase keeps refusing to build.
    */
   async listAllWorkflowProposals() {
-    const running = this.getRunningEndpoints();
+    const running = await this.getRunningEndpoints();
     return Promise.all(
       running.map(async ({ id, name }) => {
         try {

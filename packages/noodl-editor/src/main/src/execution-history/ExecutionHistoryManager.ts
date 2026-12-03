@@ -53,6 +53,8 @@ export interface IpcMainLike {
 }
 
 export type ListResult = WorkflowExecution[] | { error: string };
+/** Where the running backends come from (BackendManager.getRunningEndpoints, injected by main.js). */
+export type RemoteSourceProvider = () => RemoteExecutionSource[] | Promise<RemoteExecutionSource[]>;
 export type GetResult = ExecutionWithSteps | null | { error: string };
 
 /** A running backend service whose execution store we can read over HTTP. */
@@ -146,15 +148,19 @@ export class ExecutionHistoryManager {
     error: null
   };
   private ipcHandlersSetup = false;
-  private remoteSources: (() => RemoteExecutionSource[]) | null = null;
+  private remoteSources: RemoteSourceProvider | null = null;
 
   /**
    * WF-004: executions happen inside `nodegx-backend` child processes, each
    * owning its own store. The panel's IPC keeps working by merging those
    * stores (over HTTP) with the editor-local one. The provider is injected by
    * main.js (from BackendManager) to avoid a module cycle.
+   *
+   * P136-ADOPTEDLISTS: the provider may answer with a promise, because
+   * BackendManager's list includes backends another spawner started, and
+   * verifying one costs a `/health`.
    */
-  setRemoteSources(provider: () => RemoteExecutionSource[]): void {
+  setRemoteSources(provider: RemoteSourceProvider): void {
     this.remoteSources = provider;
   }
 
@@ -288,7 +294,7 @@ export class ExecutionHistoryManager {
    * re-limited — plus which sources answered (WFA-002).
    */
   async listMerged(query: ExecutionQuery): Promise<ExecutionListResult> {
-    const remotes = this.remoteSources ? this.remoteSources() : [];
+    const remotes = this.remoteSources ? await this.remoteSources() : [];
     const sources: ExecutionSourceStatus[] = [];
 
     let rows: WorkflowExecution[] = [];
@@ -350,7 +356,7 @@ export class ExecutionHistoryManager {
         return stampSource(local as ExecutionWithSteps, LOCAL_SOURCE_ID, LOCAL_SOURCE_NAME);
       }
     }
-    const sources = this.remoteSources ? this.remoteSources() : [];
+    const sources = this.remoteSources ? await this.remoteSources() : [];
     for (const source of sources) {
       const remote = await this.fetchRemoteGet(source, executionId);
       if (remote) return remote;
