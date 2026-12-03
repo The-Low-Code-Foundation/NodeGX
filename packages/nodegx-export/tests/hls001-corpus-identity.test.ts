@@ -447,6 +447,10 @@ describe('HLS-001 AC3 — emitApp over the corpus is byte-identical', () => {
     // (the row read red from 0a280a140). Predicted before regenerating: no byte moves (the byte row was green on the red
     // run, with session 10's plan change in the tree), plus game-menu's entries. Regenerated: 0 lines out, 19 in. Then the
     // slider's arrival typed `unknown` (game-menu's TS2367): predicted game-menu's Settings.tsx alone; its one hash moved.
+    // Still 65 on 2026-12-03 (GH39-LINEARC): the Charts kit gained Line Chart and Gauge, and the `charts` fixture places
+    // one of each (the Gauge's value wired from the Line Chart). No exporter source changed. Predicted: charts'
+    // `src/kits/NodegxCharts.tsx` (two more wrappers) and `src/pages/Home.tsx` (two more elements), nothing else. The red
+    // run named exactly those two; regenerated, 2 lines out and those 2 back in.
     expect(corpusProjects().length).toBe(65);
     expect(Object.keys(golden).sort()).toEqual(corpusProjects());
   });

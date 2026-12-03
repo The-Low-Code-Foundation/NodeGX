@@ -16,6 +16,20 @@
     },
     {
       "fromId": "revenue",
+      "fromProperty": "items",
+      "toId": "line",
+      "toProperty": "series",
+      "label": "the same rows drive the line"
+    },
+    {
+      "fromId": "line",
+      "fromProperty": "selectedValue",
+      "toId": "gauge",
+      "toProperty": "value",
+      "label": "issue 39 - a WIRED arc value, the shape the export refused on a Circle"
+    },
+    {
+      "fromId": "revenue",
       "fromProperty": "count",
       "toId": "oldWayFill",
       "toProperty": "width",

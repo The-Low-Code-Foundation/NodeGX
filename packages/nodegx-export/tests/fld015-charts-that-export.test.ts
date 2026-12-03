@@ -102,14 +102,18 @@ describe('the fixture grades the SHIPPED kit, not a copy of it', () => {
   });
 });
 
-describe('the kit parses into two visual nodes with the ports the graph sets', () => {
+describe('the kit parses into visual nodes with the ports the graph sets', () => {
   const module = ir.project.modules.find((m) => m.dirName === 'nodegx-charts')!;
 
-  test('it loads, and both nodes are visual', () => {
+  test('it loads, and every node is visual', () => {
+    // GH39-LINEARC (2026-12-03) added Line Chart and Gauge after these two, so the list grew from two to four on
+    // purpose; `gh39-line-chart-and-gauge.test.ts` grades the two new ones on this same fixture.
     expect(module.status).toBe('loaded');
     expect(module.nodes.map((n) => `${n.type} visual=${n.visual}`)).toEqual([
       'nodegx.charts.BarChart visual=true',
-      'nodegx.charts.Sparkline visual=true'
+      'nodegx.charts.Sparkline visual=true',
+      'nodegx.charts.LineChart visual=true',
+      'nodegx.charts.Gauge visual=true'
     ]);
   });
 

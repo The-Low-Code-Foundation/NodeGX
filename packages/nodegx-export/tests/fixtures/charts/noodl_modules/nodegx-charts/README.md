@@ -1,6 +1,7 @@
 # NodeGX Charts
 
-Two visual nodes — **Bar Chart** and **Sparkline** — that draw from an array.
+Four visual nodes. **Bar Chart**, **Line Chart** and **Sparkline** draw from an array;
+**Gauge** draws one number as an arc.
 
 ## Wire it up in ninety seconds
 
@@ -20,6 +21,8 @@ Two visual nodes — **Bar Chart** and **Sparkline** — that draw from an array
 
 That is the whole chart. The same three steps work with an **Array** node, with a
 query result, or with anything else that publishes an array.
+
+A **Line Chart** is wired the same way: `Items → Series`, Value Key, Label Key.
 
 If the rows are plain numbers (`[3, 1, 4, 1, 5]`), leave **Value Key** empty.
 
@@ -53,6 +56,46 @@ A row whose value is not a finite number draws **nothing** at that position, not
 a zero. A zero is a claim about the data; a gap is a claim about our reading of
 it. The sparkline joins the line straight across a gap.
 
+### The Line Chart and gaps
+
+The Line Chart puts each point at the centre of its column, so the label under it
+lines up without anything being measured. Unlike the Sparkline, it **breaks the
+line at a gap** instead of joining across it: with a label under every point, a
+line drawn through a missing month would show a reading nobody took. A point with
+gaps on both sides is drawn as a dot.
+
+## The Gauge
+
+Wire a number into **Value**. The arc runs from **Start Angle** to **End Angle**,
+in degrees clockwise from twelve o'clock: the default `-135 → 135` is a classic
+dial, `-90 → 90` is a half dial (and the gauge is then only half as tall), and
+`0 → 360` is a full ring. **Thickness** is a percentage of the gauge's width, so
+the ring keeps its proportions at any size.
+
+| Value | What you see |
+|---|---|
+| between Minimum and Maximum | the arc that far round |
+| above Maximum | a full arc, and the real number in the middle |
+| below Minimum | no arc, and the real number |
+| not a number (empty, `NaN`, `"abc"`) | no arc, and **Empty Text** (`—`) |
+| Minimum equal to Maximum | no span to divide: empty at that value, full above it |
+
+The number is shown as it arrives. To add a unit or round it, make that decision
+in the graph (a **String Format**, an **Expression**) and wire the result into
+**Value Text**.
+
+This is the meter issue #39 built from a `Circle` with a wired arc, which the
+export refused: a Circle's arc is worked out when the app is generated, so a value
+that arrives later has nowhere to go. The Gauge works its arc out when it draws.
+
+## What a screen reader hears
+
+The Line Chart is an image whose name reads the numbers out, with their labels
+("Line chart, 4 points: Jan 32, Feb 48, …"). The Gauge is a `meter`: its name is
+**Label**, and its value and scale are read out. Both take an **Accessible Label**
+for when you would rather say what the chart means. (The Bar Chart and the
+Sparkline do not yet: GH39-CHARTSA11Y.)
+
 ## What the Bar Chart sends back
 
 | Output | What it is |
@@ -64,6 +107,10 @@ it. The sparkline joins the line straight across a gap.
 
 The three values are published before the signal fires, so a graph that reads
 Selected Value off the signal finds the new value already there.
+
+The Line Chart sends back the same three values and a **Point Selected** signal,
+in the same order, when somebody clicks a point's column. Wire its Selected Value
+into a Gauge and the dial shows the month you picked.
 
 ## It exports
 
@@ -97,7 +144,8 @@ Two things in there are load-bearing and easy to undo by accident:
   `Chart Height` / `Chart Width`, which are ordinary `inputProps`, so the two
   renders cannot disagree.
 - **Nothing measures itself.** No bounding boxes, no `ResizeObserver`. The bars
-  are percentage heights and the sparkline is a stretched `viewBox` with
-  `vector-effect: non-scaling-stroke`, so both are correct on the first frame at
-  whatever width the box happens to be — including in a server-rendered page,
+  are percentage heights, the sparkline and the line chart are a stretched
+  `viewBox` with `vector-effect: non-scaling-stroke`, and the gauge is a `viewBox`
+  whose height follows from its width — so all four are correct on the first frame
+  at whatever width the box happens to be, including in a server-rendered page,
   where there is no box to measure yet.

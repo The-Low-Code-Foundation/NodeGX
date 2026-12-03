@@ -5,6 +5,6 @@
   "components": {
     "App": { "path": "App", "type": "root", "nodeCount": 1, "connectionCount": 0 },
     "Components/Picked": { "path": "Components/Picked", "type": "component", "nodeCount": 1, "connectionCount": 0 },
-    "Pages/Home": { "path": "Pages/Home", "type": "page", "nodeCount": 9, "connectionCount": 6 }
+    "Pages/Home": { "path": "Pages/Home", "type": "page", "nodeCount": 11, "connectionCount": 8 }
   }
 }
