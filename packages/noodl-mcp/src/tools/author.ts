@@ -181,15 +181,32 @@ export function ensureIds(nodes: NodeInput[]): NodeV2[] {
  * would flip `useLabel` on a checkbox a person deliberately left bare — an
  * existing rendering moving, which is the one consequence the ruling forbids.
  * A node with no id yet, or an id the component has never seen, is new.
+ *
+ * 🔴 GH25-SETDEFAULTS (P84 N3, GitHub #25) — skipping is not enough on a re-send. The `set` door then REPLACES
+ * the stored node with the client's copy, and a client building a graph one node at a time never saw the
+ * `useLabel: true` the server added when it created radio 1, so every re-send stripped it and only the newest
+ * node kept its default. So an existing node keeps a server-held creation default exactly when the client's
+ * copy omits that key entirely AND the stored value still equals the default. A client that sends the key, with
+ * any value, wins; a stored value that is not the default (a person unticked it) is never carried. A deliberate
+ * removal goes through `update_node`'s `unset_parameters`, or by sending the key with the value wanted.
  */
+type StoredNodes = ReadonlyMap<string, { type?: string; parameters?: Record<string, unknown> }>;
+
 function withCreationDefaults<T extends { id?: string; type?: string; parameters?: Record<string, unknown> }>(
   node: T,
-  existingIds?: ReadonlySet<string>
+  existing?: StoredNodes
 ): T {
-  if (node.id !== undefined && existingIds?.has(node.id)) return node;
   if (typeof node.type !== 'string') return node;
+  const stored = node.id !== undefined ? existing?.get(node.id) : undefined;
+  const isResend = node.id !== undefined && existing?.has(node.id) === true;
 
-  const writes = planCreationDefaults(node.type, node);
+  let writes = planCreationDefaults(node.type, node);
+  if (isResend) {
+    writes =
+      stored?.type === node.type
+        ? writes.filter((write) => stored.parameters?.[write.parameter] === write.value)
+        : [];
+  }
   if (writes.length === 0) return node;
 
   const parameters = { ...(node.parameters ?? {}) };
@@ -197,13 +214,13 @@ function withCreationDefaults<T extends { id?: string; type?: string; parameters
   return { ...node, parameters };
 }
 
-export function normalizeAuthoredNodes(nodes: NodeInput[], existingIds?: ReadonlySet<string>): NodeV2[] {
-  return ensureIds(nodes).map((n) => withCreationDefaults(foldNodeComment(n), existingIds));
+export function normalizeAuthoredNodes(nodes: NodeInput[], existing?: StoredNodes): NodeV2[] {
+  return ensureIds(nodes).map((n) => withCreationDefaults(foldNodeComment(n), existing));
 }
 
-/** The ids a component already holds — what makes "newly placed" answerable. */
-export function nodeIdsOf(files: ComponentFiles): ReadonlySet<string> {
-  return new Set((files.nodes.nodes ?? []).map((n) => n.id));
+/** The nodes a component already holds, by id — what makes "newly placed" (and "re-sent") answerable. */
+export function storedNodesOf(files: ComponentFiles): ReadonlyMap<string, NodeV2> {
+  return new Map((files.nodes.nodes ?? []).map((n) => [n.id, n]));
 }
 
 /**
@@ -747,7 +764,7 @@ export function registerAuthorTools(
         let applied: string[] | undefined;
 
         if (args.set) {
-          const reconciled = reconcileHierarchy(normalizeAuthoredNodes(args.set.nodes, nodeIdsOf(baseline)));
+          const reconciled = reconcileHierarchy(normalizeAuthoredNodes(args.set.nodes, storedNodesOf(baseline)));
           if (reconciled.errors.length > 0) {
             throw new ToolError('invalid-argument', 'Node hierarchy is inconsistent.', { errors: reconciled.errors });
           }

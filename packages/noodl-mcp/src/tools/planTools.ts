@@ -89,7 +89,7 @@ import type { WriteValidation } from '../validate';
 import { drawnPortCheck } from '../specPorts';
 import type { WriteValidationSummary } from './responses';
 import type { NodeInput } from './author';
-import { assembleCreateFiles, assembleSetFiles, nodeIdsOf, normalizeAuthoredNodes, projectVisualPredicate } from './author';
+import { assembleCreateFiles, assembleSetFiles, normalizeAuthoredNodes, storedNodesOf, projectVisualPredicate } from './author';
 // LAS-012 §4 — the skeleton's own writer owns the predicate for "untouched".
 import { isUntouchedSkeletonPage } from './createProject';
 // AAQ-005: one authoring vocabulary — the same node/connection shapes
@@ -876,7 +876,7 @@ export function registerPlanTools(
         }
 
         const reconciled = reconcileHierarchy(
-          normalizeAuthoredNodes(args.nodes, baseline ? nodeIdsOf(baseline) : undefined)
+          normalizeAuthoredNodes(args.nodes, baseline ? storedNodesOf(baseline) : undefined)
         );
         if (reconciled.errors.length > 0) {
           throw new ToolError('invalid-argument', 'Node hierarchy is inconsistent.', { errors: reconciled.errors });

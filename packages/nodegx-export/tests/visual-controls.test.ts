@@ -430,6 +430,15 @@ describe('checkbox and radio (VISUALS-TARGET §3)', () => {
     expect(tsx).toMatch(/medium\} type="radio" name=\{sizeId\} value="m" defaultChecked/);
   });
 
+  test('EVERY labelled radio in a group wraps in its own label, not only the last (P84 N4, GitHub #25)', () => {
+    // #25 reported only the last radio labelled. The emitter was per node all along; the graph was wrong
+    // (GH25-SETDEFAULTS, the MCP `set` door). This pins the emitter half so the two can never be confused again.
+    expect(tsx).toContain('<label className={styles.smallLabel}>');
+    expect(tsx).toContain('<label className={styles.mediumLabel}>');
+    expect(tsx).toContain('Small');
+    expect(tsx).toContain('Medium');
+  });
+
   test('the radio dot takes the authored fill, else the border colour', () => {
     expect(css).toContain('.small::before {');
     expect(css).toContain('background-color: var(--primary);');
