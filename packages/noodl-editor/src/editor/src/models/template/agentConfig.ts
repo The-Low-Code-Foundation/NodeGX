@@ -188,16 +188,37 @@ export function renderAgentsMd(options: AgentConfigOptions): string {
 /**
  * The stdio command a registration runs, as one line to paste into another agent's config.
  *
- * ⚠️ The project's own folder is written as `<this folder>`. AGENTS.md is committed and travels with a shared
- * template, and the absolute path names this machine and its user — the reason `.mcp.json` is git-ignored. The
- * folder is the one absolute argument that isn't a script (`.cjs`/`.js`) or a flag.
+ * ⚠️ **No absolute path from this machine reaches it.** AGENTS.md is committed and travels with a shared template,
+ * and an absolute path names this machine and its user — the reason `.mcp.json` is git-ignored. The project's own
+ * folder is written as `<this folder>` (the one absolute argument that isn't a script, `.cjs`/`.js`); every other
+ * absolute path (the runtime, the server's script, the preferences file in `env`) as `<path to <its file name>>`
+ * (TAROT-AGENTSPATHS: the Tarot Table's line named `/Users/<name>/…/Electron` and its `PREFERENCES.md`, and the file
+ * had to be deleted before a public commit). {@link hasMachinePaths} adds the sentence saying where they are filled in.
  */
 function commandLine(registration: AgentServerRegistration): string {
   const quote = (a: string) => (/[\s"']/.test(a) ? JSON.stringify(a) : a);
-  const isFolder = (a: string) => (a.startsWith('/') || /^[A-Za-z]:[\\/]/.test(a)) && !/\.c?js$/.test(a);
-  const env = Object.entries(registration.env ?? {}).map(([k, v]) => `${k}=${quote(v)} `);
-  const args = registration.args.map((a) => (isFolder(a) ? '<this folder>' : quote(a)));
-  return env.join('') + [quote(registration.command), ...args].join(' ');
+  const isFolder = (a: string) => isAbsolutePath(a) && !/\.c?js$/.test(a);
+  const local = (a: string) => (isAbsolutePath(a) ? machinePlaceholder(a) : quote(a));
+  const env = Object.entries(registration.env ?? {}).map(([k, v]) => `${k}=${local(v)} `);
+  const args = registration.args.map((a) => (isFolder(a) ? '<this folder>' : local(a)));
+  return env.join('') + [local(registration.command), ...args].join(' ');
+}
+
+/** POSIX, drive-letter or UNC: a path that only means something on the machine that wrote it. */
+function isAbsolutePath(value: string): boolean {
+  return value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\');
+}
+
+/** `<path to noodl-mcp.cjs>`: the file name says which file, and nothing says whose disk it is on. */
+function machinePlaceholder(value: string): string {
+  const name = value.split(/[\\/]+/).filter(Boolean).pop();
+  return `<path to ${name ?? 'it'}>`;
+}
+
+/** Whether {@link commandLine} wrote a `<path to …>` the reader has to fill in. */
+function hasMachinePaths(registration: AgentServerRegistration): boolean {
+  return [registration.command, ...Object.values(registration.env ?? {})].some(isAbsolutePath) ||
+    registration.args.some((a) => isAbsolutePath(a) && /\.c?js$/.test(a));
 }
 
 /**
@@ -263,6 +284,13 @@ function renderAgentNote(options: AgentConfigOptions, audience: 'claude' | 'agen
       '```',
       ''
     );
+    if (hasMachinePaths(registration)) {
+      lines.push(
+        'Each `<path to …>` is that file in the NodeGX install on your own machine. In the NodeGX editor, ' +
+          'project settings, “Connect an AI agent” shows this command with them filled in.',
+        ''
+      );
+    }
   } else if (registration) {
     lines.push(
       `Use the \`${serverName}\` MCP server instead. It is registered for this folder in ` +
