@@ -96,7 +96,10 @@ describe('P112-OWN020-CALLTOOLSTRIP — call_tool refuses an argument the tool d
     expect(res.isError).toBe(false);
     expect(res.data.ok).toBe(false);
     expect(res.data.error.code).toBe('invalid-argument');
-    expect(res.data.error.message).toContain('update_component has no argument "connections"');
+    // Since 328f1dd1d (P112-OWN026-UPDATEASCREATE) a create_component key sent to update_component gets the hint that
+    // says where it goes, not the generic "has no argument" sentence: still refused by name, and now told the fix.
+    expect(res.data.error.message).toContain("`connections` is create_component's");
+    expect(res.data.error.message).toContain('inside `set`');
     expect(res.data.error.details.unknownArguments).toEqual(['connections']);
     expect(nodesOnDisk()).toBe(before);
   });
