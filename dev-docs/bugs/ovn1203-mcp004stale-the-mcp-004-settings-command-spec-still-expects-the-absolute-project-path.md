@@ -1,7 +1,9 @@
 ---
 id: OVN1203-MCP004STALE
 title: "`tests-unit/mcp-004/mcpRuntime.test.ts` is red: it still expects the Settings panel's `claude mcp add` command to name the project's absolute folder, which P112-OWN026-MCPJSONABSPATH changed to `.`"
-status: open
+status: fixed
+commit: 3fa5f0ac8
+regression: packages/noodl-editor/tests-unit/mcp-004/mcpRuntime.test.ts
 severity: low
 area: editor / tests-unit (`mcp-004/mcpRuntime.test.ts`; `SettingsPanel/sections/mcpCommands.ts`)
 found: overnight housekeeping 2026-12-03, running `test:main` once after OVN1203-KITDOCSPAGE
@@ -15,3 +17,6 @@ pins the same command character for character (the node and the no-node Electron
 
 Fix, small: decide that `.` is the intended command (the MCPJSONABSPATH ledger says it is) and update the two
 expectations at mcpRuntime.test.ts :55 and :82; nothing in the product needs to change.
+
+
+**Fixed 2026-12-03 at 3fa5f0ac8:** the two expectations now read `.`, with the reason beside them. mcp-004 + mcp-001 61/61.
