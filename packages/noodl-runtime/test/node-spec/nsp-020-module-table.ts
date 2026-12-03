@@ -825,6 +825,8 @@ export const LIBRARIES: Record<string, string> = {
   [R + 'data/dbmodelcrudbase']: 'the Record-family mixin — installs the setup the record-write modules export',
   [R + 'data/record-ports']: "the Record family's port builders (Class / backend pickers, `prop-*`)",
   [R + 'data/schema-ports']: 'the schema-driven port builders and `sendSchemaPorts`',
+  [R + 'data/http-ports']:
+    "the HTTP Request's port list — httpnode.ts's setup sends it, the editor's cloud adapter reads it (P115-HST004-BUNDLEDROPS)",
   [R + 'data/collection-failure']: 'matched by its import of a CRUD base; registers no node',
   [R + 'functionDiagnostics']: "the Function's editor warnings",
   [R + 'runtasks-template-contract']: "Run Tasks' template contract (its ports are RunTasks', excluded: no spec)",

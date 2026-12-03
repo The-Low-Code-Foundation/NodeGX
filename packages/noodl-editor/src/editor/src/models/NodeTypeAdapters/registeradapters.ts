@@ -2,6 +2,7 @@ import { NodeLibrary } from '@noodl-models/nodelibrary';
 import { AggregateRecordsAdapter } from '@noodl-models/NodeTypeAdapters/AggregateRecordsAdapter';
 import { CloudFunctionAdapter } from '@noodl-models/NodeTypeAdapters/CloudFunctionAdapter';
 import {
+  CloudHttpPortsAdapter,
   CloudQueryPortsAdapter,
   CloudRecordPortsAdapter,
   CloudScriptPortsAdapter,
@@ -39,6 +40,8 @@ const _adapters = {
   CloudScriptPorts: () => CloudScriptPortsAdapter,
   CloudRecordPorts: () => CloudRecordPortsAdapter,
   CloudQueryPorts: () => CloudQueryPortsAdapter,
+  // P115-HST004-BUNDLEDROPS — the HTTP Request, cloud components only, as the three above
+  CloudHttpPorts: () => CloudHttpPortsAdapter,
   // P107 R37 — the other cloud types whose settings are drawn from their spec (the docblock there)
   CloudSpecPorts: () => CloudSpecPortsAdapter
 };

@@ -22,7 +22,7 @@
  * `setDynamicPorts` **replaces** a node's dynamic port list, so two adapters
  * writing to one node would silently erase each other. The families are
  * therefore partitioned by node type, which is what makes that safe:
- * `JavaScriptFunction`, the Record family, Query Records. `prop-*` and `acl-*`
+ * `JavaScriptFunction`, the Record family, Query Records, the HTTP Request. `prop-*` and `acl-*`
  * share `RecordPortsAdapter` for exactly that reason — they are two ports sets
  * on one node, as they are in the runtime (`_additionalDynamicPorts` chains onto
  * one list).
@@ -54,6 +54,7 @@
 
 import {
   cloudDynamicPortsForNode,
+  HTTP_TYPES,
   QUERY_TYPES,
   RECORD_READ_TYPES,
   RECORD_WRITE_TYPES,
@@ -176,6 +177,11 @@ export class CloudQueryPortsAdapter extends CloudDynamicPortsAdapter {
   protected readonly typenames = QUERY_TYPES;
 }
 
+/** P115-HST004-BUNDLEDROPS — the HTTP Request's `body-*`, `header-*`, `query-*`, `path-*`, `auth-*` and mapping ports. */
+export class CloudHttpPortsAdapter extends CloudDynamicPortsAdapter {
+  protected readonly typenames = HTTP_TYPES;
+}
+
 /** P107 R37 — every other type drawn from its spec in a cloud component (`cloudSpecPorts.ts`). */
 export class CloudSpecPortsAdapter extends CloudDynamicPortsAdapter {
   protected readonly typenames = CLOUD_SPEC_ONLY_TYPES;
@@ -186,5 +192,6 @@ export const CLOUD_DYNAMIC_PORT_ADAPTERS = [
   CloudScriptPortsAdapter,
   CloudRecordPortsAdapter,
   CloudQueryPortsAdapter,
+  CloudHttpPortsAdapter,
   CloudSpecPortsAdapter
 ];

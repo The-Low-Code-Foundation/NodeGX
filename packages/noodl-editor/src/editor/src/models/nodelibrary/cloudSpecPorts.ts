@@ -16,7 +16,8 @@
  * oracle (a) fires the type's own hook and lays its announcement over the spec's draw, names, types, enums and the panel's
  * fields (`noodl-runtime/test/node-spec/nsp-020-ports-parity.test.ts`). A type with no spec, or an ungraded draw, keeps
  * today's gap and is named here: Component Inputs / Outputs, RunTasks, REST2, Component Object and its setter, On App
- * Error (no spec); the HTTP Request (its Output Fields are not in its spec). Create User and Update User, Request and
+ * Error (no spec); the HTTP Request (its Output Fields are not in its spec — its ports come from its runtime module's own
+ * list instead, `cloudDynamicPorts.ts httpPortsForNode`, P115-HST004-BUNDLEDROPS). Create User and Update User, Request and
  * Response draw their parameters from a `namedports/list` rule (`NamedPortsAdapter`), which is their writer.
  *
  * ## What is drawn
