@@ -1,7 +1,9 @@
 ---
 id: OVN1203-WSDOCSTALE
 title: The WebSocket node's docs page still says "Behaviour spec version 1" and shows the old state, so `docs:nodes:check` is red on a clean checkout
-status: open
+status: fixed
+commit: 7bf9accdb
+regression: npm run docs:nodes:check
 severity: low
 area: docs-site / node pages (`docs-site/docs/nodes/data/net-noodl-web-socket.md`)
 found: 2026-12-03, overnight, fixing NPMAUDIT-COUNTERLOOPS — regenerating the node pages after the catalog examples moved
