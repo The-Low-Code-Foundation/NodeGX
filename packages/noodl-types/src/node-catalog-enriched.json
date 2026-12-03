@@ -78096,7 +78096,10 @@
             },
             {
               "id": "condition",
-              "type": "Condition"
+              "type": "Condition",
+              "parameters": {
+                "runOnChange-condition": false
+              }
             },
             {
               "id": "boolean",
@@ -78419,6 +78422,7 @@
               "type": "Expression",
               "label": "Email input not empty",
               "parameters": {
+                "runOnChange-emailInput": false,
                 "expression": "emailInput != \"\" && emailInput != null"
               }
             },
@@ -78427,6 +78431,7 @@
               "type": "JavaScriptFunction",
               "label": "Check email is valid",
               "parameters": {
+                "runOnChange-in-email": false,
                 "functionScript": "\nconst email = Inputs.email || '';\nconst regex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nif (regex.test(email)) {\n  Outputs.invalidEmail = false;\n  Outputs.ValidEmail();\n} else {\n  Outputs.invalidEmail = true;\n  Outputs.InvalidEmail();\n}\n"
               }
             },
@@ -78442,6 +78447,11 @@
               "type": "DbCollection2",
               "label": "Check if user exists",
               "parameters": {
+                "runOnChange-records": false,
+                "runOnChange-querySettings": false,
+                "runOnChange-collectionName": false,
+                "runOnChange-search": false,
+                "runOnChange-qp-email": false,
                 "collectionName": "_User",
                 "visualFilter": {
                   "combinator": "or",
@@ -79742,6 +79752,7 @@
               "type": "JavaScriptFunction",
               "label": "Load Module",
               "parameters": {
+                "runOnChange-in-ApiKey": false,
                 "functionScript": "// uniqueId is making sure that we only load a script once\r\n// TODO: This could depend on the scriptUrl\r\nconst uniqueId = '--tinymce-js--'\r\n\r\n// The script url that we want to import\r\nconst apiKey = Inputs.ApiKey || 'no-api-key';\r\nconst scriptUrl = `https://cdn.tiny.cloud/1/${apiKey}/tinymce/6/tinymce.min.js`;\r\n\r\n// ---\r\n// Advanced Code\r\nconst windowKey = '__' + uniqueId + '_onload';\r\nfunction injectScript(onload) {\r\n    if (document.querySelectorAll('#' + uniqueId).length === 0) {\r\n        window[windowKey] = [onload]\r\n\r\n        var script = document.createElement('script');\r\n        script.id = uniqueId;\r\n        script.setAttribute('src', scriptUrl);\r\n        script.onload = () => {\r\n            window[windowKey].forEach(cb => cb())\r\n            window[windowKey] = []\r\n        }\r\n        document.head.appendChild(script)\r\n    } else {\r\n        if (window[windowKey].length > 0) {\r\n            window[windowKey].push(onload)\r\n        } else {\r\n            onload()\r\n        }\r\n    }\r\n}\r\n\r\ninjectScript(() => {\r\n    Outputs.Loaded();\r\n});\r\n"
               }
             },
@@ -80093,6 +80104,9 @@
               "type": "JavaScriptFunction",
               "label": "Create Text Editor",
               "parameters": {
+                "runOnChange-in-EditorContent": false,
+                "runOnChange-in-EditorOptions": false,
+                "runOnChange-in-EditorDiv": false,
                 "functionScript": "\nconst editorContent = Inputs.EditorContent || '<p>nothing</p>';\nconst editorOptions = Noodl.Objects[Inputs.EditorOptions] || {};\nconst editorDiv = Inputs.EditorDiv.getDOMElement()\n\ntry {\n  const { Editor } = await import('https://esm.sh/@tiptap/core');\n  const { StarterKit } = await import('https://esm.sh/@tiptap/starter-kit');\n\n  const options = {\n    content: editorContent,\n    element: editorDiv,\n    autofocus: editorOptions.autofocus || true,\n    editable: editorOptions.editable || true,\n    injectCSS: editorOptions.injectCSS || false,\n    onUpdate({ editor }) {\n      Outputs.ContentUpdated()\n    },\n    onBeforeCreate({ editor }) {\n    // Before the view is created.\n    },\n    onCreate({ editor }) {\n      // The editor is ready.\n      Outputs.EditorIsReady()\n    },\n    onSelectionUpdate({ editor }) {\n      // The selection has changed.\n      editor = editor\n      Outputs.isBold = editor.isActive('bold').toString()\n      Outputs.isItalic = editor.isActive('italic').toString()\n    },\n    onTransaction({ editor, transaction }) {\n      // The editor state has changed.\n      editor = editor\n      Outputs.isBold = editor.isActive('bold').toString()\n      Outputs.isItalic = editor.isActive('italic').toString()\n    },\n    onFocus({ editor, event }) {\n      // The editor is focused.\n    },\n    onBlur({ editor, event }) {\n      // The editor isn’t focused anymore.\n    },\n    onDestroy() {\n      // The editor is being destroyed.\n    },\n  }\n\n  let extensions = [StarterKit.configure({\n    heading: {\n      levels: editorOptions.headings || [],\n    }\n  })];\n\n  options.extensions = extensions;\n\n  const editor = new Editor( options );\n\n  Noodl.Objects.editor = editor\n  // Outputs.EditorObject = editor; // Added output for the editor object\n  Outputs.EditorObject =   Outputs.EditorObject = editor; // Added output for the editor object; // Added output for the editor object\n\n  window.editor = editor //for troubleshooting\n  Outputs.Success();\n} catch (error) {\n  Outputs.error = error;\n  Outputs.Failure();\n}",
                 "scriptOutputs": [
                   {
@@ -80117,6 +80131,8 @@
               "id": "model2",
               "type": "Model2",
               "parameters": {
+                "runOnChange-modelId": false,
+                "runOnChange-object": false,
                 "modelId": "EditorOptions",
                 "properties": "autofocus,editable,injectCSS"
               }
@@ -80451,6 +80467,8 @@
               "type": "JavaScriptFunction",
               "label": "Run the editor function with that name",
               "parameters": {
+                "runOnChange-in-functionName": false,
+                "runOnChange-in-Editor": false,
                 "functionScript": "const editor = Inputs.Editor || null;\nconst functionName = Inputs.functionName;\n\nif (!editor) throw new Error('Invalid Editor');\n\nconst functionLookup = {\n  toggleBold: function() {\n    editor.chain().focus().toggleBold().run();\n  },\n  toggleItalics: function() {\n    editor.chain().focus().toggleItalic().run();\n  },\n  // ... add other functions as needed\n};\n\ntry {\n  if (functionLookup[functionName]) {\n    functionLookup[functionName]();\n    Outputs.Success();\n  } else {\n    throw new Error('Invalid function name');\n  }\n} catch (error) {\n  Outputs.error = error;\n  Outputs.Failure();\n}"
               }
             },
@@ -81730,6 +81748,7 @@
               "type": "JavaScriptFunction",
               "label": "Name the person that was pressed",
               "parameters": {
+                "runOnChange-in-who": false,
                 "functionScript": "Outputs.name = Inputs.who ? Inputs.who + ' — on the counter this week' : 'Press a face to see who it is';"
               },
               "x": 760,
@@ -84117,7 +84136,7 @@
     {
       "id": "function-compute-on-run",
       "title": "Function node: custom JavaScript with discovered ports",
-      "description": "The Function node (JavaScriptFunction) runs the JavaScript in `functionScript`. Its data ports do not exist until the script mentions them, and they are named with a prefix the script does not use: reading `Inputs.amount` creates the port `in-amount`, assigning `Outputs.formatted = …` creates the port `out-formatted`, and calling `Outputs.done()` creates the signal output `out-done` — this is why the catalog marks them runtime-determined. Note the connections below: they use `in-amount` and `out-formatted`, not the bare names in the script, which are display labels only. The node's own `run` signal is a declared port and stays unprefixed. The script runs when `run` is triggered (or when connected inputs change, if `run` is unconnected). Here a button converts a text amount to a formatted price.",
+      "description": "The Function node (JavaScriptFunction) runs the JavaScript in `functionScript`. Its data ports do not exist until the script mentions them, and they are named with a prefix the script does not use: reading `Inputs.amount` creates the port `in-amount`, assigning `Outputs.formatted = …` creates the port `out-formatted`, and calling `Outputs.done()` creates the signal output `out-done` — this is why the catalog marks them runtime-determined. Note the connections below: they use `in-amount` and `out-formatted`, not the bare names in the script, which are display labels only. The node's own `run` signal is a declared port and stays unprefixed. The script runs when `run` is triggered, and also whenever a connected input changes unless that input's Run On Value Change box is unticked: here `runOnChange-in-amount` is false, so typing does not run it and only the press does (an unset box reads ticked). Here a button converts a text amount to a formatted price.",
       "demonstrates": [
         "JavaScriptFunction",
         "Text",
@@ -84169,6 +84188,7 @@
               "type": "JavaScriptFunction",
               "label": "Format as EUR",
               "parameters": {
+                "runOnChange-in-amount": false,
                 "functionScript": "const amount = Number(Inputs.amount) || 0;\nOutputs.formatted = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(amount);\nOutputs.done();"
               }
             }
@@ -94390,7 +94410,7 @@
     {
       "id": "validate-before-submit",
       "title": "Validate an input before acting on a click",
-      "description": "The idiomatic gate shape: a Button click does not act directly — it evaluates a Condition. The Condition's boolean comes from an Expression that checks the text input's current value, so the same click either proceeds (ontrue) or reveals an error message (isfalse drives the error Text's visibility as a level, not a pulse). Note the two kinds of flow: text/booleans are values, onClick/eval/ontrue are momentary signals.",
+      "description": "The idiomatic gate shape: a Button click does not act directly — it evaluates a Condition. The Condition's boolean comes from an Expression that checks the text input's current value, so the same click either proceeds (ontrue) or reveals an error message (isfalse drives the error Text's visibility as a level, not a pulse). The Condition's Run On Value Change box is unticked (`runOnChange-condition: false`), so only the click evaluates it: ticked (or unset), a valid entry would send the sign-up while it is being typed. Note the two kinds of flow: text/booleans are values, onClick/eval/ontrue are momentary signals.",
       "demonstrates": [
         "Condition",
         "Expression",
@@ -94457,7 +94477,10 @@
             {
               "id": "gate",
               "type": "Condition",
-              "label": "Only submit when valid"
+              "label": "Only submit when valid",
+              "parameters": {
+                "runOnChange-condition": false
+              }
             },
             {
               "id": "do_signup",
@@ -94506,7 +94529,7 @@
     {
       "id": "var-avatar-picker-responsive",
       "title": "File picker with a shared accent color and a viewport-aware hint",
-      "description": "Three utility shapes in one small screen. A Color node is the single source of truth for the accent: it holds the design token `var(--primary)` — a colour port takes a token as readily as a hex, and the token survives the node — and its savedValue fans out to the title's text color and the button's background, so one edit restyles both. The Button's onClick fires Open File Picker's open — the dialog must come from a user gesture — and after a pick the file's name flows into a Text while `done` latches a Boolean (value pinned true) that reveals the result row as a level; closing the dialog with nothing chosen reports `unchanged` instead. Screen Resolution's width feeds an Expression (width < 600) whose boolean drives the compact hint's visibility, updating live as the window resizes.",
+      "description": "Three utility shapes in one small screen. A Color node is the single source of truth for the accent: it holds the design token `var(--primary)` — a colour port takes a token as readily as a hex, and the token survives the node — and its savedValue fans out to the title's text color and the button's background, so one edit restyles both. The Button's onClick fires Open File Picker's open — the dialog must come from a user gesture — and after a pick the file's name flows into a Text while `done` latches a Boolean (value pinned true, its Value box unticked so only `done` stores it) that reveals the result row as a level; closing the dialog with nothing chosen reports `unchanged` instead. Screen Resolution's width feeds an Expression (width < 600) whose boolean drives the compact hint's visibility, updating live as the window resizes.",
       "demonstrates": [
         "Open File Picker",
         "Color",
@@ -94589,6 +94612,7 @@
               "type": "Boolean",
               "label": "Picked a file?",
               "parameters": {
+                "runOnChange-value": false,
                 "value": true
               }
             },
@@ -94662,7 +94686,7 @@
     {
       "id": "var-click-counter",
       "title": "Click counter with a latched Number and a Boolean flag",
-      "description": "The canonical per-instance counter: a Number node's savedValue feeds an Expression (count + 1) whose result loops back into the Number's value input. Because saveValue (Set) is connected, the incremented value is only committed when the Button's onClick fires — the latch is what makes the feedback loop safe. The count renders directly in a Text (number casts to string on delivery). A Boolean node shows the latch-a-signal-into-a-level shape: its value is pinned to true in parameters, the same click fires its Set, and its savedValue permanently reveals the hint text — a level, unlike the momentary click signal.",
+      "description": "The canonical per-instance counter: a Number node's savedValue feeds an Expression (count + 1) whose result loops back into the Number's value input. The Number's Value box (Run On Value Change) is unticked (`runOnChange-value: false`), so the incremented value is only committed when the Button's onClick fires its Set — the latch is what makes the feedback loop safe. 🔴 Leave that box unset and the node reads it ticked: Set is additive, Value stores every arrival, the Expression feeds the Number its own count + 1, and the runtime stops the loop (\"Cyclic loop detected\"). The count renders directly in a Text (number casts to string on delivery). A Boolean node shows the latch-a-signal-into-a-level shape: its value is pinned to true in parameters with its Value box unticked too, the same click fires its Set, and its savedValue permanently reveals the hint text — a level, unlike the momentary click signal.",
       "demonstrates": [
         "Number",
         "Boolean",
@@ -94716,7 +94740,10 @@
             {
               "id": "counter",
               "type": "Number",
-              "label": "Count"
+              "label": "Count",
+              "parameters": {
+                "runOnChange-value": false
+              }
             },
             {
               "id": "plus_one",
@@ -94731,6 +94758,7 @@
               "type": "Boolean",
               "label": "Has clicked?",
               "parameters": {
+                "runOnChange-value": false,
                 "value": true
               }
             }
@@ -94779,7 +94807,7 @@
     {
       "id": "var-remember-name-across-screens",
       "title": "Share a value between components with Set Variable and Variable",
-      "description": "The idiomatic shared-state shape, contrasting per-instance and app-wide storage. In the form component, a String node snapshots the text field: because its saveValue (Set) is connected, keystrokes only latch a pending value, and the Button click commits it. The String's stored signal then fires the Set Variable's do, writing the committed text into the app-wide variable 'userName' (setWith 'string' types the dynamic value input). In a completely separate component, a Variable2 node bound to the same name reads the value reactively — its changed/value update the greeting automatically whenever the variable is written, with no connection between the two components.",
+      "description": "The idiomatic shared-state shape, contrasting per-instance and app-wide storage. In the form component, a String node snapshots the text field: because its Value box (Run On Value Change) is unticked (`runOnChange-value: false`), keystrokes only latch a pending value, and the Button click (Set) commits it — 🔴 an unset box reads ticked: every keystroke is stored, so the click's Set finds nothing new, reports Unchanged, and its Done never writes the variable. The String's stored signal then fires the Set Variable's do, writing the committed text into the app-wide variable 'userName' (setWith 'string' types the dynamic value input). In a completely separate component, a Variable2 node bound to the same name reads the value reactively — its changed/value update the greeting automatically whenever the variable is written, with no connection between the two components.",
       "demonstrates": [
         "String",
         "Set Variable",
@@ -94826,7 +94854,10 @@
             {
               "id": "draft",
               "type": "String",
-              "label": "Committed name"
+              "label": "Committed name",
+              "parameters": {
+                "runOnChange-value": false
+              }
             },
             {
               "id": "store_name",

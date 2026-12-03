@@ -111,7 +111,9 @@ const MODULES = [
   def(require(path.join(LIB, 'nodes', 'std-library', 'data', 'httpnode'))),
   // NPMAUDIT-EXPORTDEADCOUNTER (2026-12-03): the MCP's click counter, a Number and a Boolean latched by Set.
   def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'number'))),
-  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'boolean')))
+  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'boolean'))),
+  // NPMAUDIT-COUNTERLOOPS (2026-12-03): the MCP's remember-a-name example, a String latched by Set.
+  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'string')))
 ];
 const { globalStoreManager } = require(path.join(LIB, 'nodes', 'std-library', 'agent', 'globalstore'));
 

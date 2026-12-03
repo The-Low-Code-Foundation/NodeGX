@@ -50,7 +50,9 @@ export const exampleDesk = (id: string): Desk => {
   components['Pages/Home'] = {
     nodes: placeAll([
       { id: 'page', type: 'Page', label: 'Home', parameters: { title: 'Example', urlPath: 'home' }, children: ['placed'] },
-      { id: 'placed', type: first, label: first.replace(/^\//, ''), parent: 'page', parameters: {} }
+      // NPMAUDIT-COUNTERLOOPS: the community examples name their components without the leading slash; an instance's
+      // type is the component's path, which has one.
+      { id: 'placed', type: `/${first.replace(/^\//, '')}`, label: first.replace(/^\//, ''), parent: 'page', parameters: {} }
     ]),
     connections: []
   };

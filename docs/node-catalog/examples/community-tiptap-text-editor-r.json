@@ -80,6 +80,8 @@
      "type": "JavaScriptFunction",
      "label": "Run the editor function with that name",
      "parameters": {
+      "runOnChange-in-functionName": false,
+      "runOnChange-in-Editor": false,
       "functionScript": "const editor = Inputs.Editor || null;\nconst functionName = Inputs.functionName;\n\nif (!editor) throw new Error('Invalid Editor');\n\nconst functionLookup = {\n  toggleBold: function() {\n    editor.chain().focus().toggleBold().run();\n  },\n  toggleItalics: function() {\n    editor.chain().focus().toggleItalic().run();\n  },\n  // ... add other functions as needed\n};\n\ntry {\n  if (functionLookup[functionName]) {\n    functionLookup[functionName]();\n    Outputs.Success();\n  } else {\n    throw new Error('Invalid function name');\n  }\n} catch (error) {\n  Outputs.error = error;\n  Outputs.Failure();\n}"
      }
     },

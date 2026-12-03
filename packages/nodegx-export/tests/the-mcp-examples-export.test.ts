@@ -81,7 +81,9 @@ const tickedValue = (d: Desk): void => {
  * into a format-5 project, read it ticked — and ticked, Set is additive, Value writes straight through and the Expression
  * feeds the Number its own count + 1 until the runtime stops it ("Cyclic loop detected", measured with the runtime arm
  * below: filed as NPMAUDIT-COUNTERLOOPS). The latch the example's own description promises is the unticked reading, so
- * the desk says it, and both arms read the same graph.
+ * the desk says it, and both arms read the same graph. Since NPMAUDIT-COUNTERLOOPS was fixed the example states both
+ * boxes `false` itself (graded as shipped in `the-mcp-latch-examples-run.test.ts`); this edit is kept so the export rows
+ * do not depend on it.
  */
 const latched = (d: Desk): void => {
   for (const n of d.components['Click Counter'].nodes) if (n.type === 'Number' || n.type === 'Boolean') n.parameters['runOnChange-value'] = false;
