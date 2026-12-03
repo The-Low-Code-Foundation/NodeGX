@@ -112,6 +112,8 @@ export function UpdateDialog({
   const notes = chosen?.notes || state.releaseNotes || '';
   const isBusy = state.status === 'downloading';
   const isReady = state.status === 'downloaded';
+  // Linux: nothing is downloaded or installed here; the button opens the release page (GH30-LINUXNOTIFY).
+  const isManual = state.installMethod === 'manual';
 
   const options = offerable.map((v) => ({
     label: `${v.version}${v.prerelease ? ' (pre-release)' : ''}${v === offerable[0] ? ' — latest' : ''}`,
@@ -134,8 +136,15 @@ export function UpdateDialog({
           <VStack>
             <Text>
               You are on {state.currentVersion}
-              {selected ? `. This will install ${selected}.` : '.'}
+              {selected ? (isManual ? `. ${selected} is available.` : `. This will install ${selected}.`) : '.'}
             </Text>
+
+            {isManual && (
+              <Text textType={TextType.Secondary}>
+                NodeGX cannot update itself on Linux. Update through your package manager, or download the new
+                AppImage, .deb or .rpm from the release page.
+              </Text>
+            )}
 
             {hasChoice && (
               <Box hasTopSpacing hasBottomSpacing>
@@ -210,7 +219,7 @@ export function UpdateDialog({
                 testId="update-dismiss"
               />
               <PrimaryButton
-                label={state.status === 'error' ? 'Try again' : 'Download and install'}
+                label={isManual ? 'Open release page' : state.status === 'error' ? 'Try again' : 'Download and install'}
                 size={PrimaryButtonSize.Small}
                 isFitContent
                 onClick={() => onDownload(selected)}
