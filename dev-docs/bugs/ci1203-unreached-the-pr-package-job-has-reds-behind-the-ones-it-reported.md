@@ -1,7 +1,8 @@
 ---
 id: CI1203-UNREACHED
 title: "The PR package job's reported reds hid more: @noodl/runtime (6) and @nodegx/export (16) fail in suites CI never reached, and four packages still never run"
-status: open
+status: fixed
+commit: 5098f29b9
 severity: medium
 area: CI / `.github/workflows/pr.yml` job `test-packages` (`lerna run test --no-bail`); `packages/noodl-runtime`, `packages/nodegx-export`
 found: overnight CI fix, 2026-12-03 — after every failure listed in cline-dev run 46508508297 went green locally
@@ -24,3 +25,54 @@ Measured, not yet diagnosed:
 
 Next: one suite at a time, each red filed under its own id or matched to the open row above, before anyone calls the
 PR job green.
+
+## 2026-12-03 overnight, per failure (seed 20790 unless said)
+
+`@noodl/runtime` — 6 failed / 3883 passed → full suite `nice -n 19 npx jest --runInBand`: 1 failed / 3888 passed
+(Text Input, a new day-seed survivor), then fixed in 5098f29b9 (Text Input alone: CONFORMS).
+
+- For Each, RouterNavigate, Text, noodl.cloud.deleteuser (and DbModel2, Drag, DeleteDbModelProperties,
+  noodl.cloud.createuser, which rotate the same way): mutants that survive on some UTC day seeds — test class, the
+  P107-S95-SEED20738 family. One hand scenario each, shrunk from a killing sequence; Text's three `person.grab`
+  swap-branches survived every seed 20788-20792 and needed a wait after the grab. **7cc69ef70**.
+- Text Input (`person.key` leaving branch swapped with nothing), red on 20790 only: same class. **5098f29b9**.
+- Javascript2, red on 20789 only: not a survivor but a real interpreter/runtime divergence nobody can reach from a
+  saved project (code replaced at run time fires a signal output the placing never saved). Filed
+  **CI1203-JS2UNSAVEDSIGNAL** (low); conforms on 20790. It will redden the run again on a day whose seed draws that
+  shape.
+- nsp-020 portContextFor: real — the Digital Bricks University templates save `type-x: "String"` (a label), and the
+  runtime announced port type "String". Runtime reads a non-value Type as Any: **1a4a1d882**; the templates' values
+  filed as **CI1203-DBUTYPELABEL** (low).
+
+`@nodegx/export` — 16 failed / 5616 passed → full suite: 1 failed / 5632 passed (hls001, the corpus golden my own
+sign-in fix moved), then fixed in 134604619 (hls001: 4 passed). Every suite below passes alone after its commit.
+
+- the-sign-in-with §C ×9: test pinned to a fact changed on purpose — the runtime clears Error to "" since ac33256ac
+  (ruled 2026-10-27); the export lib now does too. **1d977ee4d** (P134-S10-SIGNINERROR fixed), golden **134604619**.
+- parameter-coverage §A: ledger never took cb7e0d6e4's three reaching ports. **e61c1a855** (P134-S10-PARAMFLOOR fixed).
+- isl-006: test pinned to a fact changed on purpose (e61dbbf6a, Outputs.x.send() is a signal to both). **100264338**.
+- hls006-every-listener: `noodl-mcp/src/studio/studioProxy.ts` (b649f2efd) never enrolled; it binds 127.0.0.1.
+  **d3345fc44**.
+- the-templates-typecheck: two causes. Marketplace TS2345 — real export defect (a signal-only Function's materialized
+  row typed `Record<string, never>`), fixed **bdae640c1**. Digital Bricks University ×2 had no ledger row and 3 real
+  type errors each (an Expression into a colour: null/0) — filed **CI1203-EXPRSTYLE** (medium), rows entered at 3
+  **d7c23ea95**.
+- html-the-first-page, html-the-small-kinds: pass alone and in the full run; not reproduced (environment or fixed
+  before tonight; no commit found that names them).
+
+The four packages after runtime, each run alone (niced, in band):
+- `@noodl/cloud-runtime` (packages/noodl-viewer-cloud): 274 passed.
+- `@noodl/noodl-viewer-react`: 2003 passed.
+- `@noodl/nodegx-backend`: 9 failed / 3914 passed in 5 suites, each an open row already: ops-audit
+  (P115-S9-APICALLSAUDIT), isl-010-local-model AC5 (P115-S9-MODELPROMPT, high), rel002b-fail-closed
+  (P116-S13-REL002B), ac2-page-editor-drag-drive (P116-S13-AC2STALL's file; tonight it ran 878 s and failed two
+  asserts — a hashed class beside `ndl-controls-button`, and the defect control not refused — not the hang), and
+  isl010-ask-the-owl-drive (the local model on :11434 answered with an error: environment).
+- `@nodegx/mcp`: 17 failed / 5117 passed in 10 suites, not diagnosed: bst-006 briefing ×2, sbr013Doctrine,
+  cmp001InterfaceDoctrine, def018-def020-layout-drive (D28), def038SettledTemplates (digital-bricks-university ×2,
+  and nightbook, which is an untracked folder in this checkout: environment), fld013ExportReach ×3, tpl011Template ×3
+  (Nightbook, the same untracked folder), own020CallToolStrip, own023ColdServer, sbr009ThemeEditorDrive. Next: one
+  suite at a time under its own id.
+
+Marked fixed for runtime and export, the two packages this row measured. The PR job is not green: the backend and mcp
+reds above remain, and the day-seed class can redden the conformance run on another day.
