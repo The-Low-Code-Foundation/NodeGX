@@ -75,12 +75,17 @@ describe('FLD-013 AC1/AC5 — the answer that would have prevented #37', () => {
   });
 
   it('carries the badge and its reason where the type never exports at all', async () => {
-    const csv = await nodeType('net.noodl.ParseCSV');
-    expect(csv.export.status).toBe('deferred');
-    expect(csv.export.badge.kind).toMatch(/^(scheduled|out-of-scope)$/);
-    expect(csv.export.badge.label).toMatch(/^Not exportable/);
-    expect(typeof csv.export.badge.reason).toBe('string');
-    expect(csv.export.badge.reason.length).toBeGreaterThan(0);
+    // The type is picked from the ledger, not named: this test pinned `net.noodl.ParseCSV`, which the export has
+    // translated since fcf68a1c7 (EXP-011 §75), and no frontend picker row is `deferred` any more (2026-12-03: all 25
+    // deferred types are deprecated or off the picker). A literal here goes stale the day a tier ships the type.
+    const neverExports = listNodeTypes({ includeHidden: true }).find((r) => ledgerEntryOf(r.typeName)?.status === 'deferred');
+    expect(neverExports).toBeDefined();
+    const deferred = await nodeType(neverExports!.typeName);
+    expect(deferred.export.status).toBe('deferred');
+    expect(deferred.export.badge.kind).toMatch(/^(scheduled|out-of-scope)$/);
+    expect(deferred.export.badge.label).toMatch(/^Not exportable/);
+    expect(typeof deferred.export.badge.reason).toBe('string');
+    expect(deferred.export.badge.reason.length).toBeGreaterThan(0);
   });
 
   it('answers at the default detail, not only at detail:"full"', async () => {
@@ -118,7 +123,11 @@ describe('FLD-013 AC2 — every picker row joins the ledger, as a cardinality', 
       const info = exportInfoOf(row.typeName);
       if (info) seen.add(info.status);
     }
-    expect([...seen].sort()).toEqual(['backend-only', 'deferred', 'stubbed', 'translated']);
+    // Every status seen is one `ExportStatus` defines, and the three in use are all reached. `stubbed` is still a status
+    // the ledger defines but no row carries it since 469140246 (2026-10-17) reclassified Query Records as translated.
+    const defined = ['backend-only', 'deferred', 'stubbed', 'translated'];
+    expect([...seen].filter((s) => !defined.includes(s))).toEqual([]);
+    expect([...seen].sort()).toEqual(['backend-only', 'deferred', 'translated']);
   });
 
   it('carries the same reading in full detail as `exportInfoOf` computes', () => {
@@ -175,8 +184,10 @@ describe('FLD-013 AC3 — the listing, and what it costs', () => {
       const entry = ledgerEntryOf(r.typeName);
       return entry !== undefined && entry.status !== 'translated';
     });
-    // It is a real population, not an empty filter that would make the line below vacuous.
-    expect(nonTranslated.length).toBeGreaterThan(20);
+    // It is a real population, not an empty filter that would make the line below vacuous. The floor was 20 while the
+    // picker still had deferred rows; on 2026-12-03 the count is 17, every one a backend-only cloud node, because every
+    // frontend picker type now exports (Parse CSV since fcf68a1c7, Query Records since 469140246).
+    expect(nonTranslated.length).toBeGreaterThan(10);
     // Every non-translated row carries the field, every refusing-translated row carries it, and
     // NOTHING else does — the third clause is the one that would catch a field leaking onto rows
     // with nothing to say.
