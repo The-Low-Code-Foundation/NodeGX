@@ -133,6 +133,33 @@ const RATE_WINDOW_MS = 65000;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * 🔴 **P116-S13-AC2STALL — how long the in-page half of a write-watch may take.** A page in the restored storm
+ * answers a `Runtime.evaluate` only between bursts. Measured 2026-12-03, alone on this Mac: each MUTANT arm held
+ * its headless renderer at 100% CPU while it grew to ~5.5 GB, and took about two minutes to answer the reads a
+ * quiet page answers in fifteen seconds. Beside another heavy job (P116 s13, twice) it never answered at all, and
+ * the whole `beforeAll` sat until jest's timeout, so all 28 specs read as timeouts and graded nothing.
+ *
+ * So the page's half of a watch is bounded. A page that does not answer in time is recorded as NOT ANSWERING,
+ * which is itself the storm's signature, and the arm goes on: its counts come from the console the harness
+ * already captured, and its Chrome is killed when the arm's `withRenderedPage` closes. The shipped arm answers
+ * well inside the bound, and its CONTROL (`cardsAtEnd` is 3) says so.
+ */
+const PAGE_DEADLINE_MS = 45000;
+const TIMED_OUT = Symbol('timed out');
+/** `p`, or {@link TIMED_OUT} after `ms`. The page's own promise is left to settle (or not) on its own. */
+async function within<T>(ms: number, p: Promise<T>): Promise<T | typeof TIMED_OUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof TIMED_OUT>((r) => {
+    timer = setTimeout(() => r(TIMED_OUT), ms);
+  });
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 interface Session {
   id: string;
   token: string;
@@ -410,6 +437,8 @@ interface Watch {
   sample: string[];
   /** The card count at the end of the arm — a list that emptied itself is part of the finding. */
   cardsAtEnd: number;
+  /** The page did not answer within {@link PAGE_DEADLINE_MS} (`cardsAtEnd` is then -1). */
+  unresponsive: boolean;
 }
 
 const NO_WATCH: Watch = {
@@ -421,7 +450,8 @@ const NO_WATCH: Watch = {
   queryFailed: -1,
   total: -1,
   sample: ['ARM NEVER RAN'],
-  cardsAtEnd: -1
+  cardsAtEnd: -1,
+  unresponsive: false
 };
 
 describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an enforcing backend', () => {
@@ -558,13 +588,15 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
   async function watchForWrites(page: RenderedPage, s: Seeded, label: string): Promise<Watch> {
     const from = page.consoleErrors.length;
     const before = await readUpdatedAt(s);
-    await openEditor(page, s);
-    for (let i = 0; i < WATCH_SAMPLES; i++) await wait(WATCH_INTERVAL_MS);
-    const cardsAtEnd = (await readListing(page)).cardCount;
+    const opened = await within(PAGE_DEADLINE_MS, openEditor(page, s));
+    if (opened !== TIMED_OUT) for (let i = 0; i < WATCH_SAMPLES; i++) await wait(WATCH_INTERVAL_MS);
+    const listing = opened === TIMED_OUT ? TIMED_OUT : await within(PAGE_DEADLINE_MS, readListing(page));
+    const unresponsive = listing === TIMED_OUT;
+    const cardsAtEnd = listing === TIMED_OUT ? -1 : listing.cardCount;
     const errors = page.consoleErrors.slice(from);
-    // Leave the page, so this arm's loop cannot run on into the next one's window.
-    await page.navigate('/admin/pages');
-    await wait(2000);
+    // Leave the page, so this arm's loop cannot run on into the next one's window. A page that stopped answering
+    // is not asked again: its loop ends with its Chrome, when the arm's `withRenderedPage` closes.
+    if (!unresponsive && (await within(PAGE_DEADLINE_MS, page.navigate('/admin/pages'))) !== TIMED_OUT) await wait(2000);
     const after = await readUpdatedAt(s);
     const watch: Watch = {
       before,
@@ -575,12 +607,23 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
       queryFailed: errors.filter((e) => e.includes('query-failed')).length,
       total: errors.length,
       sample: Array.from(new Set(errors)).slice(0, 3),
-      cardsAtEnd
+      cardsAtEnd,
+      unresponsive
     };
     // eslint-disable-next-line no-console
     console.log(`        WATCH [${label}]:`, JSON.stringify({ ...watch, sample: watch.sample.length }));
     // eslint-disable-next-line no-console
     console.log(`        WATCH [${label}] raised:`, JSON.stringify(watch.sample));
+    // P116-S13-AC2STALL: every distinct (node, component, code) with its count, so a reading that moved names
+    // which raise moved rather than only that the total did.
+    const kinds: Record<string, number> = {};
+    for (const e of errors) {
+      const m = /^\[noodl\] (\S+ \([^)]*\)).*?(\[[^\]]+\])(?:\s|$)/.exec(e);
+      const key = m ? `${m[1]} ${m[2]}` : e.slice(0, 80);
+      kinds[key] = (kinds[key] || 0) + 1;
+    }
+    // eslint-disable-next-line no-console
+    console.log(`        WATCH [${label}] by kind:`, JSON.stringify(kinds));
     return watch;
   }
 
@@ -764,9 +807,16 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
                 var r = btn.getBoundingClientRect();
                 var x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
                 var at = document.elementFromPoint(x, y);
+                // P116-S13-AC2STALL: the class list without ISL-008's \`ndl-d-<hash>\` (3e2b700bf), the class a
+                // node's DEFAULT styles moved into. It names a block of declarations, not the control, and it
+                // changes whenever a default does, so it is dropped here, and in its place the press is held
+                // to THIS card's own \`Move up\`, which the class list alone never checked.
+                var own = String(at && at.className || '').split(/\\s+/).filter(function (c) {
+                  return c && c.indexOf('ndl-d-') !== 0;
+                }).join(' ');
                 return JSON.stringify({
                   ok: true, x: x, y: y, card: String(card.innerText || '').split('\\n')[0],
-                  hits: at ? at.tagName + '.' + String(at.className || '') : 'NOTHING'
+                  hits: at ? at.tagName + '.' + own + (at === btn || btn.contains(at) ? '' : ' (not this card\\'s Move up)') : 'NOTHING'
                 });
               })()`)
             )
