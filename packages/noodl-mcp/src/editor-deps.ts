@@ -70,6 +70,8 @@ export type {
 // without one yields a component with no such input, silently. This package's
 // port schema did not even declare the field until AAQ-005.
 export { checkInstancePorts } from '../../noodl-editor/src/editor/src/validation';
+// GH27 — an instance's value judged by the port its Component Input is wired to (validate.ts).
+export { portTypeShape, wireFormatFor } from '../../noodl-editor/src/editor/src/validation';
 // P107 R19 / R20 — the validator's `drawnPorts` callback, one body for the agent server and the editor's Problems panel.
 // Imported by path, not through the validation index: it brings `@nodegx/node-spec`.
 export { drawnPortLookup } from '../../noodl-editor/src/editor/src/validation/drawnPortLookup';

@@ -44,6 +44,9 @@ import {
   diagnosticKey,
   formatDiagnosticLine,
   isBlockingForAuthoredOutput,
+  isComponentRef,
+  portTypeShape,
+  wireFormatFor,
   SCHEMA_IDS,
   SchemaValidator,
   SemanticValidator,
@@ -127,27 +130,44 @@ export interface WriteValidation {
 export function authoredProjectViews(
   store: ProjectStore,
   overlay: ReadonlyMap<string, ComponentFiles>
-): ComponentNodesView[] {
-  const views: ComponentNodesView[] = [];
+): AuthoredView[] {
+  const views: AuthoredView[] = [];
   const seen = new Set<string>();
+  // GH27 — each view carries its component's wires too, so a check can follow an instance's value into the
+  // component and see which port it lands on. Read from the same files, staged or on disk, as the nodes.
+  const viewOf = (name: string, files: ComponentFiles): AuthoredView => ({
+    name,
+    nodes: files.nodes.nodes,
+    connections: files.connections?.connections ?? []
+  });
   for (const row of store.listComponents()) {
     seen.add(row.legacyName);
     const staged = overlay.get(row.legacyName);
     if (staged) {
-      views.push({ name: row.legacyName, nodes: staged.nodes.nodes });
+      views.push(viewOf(row.legacyName, staged));
       continue;
     }
     try {
-      views.push({ name: row.legacyName, nodes: store.peekComponent(row.path).files.nodes.nodes });
+      views.push(viewOf(row.legacyName, store.peekComponent(row.path).files));
     } catch {
       views.push({ name: row.legacyName, nodes: [] });
     }
   }
   // Components the plan or this call is creating do not exist on disk yet.
   for (const [name, files] of overlay) {
-    if (!seen.has(name)) views.push({ name, nodes: files.nodes.nodes });
+    if (!seen.has(name)) views.push(viewOf(name, files));
   }
   return views;
+}
+
+/** A component as the precondition checks read it: its nodes and (GH27) its wires. */
+export type AuthoredView = ComponentNodesView & { connections?: readonly AuthoredWire[] };
+
+interface AuthoredWire {
+  fromId: string;
+  fromProperty: string;
+  toId: string;
+  toProperty: string;
 }
 
 /**
@@ -284,7 +304,103 @@ export function preconditionDiagnostics(
     catalog: catalogIndex()
   })
     .concat(detachedVisualDiagnostics(legacyName, candidate, storeVisualPredicate(store)))
-    .concat(fixedListDiagnostics(store, legacyName, candidate, views));
+    .concat(fixedListDiagnostics(store, legacyName, candidate, views))
+    .concat(instanceValueDiagnostics(legacyName, candidate, views));
+}
+
+const NUMERIC_VALUE = /^\s*-?\d+(\.\d+)?\s*$/;
+
+/**
+ * GH27 (#27) — a value set on a component instance, judged by the port its `Component Inputs` port is wired to.
+ *
+ * The report: a Component Input named `height`, wired to the root Group's `height`, two instances setting different
+ * heights, both drawing the same box, validation 0 errors. Renaming the input to `level` seemed to fix it. Measured
+ * (`tests/gh27InstanceValueReachesItsPort.test.ts`), the NAME does nothing: `height` and `level` render identically in
+ * every value shape. What decides it is the shape. `{value: 40, unit: "px"}` gives 40px and 120px. A bare 40 is merged
+ * into the port's `%` and, on a column parent's main axis, becomes flex-grow 40, so the box is 0px tall. A string
+ * "40px" is not a size to the runtime (`dimensions/not-a-dimension`) and the port keeps its 100% default.
+ *
+ * Every one of those values is refused or warned about when it is written on the Group itself (`unitless-dimension`,
+ * `invalid-parameter-value`). On an instance nothing looked, because an instance's parameters are not catalog ports.
+ * So this follows the value: instance parameter → the component's `Component Inputs` port of that name → each node
+ * port it is wired to → that port's own value rules, reported on the instance under the codes the same value would
+ * get on the port itself. Only ports that carry units (sizes), which is the family where a value is accepted, merged,
+ * and lands as something else. A wire into another instance, or through any node in between, is not followed.
+ */
+export function instanceValueDiagnostics(
+  legacyName: string,
+  candidate: ComponentFiles,
+  views: readonly ComponentNodesView[]
+): Diagnostic[] {
+  const byName = new Map(views.map((v) => [v.name, v as AuthoredView]));
+  const catalog = catalogIndex();
+  const out: Diagnostic[] = [];
+  for (const node of candidate.nodes.nodes ?? []) {
+    if (!isComponentRef(node.type) || !node.parameters) continue;
+    const target = byName.get(node.type);
+    if (!target?.connections?.length) continue;
+    const inputIds = new Set(target.nodes.filter((n) => n.type === 'Component Inputs' && n.id).map((n) => n.id as string));
+    if (inputIds.size === 0) continue;
+    const where = node.label ? `"${node.label}"` : node.id;
+
+    for (const [name, value] of Object.entries(node.parameters)) {
+      if (value === undefined || value === null) continue;
+      if (typeof value === 'string' && value.startsWith('var(')) continue;
+      if (typeof value === 'object' && (value as { mode?: unknown }).mode === 'expression') continue;
+
+      for (const wire of target.connections) {
+        if (!inputIds.has(wire.fromId) || wire.fromProperty !== name) continue;
+        const into = target.nodes.find((n) => n.id === wire.toId);
+        if (!into || isComponentRef(into.type)) continue;
+        const port = catalog.getPort(into.type, 'input', wire.toProperty);
+        const shape = portTypeShape(port);
+        if (!shape?.units?.length) continue;
+
+        const intoName = `${into.type} "${into.label ?? into.id}"`;
+        const via =
+          `"${name}" on instance ${where} is wired, inside ${node.type}, to ${intoName}'s "${wire.toProperty}"` +
+          ' through its Component Inputs, so it gets that port\'s rules';
+        // The unit a bare number merges into: the one the port is holding (an authored value), else its default.
+        const held = into.parameters?.[wire.toProperty] as { unit?: unknown } | undefined;
+        const unit = typeof held?.unit === 'string' ? held.unit : shape.defaultUnit || shape.units[0];
+        const bare = (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && NUMERIC_VALUE.test(value));
+        const location = {
+          component: legacyName,
+          nodeId: node.id,
+          nodeType: node.type,
+          ...(node.label ? { nodeLabel: node.label } : {}),
+          port: name,
+          plug: 'input' as const
+        };
+        if (bare) {
+          if (unit !== '%') continue;
+          out.push({
+            code: DiagnosticCode.UnitlessDimension,
+            severity: 'warning',
+            message:
+              `${via}. ${JSON.stringify(value)} is a bare number, so it arrives as ${JSON.stringify(`${value}%`)}: ` +
+              'that port is read as a percentage, and on its parent\'s main axis a percentage becomes flex-grow, not a ' +
+              'size. Write the object form to say which unit you mean.',
+            location,
+            alternatives: [JSON.stringify({ value: Number(value), unit: 'px' }), JSON.stringify({ value: Number(value), unit: '%' })]
+          });
+          break;
+        }
+        const problem = wireFormatFor(port)?.check(value, shape);
+        if (!problem) continue;
+        out.push({
+          code: DiagnosticCode.InvalidParameterValue,
+          severity: problem.severity,
+          message: `${via}: ${problem.message}`,
+          location,
+          ...(problem.suggestion !== undefined ? { suggestion: problem.suggestion } : {}),
+          ...(problem.alternatives ? { alternatives: problem.alternatives } : {})
+        });
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /** The OWN-027 suggestion, as the P128 plan words it. */
