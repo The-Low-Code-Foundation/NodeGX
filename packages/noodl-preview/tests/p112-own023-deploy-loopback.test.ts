@@ -19,7 +19,13 @@ import * as path from 'path';
 const PKG_ROOT = path.resolve(__dirname, '..');
 const ENGINE_BUNDLE = path.join(PKG_ROOT, 'dist/nodegx-deploy.cjs');
 const FIXTURE_PROJECT = path.join(PKG_ROOT, 'tests/fixtures/hello-world');
-const SOURCES = ['src/deploy.ts', 'src/deploy-cli.ts', 'src/projectExport.ts'].map((f) => path.join(PKG_ROOT, f));
+const SOURCES = [
+  'src/deploy.ts',
+  'src/deploy-cli.ts',
+  'src/projectExport.ts',
+  'src/skeleton.ts',
+  '../noodl-editor/src/editor/src/utils/compilation/build/deploy-skeleton.ts'
+].map((f) => path.join(PKG_ROOT, f));
 
 let work: string;
 
@@ -35,13 +41,16 @@ afterAll(() => {
   if (work) fs.rmSync(work, { recursive: true, force: true });
 });
 
-function deployWith(name: string, endpoint: string | undefined) {
+function deployWith(name: string, endpoint: string | undefined, metadata?: Record<string, unknown>) {
   const projectDir = path.join(work, name, 'project');
   fs.cpSync(FIXTURE_PROJECT, projectDir, { recursive: true });
-  if (endpoint) {
+  if (endpoint || metadata) {
     const file = path.join(projectDir, 'nodegx.project.json');
     const project = JSON.parse(fs.readFileSync(file, 'utf8'));
-    project.metadata = { cloudservices: { instanceId: 'backend_test', endpoint, appId: 'backend_test', type: 'nodegx' } };
+    project.metadata = {
+      ...(endpoint ? { cloudservices: { instanceId: 'backend_test', endpoint, appId: 'backend_test', type: 'nodegx' } } : {}),
+      ...metadata
+    };
     fs.writeFileSync(file, JSON.stringify(project));
   }
   const run = spawnSync(process.execPath, [ENGINE_BUNDLE, projectDir, path.join(work, name, 'out'), '--allow-development-engine'], {
@@ -52,6 +61,17 @@ function deployWith(name: string, endpoint: string | undefined) {
 }
 
 const SENTENCE = 'talks to a backend on this computer';
+
+/** Backend Services entries: someone else's backend (a local Supabase), and one others can reach. */
+const backendServices = (url: string) => ({
+  backendServices: {
+    backends: [
+      { id: 'sb', name: 'My Supabase', type: 'supabase', url },
+      { id: 'pb', name: 'Hosted PocketBase', type: 'pocketbase', url: 'https://pb.example.com' }
+    ],
+    activeBackendId: 'sb'
+  }
+});
 
 describe('P112-OWN023-DEPLOYLOOPBACK', () => {
   test('🔴 a loopback backend: ok, and the address, the sentence and the stderr line all say so', () => {
@@ -76,5 +96,28 @@ describe('P112-OWN023-DEPLOYLOOPBACK', () => {
       expect((report.warnings as string[]).filter((w) => w.includes(SENTENCE))).toEqual([]);
       expect(stderr).not.toContain(SENTENCE);
     }
+  });
+
+  // Ruled 2026-10-26: a backend that is someone else's (a local Supabase) cannot be shipped with the app, so the deploy
+  // warns: "Your backend is local, make sure you have a production one".
+  test('🔴 a Backend Services entry on this computer: ok, named in localBackendServices, warned, and said on stderr', () => {
+    const { report, stderr } = deployWith('byob-loopback', undefined, backendServices('http://127.0.0.1:54321'));
+    expect(report.ok).toBe(true);
+    expect(report.localBackend).toBeUndefined();
+    expect(report.localBackendServices).toEqual([{ id: 'sb', name: 'My Supabase', url: 'http://127.0.0.1:54321' }]);
+    const warning = (report.warnings as string[]).find((w) => w.includes('http://127.0.0.1:54321'));
+    expect(warning).toContain('My Supabase');
+    expect(warning).toContain('production');
+    expect(warning).toContain('Backend Services');
+    expect(warning).not.toContain('pb.example.com');
+    expect(stderr).toContain(`nodegx-deploy: ${warning}`);
+  });
+
+  test('Backend Services entries others can reach: deployed with no such warning (known-firing arm above)', () => {
+    const { report, stderr } = deployWith('byob-reachable', undefined, backendServices('https://sb.example.com'));
+    expect(report.ok).toBe(true);
+    expect(report.localBackendServices).toBeUndefined();
+    expect((report.warnings as string[]).filter((w) => /example\.com/.test(w))).toEqual([]);
+    expect(stderr).not.toContain('example.com');
   });
 });

@@ -17,6 +17,9 @@ import {
   type DeployQuestion,
   deployOrAsk,
   localBackendQuestion,
+  localBackendServices,
+  localBackendServicesQuestion,
+  localBackendServicesWarning,
   isUntouchedSkeletonPage,
   LEGACY_SKELETON_PLACEHOLDER_MARKERS,
   SKELETON_PLACEHOLDER_MARKER,
@@ -118,7 +121,10 @@ describe('P26-SKELSHIP — a deploy route asks, then goes ahead if told to', () 
     const handler = /function onPickFolderClicked\(\) \{([\s\S]*?)\n  \}\n/.exec(tab)?.[1] ?? '';
     expect(handler).toMatch(/deployOrAsk\(\s*ProjectModel\.instance,\s*\{\s*deploy: pickFolderAndDeploy,/);
     expect(handler).toMatch(/showConfirm\(\{[\s\S]*confirmText: question\.confirmText,\s*onConfirm: goAhead/);
-    expect(handler).toMatch(/\[localBackendQuestion\(cloudServices\?\.endpoint\)\]/);
+    expect(handler).toMatch(/localBackendQuestion\(cloudServices\?\.endpoint\),/);
+    expect(handler).toMatch(
+      /localBackendServicesQuestion\(\s*localBackendServices\(ProjectModel\.instance\.getMetaData\('backendServices'\), cloudServices\?\.endpoint\)\s*\)/
+    );
     expect(tab.match(/onClick=\{onPickFolderClicked\}/g)).toHaveLength(1);
   });
 });
@@ -155,6 +161,57 @@ describe('P112-OWN023-DEPLOYLOOPBACK — a front-end-only deploy of an app whose
     const ask = jest.fn();
     deployOrAsk(project({ '/#__page__/Home': placeholder('Welcome') }), { deploy, ask }, [localBackendQuestion('https://api.example.com')]);
     expect(ask).not.toHaveBeenCalled();
+    expect(deploy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('P112-OWN023-DEPLOYLOOPBACK, the third-party half — a Backend Services entry on this computer (ruled: warn)', () => {
+  const services = (...urls: string[]) => ({
+    backends: urls.map((url, i) => ({ id: `b${i}`, name: `Backend ${i}`, type: 'supabase', url })),
+    activeBackendId: 'b0'
+  });
+
+  it('names each entry on this computer, in order, and none elsewhere (known-firing pair)', () => {
+    expect(localBackendServices(services('http://127.0.0.1:54321', 'https://pb.example.com', 'http://localhost:8090'))).toEqual([
+      { id: 'b0', name: 'Backend 0', url: 'http://127.0.0.1:54321' },
+      { id: 'b2', name: 'Backend 2', url: 'http://localhost:8090' }
+    ]);
+    expect(localBackendServices(services('https://sb.example.com', 'http://127.0.0.10.example.com'))).toEqual([]);
+    expect(localBackendServices(undefined)).toEqual([]);
+    expect(localBackendServices({ backends: 'nope' })).toEqual([]);
+  });
+
+  it('leaves out the entry that IS the project’s own NodeGX backend: the endpoint question already speaks for it', () => {
+    expect(localBackendServices(services('http://127.0.0.1:8585/', 'http://127.0.0.1:54321'), 'http://127.0.0.1:8585')).toEqual([
+      { id: 'b1', name: 'Backend 1', url: 'http://127.0.0.1:54321' }
+    ]);
+  });
+
+  it('the question and the warning name the entry and ask for a production one; nothing to say, nothing said', () => {
+    const found = localBackendServices(services('http://127.0.0.1:54321'));
+    const question = localBackendServicesQuestion(found);
+    expect(question?.text).toContain('Backend 0 (http://127.0.0.1:54321)');
+    expect(question?.text).toContain('production one');
+    expect(question?.confirmText).toBe('Deploy anyway');
+    expect(localBackendServicesWarning(found)).toContain('Backend 0 (http://127.0.0.1:54321)');
+    expect(localBackendServicesWarning(found)).toContain('production one');
+    expect(localBackendServicesQuestion([])).toBeUndefined();
+    expect(localBackendServicesWarning([])).toBeUndefined();
+  });
+
+  it('asked in turn after the endpoint question; nothing deploys until the person has gone ahead on each', () => {
+    const deploy = jest.fn();
+    const asked: DeployQuestion[] = [];
+    let goAhead: (() => void) | undefined;
+    deployOrAsk(
+      project({ '/#__page__/Home': placeholder('Welcome') }),
+      { deploy, ask: (q, next) => (asked.push(q), (goAhead = next)) },
+      [localBackendQuestion('http://127.0.0.1:8585'), localBackendServicesQuestion(localBackendServices(services('http://localhost:54321')))]
+    );
+    goAhead?.();
+    expect(asked.map((q) => q.confirmText)).toEqual(['Deploy the front end only', 'Deploy anyway']);
+    expect(deploy).not.toHaveBeenCalled();
+    goAhead?.();
     expect(deploy).toHaveBeenCalledTimes(1);
   });
 });

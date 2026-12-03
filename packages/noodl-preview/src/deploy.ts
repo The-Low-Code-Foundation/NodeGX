@@ -80,7 +80,13 @@ import {
 import { describeDevelopmentEngine, readViewerBuild, type ViewerBuildReading } from './viewerBuild';
 import { describeWireHealth, readWireHealth, type WireHealthReading } from './wireHealth';
 import { loopbackBackendWarning } from './projectExport';
-import { skeletonWarning, untouchedSkeletonPages } from './skeleton';
+import {
+  type LocalBackendService,
+  localBackendServices,
+  localBackendServicesWarning,
+  skeletonWarning,
+  untouchedSkeletonPages
+} from './skeleton';
 
 /**
  * The editor's runtime folder, addressed from **this file** rather than from the working
@@ -207,6 +213,12 @@ export interface DeployOutcome {
    */
   localBackend?: string;
   /**
+   * P112-OWN023-DEPLOYLOOPBACK, the third-party half — the Backend Services entries (a local Supabase, PocketBase…)
+   * whose address is on this computer. No deploy carries them, full stack included. Their sentence is in `warnings`.
+   * Absent when there are none.
+   */
+  localBackendServices?: LocalBackendService[];
+  /**
    * P26-SKELSHIP — the pages, when every page is still create_project's untouched placeholder (skeleton.ts). Its
    * sentence is in `warnings`. Absent when anything is built.
    */
@@ -325,6 +337,13 @@ export async function deployProject(options: {
   const cloudservices = project.getMetaData('cloudservices') as { endpoint?: unknown } | undefined;
   const loopback = fullStack ? undefined : loopbackBackendWarning({ cloudservices });
   const localBackend = loopback ? { endpoint: String(cloudservices?.endpoint), warning: loopback } : undefined;
+  // The third-party half (ruled 2026-10-26: warn, "make sure you have a production one"). Said on a full-stack deploy
+  // too: it carries the NodeGX backend, never someone else's.
+  const thirdParty = localBackendServices(
+    project.getMetaData('backendServices'),
+    typeof cloudservices?.endpoint === 'string' ? cloudservices.endpoint : undefined
+  );
+  const thirdPartyWarning = localBackendServicesWarning(thirdParty);
 
   // P26-SKELSHIP — read on the model that was published, so the sentence is about what visitors get.
   const skeletonPages = untouchedSkeletonPages(project);
@@ -350,6 +369,7 @@ export async function deployProject(options: {
     engine,
     wires,
     ...(localBackend ? { localBackend: localBackend.endpoint } : {}),
+    ...(thirdPartyWarning ? { localBackendServices: thirdParty } : {}),
     ...(skeleton ? { skeletonPages } : {}),
     // EXP-017 AC4 — a duplicate the copy step could not leave out reaches the person through the
     // same channel every other deploy warning does, rather than only the editor's console.
@@ -358,6 +378,7 @@ export async function deployProject(options: {
       // P112-OWN023-DEPLOYLOOPBACK — a static site cannot reach a backend on the builder's machine. A full-stack
       // folder carries its backend, and the backend serves the app with its own address in place of this one.
       ...(localBackend ? [localBackend.warning] : []),
+      ...(thirdPartyWarning ? [thirdPartyWarning] : []),
       ...(skeleton ? [skeleton] : []),
       ...describeWireHealth(wires),
       ...copyReport.duplicatesKept.map(

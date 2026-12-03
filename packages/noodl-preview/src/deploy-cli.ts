@@ -26,7 +26,7 @@ import {
 } from './deploy';
 import { FULL_STACK_FLAG, FullStackInstallError, FullStackTargetError } from './fullStack';
 import { isProjectFileError } from './readProject';
-import { skeletonWarning } from './skeleton';
+import { localBackendServicesWarning, skeletonWarning } from './skeleton';
 
 /** What the caller reads. One object, one line, nothing else on stdout. */
 export type EngineResult =
@@ -159,6 +159,11 @@ async function main(): Promise<void> {
   if (result.ok && result.localBackend) {
     const sentence = result.warnings.find((w) => w.includes(result.localBackend as string));
     if (sentence) process.stderr.write(`\nnodegx-deploy: ${sentence}\n`);
+  }
+  // The third-party half: a Backend Services entry on this computer, which no deploy carries. Made by the same function.
+  if (result.ok && result.localBackendServices) {
+    const sentence = localBackendServicesWarning(result.localBackendServices);
+    if (sentence && result.warnings.includes(sentence)) process.stderr.write(`\nnodegx-deploy: ${sentence}\n`);
   }
   // P26-SKELSHIP — the same for a project nobody has built: the folder is a complete app whose only page is the
   // placeholder. The sentence is the one `warnings` carries, made by the same function, never matched by its words.

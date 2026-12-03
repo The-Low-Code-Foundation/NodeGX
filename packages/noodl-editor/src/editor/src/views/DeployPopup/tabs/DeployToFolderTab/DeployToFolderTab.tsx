@@ -9,7 +9,12 @@ import {
   previewProjectFileExclusions,
   ProjectCopyReport
 } from '@noodl-utils/compilation/build/copy';
-import { deployOrAsk, localBackendQuestion } from '@noodl-utils/compilation/build/deploy-skeleton';
+import {
+  deployOrAsk,
+  localBackendQuestion,
+  localBackendServices,
+  localBackendServicesQuestion
+} from '@noodl-utils/compilation/build/deploy-skeleton';
 import { chooseDeployFolder, deployFolderName, PROJECT_FILES } from '@noodl-utils/compilation/build/deploy-target';
 import { createEditorCompilation } from '@noodl-utils/compilation/compilation.editor';
 
@@ -160,8 +165,14 @@ export function DeployToFolderTab() {
           });
         }
       },
-      // P112-OWN023-DEPLOYLOOPBACK: this tab writes the front end only, so a backend on this computer is asked about.
-      [localBackendQuestion(cloudServices?.endpoint)]
+      // P112-OWN023-DEPLOYLOOPBACK: this tab writes the front end only, so a backend on this computer is asked about;
+      // and a Backend Services entry on this computer (a local Supabase), which no deploy can carry.
+      [
+        localBackendQuestion(cloudServices?.endpoint),
+        localBackendServicesQuestion(
+          localBackendServices(ProjectModel.instance.getMetaData('backendServices'), cloudServices?.endpoint)
+        )
+      ]
     );
   }
 
