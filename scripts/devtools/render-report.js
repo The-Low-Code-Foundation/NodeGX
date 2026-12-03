@@ -79,6 +79,7 @@ const {
   isPovertyFinding,
   measureExpression,
   summarise,
+  blankErrorsSentence,
   summaryLine,
   plural,
   widestOffender,
@@ -2209,6 +2210,8 @@ async function renderReport(options) {
           message:
             f.code === RenderFinding.BlankRender
               ? `The routed page "${subjectComponent}" rendered nothing at all — no text and no images. ` +
+                // EXT-QUOTES-BLANKCAUSE — the errors the page logged are a measurement, so they survive the rewrite.
+                (f.evidence && f.evidence.consoleErrors ? blankErrorsSentence(f.evidence.consoleErrors) + ' ' : '') +
                 'Only the start page is diagnosed against the graph, so the cause was not determined here.'
               : `On the routed page "${subjectComponent}": ${f.message}`
         }));
@@ -2321,6 +2324,7 @@ async function renderReport(options) {
           message:
             f.code === RenderFinding.BlankRender
               ? `The routed page "${p.component}" rendered nothing at all — no text and no images. ` +
+                (f.evidence && f.evidence.consoleErrors ? blankErrorsSentence(f.evidence.consoleErrors) + ' ' : '') +
                 'Only the start page is diagnosed against the graph, so the cause was not determined here.'
               : `On the routed page "${p.component}": ${f.message}`
         }));
