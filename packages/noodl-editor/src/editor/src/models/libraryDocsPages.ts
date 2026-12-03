@@ -10,7 +10,7 @@
  * reads rows written before any of this, and drew a "Read docs" button to a 404
  * on all 78 of them. The editor asks this list instead.
  *
- * 74 entries have a page.
+ * 79 entries have a page.
  */
 export const LIBRARY_DOCS_PAGES: ReadonlySet<string> = new Set([
   'modules/chartjs',
@@ -18,9 +18,13 @@ export const LIBRARY_DOCS_PAGES: ReadonlySet<string> = new Set([
   'modules/custom-html',
   'modules/data-context',
   'modules/drag-to-reorder',
+  'modules/example-node-kit',
   'modules/file-download',
   'modules/font-awesome-brands',
   'modules/font-awesome-solid',
+  'modules/game-kit',
+  'modules/garden-3d-kit',
+  'modules/garden-kit',
   'modules/geospatial-analysis',
   'modules/graphql',
   'modules/i18next',
@@ -32,6 +36,7 @@ export const LIBRARY_DOCS_PAGES: ReadonlySet<string> = new Set([
   'modules/marquee',
   'modules/material-icons',
   'modules/media-recorder',
+  'modules/nodegx-charts',
   'modules/pdf-viewer',
   'modules/qr-scanner',
   'modules/rich-text-editor',

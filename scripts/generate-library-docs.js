@@ -10,7 +10,8 @@
  *
  *  1. **`library/<type>/<slug>/README.md`** — prose authored in this repo, beside
  *     the `library.json` and the `project/` it describes. 38 entries, 22,466
- *     words, NodeGX-era.
+ *     words, NodeGX-era. A node kit's README inside its project
+ *     (`project/noodl_modules/<kit>/README.md`) counts too: see `authoredReadme`.
  *  2. **`docs-site/imported-prose/<type>/<slug>/**`** — prose imported from the
  *     content repo by `docs:library:import`, screenshots stripped. 32 entries.
  *
@@ -96,13 +97,35 @@ function walk(dir, base = dir) {
  * repo no longer builds have no `library.json`, so their own frontmatter title
  * stands.
  */
+/**
+ * OVN1203-KITDOCSPAGE — where an entry authored in this repo keeps its prose.
+ *
+ * `library/<type>/<slug>/README.md` first. A node kit ships its README inside the folder that is copied into a
+ * person's project (`project/noodl_modules/<kit>/README.md`), because that is where it is read after install, so
+ * that is the fallback: the folder named after the entry, or else the only `noodl_modules/*` folder with a README.
+ * Five kits (Charts, Game, Garden, Garden 3D, the Example Node Kit) had no page until this read it, and hlt-013 uses
+ * the same rule so it can see the next one.
+ */
+function authoredReadme(type, slug) {
+  const entry = path.join(LIBRARY_DIR, type, slug);
+  const top = path.join(entry, 'README.md');
+  if (fs.existsSync(top)) return top;
+  const modules = path.join(entry, 'project', 'noodl_modules');
+  const named = path.join(modules, slug, 'README.md');
+  if (fs.existsSync(named)) return named;
+  const nested = listDirs(modules)
+    .map((d) => path.join(modules, d, 'README.md'))
+    .filter((f) => fs.existsSync(f));
+  return nested.length === 1 ? nested[0] : undefined;
+}
+
 function gather() {
   const entries = new Map();
 
   for (const type of TYPES) {
     for (const slug of listDirs(path.join(LIBRARY_DIR, type))) {
-      const readme = path.join(LIBRARY_DIR, type, slug, 'README.md');
-      if (!fs.existsSync(readme)) continue;
+      const readme = authoredReadme(type, slug);
+      if (!readme) continue;
       const metaPath = path.join(LIBRARY_DIR, type, slug, 'library.json');
       const label = fs.existsSync(metaPath) ? readJson(metaPath).label : undefined;
       entries.set(`${type}/${slug}`, {
