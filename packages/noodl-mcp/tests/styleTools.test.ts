@@ -336,10 +336,16 @@ describe('AIX-006 style MCP tools', () => {
       // it repeats a Button's padding and radius six times and a Text's twelve. Reporting `defaults`
       // once per element type and each Look as the delta it actually is costs the readings above.
       // A red count gate is answered by counting the artefact, never by bumping the literal.
+      //
+      // P112-OWN030-PILLSENTENCE (2026-12-03): read **4,395 / 9,819** on HEAD (5 tokens of headroom left on `prompt`),
+      // **4,405 / 9,901** after. Counted: the whole +10 on `prompt` is one parameter, the `badge` composition's
+      // `maxWidth={"value":100,"unit":"%"}`, which IS the fix (without it a pill in a row runs off a phone and the phone
+      // draws the whole page wider and shrunk). The description's new sentences are `full`-only. Nothing to trim that
+      // is not doing work, so the `prompt` ceiling moves 4,400 → 4,450, and the trend note above still stands.
       // eslint-disable-next-line no-console
       console.log('        BUDGET READING prompt=' + promptTokens + ' full=' + fullTokens);
       expect({
-        prompt: promptTokens <= 4_400 ? 'within budget' : promptTokens,
+        prompt: promptTokens <= 4_450 ? 'within budget' : promptTokens,
         full: fullTokens <= 14_400 ? 'within budget' : fullTokens
       }).toEqual({ prompt: 'within budget', full: 'within budget' });
     } finally {

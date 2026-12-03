@@ -463,9 +463,15 @@ export const STYLE_COMPOSITIONS: VocabComposition[] = [
     description:
       // P112-OWN020-PILLWRAP (ruled 2026-10-26: warn and teach): two Texts with no sizeMode split CGQ1's pill in equal
       // halves and "5 questions" wrapped. `content-row-splits-its-children` is the warning; this sentence is the teaching.
-      'A pill: the smallest designed object a page can carry, and the cheapest way to stop a hero reading as a bare heading. contentSize so it hugs its words, and the Texts inside contentSize too, or they split it in equal halves and the longer one wraps. radius-full, and a columnGap so a glyph beside a label is not touching it. Over a gradient ground use it as written; on the page background swap the fill to var(--surface) and the border to var(--border).',
+      // P112-OWN030-PILLSENTENCE: a 15-word sentence in that contentSize Text never wraps (Text renders contentSize as
+      // `white-space: pre`), so it ran 300 px off a phone and the phone drew the whole page wider and shrunk. A lone
+      // Text at contentHeight hugs a short label exactly as contentSize does (measured at 390 px: 139 px either way, and
+      // 176 px either way beside a 14 px glyph) and wraps a sentence; the maxWidth keeps the pill inside its parent in a
+      // row, where nothing else would stop it. Regression: tests-unit/p112-own030-pillsentence.
+      'A pill: the smallest designed object a page can carry, and the cheapest way to stop a hero reading as a bare heading. contentSize so it hugs its words, and maxWidth 100% so it never runs past its parent. Texts of a few words: contentSize each, or two of them split it in equal halves and the longer one wraps. A sentence, or a lone Text whose words may grow into one: contentHeight, which hugs a short label the same and wraps a long one inside the pill (a contentSize Text is one line that never wraps, so a sentence in it runs off a phone). radius-full, and a columnGap so a glyph beside a label is not touching it. Over a gradient ground use it as written; on the page background swap the fill to var(--surface) and the border to var(--border).',
     parameters: {
       sizeMode: 'contentSize',
+      maxWidth: { value: 100, unit: '%' },
       flexDirection: 'row',
       alignItems: 'center',
       columnGap: 'var(--space-2)',
