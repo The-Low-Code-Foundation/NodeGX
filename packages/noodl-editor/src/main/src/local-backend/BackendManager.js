@@ -249,7 +249,7 @@ class BackendManager {
     // ==========================================================================
 
     ipcMain.handle('backend:listTriggers', async (_, id) =>
-      this.requireRunning(id, 'list triggers').request('GET', '/admin/triggers')
+      (await this.requireRunning(id, 'list triggers')).request('GET', '/admin/triggers')
     );
     ipcMain.handle('backend:setTriggerEnabled', async (_, id, triggerId, enabled) =>
       this.setTriggerEnabled(id, triggerId, enabled)
@@ -308,14 +308,34 @@ class BackendManager {
   /**
    * The supervisor for a running backend, or throw the message every proxied
    * handler used to throw when the server wasn't running.
+   *
+   * P136-ADOPTEDDATA: a backend another spawner started (noodl-mcp, another
+   * editor) that `getStatus` reports as running counts too. The proxied calls
+   * then go to it through a handle with no child: a `ServiceSupervisor` that is
+   * never started and never put in `runningBackends`, so Stop, quit and delete
+   * cannot reach the agent's process through it. Its endpoint is the port
+   * `/health` just answered on for this backendId, not the record's `endpoint`
+   * text, so the admin token goes only where the identity was checked.
    * @private
    */
-  requireRunning(id, action) {
+  async requireRunning(id, action) {
     const supervisor = this.runningBackends.get(id);
-    if (!supervisor || !supervisor.isRunning()) {
-      throw new Error(`Backend must be running to ${action}`);
+    if (supervisor && supervisor.isRunning()) return supervisor;
+    const adoptable = await this.registry.findAdoptable(id);
+    if (adoptable) {
+      const { record } = adoptable;
+      const handle = new ServiceSupervisor({
+        id,
+        name: record.backendName || id,
+        // The same `<backendsPath>/<id>` dir both spawners give the service, so
+        // its `secrets.json` (the admin token) is the one this backend minted.
+        dataDir: path.join(this.backendsPath, id),
+        port: record.port
+      });
+      handle.endpoint = `http://127.0.0.1:${record.port}`;
+      return handle;
     }
-    return supervisor;
+    throw new Error(`Backend must be running to ${action}`);
   }
 
   /**
@@ -773,7 +793,7 @@ class BackendManager {
    * @param {string} [route]
    */
   async openDashboard(id, route) {
-    const supervisor = this.requireRunning(id, 'open the backend manager');
+    const supervisor = await this.requireRunning(id, 'open the backend manager');
     const token = supervisor.adminToken();
     let account = false;
     try {
@@ -796,7 +816,7 @@ class BackendManager {
    * @param {'postgres'|'supabase'|'json'} format
    */
   async exportSchema(id, format = 'json') {
-    const supervisor = this.requireRunning(id, 'export schema');
+    const supervisor = await this.requireRunning(id, 'export schema');
     const result = await supervisor.request('GET', `/admin/schema-export?format=${encodeURIComponent(format)}`);
     return result.content;
   }
@@ -811,7 +831,7 @@ class BackendManager {
    * @returns {Promise<Object>} Schema with tables array
    */
   async getSchema(id) {
-    const supervisor = this.requireRunning(id, 'get schema');
+    const supervisor = await this.requireRunning(id, 'get schema');
     return supervisor.request('GET', '/admin/schema');
   }
 
@@ -822,7 +842,7 @@ class BackendManager {
    * @returns {Promise<Object|null>} Table schema
    */
   async getTableSchema(id, tableName) {
-    const supervisor = this.requireRunning(id, 'get table schema');
+    const supervisor = await this.requireRunning(id, 'get table schema');
     try {
       return await supervisor.request('GET', `/admin/schema/${encodeURIComponent(tableName)}`);
     } catch (e) {
@@ -837,7 +857,7 @@ class BackendManager {
    * @returns {Promise<Object>} Result with success status
    */
   async createTable(id, tableSchema) {
-    const supervisor = this.requireRunning(id, 'create table');
+    const supervisor = await this.requireRunning(id, 'create table');
     const result = await supervisor.request('POST', '/admin/schema', {
       action: 'createTable',
       table: tableSchema.name,
@@ -855,7 +875,7 @@ class BackendManager {
    * @returns {Promise<Object>} Result with success status
    */
   async addColumn(id, tableName, column) {
-    const supervisor = this.requireRunning(id, 'add column');
+    const supervisor = await this.requireRunning(id, 'add column');
     await supervisor.request('POST', '/admin/schema', { action: 'addColumn', table: tableName, column });
     safeLog(`Added column: ${column.name} to table ${tableName}`);
     return { success: true, tableName, columnName: column.name };
@@ -875,7 +895,7 @@ class BackendManager {
    * @returns {Promise<Object>} `{ success, changed, from, rebuilt, convertedValues }`
    */
   async changeColumnType(id, tableName, columnName, newType) {
-    const supervisor = this.requireRunning(id, 'change column type');
+    const supervisor = await this.requireRunning(id, 'change column type');
     const result = await supervisor.request('POST', '/admin/schema', {
       action: 'changeColumnType',
       table: tableName,
@@ -933,7 +953,7 @@ class BackendManager {
    * @returns {Promise<{results: Object[], count?: number}>}
    */
   async queryRecords(id, options) {
-    const supervisor = this.requireRunning(id, 'query records');
+    const supervisor = await this.requireRunning(id, 'query records');
 
     const params = new URLSearchParams();
     params.set('limit', String(options.limit || 50));
@@ -982,7 +1002,7 @@ class BackendManager {
    * @param {Object} workflow - Workflow export data
    */
   async updateWorkflow(backendId, name, workflow) {
-    const supervisor = this.requireRunning(backendId, 'update workflows');
+    const supervisor = await this.requireRunning(backendId, 'update workflows');
     return supervisor.request('PUT', `/admin/workflows/${encodeURIComponent(name)}`, workflow);
   }
 
@@ -1077,7 +1097,7 @@ class BackendManager {
 
   /** P132 BWF-008: on or off, on the backend and in the project's file together. */
   async setTriggerEnabled(backendId, triggerId, enabled) {
-    const supervisor = this.requireRunning(backendId, 'turn a trigger on or off');
+    const supervisor = await this.requireRunning(backendId, 'turn a trigger on or off');
     const path_ = `/admin/triggers/${encodeURIComponent(triggerId)}`;
     const was = await supervisor.request('GET', path_).then((r) => r && r.trigger).catch(() => null);
     // POST, as the backend serves it (`admin-triggers.ts`); the editor sent PUT, which nothing answers
@@ -1093,7 +1113,7 @@ class BackendManager {
 
   /** P132 BWF-008: off the backend and out of the project's file together. A webhook put back gets a new secret. */
   async deleteTrigger(backendId, triggerId) {
-    const supervisor = this.requireRunning(backendId, 'delete a trigger');
+    const supervisor = await this.requireRunning(backendId, 'delete a trigger');
     const path_ = `/admin/triggers/${encodeURIComponent(triggerId)}`;
     const was = await supervisor.request('GET', path_).then((r) => r && r.trigger).catch(() => null);
     const { answer } = await this.writeBoth(supervisor, {
@@ -1125,7 +1145,7 @@ class BackendManager {
    * @param {Object} [payload] - The run payload; `{}` when omitted.
    */
   async runWorkflowDef(backendId, workflowId, payload) {
-    const supervisor = this.requireRunning(backendId, 'run a workflow');
+    const supervisor = await this.requireRunning(backendId, 'run a workflow');
     try {
       return await supervisor.request('POST', `/admin/workflow-defs/${encodeURIComponent(workflowId)}/run`, {
         payload: payload || {}
@@ -1144,7 +1164,7 @@ class BackendManager {
    * @param {string} executionId
    */
   async cancelWorkflowRun(backendId, executionId) {
-    const supervisor = this.requireRunning(backendId, 'cancel a workflow run');
+    const supervisor = await this.requireRunning(backendId, 'cancel a workflow run');
     return supervisor.request('POST', `/admin/workflow-runs/${encodeURIComponent(executionId)}/cancel`);
   }
 
@@ -1164,7 +1184,7 @@ class BackendManager {
    * @param {string} backendId
    */
   async getWorkflowStepKinds(backendId) {
-    const supervisor = this.requireRunning(backendId, 'read the step-kind catalog');
+    const supervisor = await this.requireRunning(backendId, 'read the step-kind catalog');
     return supervisor.request('GET', '/admin/workflow-step-kinds');
   }
 
@@ -1177,7 +1197,7 @@ class BackendManager {
    * @param {string} workflowId
    */
   async getWorkflowDef(backendId, workflowId) {
-    const supervisor = this.requireRunning(backendId, 'read a workflow');
+    const supervisor = await this.requireRunning(backendId, 'read a workflow');
     return supervisor.request('GET', `/admin/workflow-defs/${encodeURIComponent(workflowId)}`);
   }
 
@@ -1195,7 +1215,7 @@ class BackendManager {
    * @param {Object} workflow - A WorkflowInput (id, name, entry, steps, ...)
    */
   async saveWorkflowDef(backendId, workflow) {
-    const supervisor = this.requireRunning(backendId, 'save a workflow');
+    const supervisor = await this.requireRunning(backendId, 'save a workflow');
     // P132 BWF-008: then the project's file (BKO-001 R1). What was there first, so a failed file write can put it back.
     const id = workflow && workflow.id;
     const path_ = id ? `/admin/workflow-defs/${encodeURIComponent(id)}` : null;
@@ -1224,7 +1244,7 @@ class BackendManager {
    * @param {string} workflowId
    */
   async deleteWorkflowDef(backendId, workflowId) {
-    const supervisor = this.requireRunning(backendId, 'delete a workflow');
+    const supervisor = await this.requireRunning(backendId, 'delete a workflow');
     const projectDir = supervisor.config && supervisor.config.projectDir;
     if (projectDir) {
       const file = projectAutomations.readProjectAutomations(projectDir);
@@ -1259,7 +1279,7 @@ class BackendManager {
    * @param {Object} workflow - A WorkflowInput
    */
   async validateWorkflowDef(backendId, workflow) {
-    const supervisor = this.requireRunning(backendId, 'validate a workflow');
+    const supervisor = await this.requireRunning(backendId, 'validate a workflow');
     return supervisor.request('POST', '/admin/workflow-defs/validate', workflow);
   }
 
