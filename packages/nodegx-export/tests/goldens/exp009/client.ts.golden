@@ -309,17 +309,22 @@ function currentUrlWithoutAuthParams(): string {
  * `ParseWireAdapter.uploadFile`: the bytes as the body (the backend sniffs the type itself
  * and ignores any declared one), the app id and the session token, and
  * `X-NodeGX-File-Private: true` where the node's Private is on — the header the backend reads
- * to restrict the stored file to its uploader. The 201 body is the stored file: its STORED
- * name, its url, and the size and type the backend recorded.
+ * to restrict the stored file to its uploader — and `X-NodeGX-File-Readers` where its Readers
+ * is set: the roles that may read the file too, which makes it private on its own. The 201 body
+ * is the stored file: its STORED name, its url, and the size and type the backend recorded.
  */
 export async function uploadFileRequest(
   file: File,
-  isPrivate: boolean
+  isPrivate: boolean,
+  readers = ''
 ): Promise<{ name: string; url: string; contentType?: string; size?: number }> {
+  const headers: Record<string, string> = {};
+  if (isPrivate) headers['X-NodeGX-File-Private'] = 'true';
+  if (readers) headers['X-NodeGX-File-Readers'] = readers;
   return request(`/files/${encodeURIComponent(file.name)}`, {
     method: 'POST',
     file,
-    headers: isPrivate ? { 'X-NodeGX-File-Private': 'true' } : undefined
+    headers: Object.keys(headers).length > 0 ? headers : undefined
   });
 }
 

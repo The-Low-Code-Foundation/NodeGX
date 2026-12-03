@@ -958,6 +958,7 @@ export function emitComponent(
     if (action.kind === 'file-upload' || action.kind === 'file-sign') {
       collectExprUse(action.file);
       if (action.kind === 'file-upload' && action.isPrivate !== undefined) collectExprUse(action.isPrivate);
+      if (action.kind === 'file-upload' && action.readers !== undefined) collectExprUse(action.readers);
       action.then.forEach(collectActionUse);
       action.failThen.forEach(collectActionUse);
     }
@@ -2872,7 +2873,13 @@ export function emitComponent(
             a.failThen.some(inAction)
           );
         case 'file-upload':
-          return reads(a.file) || (a.isPrivate !== undefined && reads(a.isPrivate)) || a.then.some(inAction) || a.failThen.some(inAction);
+          return (
+            reads(a.file) ||
+            (a.isPrivate !== undefined && reads(a.isPrivate)) ||
+            (a.readers !== undefined && reads(a.readers)) ||
+            a.then.some(inAction) ||
+            a.failThen.some(inAction)
+          );
         case 'file-sign':
           return reads(a.file) || a.then.some(inAction) || a.failThen.some(inAction);
         // EXP-011 Tier 2.5. ⚠️ The `default: false` below would answer "reads nothing" for a
@@ -3856,9 +3863,16 @@ export function emitComponent(
         const bindFile = !SIMPLE_REF.test(fileCode);
         const ref = bindFile ? fileLocal : fileCode;
         const guard = fileMaybeUndefined ? [`${inner}if (${ref} === undefined) throw new Error('No file specified');`] : [];
-        const privateArg =
-          action.kind === 'file-upload' && action.isPrivate !== undefined ? `, { private: ${exprCode(action.isPrivate, 'handler')} }` : '';
-        const call = action.kind === 'file-upload' ? `await uploadFile(${ref}${privateArg})` : `await signFileUrl(${ref})`;
+        // P121-TWO001-EXPORTREADERS: Private and Readers each only where set — an upload with neither sends no options.
+        const uploadOptions =
+          action.kind === 'file-upload'
+            ? [
+                ...(action.isPrivate !== undefined ? [`private: ${exprCode(action.isPrivate, 'handler')}`] : []),
+                ...(action.readers !== undefined ? [`readers: ${exprCode(action.readers, 'handler')}`] : [])
+              ]
+            : [];
+        const optionsArg = uploadOptions.length > 0 ? `, { ${uploadOptions.join(', ')} }` : '';
+        const call = action.kind === 'file-upload' ? `await uploadFile(${ref}${optionsArg})` : `await signFileUrl(${ref})`;
         return [
           'try {',
           ...(bindFile ? [`${inner}const ${fileLocal} = ${fileCode};`] : []),
@@ -8322,7 +8336,13 @@ export function emitComponent(
           ...a.failThen.flatMap(actionExprsOf)
         ];
       case 'file-upload':
-        return [a.file, ...(a.isPrivate !== undefined ? [a.isPrivate] : []), ...a.then.flatMap(actionExprsOf), ...a.failThen.flatMap(actionExprsOf)];
+        return [
+          a.file,
+          ...(a.isPrivate !== undefined ? [a.isPrivate] : []),
+          ...(a.readers !== undefined ? [a.readers] : []),
+          ...a.then.flatMap(actionExprsOf),
+          ...a.failThen.flatMap(actionExprsOf)
+        ];
       case 'file-sign':
         return [a.file, ...a.then.flatMap(actionExprsOf), ...a.failThen.flatMap(actionExprsOf)];
       case 'api-call':

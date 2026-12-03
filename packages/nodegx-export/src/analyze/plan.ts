@@ -2861,8 +2861,9 @@ export type HandlerAction =
     }
   /**
    * `Upload File`'s `Upload` (EXP-011 §45) — the Cloud Function shape with the file as the one
-   * argument: `uploadFile(file, { private })` from `src/api/files.ts`, which is the client's
-   * `POST /files/<name>` with the bytes as the body and `X-NodeGX-File-Private` where asked.
+   * argument: `uploadFile(file, { private, readers })` from `src/api/files.ts`, which is the client's
+   * `POST /files/<name>` with the bytes as the body, `X-NodeGX-File-Private` where asked and
+   * `X-NodeGX-File-Readers` where Readers is set (P121-TWO001-EXPORTREADERS).
    * `No file specified` is thrown inside the try where the file is unset — the node's own
    * sentence, reported as Failure before any request (uploadfile.ts).
    */
@@ -2874,6 +2875,12 @@ export type HandlerAction =
       file: ValueExpr;
       /** `Private` — absent where unset or authored false; a literal `true` or the wired expression otherwise. */
       isPrivate?: ValueExpr;
+      /**
+       * `Readers` (P121-TWO001-EXPORTREADERS) — absent where unset or authored blank; the authored
+       * string or the wired expression otherwise. Roles that may read the file as well as its
+       * uploader (`role:member`), and setting it makes the file private on the backend.
+       */
+      readers?: ValueExpr;
       materialize?: string;
       errorState: string;
       then: HandlerAction[];
@@ -14298,6 +14305,7 @@ function planComponent(
    * any File Location input set or wired (they address Supabase and PocketBase, and are inert
    * on the NodeGX wire this export targets — an author who filled one in is not building for
    * this backend); a `File` fed by anything but an Open File Picker's `File`; no `File` at all.
+   * `Private` and `Readers` reach the request, authored or wired (P121-TWO001-EXPORTREADERS).
    */
   const compileFileUpload = (node: NodeIR): CompiledSink => {
     const backendId = literalParam(node, 'backendId');
@@ -14337,6 +14345,21 @@ function planComponent(
     } else if (literalParam(node, 'private') === true) {
       isPrivate = { kind: 'literal', value: true };
     }
+    // P121-TWO001-EXPORTREADERS: Readers, authored or wired. Dropping it would upload public a
+    // photo the author marked members-only, so it reaches the request or the node is refused.
+    let readers: ValueExpr | undefined;
+    const readersWires = component.connections.filter((c) => c.toId === node.id && c.toProperty === 'readers');
+    if (readersWires.length > 1) return { defer: 'two wires feed its Readers — last-writer-wins is not statically ordered' };
+    if (readersWires.length === 1) {
+      const expr = resolveExpr(nodeById.get(readersWires[0].fromId), readersWires[0].fromProperty, ctx);
+      if (expr === null) return { defer: ctx.defer ?? 'its Readers has no statically known source' };
+      if (isBooleanExpr(expr)) return { defer: 'its Readers is fed a logic truth value — Readers takes roles written role:<name>, and this slice does not take a truth value there' };
+      readers = expr;
+      consumes.push(readersWires[0].key);
+    } else {
+      const literal = literalParam(node, 'readers');
+      if (typeof literal === 'string' && literal.trim() !== '') readers = { kind: 'literal', value: literal };
+    }
 
     fileChainScope.set(node.id, 'done');
     const done = doneChainOf(node, 'done');
@@ -14355,6 +14378,7 @@ function planComponent(
         nodeId: node.id,
         file,
         ...(isPrivate !== undefined ? { isPrivate } : {}),
+        ...(readers !== undefined ? { readers } : {}),
         ...(materialize !== undefined ? { materialize } : {}),
         errorState: fileErrorStateOf(node).name,
         then: done.then,
@@ -17787,6 +17811,7 @@ function planComponent(
           return (
             exprValidIn(action.file, context, invokedScope) &&
             (action.isPrivate === undefined || exprValidIn(action.isPrivate, context, invokedScope)) &&
+            (action.readers === undefined || exprValidIn(action.readers, context, invokedScope)) &&
             actionsValidIn(action.then, context, invokedScope) &&
             actionsValidIn(action.failThen, context, invokedScope)
           );
@@ -19152,12 +19177,15 @@ function planComponent(
         const isPrivateRaw = action.kind === 'file-upload' && action.isPrivate !== undefined ? snapExpr(action.isPrivate, snap) : undefined;
         if (isPrivateRaw !== undefined && 'defer' in isPrivateRaw) return isPrivateRaw;
         const isPrivate = isPrivateRaw as ValueExpr | undefined;
+        const readersRaw = action.kind === 'file-upload' && action.readers !== undefined ? snapExpr(action.readers, snap) : undefined;
+        if (readersRaw !== undefined && 'defer' in readersRaw) return readersRaw;
+        const readers = readersRaw as ValueExpr | undefined;
         const then = snapActionList(action.then, snap);
         if (!Array.isArray(then)) return then;
         const failThen = snapActionList(action.failThen, snap);
         if (!Array.isArray(failThen)) return failThen;
         return action.kind === 'file-upload'
-          ? { ...action, file, ...(isPrivate !== undefined ? { isPrivate } : {}), then, failThen }
+          ? { ...action, file, ...(isPrivate !== undefined ? { isPrivate } : {}), ...(readers !== undefined ? { readers } : {}), then, failThen }
           : { ...action, file, then, failThen };
       }
       // EXP-011 §43. The Id is read before the await, so an earlier Set Variable must reach it.
@@ -22236,6 +22264,7 @@ function planComponent(
           case 'file-sign':
             walkExpr(action.file);
             if (action.kind === 'file-upload' && action.isPrivate !== undefined) walkExpr(action.isPrivate);
+            if (action.kind === 'file-upload' && action.readers !== undefined) walkExpr(action.readers);
             walkActions(action.then);
             walkActions(action.failThen);
             break;
