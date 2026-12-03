@@ -20,7 +20,7 @@
 
 /* eslint-env jest */
 
-(globalThis as Record<string, any>).Noodl = { deployed: false, baseUrl: '/' };
+(globalThis as Record<string, unknown>).Noodl = { deployed: false, baseUrl: '/' };
 
 // Same stubs as nda-016 / fld-004: the Group component's scroll plugins are untransformed ESM.
 jest.mock('../src/components/visual/Group/scroll-plugins/nested-scroll-plugin', () => ({ default: class {} }));
@@ -37,8 +37,32 @@ const FIXTURES = path.join(__dirname, 'gh34');
 const FLEX_PORTS = ['alignItems', 'justifyContent', 'rowGap', 'columnGap'];
 
 /** The compiled definition as data: functions as their source, so a changed setter is a changed row. */
-function serialise(node: Record<string, unknown>): unknown {
-  const { inputs, outputs, dynamicports, connectionPanel, name, allowChildren, useVariants, visualStates } = node as any;
+/** The slice of a compiled node definition this file reads. */
+interface InputPort {
+  set: (this: unknown, value: unknown) => void;
+  default?: unknown;
+  applyDefault?: boolean;
+  [key: string]: unknown;
+}
+interface NodeDefinition {
+  name?: string;
+  allowChildren?: boolean;
+  useVariants?: boolean;
+  visualStates?: unknown;
+  connectionPanel?: unknown;
+  dynamicports: Array<{ condition: string; inputs?: string[] }>;
+  inputs: Record<string, InputPort>;
+  outputs?: unknown;
+}
+/** A serialised definition, as `serialise` writes it. */
+interface SerialisedDefinition {
+  inputs: Record<string, unknown>;
+  inputOrder: string[];
+  dynamicports: Array<{ inputs?: string[] }>;
+}
+
+function serialise(node: NodeDefinition): unknown {
+  const { inputs, outputs, dynamicports, connectionPanel, name, allowChildren, useVariants, visualStates } = node;
   return JSON.parse(
     JSON.stringify(
       { name, allowChildren, useVariants, visualStates, connectionPanel, dynamicports, inputs, inputOrder: Object.keys(inputs), outputs },
@@ -76,8 +100,8 @@ function recorder() {
   return { instance, writes };
 }
 
-const group = (GroupNodeModule as any).node;
-const radio = (RadioButtonGroupNodeModule as any).node;
+const group = (GroupNodeModule as unknown as { node: NodeDefinition }).node;
+const radio = (RadioButtonGroupNodeModule as unknown as { node: NodeDefinition }).node;
 
 describe('GH34 — Group is unchanged by the extraction', () => {
   it('compiles to exactly the definition it had before: every input, its order, outputs, dynamic ports', () => {
@@ -156,10 +180,10 @@ describe('GH34 — Radio Button Group has the flex ports', () => {
   });
 
   it('every other port of the radio group is the one it had before', () => {
-    const current = serialise(radio) as any;
-    const before = fixture('radio-group-definition.before.json', current) as any;
-    const strip = (s: any) => {
-      const copy = JSON.parse(JSON.stringify(s));
+    const current = serialise(radio) as SerialisedDefinition;
+    const before = fixture('radio-group-definition.before.json', current) as SerialisedDefinition;
+    const strip = (s: SerialisedDefinition) => {
+      const copy: SerialisedDefinition = JSON.parse(JSON.stringify(s));
       for (const port of FLEX_PORTS) delete copy.inputs[port];
       copy.inputOrder = copy.inputOrder.filter((n: string) => !FLEX_PORTS.includes(n));
       copy.dynamicports = copy.dynamicports.filter(

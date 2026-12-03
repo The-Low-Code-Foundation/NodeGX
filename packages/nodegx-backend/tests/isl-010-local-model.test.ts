@@ -413,8 +413,8 @@ describe('a running app asks a model on its own computer (ISL-010)', () => {
       const { detail } = await record('localFenced');
       const steps = JSON.parse(detail).steps as Array<{
         nodeType: string;
-        inputData?: Record<string, any>;
-        outputData?: { outputs?: Record<string, any> };
+        inputData?: Record<string, unknown>;
+        outputData?: { outputs?: Record<string, unknown> };
       }>;
       const model = steps.find((s) => s.nodeType === 'noodl.cloud.modelrequest')!;
       const response = steps.find((s) => s.nodeType === 'noodl.cloud.response')!;

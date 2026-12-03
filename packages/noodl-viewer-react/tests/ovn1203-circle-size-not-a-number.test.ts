@@ -17,7 +17,7 @@
 import CircleNodeModule from '../src/nodes/visual/circle';
 
 interface FakeNode {
-  props: Record<string, any>;
+  props: Record<string, unknown>;
   errors: { code: string; message: string }[];
   forceUpdates: number;
   raiseRuntimeError(code: string, message: string): void;
@@ -44,7 +44,8 @@ function makeInstance(): FakeNode {
 }
 
 function sizeSetter(): (this: FakeNode, value: unknown) => void {
-  const input = (CircleNodeModule as any).node.inputs.size;
+  const input = (CircleNodeModule as unknown as { node: { inputs: { size: { set: (this: FakeNode, value: unknown) => void; type: unknown } } } }).node
+    .inputs.size;
   expect(typeof input.set).toBe('function');
   // A plain number port, or this file is grading the wrong branch.
   expect(input.type).toEqual({ name: 'number' });

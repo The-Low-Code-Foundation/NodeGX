@@ -176,6 +176,19 @@ const ROWS = [
 describe('the render — the shipped script, run through the exported runtime', () => {
   const { KitNode } = loadRuntime();
 
+  /** The slice of a jsdom element these tests read. A selector that finds nothing fails the test where it is read. */
+  interface Found {
+    textContent: string;
+    getAttribute(name: string): string;
+    hasAttribute(name: string): boolean;
+    dispatchEvent(event: unknown): boolean;
+  }
+  interface RenderedHost {
+    innerHTML: string;
+    querySelector(selector: string): Found;
+    querySelectorAll(selector: string): ArrayLike<Found> & Iterable<Found>;
+  }
+
   async function draw(type: string, params: Record<string, unknown>, extra: Record<string, unknown> = {}) {
     const doc = dom.window.document;
     const host = doc.createElement('div');
@@ -184,7 +197,7 @@ describe('the render — the shipped script, run through the exported runtime', 
     await act(async () => {
       root.render(React.createElement(KitNode, { type, params, ...extra }));
     });
-    return { host: host as unknown as { innerHTML: string; querySelector(s: string): any; querySelectorAll(s: string): any }, root };
+    return { host: host as unknown as RenderedHost, root };
   }
 
   describe('Line Chart', () => {
@@ -193,7 +206,7 @@ describe('the render — the shipped script, run through the exported runtime', 
       expect(host.querySelector('[data-chart-line]').getAttribute('d')).toBe(
         'M12.500,52.239 L37.500,28.358 L62.500,38.806 L87.500,0.000'
       );
-      expect([...host.querySelectorAll('[data-chart-label]')].map((l: any) => l.textContent)).toEqual(['Jan', 'Feb', 'Mar', 'Apr']);
+      expect([...host.querySelectorAll('[data-chart-label]')].map((l) => l.textContent)).toEqual(['Jan', 'Feb', 'Mar', 'Apr']);
       expect(host.querySelectorAll('[data-chart-dot]').length).toBe(4);
       await act(async () => root.unmount());
     });

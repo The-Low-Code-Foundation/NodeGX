@@ -72,9 +72,12 @@ describe('EXT-QUOTES-RENDERSCRIPTS — a project whose code holds </script> stil
 
   it('the scripts/ file and the Function code arrive byte for byte, with real newlines', () => {
     const projectScript = inlineScripts.find((s) => s.includes('window.projectData')) as string;
-    const sandbox = { window: {} as Record<string, any>, document: { addEventListener: () => undefined } };
+    const sandbox = {
+      window: {} as { projectData?: { scripts: Record<string, string> } },
+      document: { addEventListener: () => undefined }
+    };
     vm.runInNewContext(projectScript, sandbox);
-    const data = sandbox.window.projectData;
+    const data = sandbox.window.projectData!;
 
     const source = fs.readFileSync(path.join(FIXTURE, 'scripts', 'kit', 'page.js'), 'utf8');
     expect(data.scripts['kit/page.js']).toBe(source);
