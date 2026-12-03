@@ -969,6 +969,14 @@
       "ruling": "R3 (a) — the runtime wins until Richard rules. The spec states the runtime's reading."
     }
   ],
+  "net.noodl.WebSocket": [
+    {
+      "id": "P107-C158",
+      "title": "WebSocket — Auto Connect does nothing once a connection object exists: a Send that lands before the first rebuild leaves its message queued forever, and turning Auto Connect on after a Disconnect or a failure never connects",
+      "status": "fixed",
+      "commit": "7686679eb"
+    }
+  ],
   "net.noodl.animatetovalue": [
     {
       "id": "P107-C20",

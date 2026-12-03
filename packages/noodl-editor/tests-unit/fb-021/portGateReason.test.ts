@@ -347,12 +347,17 @@ describe('FB-021 — over the shipped catalog, not a fixture', () => {
   // first CMP-008 build put the six shadow fields in TWO groups (`NOT SET` and `= custom`); the
   // total read 456 and explained fell to 361, because a port in two groups is refused. One group
   // (`!= token`) is what keeps the remainder at 11.
-  it('finds all 414 conditionally-gated input ports', () => {
-    expect(all).toHaveLength(414);
+  //
+  // 416 = those 414 plus GH34-RADIOGROUPFLEX (aa25c1e79, 2026-12-03): Radio Button Group gains
+  // Group's two gaps, `columnGap` behind `flexDirection = row` and `rowGap` behind
+  // `flexDirection = column`. Both are the clause form, so both counts move by exactly 2 and the
+  // unexplained remainder stays 11.
+  it('finds all 416 conditionally-gated input ports', () => {
+    expect(all).toHaveLength(416);
   });
 
-  it('explains 403 of them', () => {
-    expect(all.filter((row) => row.explained)).toHaveLength(403);
+  it('explains 405 of them', () => {
+    expect(all.filter((row) => row.explained)).toHaveLength(405);
   });
 
   /*
