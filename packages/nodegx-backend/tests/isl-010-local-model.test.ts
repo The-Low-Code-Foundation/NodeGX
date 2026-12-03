@@ -21,6 +21,7 @@ import * as path from 'path';
 
 import { logger } from '../src/ops/logger';
 import { BackendService } from '../src/service';
+import { ModelTextTaint, recordablePortValues } from '../src/workflow/stepValues';
 
 import { httpClient } from './helpers/http';
 
@@ -400,6 +401,40 @@ describe('a running app asks a model on its own computer (ISL-010)', () => {
       }
     });
 
+    /**
+     * P115-S9-MODELPROMPT — the per-step values P123-STU-FNRUNVALUES records stay, for everything
+     * that is not model text: the model step keeps its counts, model id and settings, the prompt
+     * and the answer become a length marker, and the Response node's value WIRED from the answer
+     * is withheld while its other ports (stop reason, attempts) are still there for Studio.
+     */
+    it('the success path keeps every value that is not model text (P115-S9-MODELPROMPT)', async () => {
+      const res = await ask(`${providerUrl}/ok`, {}, 'localFenced');
+      expect(res.json.result.text).toBe(ANSWER);
+      const { detail } = await record('localFenced');
+      const steps = JSON.parse(detail).steps as Array<{
+        nodeType: string;
+        inputData?: Record<string, any>;
+        outputData?: { outputs?: Record<string, any> };
+      }>;
+      const model = steps.find((s) => s.nodeType === 'noodl.cloud.modelrequest')!;
+      const response = steps.find((s) => s.nodeType === 'noodl.cloud.response')!;
+      expect(model.inputData).toMatchObject({ provider: 'openai-compatible', model: MODEL, maxTokens: 64 });
+      expect(model.inputData!.input).toBe(`[MODEL TEXT WITHHELD] (${PROMPT.length} characters)`);
+      expect(model.outputData!.outputs).toMatchObject({
+        usage: { outputTokens: 4 },
+        stopReason: 'end_turn',
+        attempts: 1,
+        status: 200,
+        text: `[MODEL TEXT WITHHELD] (${ANSWER.length} characters)`
+      });
+      expect(response.inputData).toMatchObject({
+        'pm-text': '[MODEL TEXT WITHHELD]',
+        'pm-stopReason': 'end_turn',
+        'pm-attempts': 1,
+        'pm-usage': { inputTokens: 30 }
+      });
+    });
+
     it.each([
       ['echo400', 400, 'http_error', '(invalid_request_error)'],
       ['echoOllama', 404, 'http_error', '']
@@ -421,5 +456,40 @@ describe('a running app asks a model on its own computer (ISL-010)', () => {
         expect(logLines.join('\n')).not.toContain(PROMPT);
       }
     );
+  });
+});
+
+/**
+ * P115-S9-MODELPROMPT — the run's taint, in isolation: a later value that IS model text becomes the
+ * marker, model text quoted inside a longer value is cut out of it, and a value that only shares a
+ * short word with it is left alone (a short answer is matched whole, never inside other text).
+ */
+describe('model text tainted for the rest of a run (P115-S9-MODELPROMPT)', () => {
+  it('withholds the answer, the answer quoted, and the prompt quoted; keeps the rest', () => {
+    const taint = new ModelTextTaint();
+    taint.addFrom({ input: PROMPT, model: MODEL, maxTokens: 64 });
+    taint.addFrom({ text: ANSWER, json: { word: 'blue' }, stopReason: 'end_turn' });
+    const out = recordablePortValues(
+      {
+        'pm-text': ANSWER,
+        'pm-word': 'blue',
+        quoted: `The owl said: ${ANSWER}!`,
+        asked: `You asked ${PROMPT}`,
+        unrelated: 'a blue sky',
+        stop: 'end_turn',
+        model: MODEL
+      },
+      { modelText: taint, maxValueBytes: 50 * 1024 }
+    );
+    expect(out).toEqual({
+      'pm-text': '[MODEL TEXT WITHHELD]',
+      'pm-word': '[MODEL TEXT WITHHELD]',
+      quoted: 'The owl said: [MODEL TEXT WITHHELD]!',
+      asked: 'You asked [MODEL TEXT WITHHELD]',
+      unrelated: 'a blue sky',
+      // Not model text: settings and counts are never tainted.
+      stop: 'end_turn',
+      model: MODEL
+    });
   });
 });

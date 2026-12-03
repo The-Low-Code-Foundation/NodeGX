@@ -33,7 +33,16 @@ import { boundText, boundValue, RecordBounds } from '../execution/record-bounds'
 import { logger } from '../ops/logger';
 import { bundleWiringProblems } from './bundleWiring';
 import { FunctionRuns } from './FunctionRuns';
-import { recordablePortValues, redactAllPorts, SECRET_OUTPUT_NODE_TYPES, StepValueOptions } from './stepValues';
+import {
+  MODEL_NODE_TYPES,
+  MODEL_TEXT_ON_RECORD,
+  ModelTextTaint,
+  recordableModelValues,
+  recordablePortValues,
+  redactAllPorts,
+  SECRET_OUTPUT_NODE_TYPES,
+  StepValueOptions
+} from './stepValues';
 // SB-016 — the endpoint predicate, shared with the deploy interlock so the gate
 // and the runner cannot disagree about what a function is.
 import {
@@ -356,8 +365,15 @@ export class WorkflowRunner {
     // P123-STU-FNRUNVALUES — the steps opened for a node whose outputs are credentials, so `endStep`
     // (which is handed only the step's handle) can redact them whole.
     const secretOutputSteps = new Set<string>();
+    // P115-S9-MODELPROMPT — a model's prompt and answer stay off the record (ISL-010 AC5). The
+    // model node records an allow-list, and the text it was given and gave back is scrubbed out of
+    // every later step of THIS run. `MODEL_TEXT_ON_RECORD` (stepValues.ts) switches both off.
+    const modelText = MODEL_TEXT_ON_RECORD ? undefined : new ModelTextTaint();
+    const modelSteps = new Set<string>();
+    const scrubModelText = (text: string): string => (modelText ? modelText.scrub(text) : text);
     const valueOptions = (): StepValueOptions => ({
       scrub: this.scrubSecretValues,
+      ...(modelText ? { modelText } : {}),
       maxValueBytes: (this.getRecordBounds ? this.getRecordBounds() : DEFAULT_RECORD_BOUNDS).maxValueBytes
     });
 
@@ -445,12 +461,20 @@ export class WorkflowRunner {
         // `inputData` holds its params: one key per port. The node's own context (`Log` hands over
         // its line) is laid over them, being the node's deliberate account of the invocation, and
         // keeps the by-value scrub it always had (stepValues.ts says why not by name).
-        const inputData = recordablePortValues(step.inputs, valueOptions(), step.inputData);
+        const isModel = !!modelText && MODEL_NODE_TYPES.has(step.nodeType);
+        if (isModel && modelText) {
+          modelText.addFrom(step.inputs);
+          modelText.addFrom(step.inputData);
+        }
+        const inputData = isModel
+          ? recordableModelValues(step.inputs, valueOptions(), step.inputData)
+          : recordablePortValues(step.inputs, valueOptions(), step.inputData);
 
         // `startNode` answers `''` when history is off or no execution is open. Normalised to
         // `undefined` so the runtime's "was this recorded" test is one check, not two.
         const stepId = execLogger.startNode({ nodeId: step.nodeId, nodeType: step.nodeType, inputData });
         if (stepId && SECRET_OUTPUT_NODE_TYPES.has(step.nodeType)) secretOutputSteps.add(stepId);
+        if (stepId && isModel) modelSteps.add(stepId);
         return stepId || undefined;
       },
 
@@ -465,10 +489,15 @@ export class WorkflowRunner {
         if (!execLogger || typeof handle !== 'string' || !handle) return;
         const scrub = this.scrubSecretValues;
         const failed = end.status === 'failure';
+        // P115-S9-MODELPROMPT — a model step's outputs are tainted BEFORE anything of this step is
+        // written, so its own failure message and detail are scrubbed of its answer too.
+        const isModelStep = modelSteps.delete(handle);
+        if (isModelStep && modelText) modelText.addFrom(end.outputs);
         const reason = failed
           ? new Error(
-              [end.code, scrub ? scrub.scrub(end.message || '') : end.message].filter(Boolean).join(': ') ||
-                'The action could not be performed'
+              [end.code, scrubModelText(scrub ? scrub.scrub(end.message || '') : end.message || '')]
+                .filter(Boolean)
+                .join(': ') || 'The action could not be performed'
             )
           : undefined;
 
@@ -496,15 +525,21 @@ export class WorkflowRunner {
          */
         const raw = end.detail;
         const isPlainObject = typeof raw === 'object' && raw !== null && !Array.isArray(raw);
-        const detail = isPlainObject
-          ? ((scrub ? scrub.scrubValue(raw) : raw) as Record<string, unknown>)
-          : undefined;
+        const secretFreeDetail = isPlainObject ? (scrub ? scrub.scrubValue(raw) : raw) : undefined;
+        const detail =
+          secretFreeDetail === undefined
+            ? undefined
+            : ((modelText ? modelText.scrubValue(secretFreeDetail) : secretFreeDetail) as Record<string, unknown>);
 
         // P123-STU-FNRUNVALUES — the node's output PORT values, under `outputs` rather than beside
         // `outcome`: a node may own a port called `outcome` or `detail`, and those two keys already
         // mean something on this object. A `Secret`'s are redacted whole (stepValues.ts).
         const secretOutputs = secretOutputSteps.delete(handle);
-        const outputs = secretOutputs ? redactAllPorts(end.outputs) : recordablePortValues(end.outputs, valueOptions());
+        const outputs = secretOutputs
+          ? redactAllPorts(end.outputs)
+          : isModelStep
+          ? recordableModelValues(end.outputs, valueOptions())
+          : recordablePortValues(end.outputs, valueOptions());
 
         execLogger.completeNode(
           handle,
