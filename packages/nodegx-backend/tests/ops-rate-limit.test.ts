@@ -307,9 +307,12 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // P132 BWF-012 moved `admin` by 4: `GET admin/api-calls`, `GET`/`PUT`/`DELETE admin/api-calls/:id`, the saved API
     // calls beside the workflow definitions. Admin-only edits a person makes one at a time from Studio or an agent's
     // tool, nothing a page polls: left in the `admin` budget. Counted — 102 → 106.
+    // BETA-VERIFYONGET moved `auth` by 1: `POST apps/:appId/verify_email`, the confirm page's button (the GET now only
+    // shows the page, so a mail scanner's fetch spends nothing). Same pattern as the GET, already in AUTH_PATTERNS, and
+    // the handler keeps its per-username bucket. Counted — 19 → 20.
     expect(counts).toEqual({
       admin: 106,
-      auth: 19,
+      auth: 20,
       data: 20,
       files: 4,
       functions: 1,

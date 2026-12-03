@@ -897,7 +897,15 @@ export class HttpServer {
         method: 'GET',
         pattern: 'apps/:appId/verify_email',
         access: { kind: 'public' },
-        handler: (ctx) => email.verifyEmail(ctx.res, ctx.query)
+        handler: (ctx) => email.verifyEmail(ctx.req, ctx.res, ctx.query)
+      },
+      {
+        // BETA-VERIFYONGET: the confirm page's button. The GET above only
+        // shows it, so a mail scanner's fetch spends nothing.
+        method: 'POST',
+        pattern: 'apps/:appId/verify_email',
+        access: { kind: 'public' },
+        handler: (ctx) => email.confirmEmail(ctx.req, ctx.res)
       },
 
       // ---- OAuth / passwordless sign-in (BAK-004) --------------------------

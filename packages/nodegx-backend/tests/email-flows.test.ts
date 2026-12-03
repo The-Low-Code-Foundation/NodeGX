@@ -397,11 +397,80 @@ describe('BAK-002 email subsystem', () => {
       const username = parsed.searchParams.get('username')!;
       expect(username).toBe('bob');
 
-      const verified = await reqText('GET', `${parsed.pathname}?username=${username}&token=${token}`);
+      // Opening the link shows a button; pressing it (the form POST) verifies.
+      const opened = await reqText('GET', `${parsed.pathname}?username=${username}&token=${token}`);
+      expect(opened.status).toBe(200);
+      expect(opened.text).toContain('Confirm my email');
+
+      const verified = await reqText('POST', parsed.pathname, new URLSearchParams({ username, token }).toString());
       expect(verified.status).toBe(200);
       expect(verified.text).toContain('Successfully verified your email');
 
       const allowed = await req('POST', '/login', { username: 'bob', password: 'pw123456', _method: 'GET' });
+      expect(allowed.status).toBe(200);
+    });
+
+    // BETA-VERIFYONGET: work and school mail (Defender Safe Links, Mimecast,
+    // Proofpoint) fetches every link in an arriving message. When the GET did
+    // the verifying, the scanner spent the token and the person's own click
+    // then said "invalid, expired, or already used".
+    it('a mail scanner opening the verify link changes nothing; the press on the page verifies', async () => {
+      sent.length = 0;
+      const signup = await req('POST', '/users', { username: 'carol', password: 'pw123456', email: 'carol@example.com' });
+      expect(signup.status).toBe(201);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(sent).toHaveLength(1);
+      const parsed = new URL(extractUrl(sent[0].text));
+      const token = parsed.searchParams.get('token')!;
+      const link = `${parsed.pathname}${parsed.search}`;
+
+      // The scanner, then the person: two plain GETs, no headers beyond a browser's.
+      const scanned = await reqText('GET', link);
+      const clicked = await reqText('GET', link);
+      for (const opened of [scanned, clicked]) {
+        expect(opened.status).toBe(200);
+        expect(opened.text).toContain('Confirm my email');
+        expect(opened.text).not.toContain('Successfully verified');
+        expect(opened.text).toContain('<form method="POST"');
+      }
+
+      const stillBlocked = await req<UserResponse>('POST', '/login', { username: 'carol', password: 'pw123456', _method: 'GET' });
+      expect(stillBlocked.status).toBe(403);
+
+      const pressed = await reqText('POST', parsed.pathname, new URLSearchParams({ username: 'carol', token }).toString());
+      expect(pressed.status).toBe(200);
+      expect(pressed.text).toContain('Successfully verified your email');
+
+      const allowed = await req('POST', '/login', { username: 'carol', password: 'pw123456', _method: 'GET' });
+      expect(allowed.status).toBe(200);
+
+      // Spent now: a second press, and the link itself, say so.
+      const again = await reqText('POST', parsed.pathname, { username: 'carol', token });
+      expect(again.status).toBe(400);
+      expect(again.text).toContain('Invalid Verification Link');
+      const reopened = await reqText('GET', link);
+      expect(reopened.status).toBe(400);
+      expect(reopened.text).toContain('Invalid Verification Link');
+    });
+
+    // The Verify Email node (noodl-runtime ParseAuthAdapter.verifyEmail) calls
+    // this same GET from inside an app, with the Parse app-id header every
+    // runtime request carries, and reads "Successfully verified your email"
+    // out of the answer. Already-exported apps keep doing that, so that call
+    // still verifies; a mail scanner never sends the header.
+    it('the Verify Email node\'s GET (with the app-id header) still verifies', async () => {
+      sent.length = 0;
+      const signup = await req('POST', '/users', { username: 'dave', password: 'pw123456', email: 'dave@example.com' });
+      expect(signup.status).toBe(201);
+      await new Promise((r) => setTimeout(r, 50));
+      const parsed = new URL(extractUrl(sent[0].text));
+
+      const res = await reqText('GET', `${parsed.pathname}${parsed.search}`, undefined, {
+        'X-Parse-Application-Id': 'email_test'
+      });
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('Successfully verified your email');
+      const allowed = await req('POST', '/login', { username: 'dave', password: 'pw123456', _method: 'GET' });
       expect(allowed.status).toBe(200);
     });
 
