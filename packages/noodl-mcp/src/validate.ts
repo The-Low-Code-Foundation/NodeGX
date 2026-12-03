@@ -309,6 +309,20 @@ export function preconditionDiagnostics(
 }
 
 const NUMERIC_VALUE = /^\s*-?\d+(\.\d+)?\s*$/;
+const PIXELS_STRING = /^\s*(-?\d+(?:\.\d+)?)\s*px\s*$/;
+
+/** OVN1203 — the pixel count a size-shaped value meant (`{value: 40, unit: "px"}`, `"40px"`), for a plain number port. */
+function pixelsMeant(value: unknown): number | undefined {
+  if (typeof value === 'string') {
+    const m = PIXELS_STRING.exec(value);
+    return m ? Number(m[1]) : undefined;
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const { value: v, unit } = value as { value?: unknown; unit?: unknown };
+    if (typeof v === 'number' && Number.isFinite(v) && (unit === undefined || unit === 'px')) return v;
+  }
+  return undefined;
+}
 
 /**
  * GH27 (#27) — a value set on a component instance, judged by the port its `Component Inputs` port is wired to.
@@ -326,6 +340,14 @@ const NUMERIC_VALUE = /^\s*-?\d+(\.\d+)?\s*$/;
  * port it is wired to → that port's own value rules, reported on the instance under the codes the same value would
  * get on the port itself. Only ports that carry units (sizes), which is the family where a value is accepted, merged,
  * and lands as something else. A wire into another instance, or through any node in between, is not followed.
+ *
+ * OVN1203-CIRCLESIZEOBJECT — and plain `number` ports, the other half of that family: a size taken as a bare number of
+ * pixels, `Circle.size` the one measured (`tests/ovn1203CircleSizeTakesANumber.test.ts`). The Circle hands the value
+ * to `<svg width height>` and its path maths as it comes, so `{value: 40, unit: "px"}` drew an empty 300×150 box (the
+ * SVG default for a width of "[object Object]") and `"40px"` an empty 40 px box (its path all NaN). On the Circle
+ * itself both were already refused ("expects a number"); on an instance nothing looked, and the object form is the
+ * one this check teaches for a units port next door. When the wrong value still says how many pixels it meant, the
+ * number is the suggestion.
  */
 export function instanceValueDiagnostics(
   legacyName: string,
@@ -354,16 +376,14 @@ export function instanceValueDiagnostics(
         if (!into || isComponentRef(into.type)) continue;
         const port = catalog.getPort(into.type, 'input', wire.toProperty);
         const shape = portTypeShape(port);
-        if (!shape?.units?.length) continue;
+        if (!shape) continue;
+        const plainNumber = shape.name === 'number' && !shape.units?.length;
+        if (!shape.units?.length && !plainNumber) continue;
 
         const intoName = `${into.type} "${into.label ?? into.id}"`;
         const via =
           `"${name}" on instance ${where} is wired, inside ${node.type}, to ${intoName}'s "${wire.toProperty}"` +
           ' through its Component Inputs, so it gets that port\'s rules';
-        // The unit a bare number merges into: the one the port is holding (an authored value), else its default.
-        const held = into.parameters?.[wire.toProperty] as { unit?: unknown } | undefined;
-        const unit = typeof held?.unit === 'string' ? held.unit : shape.defaultUnit || shape.units[0];
-        const bare = (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && NUMERIC_VALUE.test(value));
         const location = {
           component: legacyName,
           nodeId: node.id,
@@ -372,6 +392,25 @@ export function instanceValueDiagnostics(
           port: name,
           plug: 'input' as const
         };
+        if (plainNumber) {
+          const problem = wireFormatFor(port)?.check(value, shape);
+          if (!problem) continue;
+          const pixels = pixelsMeant(value);
+          out.push({
+            code: DiagnosticCode.InvalidParameterValue,
+            severity: problem.severity,
+            message:
+              `${via}: ${problem.message}` +
+              (pixels !== undefined ? ` That port takes a plain number, not a size with a unit: write ${pixels}.` : ''),
+            location,
+            ...(pixels !== undefined ? { suggestion: JSON.stringify(pixels) } : {})
+          });
+          break;
+        }
+        // The unit a bare number merges into: the one the port is holding (an authored value), else its default.
+        const held = into.parameters?.[wire.toProperty] as { unit?: unknown } | undefined;
+        const unit = typeof held?.unit === 'string' ? held.unit : shape.defaultUnit || (shape.units ?? [])[0];
+        const bare = (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && NUMERIC_VALUE.test(value));
         if (bare) {
           if (unit !== '%') continue;
           out.push({
