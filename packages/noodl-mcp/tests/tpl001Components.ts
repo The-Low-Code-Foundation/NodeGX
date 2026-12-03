@@ -2555,6 +2555,10 @@ const LANDING: Tpl001Component = {
       // it exists for. Hanging it off the DEFAULT and taking it down on an
       // answer needs no failure signal, and cannot be silently disarmed by one
       // that does not fire.
+      // ⚠️ That defect was fixed as P107-C33 (5286345e8): with nothing bound
+      // the query now DOES fail, and a first failure publishes an empty list.
+      // "An answer" therefore has to mean `fetched`, not `items` arriving —
+      // see `read`'s `runOnChange-in-rows` (P116-S13-REL002B).
       // 🔴 **§F — RULED as a first-class state, and this is what that means.**
       // It was a grey `--muted` box in the middle of a white page. It is now a
       // glass panel standing on the hero photograph, which is the same
@@ -2648,6 +2652,18 @@ const LANDING: Tpl001Component = {
         // 🔴 `items` and not `isEmpty`: `isEmpty` is `true` before the first
         // query has run, so a node deciding on it would show the setup card to
         // every visitor for the length of one round trip.
+        //
+        // 🔴 **P116-S13-REL002B — and only on `fetched`, never on `items`
+        // changing.** A Query Records whose FIRST fetch fails publishes an empty
+        // collection (REL-011b kept that on purpose), and since P107-C33
+        // (5286345e8) a project with no backend bound does fail, with "This
+        // project has no backend configured", where it used to hear nothing. With
+        // `rows` re-running this node, that empty list read as "the backend
+        // answered: no association", so the unconnected app showed "Nobody has
+        // set this up yet / Set it up" instead of the waiting card. `fetched`
+        // fires on a SUCCESS only, so this node now runs only when the query
+        // answered, which is what `unanswered = false` below has always claimed.
+        'runOnChange-in-rows': false,
         functionScript:
           'if (Inputs.rows === undefined) return;\n' +
           'const rows = Inputs.rows || [];\n' +
