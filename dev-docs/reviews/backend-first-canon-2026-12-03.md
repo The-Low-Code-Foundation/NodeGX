@@ -227,4 +227,4 @@ database, owner-write only). His notes are quoted as he wrote them.
 | what to build first | the backend-only start and the client library | after the audit, in the backend session |
 | first harvest | the review window | its own session, from this branch |
 | BOARD | yes, after the merge | waits on the merge |
-| `_library` card | yes | `_library/prefabs/harvest-for-nodegx/` |
+| `_library` card | yes | `_library/prefabs/harvest-with-a-source-deny-list/` (outside this repo), linked from the OpenNoodl atlas card |
