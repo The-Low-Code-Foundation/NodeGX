@@ -1,7 +1,13 @@
 # create-nodegx
 
 <!-- canon: What NodeGX is for -->
-Your AI coder can already build you a whole app. NodeGX is about what happens around that.
+Your AI coder can already build you a whole app. Every app has a backend behind it. That's the part that keeps the
+records, signs people in and sends the reminder email the night before. Your AI coder often chooses one for you without
+showing it to you.
+
+<!-- canon: What NodeGX is for -->
+NodeGX is a backend you can see and change. It comes with a back office. That's where you check orders, answer requests
+and change prices. It goes online free, on your own Cloudflare account.
 
 This command sets a folder up so your AI coder can build [NodeGX](https://nodegx.io) apps in it.
 

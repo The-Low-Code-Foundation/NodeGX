@@ -151,8 +151,8 @@ export interface ProjectInfoResponse {
    */
   backendDoctrine?: string;
   /**
-   * P128 S1 (CCN-009) — `docs/CANON.md` for the agent: the three surfaces the person sees (the part in the chat,
-   * Studio, the NodeGX editor), the wiring Studio does not edit and the offer sentence, and the canon's five rules
+   * P128 S1 (CCN-009) — `docs/CANON.md` for the agent: the surfaces the person sees (an editor made for them, the
+   * part in the chat, Studio, the NodeGX editor), the wiring Studio does not edit and the offer sentence, and the canon's rules
    * (option sets, the hand-over). Same read-write gate; built in `src/surfaces.ts` from the pinned canon.
    */
   surfacesDoctrine?: string;

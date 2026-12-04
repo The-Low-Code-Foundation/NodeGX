@@ -62,7 +62,7 @@ describe('P128 S1 — get_project_info carries the surfaces section', () => {
   it('surfacesDoctrine quotes the canon sections whole, and readFirst says the MUST_KNOW line and the section', async () => {
     const info = JSON.parse(await callRawText(session, 'get_project_info'));
     expect(info.surfacesDoctrine).toBe(SURFACES_DOCTRINE_MD);
-    for (const heading of ['Which AI coder', 'Three ways to touch your app', 'The wiring underneath', 'Get the tools', 'For the agent (the rules, not copy)'] as const) {
+    for (const heading of ['Which AI coder', 'Ways to touch your app', 'The wiring underneath', 'Get the tools', 'For the agent (the rules, not copy)'] as const) {
       expect({ heading, quoted: info.surfacesDoctrine.includes(`### ${heading}\n\n${CANON[heading]}\n`) }).toEqual({ heading, quoted: true });
     }
     expect(info.readFirst.mustKnow).toContain(MUST_KNOW_LINE);
