@@ -50,7 +50,7 @@ const PLACES = [
     place: 'packages/noodl-core-ui/src/preview/launcher/Launcher/components/ConnectAgentCard/ConnectAgentCard.tsx',
     headings: [],
     phrases: [
-      [FOR, 'an open-source editor for pages, elements, workflows and data'],
+      [WAYS, 'an open-source editor for pages, elements, workflows and data'],
       [WAYS, 'changes you make yourself'],
       [WHICH, 'Studio in a browser window beside the chat']
     ]

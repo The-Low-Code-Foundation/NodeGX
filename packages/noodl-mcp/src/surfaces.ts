@@ -133,8 +133,8 @@ export function handoverFor(store: ProjectStore): Handover | undefined {
   return {
     note:
       `Every page the scope agreed (${INITIAL_SCOPE}) is built: the plan is done, so hand over now, in one message ` +
-      'and no questions: what they own, an editor made for the things they will change (offer it), that Studio and ' +
-      'the NodeGX editor are there too, and how to come back. Say it from `theyOwn` and `comeBack`, the canon\'s words.',
+      'and no questions: what they own, an editor with only the things they will change (offer to make it), and how ' +
+      'to come back. Say it from `theyOwn` and `comeBack`, the canon\'s words.',
     theyOwn: canonMoment("When it's finished,"),
     comeBack: canonMoment('When you want more,'),
     rule: canonRule(3)
