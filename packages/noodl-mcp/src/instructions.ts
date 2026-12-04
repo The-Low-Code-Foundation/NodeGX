@@ -218,9 +218,11 @@ export const BOOTSTRAP_INSTRUCTIONS: string =
   'and this server reads and writes those files. ' +
   // P112-S14-NOTNODEGX (Richard: "or else what's the point?"). A fresh agent in a folder `npm create nodegx` made,
   // asked for an app without the word "NodeGX", wrote an Express server and HTML and never called a tool here.
-  'WHEN THE PERSON ASKS FOR AN APP, BUILD IT WITH THIS SERVER: a NodeGX app is the graph these tools write, so ' +
-  'do not write a separate web server or hand-made HTML and JavaScript instead — that is a different app, and ' +
-  'they connected this server to get a NodeGX one. ' +
+  // Loosened 2026-12-04 (Richard's ruling "mcp-line", canon v2 rule 6): plain code is fine for what is written once
+  // for one app; the backend and the back office stay NodeGX. The refusal of a separate server for them stays.
+  'WHEN THE PERSON ASKS FOR AN APP, BUILD ITS BACKEND AND BACK OFFICE WITH THIS SERVER, never a separate web ' +
+  'server or database: that is a different app, and they connected this server to get a NodeGX one. Plain code ' +
+  'is fine beside it for what is written once (a game\'s world, an engine), calling the backend with a scoped key. ' +
   // P125 CCN-001 s2 (2026-10-23). A Claude Desktop Cowork session connected this server, listed its tools, then
   // wrote a script that spawned a second copy over stdio and drove it from a shell: zero tools/call ever reached
   // the host's client, and nothing a scripted server does can put Studio on the person's screen.
@@ -264,8 +266,7 @@ export const BOOTSTRAP_INSTRUCTIONS: string =
   'AFTER OPENING OR CREATING: this server binds itself to the project and the authoring tools arrive in the ' +
   'same conversation — no second registration, no restart. The result carries a `guidance` field ' +
   '(`bound.guidance` from create_project): read it before authoring anything. It is the briefing a server ' +
-  'started with a project sends at the beginning of a ' +
-  'session, and this one could not send it because there was no project to describe. A server binds ONCE: ' +
+  'started with a project sends first, which this one could not send. A server binds ONCE: ' +
   'opening or creating a second project later does NOT repoint this server; it stays bound to the first, ' +
   'and says so.';
 
