@@ -202,3 +202,29 @@ Also outside the canon, noticed on the way:
   finds the harvest path. `_library` is shared ground; it was not edited from here.
 - The primary checkout's uncommitted "Where NodeGX fits, and where it stops" draft in `docs/CANON.md` is superseded by
   this version; whoever owns that checkout should drop it when this branch merges.
+
+## 6. Rulings of 2026-12-04, and what was done
+
+Richard answered the ruling sheet (`backend-first-rulings.html`, published as a private artifact; his answers are in its
+database, owner-write only). His notes are quoted as he wrote them.
+
+| ruling | his answer | done |
+|---|---|---|
+| D9, the identity | **yes, but**: "I'm not sure we've dug as deep into the richness of what's offered in NodeGX backend as the frontend… let's audit what we've got and work out what we can do to give the backend we offer the TLC it deserves" | D9 ruled in `DIRECTION.md` §0b and §5; the backend audit is the first build, in its own session |
+| the opening | change: "too many composite objects in the sentence like 'gates it can't route around'. Concepts that deserve their own sentence. and a lot of people don't know wtf a backend even is" | rewritten: one idea a sentence; says what a backend is (the records, sign-in, the reminder email the night before) and that an AI coder often chooses one without showing it, before saying NodeGX is a backend you can see and change |
+| "When it's finished" | change: "Probably don't need to talk about the editors anymore, just that you can create your own editor… a bit clearer visual imagery maybe (and I think examples will be key on the page)" | rewritten: the folder, then "Ask your AI coder to make you an editor for it: a page with only the things you change. If you run a café, that might be the menu, the prices and today's bookings." The Studio sentence is gone |
+| "Where NodeGX fits" | change: "Principally ok, but run it through the Claude writing editor repo" | rewritten to `Claude-content-authoring`'s rules; its offline checks (`written`, `closer`, `contract`, `opener`, `accessible`) clean bar list-count false alarms |
+| "A person in the loop" | change: "having NodeGX Studio inside the chat is cool but probably not the most important part… Claude works best with artifacts, and might make a custom editor for the user to tweak things or control backend concepts, but the NodeGX Studio thing might just be a party trick now" | the section is now run-time approval only; Hold and the part in the chat moved to the say-today list; "An editor in the chat" (an artifact that changes the backend) added to "Where we are going" as a direction, not yet built |
+| "Ways to touch your app" | change: "we probably don't need to talk much anymore about the Studio and original editors" | four rows (your editor, Studio, the NodeGX editor, the files); the part in the chat and the one-year forecast gone |
+| the rules | change: "tone down the 'Studio and editor are there too' stuff, probably will just confuse the LLM" | rule 3 now "say what they own, offer to make them an editor with only the things they will change, and say how to come back"; the handover note and the seeded CLAUDE.md/AGENTS.md paragraph follow. Rules 2 and 4 still name the part in the chat and Studio, because they are how the agent works when those are on screen |
+| "Putting it online" | approve | unchanged |
+| "Where we are going" | approve | unchanged, plus the editor-in-the-chat direction above |
+| licence: client library and `@nodegx/backend` | MIT for both | **not yet done for `@nodegx/backend`, and it can't be a relabel.** Its deploy command bundles `dist/cloud-bundle.cjs`, the editor's cloud-function bundler, which pulls in `ProjectModel` and `applypatches` from the Noodl editor (GPL-3.0, in the fork's first commit) and `ProjectImporter` (written by an outside contributor). The Worker it deploys is clean: `packages/nodegx-backend` (MIT) and `noodl-runtime` (MIT) only. So the way to MIT is to split it: the Worker and a client library MIT, the deploy command GPL until its bundler stops reaching the editor model. Given to the backend session |
+| licence: contributions | MIT or CC0 only | `scripts/contrib/check.mjs` `LICENCES = ['MIT', 'CC0-1.0']`; the self-test proves a GPL entry is refused; `CONTRIBUTING.md` says so |
+| merge into `cline-dev` | yes | waits on the primary checkout, which holds uncommitted edits to `docs/CANON.md` (the superseded 3 November draft) and `BOARD.md` |
+| outside pages | yes, one session per repo | sessions for nodegx-web, nodegx-learn and nodegx-studio; commits only, no push (a push to nodegx-web deploys) |
+| the server's "no hand-made HTML" line | yes, loosen it | `BOOTSTRAP_INSTRUCTIONS`: the backend and back office are built with the server, never a separate web server or database; plain code is fine beside it for what is written once |
+| what to build first | the backend-only start and the client library | after the audit, in the backend session |
+| first harvest | the review window | its own session, from this branch |
+| BOARD | yes, after the merge | waits on the merge |
+| `_library` card | yes | `_library/prefabs/harvest-for-nodegx/` |

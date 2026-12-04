@@ -3,9 +3,10 @@
 **Set:** 2026-10-05 by Richard, in a conversation about what phase 107's node specs offer someone who vibe codes.
 **Revised:** 2026-10-21 by Richard (§0, §3a, §4 items 6–8, §5 D3–D5), after the Gala comparison and the code-export
 ruling of the same day: *"I feel like I've been pulling this project in several directions, and this one is the way."*
-**Proposed:** 2026-12-03, §0b and D9 (the backend and back office first, editors made on demand), from Richard's
-review of how NodeGX is used across his own projects; **awaiting his ruling**. Until he rules, §0–§4 below stand as
-written and §0b says what it would change.
+**Ruled:** 2026-12-04, §0b and D9 (the backend and back office first, editors made on demand), proposed 2026-12-03 from
+Richard's review of how NodeGX is used across his own projects. He ruled **yes, but**: first audit the backend and
+give it the care the frontend has had (§0b, "Ruled"). Where §0–§4 below disagree with §0b, §0b wins; the table in §0b
+says what it supersedes.
 **Applies to:** every phase from 107 on. Where a phase README disagrees with this page, this page wins until Richard
 rules otherwise. A phase that changes course because of it says so in its own README and links here.
 
@@ -111,7 +112,17 @@ The honest sentence for the site, until a day-thirty test has a number (§4 item
 NodeGX looks like one built without it; what differs is what you can still do with it later, and here is what you can
 do today.*
 
-## 0b. What the projects show: the backend and back office first, editors made on demand (2026-12-03, D9 proposed)
+## 0b. What the projects show: the backend and back office first, editors made on demand (2026-12-03, D9 ruled 2026-12-04)
+
+**Ruled, 2026-12-04** (Richard, on the ruling sheet, `reviews/backend-first-rulings.html`): **yes, but** —
+
+> "I'm not sure we've dug as deep into the richness of what's offered in NodeGX backend as the frontend. The Noodl
+> editor was always very very frontend focussed, and their backend was an afterthought. So let's audit what we've got
+> and work out what we can do to give the backend we offer the TLC it deserves"
+
+So the first build is an **audit of the backend**, then the **backend-only start and its MIT client library**
+(direction 1 below), then the review window as the first harvest. The canon's words were rewritten to his notes the
+same day; every ruling and what was done with it: `reviews/backend-first-canon-2026-12-03.md` §6.
 
 > "one of the biggest realisations is how little I'm ever going to use the full NodeGX editor or NodeGX Studio. That's
 > not to say they're redundant, but they shouldn't be the main focus anymore. When you can create your own editors on
@@ -266,7 +277,7 @@ Both ruled by Richard on 2026-10-06 as recommended ("D1: Ok. D2: ok").
 | D6 (2026-10-22) | **How far does the Swift off-ramp go, and when?** | ✅ **The bounded cut of EXP-022 §7, with the backend** (Richard, 2026-10-22): the todo-list as it ships (signs in, reads and writes its records) on the same backend the web app uses; scripts verbatim in JavaScriptCore; graded headless; **hard stop at 12 sessions**, an overrun reported on the site as evidence against the claim. **Starts now, in a second lane-6 session beside React's EXP-021 §101**, Xcode builds yielding to any lab grade or full suite. |
 | D7 (2026-10-23) | **Is co-construction — Studio inside the conversation, a HOLD the server enforces, the person in the loop as a tenet — the lane to build, Claude Desktop first?** | ✅ **"We can target Claude Desktop to start. Make it so."** (Richard, 2026-10-23). P125 opened; CCN-001 built the same day; its AC5 is his run in Claude Desktop, which decides whether the panel is inside the conversation or beside it (the hold holds either way). |
 | D8 (2026-10-23) | **Is "make your AI coder a true copilot" the hook — co-construction inside the person's own agent as the reason to use NodeGX?** | ✅ **Yes** (Richard, 2026-10-23, after run 6: *"It's fucking perfect. Let's commit this and add it to our canon as possibly the way to justify using NodeGX."*). §0's hook paragraph is the statement; its table is what may be said today. Lane 8 is the lane; CCN-006 (nothing extra to install) and CCN-007 (the person test) are what turn the promised rows into checkable ones. |
-| D9 (2026-12-03, **proposed**) | **Is NodeGX the backend and back office your AI coder builds through gates it can't route around, that a person can see and change, and that deploys free on Cloudflare — with editors made on demand as the main human surface, and Studio and the NodeGX editor kept as secondary?** | ⏳ **Awaiting Richard.** §0b is the case and the evidence; `docs/CANON.md` v2 is the wording; `reviews/backend-first-canon-2026-12-03.md` lists every changed sentence and the licence question. |
+| D9 (2026-12-03, ruled 2026-12-04) | **Is NodeGX the backend and back office your AI coder builds and a person can see and change, deploying free on Cloudflare, with editors made on demand as the main human surface?** | ✅ **Yes, but** (Richard, 2026-12-04): audit the backend first and give it the care the frontend has had. Studio and the NodeGX editor stay, said little about. §0b is the case; `docs/CANON.md` v2 the wording; `reviews/backend-first-canon-2026-12-03.md` §6 every ruling of the day. |
 | D2 | **Does a plain React app that uses `@nodegx/nodes-react` count as a NodeGX app?** Phase 111 R6 recommends publishing that package so the honesty number applies to code written outside NodeGX. | ✅ **Publish it, as P111 R6 says, and call it a way in and out.** It gives a React app restraint and node tests. It can't give the editor or do-it-yourself editors, which read the project format. The site says so plainly. |
 
 ## 6. Where each phase stands
