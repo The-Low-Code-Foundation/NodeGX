@@ -4,8 +4,14 @@ Templates (`templates/`) and components (`components/`) built in real projects, 
 NodeGX user. How to contribute, the rule and the gate: [CONTRIBUTING.md](CONTRIBUTING.md). The steps an agent follows
 from another project's session: [HARVEST-SKILL.md](HARVEST-SKILL.md).
 
-**Entries: none yet.** The pipeline was set up and dry-run on 2026-12-03; the first real harvests are left for later,
-each landed only with invented data (`dev-docs/DIRECTION.md` §0b, D9).
+## Entries
+
+| entry | kind | from | readiness | landed |
+|---|---|---|---|---|
+| [**review-window**](components/review-window/README.md): confirm, later or reject what a plain-code engine proposes, over a `proposals` collection | component, `integration` | `brain/ui` | prototype: not yet used in an app, and not driven with enforcement on | 2026-12-04 |
+
+The pipeline was set up and dry-run on 2026-12-03 (`dev-docs/DIRECTION.md` §0b, D9). Each entry is landed only with
+invented data, and promoted (`npm run contrib:promote`) only after it has been used once.
 
 ## The dry run, 2026-12-03
 
@@ -29,7 +35,16 @@ scripts and the live server's notes), the vendored kits' bundles and source maps
 people (a learner-adding cloud function, the roster, sign-in pages).
 
 **Cairn's review window** (`brain/ui`, 64 component files): **nothing found** after the strip (22 gitignored files,
-`docs/`, the agent notes).
+`docs/`, the agent notes). **Landed 2026-12-04** as `components/review-window`:
+
+| step | what happened |
+|---|---|
+| stage | `--component` App, Pages/Review, Rows/ItemCard, Rows/SourceRow, Rows/LineRow: 15 component files kept, 48 left out; `scrub: nothing found.` |
+| rework, in the staged copy | the page rewired from the origin's own local server to a NodeGX `proposals` collection (`Noodl.Records`), everything about meetings cut, the rows renamed for a stranger; an invented seed (9 proposals, a made-up bicycle shop, 4 invented people), an example engine in plain code, `nodegx.security.json` with the status moves and frozen fields |
+| read by eye | the scan was clean, but a node comment still named a real person (the deny list held the home folder's name, not the first name), and labels, comments and one placeholder still spoke of the origin (meetings, its desktop shell, a dated proposal, a real first name); all rewritten |
+| drive, on a throwaway copy | a fresh local backend, the seed imported: the page drew, Confirm / Later with a note / the `r` key saved and redrew, a proposal written while open appeared within 10 s, the engine proposed and read the decisions; a status outside the four words was refused |
+| what the drive found in NodeGX | `provision_backend` drops a declared table's indexes and writes `indexes: []` over them (CONTRIB-RW-INDEXERASED); `validate:project` passes a For Each whose template names no component (CONTRIB-RW-TEMPLATEUNCHECKED), so the gate would not have caught a template left out of a harvest |
+| land | `scrub: nothing found.`, `validate:project` 0 errors, `contrib:check` exit 0 |
 
 **HiveClip's window** (`hiveclip/ui`, 193 component files): 1 host and 1 deny-term hit.
 
@@ -39,5 +54,5 @@ people (a learner-adding cloud function, the roster, sign-in pages).
 |---|---|---|---|
 | **metrics hub** | `the-money-printer/hub` | template, `dashboard` | an invented seed (a few made-up sites and a month of made-up events) written as a seed the template ships; a README for a stranger (what a collector posts, the scoped ingest key, the honesty rules in `functions/stats.js`, the decisions only the owner approves); the hub's tests kept only where they run on the invented seed; `testedOn` read on the release it is opened in |
 | **coaching app** | `vh-learning-hub/app` | template, `data-app` | the most work: `hosting/` cut (the Cloudflare route replaces it); every component that names a learner or the coach rebuilt on invented people; the vendored kits checked for their own licences or replaced by the NodeGX kit equivalents; the privacy page rewritten as a template; Digital Bricks' branding and strings replaced |
-| **review window** (Cairn / Quotes style: confirm, later, reject over a plain-code engine's proposals) | `brain/ui`, and the quoting tool's accept / reject / edit | component, `integration` | scrubs clean today; needs a small invented backend of proposals so it runs on its own, a README that names the contract a plain-code engine writes to, and a decision on whether it waits for the approval step (D9 direction 2) or ships as the record-and-status pattern it is today |
+| ~~review window~~ **landed 2026-12-04** as `components/review-window` | `brain/ui` | component, `integration` | to promote: use it once in a real app, with enforcement on, signed-in reviewers and a bound engine key; then `readiness: used-once` and `contrib:promote`. Shipped as the record-and-status pattern; the approval step (D9 direction 2) is named in its README as the direction. The quoting tool's accept / reject / edit is not in it (no edit: a proposal is frozen once written) |
 | HiveClip's window | `hiveclip/ui` | component | one host; mostly specific to HiveClip's engine, so a later candidate |

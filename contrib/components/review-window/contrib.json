@@ -1,0 +1,43 @@
+{
+  "slug": "review-window",
+  "kind": "component",
+  "title": "Review window: confirm, later or reject what an engine proposes",
+  "summary": "A page where a person confirms, keeps for later or rejects each proposal a plain-code engine writes to a \"proposals\" collection, with what each one is based on beside it. The engine acts only on what was confirmed.",
+  "category": "integration",
+  "origin": {
+    "project": "brain",
+    "path": "ui"
+  },
+  "licence": "MIT",
+  "readiness": "prototype",
+  "stripped": [
+    "gitignored in the origin project: never copied",
+    "CLAUDE.md / AGENTS.md: the origin project's agent notes",
+    "docs/: the origin project's brief, decisions and memory",
+    "NodeGX's own starter assets: the editor adds them back",
+    "every page but the review page (item, search, people, settings, record), the navigation bar and the option sets",
+    "the origin's own local server: the App function that found its address and token, polled it and played audio, and scripts/cairn/rows.js",
+    "everything about meetings: transcript lines and their audio player, speakers, people to confirm, contexts, 'see all of this meeting', similar validated items",
+    "reactions from a sibling app, and the per-item editing and reopening that lived on the item page",
+    "a placeholder that named a real person, replaced by a generic example"
+  ],
+  "seed": {
+    "data": "invented",
+    "inventedNames": [
+      "Ines Varga",
+      "Tomasz Ellery",
+      "Priya Halloran",
+      "Noor Castell"
+    ]
+  },
+  "testedOn": {
+    "nodegx": "0.4.6",
+    "date": "2026-12-04"
+  },
+  "allowedHosts": [],
+  "scrub": {
+    "by": "scripts/contrib/harvest.mjs",
+    "denyTerms": 7,
+    "at": "2026-12-04T09:49:40.516Z"
+  }
+}

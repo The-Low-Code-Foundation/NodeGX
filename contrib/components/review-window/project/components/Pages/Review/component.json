@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/component-v2.json",
+  "id": "6d588fe7-d872-5f4c-870e-a1b616371df5",
+  "name": "Review",
+  "path": "/Pages/Review",
+  "type": "page",
+  "created": "2026-11-17T14:25:07.535Z",
+  "modified": "2026-12-04T09:49:40.000Z",
+  "modifiedBy": "noodl-mcp",
+  "description": "The review window: the groups with something to decide on the left, the selected group's proposals in the middle, what the selected proposal is based on on the right. A person confirms, keeps for later or rejects each one; an engine written in plain code proposes them and acts only on what is confirmed. Keys: j/k move, c confirms, l later, r rejects."
+}

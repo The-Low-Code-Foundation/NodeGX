@@ -1,0 +1,67 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/connections-v2.json",
+  "componentId": "bdda08f6-687b-5628-805a-421d82a26663",
+  "version": 1,
+  "connections": [
+    {
+      "fromId": "sr_in",
+      "fromProperty": "title",
+      "toId": "sr_title",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "sr_in",
+      "fromProperty": "sub",
+      "toId": "sr_sub",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "sr_in",
+      "fromProperty": "toReview",
+      "toId": "sr_count_text",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "sr_in",
+      "fromProperty": "toReview",
+      "toId": "sr_has",
+      "toProperty": "toReview"
+    },
+    {
+      "fromId": "sr_has",
+      "fromProperty": "isTrue",
+      "toId": "sr_count",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "sr_in",
+      "fromProperty": "id",
+      "toId": "sr_selected",
+      "toProperty": "id"
+    },
+    {
+      "fromId": "sr_selected",
+      "fromProperty": "isTrue",
+      "toId": "sr_bg",
+      "toProperty": "input"
+    },
+    {
+      "fromId": "sr_bg",
+      "fromProperty": "currentValue",
+      "toId": "sr_row",
+      "toProperty": "backgroundColor"
+    },
+    {
+      "fromId": "sr_in",
+      "fromProperty": "id",
+      "toId": "sr_pick",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "sr_row",
+      "fromProperty": "onClick",
+      "toId": "sr_pick",
+      "toProperty": "run"
+    }
+  ]
+}

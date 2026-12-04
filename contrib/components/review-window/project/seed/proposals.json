@@ -1,0 +1,120 @@
+[
+  {
+    "objectId": "seedprop01",
+    "group": "Ticket 2041: gears slipping after a service",
+    "kind": "Reply",
+    "proposedBy": "reply-drafter",
+    "ref": "t2041-reply-1",
+    "title": "Reply to Ines Varga: offer a free re-adjustment on Thursday or Friday morning.",
+    "detail": "Hello Ines, sorry the gears are slipping again. A new cable often stretches in the first weeks after a service. Bring the bike in on Thursday or Friday morning and we will re-adjust it for free while you wait; it takes about twenty minutes.",
+    "evidence": [
+      { "label": "The customer's message", "at": "Ticket 2041, 2 Dec", "text": "Picked up my bike on Saturday and the gears already slip on the two biggest sprockets." },
+      { "label": "The service record", "at": "Workshop log, 28 Nov", "text": "Full service. New gear cable and housing." },
+      { "label": "The shop's rule", "at": "Warranty page", "text": "Adjustments within 30 days of a service are free." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop02",
+    "group": "Ticket 2041: gears slipping after a service",
+    "kind": "Booking",
+    "proposedBy": "reply-drafter",
+    "ref": "t2041-slot",
+    "title": "Hold the 09:30 workshop slot on Thursday for Ines Varga.",
+    "evidence": [
+      { "label": "The workshop calendar", "at": "Thursday", "text": "09:30 and 10:00 are free; the rest of the morning is booked." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop03",
+    "group": "Ticket 2044: refund for a cancelled booking",
+    "kind": "Refund",
+    "proposedBy": "refund-checker",
+    "ref": "t2044-refund",
+    "title": "Refund the 35.00 deposit to Tomasz Ellery: he cancelled two days ahead.",
+    "detail": "The booking for a full service on 5 Dec was cancelled on 3 Dec. The deposit was paid by card; the refund goes back to the same card.",
+    "evidence": [
+      { "label": "The customer's message", "at": "Ticket 2044, 3 Dec", "text": "Something came up on Friday, sorry. Can I get the deposit back?" },
+      { "label": "The booking", "at": "Bookings", "text": "Full service, 5 Dec, 10:00. Deposit 35.00 paid. Cancelled 3 Dec, 08:12." },
+      { "label": "The shop's rule", "at": "Booking terms", "text": "Cancelled 24 hours or more ahead: the deposit is refunded in full." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop04",
+    "group": "Ticket 2044: refund for a cancelled booking",
+    "kind": "Reply",
+    "proposedBy": "reply-drafter",
+    "ref": "t2044-reply-1",
+    "title": "Reply to Tomasz Ellery: the deposit is on its way back, in 3 to 5 working days.",
+    "detail": "Hello Tomasz, no problem at all. We have refunded the 35.00 deposit to the card you paid with; it usually shows within 3 to 5 working days. Book again whenever suits you.",
+    "evidence": [
+      { "label": "Depends on", "at": "This group", "text": "Send only if the refund above is confirmed." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop05",
+    "group": "Parts to reorder this week",
+    "kind": "Order",
+    "proposedBy": "stock-watcher",
+    "ref": "stock-w49-tubes",
+    "title": "Order 20 inner tubes (700x28c): 4 left, 9 used last week.",
+    "evidence": [
+      { "label": "Stock", "at": "Shelf count, 4 Dec", "text": "4 in stock. Reorder point 8." },
+      { "label": "Last order", "at": "Orders", "text": "20 on 6 Nov, delivered in 2 days." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop06",
+    "group": "Parts to reorder this week",
+    "kind": "Order",
+    "proposedBy": "stock-watcher",
+    "ref": "stock-w49-pads",
+    "title": "Order 6 sets of disc brake pads (resin): 2 left.",
+    "evidence": [
+      { "label": "Stock", "at": "Shelf count, 4 Dec", "text": "2 in stock. Reorder point 4." }
+    ],
+    "status": "proposed"
+  },
+  {
+    "objectId": "seedprop07",
+    "group": "Parts to reorder this week",
+    "kind": "Order",
+    "proposedBy": "stock-watcher",
+    "ref": "stock-w49-chains",
+    "title": "Order 10 chains (11-speed): 3 left.",
+    "evidence": [
+      { "label": "Stock", "at": "Shelf count, 4 Dec", "text": "3 in stock. Reorder point 5." }
+    ],
+    "status": "later",
+    "note": "Check whether the supplier's new prices start in January before ordering.",
+    "decidedBy": "Noor Castell",
+    "decidedAt": "2026-12-03T16:20:00.000Z"
+  },
+  {
+    "objectId": "seedprop08",
+    "group": "Ticket 2039: a question about winter storage",
+    "kind": "Reply",
+    "proposedBy": "reply-drafter",
+    "ref": "t2039-reply-1",
+    "title": "Reply to Priya Halloran: yes, we store bikes over the winter, 8.00 a month.",
+    "status": "confirmed",
+    "decidedBy": "Noor Castell",
+    "decidedAt": "2026-12-02T10:05:00.000Z"
+  },
+  {
+    "objectId": "seedprop09",
+    "group": "Ticket 2039: a question about winter storage",
+    "kind": "Offer",
+    "proposedBy": "reply-drafter",
+    "ref": "t2039-offer",
+    "title": "Offer Priya Halloran a winter service at 10% off with the storage.",
+    "status": "rejected",
+    "note": "No service discounts in December.",
+    "decidedBy": "Noor Castell",
+    "decidedAt": "2026-12-02T10:06:00.000Z"
+  }
+]

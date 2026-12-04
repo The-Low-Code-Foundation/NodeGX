@@ -1,0 +1,600 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "7f23115b-7ed4-5364-81ad-8a2a8f51956d",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "ic_card",
+      "type": "Group",
+      "label": "Card",
+      "children": [
+        "ic_head",
+        "ic_text",
+        "ic_cite",
+        "ic_note",
+        "ic_buttons",
+        "ic_hold_note"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "column",
+        "rowGap": "var(--space-2)",
+        "paddingTop": "var(--space-3)",
+        "paddingBottom": "var(--space-3)",
+        "paddingLeft": "var(--space-4)",
+        "paddingRight": "var(--space-4)",
+        "marginBottom": "var(--space-2)",
+        "borderRadius": "var(--radius-lg)",
+        "backgroundColor": "var(--surface)",
+        "borderStyle": "solid",
+        "borderWidth": "var(--border-1)",
+        "styleCss": "cursor: pointer; box-sizing: border-box",
+        "scrollIntoViewAlign": "nearest",
+        "dataAttributes": "data-testid"
+      },
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "ic_head",
+      "type": "Group",
+      "label": "Kind, reference, status",
+      "parent": "ic_card",
+      "children": [
+        "ic_kind",
+        "ic_id",
+        "ic_status"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "row",
+        "alignItems": "center",
+        "columnGap": "var(--space-2)"
+      },
+      "x": 100,
+      "y": 160
+    },
+    {
+      "id": "ic_kind",
+      "type": "Group",
+      "label": "Kind chip",
+      "parent": "ic_head",
+      "children": [
+        "ic_kind_text"
+      ],
+      "parameters": {
+        "sizeMode": "contentSize",
+        "paddingLeft": "var(--space-2)",
+        "paddingRight": "var(--space-2)",
+        "paddingTop": "var(--space-0-5)",
+        "paddingBottom": "var(--space-0-5)",
+        "borderRadius": "var(--radius-full)",
+        "backgroundColor": "var(--secondary)"
+      },
+      "x": 160,
+      "y": 280
+    },
+    {
+      "id": "ic_kind_text",
+      "type": "Text",
+      "label": "Kind",
+      "parent": "ic_kind",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-semibold)",
+        "sizeMode": "contentSize"
+      },
+      "x": 220,
+      "y": 400
+    },
+    {
+      "id": "ic_id",
+      "type": "Text",
+      "label": "The engine's reference",
+      "parent": "ic_head",
+      "parameters": {
+        "text": "",
+        "fontFamily": "var(--font-mono)",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--muted-foreground)",
+        "sizeMode": "contentSize",
+        "styleCss": "flex: 1 1 auto"
+      },
+      "x": 160,
+      "y": 520
+    },
+    {
+      "id": "ic_status",
+      "type": "Group",
+      "label": "Status chip",
+      "parent": "ic_head",
+      "children": [
+        "ic_status_text"
+      ],
+      "parameters": {
+        "sizeMode": "contentSize",
+        "paddingLeft": "var(--space-2)",
+        "paddingRight": "var(--space-2)",
+        "paddingTop": "var(--space-0-5)",
+        "paddingBottom": "var(--space-0-5)",
+        "borderRadius": "var(--radius-full)"
+      },
+      "x": 160,
+      "y": 640
+    },
+    {
+      "id": "ic_status_text",
+      "type": "Text",
+      "label": "Status",
+      "parent": "ic_status",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-medium)",
+        "sizeMode": "contentSize"
+      },
+      "x": 220,
+      "y": 760
+    },
+    {
+      "id": "ic_text",
+      "type": "Text",
+      "label": "What it proposes",
+      "parent": "ic_card",
+      "parameters": {
+        "text": "",
+        "fontFamily": "var(--font-serif)",
+        "fontSize": "var(--text-base)",
+        "lineHeight": "var(--leading-normal)",
+        "color": "var(--foreground)"
+      },
+      "x": 100,
+      "y": 880
+    },
+    {
+      "id": "ic_cite",
+      "type": "Text",
+      "label": "Who proposed it, and when",
+      "parent": "ic_card",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--muted-foreground)",
+        "lineHeight": "var(--leading-snug)"
+      },
+      "x": 100,
+      "y": 1120
+    },
+    {
+      "id": "ic_note",
+      "type": "Group",
+      "label": "Note",
+      "parent": "ic_card",
+      "children": [
+        "ic_note_text"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "paddingTop": "var(--space-1-5)",
+        "paddingBottom": "var(--space-1-5)",
+        "paddingLeft": "var(--space-2-5)",
+        "paddingRight": "var(--space-2-5)",
+        "borderRadius": "var(--radius-md)",
+        "backgroundColor": "var(--flag-soft)",
+        "mounted": false
+      },
+      "x": 100,
+      "y": 1240
+    },
+    {
+      "id": "ic_note_text",
+      "type": "Text",
+      "label": "What to know",
+      "parent": "ic_note",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--flag)",
+        "lineHeight": "var(--leading-snug)"
+      },
+      "x": 160,
+      "y": 1360
+    },
+    {
+      "id": "ic_buttons",
+      "type": "Group",
+      "label": "Buttons",
+      "parent": "ic_card",
+      "children": [
+        "ic_validate",
+        "ic_later",
+        "ic_reject",
+        "ic_hold_save",
+        "ic_hold_cancel"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "columnGap": "var(--space-2)",
+        "rowGap": "var(--space-2)",
+        "marginTop": "var(--space-1)"
+      },
+      "x": 100,
+      "y": 1480
+    },
+    {
+      "id": "ic_validate",
+      "type": "net.noodl.controls.button",
+      "label": "Confirm",
+      "parent": "ic_buttons",
+      "parameters": {
+        "label": "Confirm",
+        "backgroundColor": "var(--valid)",
+        "color": "var(--primary-foreground)",
+        "borderColor": "var(--valid)",
+        "mounted": false,
+        "borderStyle": "solid"
+      },
+      "x": 160,
+      "y": 1600
+    },
+    {
+      "id": "ic_reject",
+      "type": "net.noodl.controls.button",
+      "label": "Reject",
+      "parent": "ic_buttons",
+      "parameters": {
+        "label": "Reject",
+        "mounted": false
+      },
+      "x": 160,
+      "y": 1720
+    },
+    {
+      "id": "ic_in",
+      "type": "Component Inputs",
+      "label": "The proposal",
+      "ports": [
+        {
+          "name": "id",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "ref",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "kindLabel",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "kindBg",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "kindInk",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "statusLabel",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "statusBg",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "statusInk",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "cite",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "note",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "hasNote",
+          "plug": "output",
+          "type": "boolean"
+        },
+        {
+          "name": "showConfirm",
+          "plug": "output",
+          "type": "boolean"
+        },
+        {
+          "name": "showLater",
+          "plug": "output",
+          "type": "boolean"
+        },
+        {
+          "name": "dim",
+          "plug": "output",
+          "type": "boolean"
+        }
+      ],
+      "x": 470,
+      "y": 520
+    },
+    {
+      "id": "ic_selected",
+      "type": "Expression",
+      "label": "Is it the one selected",
+      "parameters": {
+        "expression": "!!id && Noodl.Variables.reviewSelected === id"
+      },
+      "x": 470,
+      "y": 40
+    },
+    {
+      "id": "ic_decide",
+      "type": "Expression",
+      "label": "Confirm and Reject shown",
+      "parameters": {
+        "expression": "decide && !holding"
+      },
+      "x": 470,
+      "y": 1600
+    },
+    {
+      "id": "ic_opacity",
+      "type": "Expression",
+      "label": "Faded",
+      "parameters": {
+        "expression": "dim ? 0.78 : 1"
+      },
+      "x": 470,
+      "y": 160
+    },
+    {
+      "id": "ic_border",
+      "type": "Boolean To String",
+      "label": "Selected border",
+      "parameters": {
+        "trueString": "var(--primary)",
+        "falseString": "var(--border)"
+      },
+      "x": 470,
+      "y": 280
+    },
+    {
+      "id": "ic_pick",
+      "type": "JavaScriptFunction",
+      "label": "Select it",
+      "parameters": {
+        "functionScript": "Noodl.Variables.reviewSelected = Inputs.id;",
+        "runOnChange-in-id": false
+      },
+      "x": 470,
+      "y": 400,
+      "ports": [
+        {
+          "name": "in-id",
+          "displayName": "id",
+          "plug": "input",
+          "type": "*",
+          "group": "Inputs"
+        }
+      ]
+    },
+    {
+      "id": "ic_do_validate",
+      "type": "JavaScriptFunction",
+      "label": "Confirm it",
+      "parameters": {
+        "functionScript": "// Confirm: window.reviewDecide (set by the Review page) saves the move and selects the next proposal.\nif (!window.reviewDecide) return;\nawait window.reviewDecide(Inputs.id, 'confirmed');",
+        "runOnChange-in-id": false
+      },
+      "x": 470,
+      "y": 1720,
+      "ports": [
+        {
+          "name": "in-id",
+          "displayName": "id",
+          "plug": "input",
+          "type": "*",
+          "group": "Inputs"
+        }
+      ]
+    },
+    {
+      "id": "ic_do_reject",
+      "type": "JavaScriptFunction",
+      "label": "Reject it",
+      "parameters": {
+        "functionScript": "// Reject: window.reviewDecide (set by the Review page) saves the move and selects the next proposal.\nif (!window.reviewDecide) return;\nawait window.reviewDecide(Inputs.id, 'rejected');",
+        "runOnChange-in-id": false
+      },
+      "x": 470,
+      "y": 1840,
+      "ports": [
+        {
+          "name": "in-id",
+          "displayName": "id",
+          "plug": "input",
+          "type": "*",
+          "group": "Inputs"
+        }
+      ]
+    },
+    {
+      "id": "ic_later",
+      "type": "net.noodl.controls.button",
+      "label": "Later",
+      "parent": "ic_buttons",
+      "parameters": {
+        "label": "Later",
+        "mounted": false
+      },
+      "metadata": {
+        "comment": "Keep it for later: not confirmed, not rejected, with a note of what would settle it."
+      },
+      "x": 160,
+      "y": 2440
+    },
+    {
+      "id": "ic_hold_note",
+      "type": "net.noodl.controls.textinput",
+      "label": "What would settle it",
+      "parent": "ic_card",
+      "parameters": {
+        "placeholder": "What would settle it? (optional: ask the customer, check the stock…)",
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "fontSize": "var(--text-sm)",
+        "mounted": false
+      },
+      "x": 100,
+      "y": 2680
+    },
+    {
+      "id": "ic_hold_save",
+      "type": "net.noodl.controls.button",
+      "label": "Keep for later",
+      "parent": "ic_buttons",
+      "parameters": {
+        "label": "Keep for later",
+        "backgroundColor": "var(--primary)",
+        "color": "var(--primary-foreground)",
+        "borderColor": "var(--primary)",
+        "borderStyle": "solid",
+        "mounted": false
+      },
+      "x": 160,
+      "y": 2560
+    },
+    {
+      "id": "ic_hold_cancel",
+      "type": "net.noodl.controls.button",
+      "label": "Cancel keeping it",
+      "parent": "ic_buttons",
+      "parameters": {
+        "label": "Cancel",
+        "mounted": false
+      },
+      "x": 160,
+      "y": 2680
+    },
+    {
+      "id": "ic_later_shown",
+      "type": "Expression",
+      "label": "Later shown",
+      "parameters": {
+        "expression": "later && !holding"
+      },
+      "x": 470,
+      "y": 2680
+    },
+    {
+      "id": "ic_holding",
+      "type": "Expression",
+      "label": "Is it being kept for later",
+      "parameters": {
+        "expression": "!!id && Noodl.Variables.reviewHolding === id"
+      },
+      "x": 470,
+      "y": 2920
+    },
+    {
+      "id": "ic_do_later",
+      "type": "JavaScriptFunction",
+      "label": "Ask what would settle it",
+      "parameters": {
+        "functionScript": "Noodl.Variables.reviewSelected = Inputs.id;\nNoodl.Variables.reviewHolding = Inputs.id;\nsetTimeout(() => {\n  const el = document.querySelector('[data-testid=\"' + Inputs.id + '\"] input');\n  if (el) el.focus();\n}, 60);",
+        "runOnChange-in-id": false
+      },
+      "ports": [
+        {
+          "name": "in-id",
+          "plug": "input",
+          "type": "*",
+          "displayName": "id",
+          "group": "Inputs"
+        }
+      ],
+      "x": 470,
+      "y": 640
+    },
+    {
+      "id": "ic_do_hold",
+      "type": "JavaScriptFunction",
+      "label": "Keep it for later",
+      "parameters": {
+        "functionScript": "// Later: the proposal waits, with the person's note on what would settle it.\nif (!window.reviewDecide) return;\nconst ok = await window.reviewDecide(Inputs.id, 'later', String(Inputs.note || '').trim());\nif (ok) Noodl.Variables.reviewHolding = '';",
+        "runOnChange-in-id": false,
+        "runOnChange-in-note": false
+      },
+      "ports": [
+        {
+          "name": "in-id",
+          "plug": "input",
+          "type": "*",
+          "displayName": "id",
+          "group": "Inputs"
+        },
+        {
+          "name": "in-note",
+          "plug": "input",
+          "type": "*",
+          "displayName": "note",
+          "group": "Inputs"
+        }
+      ],
+      "x": 470,
+      "y": 760
+    },
+    {
+      "id": "ic_do_unhold",
+      "type": "JavaScriptFunction",
+      "label": "Stop keeping it",
+      "parameters": {
+        "functionScript": "Noodl.Variables.reviewHolding = '';"
+      },
+      "ports": [],
+      "x": 470,
+      "y": 3040
+    }
+  ],
+  "visualRoots": [
+    "ic_card"
+  ]
+}

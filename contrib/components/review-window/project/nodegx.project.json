@@ -1,0 +1,275 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/project-v2.json",
+  "name": "Review window",
+  "id": "e1682a6e-9ac7-41ce-a805-e4fde97aa914",
+  "version": "5",
+  "nodegxVersion": "0.2.11",
+  "runtimeVersion": "react19",
+  "created": "2026-12-04T09:49:40.000Z",
+  "modified": "2026-12-04T09:49:40.000Z",
+  "settings": {
+    "htmlTitle": "Review window",
+    "navigationPathType": "path",
+    "bodyScroll": true
+  },
+  "structure": {
+    "componentsDir": "components",
+    "assetsDir": "assets"
+  },
+  "rootNodeId": "52c0d0df-1000-42d9-8bfe-22bf8613c0c1",
+  "metadata": {
+    "designTokens": {
+      "version": 1,
+      "customTokens": [
+        {
+          "name": "--background",
+          "value": "#f7f4ef",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Page/app background"
+        },
+        {
+          "name": "--surface",
+          "value": "#fffdf9",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Card and panel surfaces"
+        },
+        {
+          "name": "--surface-raised",
+          "value": "#f1ebe2",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Elevated surface (dialogs, dropdowns)"
+        },
+        {
+          "name": "--muted",
+          "value": "#f1ebe2",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Subtle backgrounds, disabled states"
+        },
+        {
+          "name": "--foreground",
+          "value": "#27231f",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Default text color"
+        },
+        {
+          "name": "--muted-foreground",
+          "value": "#6b635a",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Text color on muted background"
+        },
+        {
+          "name": "--border",
+          "value": "#e6ddd1",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Default border color"
+        },
+        {
+          "name": "--border-subtle",
+          "value": "#efe8de",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Subtle/light border"
+        },
+        {
+          "name": "--border-strong",
+          "value": "#cfc3b3",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Strong/dark border"
+        },
+        {
+          "name": "--border-control",
+          "value": "#9c8f80",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Border for controls — meets 3:1 against surface, unlike --border"
+        },
+        {
+          "name": "--primary",
+          "value": "#b4482a",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Main brand and action color"
+        },
+        {
+          "name": "--primary-hover",
+          "value": "#9c3d22",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Primary color on hover"
+        },
+        {
+          "name": "--primary-foreground",
+          "value": "#ffffff",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Text color on primary background"
+        },
+        {
+          "name": "--accent",
+          "value": "#f7e1d6",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Highlights and selections"
+        },
+        {
+          "name": "--accent-foreground",
+          "value": "#7a2e18",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Text color on accent background"
+        },
+        {
+          "name": "--secondary",
+          "value": "#efe8de",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Supporting action color"
+        },
+        {
+          "name": "--secondary-foreground",
+          "value": "#27231f",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Text color on secondary background"
+        },
+        {
+          "name": "--secondary-hover",
+          "value": "#e6ddd1",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Secondary color on hover"
+        },
+        {
+          "name": "--destructive",
+          "value": "#b3261e",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Dangerous actions and errors"
+        },
+        {
+          "name": "--destructive-foreground",
+          "value": "#ffffff",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Text color on destructive background"
+        },
+        {
+          "name": "--ring",
+          "value": "#c4512f",
+          "category": "color-semantic",
+          "isCustom": true,
+          "description": "Focus ring color"
+        },
+        {
+          "name": "--font-serif",
+          "value": "Georgia, 'Iowan Old Style', serif",
+          "category": "typography-family",
+          "isCustom": true,
+          "description": "System serif stack"
+        },
+        {
+          "name": "--font-sans",
+          "value": "-apple-system, 'SF Pro Text', system-ui, sans-serif",
+          "category": "typography-family",
+          "isCustom": true,
+          "description": "Inter, falling back to the system sans-serif stack"
+        },
+        {
+          "name": "--valid",
+          "value": "#3f7a4f",
+          "category": "color-semantic",
+          "isCustom": true
+        },
+        {
+          "name": "--valid-soft",
+          "value": "#e3efe2",
+          "category": "color-semantic",
+          "isCustom": true
+        },
+        {
+          "name": "--flag",
+          "value": "#8a5a00",
+          "category": "color-semantic",
+          "isCustom": true
+        },
+        {
+          "name": "--flag-soft",
+          "value": "#fbf0d6",
+          "category": "color-semantic",
+          "isCustom": true
+        }
+      ]
+    },
+    "dbCollections": [
+      {
+        "name": "proposals",
+        "description": "What an engine proposes and a person decides. The engine creates a row with status \"proposed\"; a person moves it to confirmed, later or rejected; the engine acts only on confirmed.",
+        "columns": [
+          {
+            "name": "title",
+            "type": "String"
+          },
+          {
+            "name": "kind",
+            "type": "String"
+          },
+          {
+            "name": "group",
+            "type": "String"
+          },
+          {
+            "name": "detail",
+            "type": "String"
+          },
+          {
+            "name": "evidence",
+            "type": "Array"
+          },
+          {
+            "name": "proposedBy",
+            "type": "String"
+          },
+          {
+            "name": "ref",
+            "type": "String"
+          },
+          {
+            "name": "status",
+            "type": "String"
+          },
+          {
+            "name": "note",
+            "type": "String"
+          },
+          {
+            "name": "decidedBy",
+            "type": "String"
+          },
+          {
+            "name": "decidedAt",
+            "type": "Date"
+          }
+        ],
+        "checks": [
+          {
+            "field": "status",
+            "oneOf": [
+              "proposed",
+              "later",
+              "confirmed",
+              "rejected"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

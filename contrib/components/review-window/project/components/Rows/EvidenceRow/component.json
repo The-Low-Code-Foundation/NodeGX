@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/component-v2.json",
+  "id": "0a39c255-394b-5736-833c-6bb02ef1f7c5",
+  "name": "EvidenceRow",
+  "path": "/Rows/EvidenceRow",
+  "type": "visual",
+  "created": "2026-11-17T14:21:05.258Z",
+  "modified": "2026-12-04T09:49:40.000Z",
+  "modifiedBy": "noodl-mcp",
+  "description": "One thing a proposal is based on, in the right column: a short label, where it comes from, and its text. Read only."
+}
