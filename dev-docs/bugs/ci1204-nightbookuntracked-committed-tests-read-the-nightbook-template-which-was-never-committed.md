@@ -16,3 +16,5 @@ fix, sitting in the package job beside real ones.
 Fix: whichever comes first. Either commit `templates/nightbook` (the owning session's call: it is unfinished), or have
 those rows read the template only when `git ls-files` lists it, and name the skip in the test output so it is not a
 silent pass.
+
+2026-12-04 (6d666fcde): the two export rows (html-a-drag E3, html-the-kits B1) now run only when `git ls-files` lists the template and are otherwise skipped with this id in their name. The noodl-mcp rows (tpl011, def038) are untouched; CI does not run that suite. Close when the template is committed and the export rows run again.
