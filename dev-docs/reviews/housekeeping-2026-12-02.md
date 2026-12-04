@@ -7,15 +7,17 @@ commits (own files only, never a peer's), and logged each result. Everything is 
 
 ## Needs Richard
 
-1. **Push `cline-dev`**: 128 commits ahead of `origin/cline-dev` (last pushed 11-30). Nearly all are from this run.
-2. **The 0.4.7 cut** (§ Release below): your go on the `release/0.4.7` PR, then the merge, tag and publish.
+1. ✅ **Done 12-04:** `cline-dev` pushed, and merged into `main` through PR #62 (73c0415e4). Every required check
+   passed. The package job's CI gap, two packages never built before their importers' suites, is fixed after the
+   merge (333b77344) and goes to main with the next merge. The never-committed nightbook template the tests read is
+   CI1204-NIGHTBOOKUNTRACKED.
+2. **The 0.4.7 cut** (§ Release below): the version bump and CHANGELOG, then your tag and publish.
 3. **A ruling for exp-013** (6 editor `test:main` reds): every node now exports (130/130). Should the export still
    carry its alpha badge and notice? The tests pin the old wording until you decide.
 4. **PR #56** waits on "Approve and run workflows". It is a fork PR, and I was not allowed to approve its CI. Merge it
    after that.
-5. **Issue replies are held until the push.** #25, #27, #28, #30, #34, #39 and #43 are fixed on `cline-dev` only. The
-   replies are drafted ("Automated reply generated from Claude", with the fix and "the next editor release after
-   0.4.6"). Once pushed, I post them and close the issues.
+5. ✅ **Issue replies posted 12-04** on #25, #27, #28, #30, #34, #39 and #43. Each is left open until 0.4.7 is
+   published (RELEASE-PROCESS step 9), and each says so.
 6. **Three calls made on your behalf, all reversible:**
    - P115-S9-MODELPROMPT: a cloud function's run record no longer stores a model's prompt or answer. The ISL-010
      promise won over Studio's value display. To show model text again, flip `MODEL_TEXT_ON_RECORD` in

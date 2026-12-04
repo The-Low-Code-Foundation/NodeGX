@@ -120,6 +120,13 @@ jobs:
       # them, and the pinned copy the MCP server quotes is diffed whole. A
       # place that lost its marker fails like one whose wording drifted.
       - run: npm run canon:check
+      # A gate at zero (D9, contrib/CONTRIBUTING.md): a template or component contributed from another project
+      # carries the method, never the content. The self-test proves every rule fires (each secret shape, emails,
+      # IPs, server hosts, home paths, undeclared person names, the editor's NEVER_SHARED list); the check then reads
+      # every entry in contrib/: its manifest, its README's provenance, the scrub, and SUB-006's validator on its
+      # project. No entries yet is a pass: the gate is wired before the first harvest lands.
+      - run: npm run contrib:check:self-test
+      - run: npm run contrib:check
       # Same shape for raw px font sizes (CHR-002): the chrome has a type scale
       # (R1, phase 92: 11/12/13/15/20 + 26) as --font-size-* tokens, and a
       # `font-size` or `font:` shorthand in px is a size that scale cannot reach.
@@ -232,6 +239,12 @@ jobs:
       # failed here on every run while passing on any machine that had built the backend once.
       - name: Build the backend service
         run: npm --prefix packages/nodegx-backend run build
+      # `@nodegx/node-spec` and `@nodegx/core` resolve to their `dist/` (gitignored), and this job had never built
+      # them: on PR #62 (2026-12-03) the backend's suites failed to load "@nodegx/node-spec" (the editor's
+      # drawnPortLookup imports it) and the export's React arm could not resolve "@nodegx/core" (60 + 29 suites).
+      # The 11-30 run stopped before reaching either package, so the gap was invisible until then.
+      - name: Build the node specs and the exported apps' core
+        run: npm --prefix packages/nodegx-node-spec run build && npm --prefix packages/nodegx-core run build
       # Six jest suites (~1,050 specs) that ran only on developer machines until
       # RUN-004's close-out: the runtime (incl. the local-SQLite persistence
       # integrity test), nodegx-backend, the viewer's SSR/hydration specs, the

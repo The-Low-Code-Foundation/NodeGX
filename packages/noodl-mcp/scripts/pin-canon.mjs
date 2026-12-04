@@ -22,7 +22,7 @@ const OUT = path.join(repo, 'packages/noodl-editor/src/editor/src/models/canon.t
 export const PINNED = [
   'What NodeGX is for',
   'Which AI coder',
-  'Three ways to touch your app',
+  'Ways to touch your app',
   'The wiring underneath',
   'Get the tools',
   'For the agent (the rules, not copy)'

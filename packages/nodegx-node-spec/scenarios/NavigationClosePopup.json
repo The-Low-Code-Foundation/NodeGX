@@ -327,5 +327,166 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of afterInputs (set closeAction, error, pending), which some day seeds never draw — generated sequence 75 of day seed 20700",
+    "params": {
+      "results": "",
+      "closeActions": "Save,Cancel",
+      "result-name": ""
+    },
+    "steps": [
+      {
+        "signal": "closeAction-Save"
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "closeAction-Save"
+      },
+      {
+        "advance": 0
+      },
+      {
+        "signal": "close"
+      },
+      {
+        "signal": "closeAction-Cancel"
+      },
+      {
+        "advance": 30000
+      },
+      {
+        "signal": "closeAction-Cancel"
+      },
+      "settle",
+      {
+        "signal": "closeAction-Cancel"
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 4084006692
+    }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of afterInputs (set closeAction, pending), which some day seeds never draw — generated sequence 104 of day seed 20700",
+    "params": {},
+    "steps": [
+      "settle",
+      {
+        "set": "result-ok",
+        "value": ""
+      },
+      "settle",
+      {
+        "signal": "close"
+      },
+      {
+        "signal": "closeAction-Save"
+      },
+      {
+        "advance": 10
+      },
+      "settle",
+      {
+        "signal": "close"
+      },
+      {
+        "signal": "closeAction-Save"
+      },
+      "settle",
+      {
+        "set": "closeActions",
+        "value": ""
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 1607876711,
+      "popup": {
+        "inside": [
+          "Inner",
+          "Popup"
+        ]
+      }
+    }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of afterInputs (set closeAction, pending), which some day seeds never draw — generated sequence 13 of day seed 20700",
+    "params": {
+      "results": "a, b",
+      "closeActions": "",
+      "result-a": true
+    },
+    "steps": [
+      {
+        "signal": "closeAction-Cancel"
+      },
+      {
+        "set": "result-name",
+        "value": null
+      },
+      {
+        "signal": "close"
+      },
+      "settle",
+      "settle",
+      "settle",
+      {
+        "advance": 0
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 2466813623,
+      "popup": {
+        "inside": [
+          "Popup"
+        ]
+      }
+    }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of afterInputs (set closeAction, error, pending), which some day seeds never draw — generated sequence 26 of day seed 20700",
+    "params": {
+      "targetComponent": {
+        "$date": "1970-01-01T00:00:00.000Z"
+      },
+      "results": "name,ok",
+      "result-name": "abc"
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "signal": "closeAction-Save"
+      },
+      {
+        "signal": "closeAction-Cancel"
+      },
+      {
+        "set": "targetComponent",
+        "value": "Outer"
+      },
+      {
+        "set": "closeActions",
+        "value": "Save,Cancel"
+      },
+      {
+        "signal": "closeAction-Cancel"
+      },
+      "settle",
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "seed": 1097502398,
+      "popup": {
+        "inside": [
+          "Popup"
+        ]
+      }
+    }
   }
 ]

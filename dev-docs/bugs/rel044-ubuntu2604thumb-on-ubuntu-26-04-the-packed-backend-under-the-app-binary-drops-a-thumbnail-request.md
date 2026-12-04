@@ -21,3 +21,5 @@ Owed:
 1. `thumb-smoke.js` prints the backend's output and `err.cause` when a fetch fails, so the next red names itself.
 2. A run of the smoke on ubuntu-26.04 with that output (a dispatch with the leg unpinned), then the fix.
 3. Unpin `release.yml` once it passes on the current image.
+
+2026-12-04: the nightly packaged build is pinned to ubuntu-24.04 as the release leg is (it had been red on 26.04 every night since 2026-11-12). Unpin both together when this is fixed.

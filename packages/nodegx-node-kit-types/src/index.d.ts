@@ -645,6 +645,13 @@ export interface ReactInputPropDefinition extends Omit<InputPortDefinition, 'set
   /** Called after the prop is written. */
   onChange?: ReactNodeCallback<[any]>;
   /**
+   * For a plain prop (no units, not an icon): a value this port cannot use.
+   * Return `{ code, message }` to refuse it: the node keeps the prop it had and
+   * raises that runtime error. Return nothing to let the value through. Never
+   * called for `undefined` or `null`, which still clear the prop.
+   */
+  refuse?: (value: unknown, label: string) => { code: string; message: string } | null | undefined;
+  /**
    * **Generated. Do not write this.** The bridge synthesises the setter onto
    * the object you wrote, in place; anything you put here is overwritten.
    * Use {@link onChange} to react to a new value.

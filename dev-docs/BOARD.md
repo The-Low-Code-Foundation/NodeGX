@@ -23,6 +23,11 @@ README stays right about *what* the work is. The running log each lane cell carr
    a view over its files), *the knowledge ships with the project* (the seed), *the off-ramp* (React, then Swift). On
    day one a NodeGX app looks like one built without it; the claim is what you can still do on day thirty. A lane row
    that serves none of the three is a row to question.
+   **D9, ruled 2026-12-04 (yes, but):** NodeGX is the backend and back office your AI coder builds and a person can see
+   and change, deployed free on Cloudflare; an editor made for the person is the main surface, Studio and the NodeGX
+   editor are kept and said little about ([DIRECTION.md §0b](DIRECTION.md), `docs/CANON.md` v2). His "but": audit
+   the backend first and give it the care the frontend has had; then the backend-only start and its MIT client
+   library, then the review window as the first `contrib/` harvest. Where §0's hook and §0b disagree, §0b wins.
 2. **What:** until Beta, the first open row of **§1a, the sprint to Beta**; otherwise pick one lane in §2, read its
    task file and its phase's `NEXT-SESSION-PROMPT.md`. Do not read every phase on disk.
 3. **Not read:** [`tasks-archive/`](tasks-archive/README.md) holds the phases from the earlier strategies (the editor

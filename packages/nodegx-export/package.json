@@ -1,6 +1,6 @@
 {
   "name": "@nodegx/export",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Export a NodeGX project as source you own: a React + Vite app, or plain HTML, CSS and JavaScript files any static server serves.",
   "author": "The Low Code Foundation <contact@thelowcodefoundation.com>",
   "license": "GPL-3.0",

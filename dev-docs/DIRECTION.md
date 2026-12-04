@@ -3,6 +3,10 @@
 **Set:** 2026-10-05 by Richard, in a conversation about what phase 107's node specs offer someone who vibe codes.
 **Revised:** 2026-10-21 by Richard (§0, §3a, §4 items 6–8, §5 D3–D5), after the Gala comparison and the code-export
 ruling of the same day: *"I feel like I've been pulling this project in several directions, and this one is the way."*
+**Ruled:** 2026-12-04, §0b and D9 (the backend and back office first, editors made on demand), proposed 2026-12-03 from
+Richard's review of how NodeGX is used across his own projects. He ruled **yes, but**: first audit the backend and
+give it the care the frontend has had (§0b, "Ruled"). Where §0–§4 below disagree with §0b, §0b wins; the table in §0b
+says what it supersedes.
 **Applies to:** every phase from 107 on. Where a phase README disagrees with this page, this page wins until Richard
 rules otherwise. A phase that changes course because of it says so in its own README and links here.
 
@@ -108,6 +112,83 @@ The honest sentence for the site, until a day-thirty test has a number (§4 item
 NodeGX looks like one built without it; what differs is what you can still do with it later, and here is what you can
 do today.*
 
+## 0b. What the projects show: the backend and back office first, editors made on demand (2026-12-03, D9 ruled 2026-12-04)
+
+**Ruled, 2026-12-04** (Richard, on the ruling sheet, `reviews/backend-first-rulings.html`): **yes, but** —
+
+> "I'm not sure we've dug as deep into the richness of what's offered in NodeGX backend as the frontend. The Noodl
+> editor was always very very frontend focussed, and their backend was an afterthought. So let's audit what we've got
+> and work out what we can do to give the backend we offer the TLC it deserves"
+
+So the first build is an **audit of the backend**, then the **backend-only start and its MIT client library**
+(direction 1 below), then the review window as the first harvest. The canon's words were rewritten to his notes the
+same day; every ruling and what was done with it: `reviews/backend-first-canon-2026-12-03.md` §6.
+
+> "one of the biggest realisations is how little I'm ever going to use the full NodeGX editor or NodeGX Studio. That's
+> not to say they're redundant, but they shouldn't be the main focus anymore. When you can create your own editors on
+> the fly at a micro or macro level, the full editor suites feel silly. They're important for people who can't afford
+> to use frontier LLMs yet, but this gap will close in the next 12 months as the technology evolves."
+>
+> — Richard, 2026-12-03
+
+**What prompted it.** Richard and Claude read how NodeGX is actually used across the ~100 projects in his
+`vscode_projects` folder. The pattern is the same everywhere: **NodeGX holds the part of a project that must be right,
+visible and changeable later, and the plain one-off code lives beside it.** Nobody in those projects opens the NodeGX
+editor or Studio day to day; the person's surface is an editor or dashboard the agent built for that one app.
+
+| project | what is NodeGX | what is plain code beside it | what it shows |
+|---|---|---|---|
+| The Money Printer, `hub/` | the backend and the dashboard: records, `nodegx.security.json`, an ingest API key scoped to one cloud function (`functions:collect`), the honesty rules in `functions/stats.js`, a `decisions` collection only the owner approves (`propose_decision`) | Cloudflare Workers that collect and post to it | the backend and back office as the product; a scoped key as the seam; "AI proposes, a person approves" built by hand |
+| Digital Bricks University, `vh-learning-hub/app` | the whole learning platform and its back office, live; it replaced PocketBase | — | the backend is what a client pays for |
+| Cairn (`brain/ui`), HiveClip (`hiveclip/ui`), a quoting tool | the review window | the engine (transcription, cutting, retrieval, quoting) | NodeGX as the window onto a plain-code engine; confirm / later / reject, accept / reject / edit, built each time |
+| `ai-in-your-building` | mail automations on the backend workflow engine | the lab around it | the workflow engine used on its own |
+| `nodegx-gaming` | 6 of 17 games: menus, story and quiz games | the 3D worlds | the hybrid split inside games, measured by what was built |
+| the npm releases (`create-nodegx` 0.2.16 / 0.2.17) | Cloudflare backend fixes | — | Cloudflare is the real deploy target, not the SSH VM |
+
+"AI proposes, a person approves" was built by hand at least five times: the hub's decisions, Cairn's confirm / later /
+reject, the quoting tool's accept / reject / edit, Hearth's send approval, the Money Printer's Telegram approvals. The
+backend workflow engine has `wait` and `wait-until` (`packages/nodegx-backend/src/workflow/steps/kinds.ts`) and no step
+that waits for a person.
+
+**The identity this proposes.** *NodeGX is a backend and back office that your AI coder builds through gates it can't
+route around, that a person can see and change, and that deploys free on Cloudflare.* "Prose advises, gates bind" (§0
+pillar 2) is the product, not a property of it. The human surface is an editor made on demand for the app; Studio and
+the NodeGX editor are kept, secondary, important for people without a frontier model, a gap Richard expects to close
+within about a year.
+
+**Directions, best first.** None is true today; `docs/CANON.md` v2 lists them under "Where we are going".
+
+1. **A backend-first entry**: a backend-only `create-nodegx` path and a small client library, so plain-code apps,
+   games and small sites get sign-in, records, saves and leaderboards from NodeGX.
+2. **A person in the loop at run time**: a workflow step that waits for a person (approve / edit / reject) before it
+   acts. The tenet of §0 (2026-10-23) extends from the build to the running app.
+3. **Templates harvested from his projects**: the metrics hub, the DBU coaching app, a Cairn/Quotes-style review
+   window, through `contrib/` (`contrib/CONTRIBUTING.md`): the method, never the content; seed data invented.
+4. **One exported NodeGX part in a plain page** (measured once in P134 §10, a settings menu in a three.js page).
+5. **A non-coder pitch that leads with day 30**: "you can still change it yourself on day 30".
+
+**What it supersedes, if ruled.**
+
+| where | was | becomes |
+|---|---|---|
+| §0, the hook (D8) | *make your AI coder a true copilot*: Studio in the conversation and HOLD as the reason to use NodeGX | co-construction stays a feature (Hold, the part to approve); the reason is the backend and back office the AI can't break, that a person sees and changes |
+| §0, the tenet | the person in the loop *during the build*; "we bring the editor and backend management visually for non coders" | the person in the loop during the build **and at run time** (approval as a built-in); the editor is made on demand, the backend management stays |
+| §0, D8's table, "deploy to a VM" | the VM as the place to put an app (work in progress) | Cloudflare first (`@nodegx/backend deploy cloudflare`, in use), the SSH VM second |
+| §1 | "a framework that a person's agent builds apps inside"; the editor optional | the part of the app that must be right; the rest may be plain code beside it, by design |
+| §2 | the risk is a vendor's polished editor; NodeGX is a format a good editor opens | unchanged, and sharper: if editors are cheap to make on demand, the full editor suites are not where the value is |
+| §3a pillar 1 | the blueprint stays open: an editor for this app is a view over its files | unchanged, and now the main human surface rather than one pillar of three |
+| §4 item 2 | the editor stays the reference client; work on it aims at good, clear and trustworthy | it stays the reference client and the proof the format is complete; new effort goes to the backend-first entry and the approval step first |
+| §4 item 5 | "the app lives in the project format"; a plain React app with the specs is a way in and out, "not a second home for apps" | the *backend and back office* live in the project format; a plain-code front end or engine beside them is a first-class design, not a second home |
+| the canon, 2026-10-27 | written for non-coders, editor-first; online = "a Linux server you rent, over SSH"; "where NodeGX stops" as a limit (draft, never approved) | `docs/CANON.md` v2 (2026-12-03), awaiting approval |
+
+**What does not change.** §3's four reasons (restraint, testing, security, do it yourself) are the gates this identity
+is made of. The off-ramp (pillar 3) stands. Studio and the NodeGX editor are not cut; the person test (P125 CCN-007)
+still measures Studio.
+
+**Open, for Richard.** The canon's words (`reviews/backend-first-canon-2026-12-03.md`); the licence
+(`@nodegx/backend` and `@nodegx/mcp` are GPL-3.0-only, `packages/nodegx-backend` is MIT, and a backend-first entry that
+plain-code apps link against makes that choice matter more); this ruling's number.
+
 ## 1. What NodeGX is
 
 NodeGX is a framework that a person's agent builds apps inside. The agent writes the app as a NodeGX project: a graph
@@ -196,6 +277,7 @@ Both ruled by Richard on 2026-10-06 as recommended ("D1: Ok. D2: ok").
 | D6 (2026-10-22) | **How far does the Swift off-ramp go, and when?** | ✅ **The bounded cut of EXP-022 §7, with the backend** (Richard, 2026-10-22): the todo-list as it ships (signs in, reads and writes its records) on the same backend the web app uses; scripts verbatim in JavaScriptCore; graded headless; **hard stop at 12 sessions**, an overrun reported on the site as evidence against the claim. **Starts now, in a second lane-6 session beside React's EXP-021 §101**, Xcode builds yielding to any lab grade or full suite. |
 | D7 (2026-10-23) | **Is co-construction — Studio inside the conversation, a HOLD the server enforces, the person in the loop as a tenet — the lane to build, Claude Desktop first?** | ✅ **"We can target Claude Desktop to start. Make it so."** (Richard, 2026-10-23). P125 opened; CCN-001 built the same day; its AC5 is his run in Claude Desktop, which decides whether the panel is inside the conversation or beside it (the hold holds either way). |
 | D8 (2026-10-23) | **Is "make your AI coder a true copilot" the hook — co-construction inside the person's own agent as the reason to use NodeGX?** | ✅ **Yes** (Richard, 2026-10-23, after run 6: *"It's fucking perfect. Let's commit this and add it to our canon as possibly the way to justify using NodeGX."*). §0's hook paragraph is the statement; its table is what may be said today. Lane 8 is the lane; CCN-006 (nothing extra to install) and CCN-007 (the person test) are what turn the promised rows into checkable ones. |
+| D9 (2026-12-03, ruled 2026-12-04) | **Is NodeGX the backend and back office your AI coder builds and a person can see and change, deploying free on Cloudflare, with editors made on demand as the main human surface?** | ✅ **Yes, but** (Richard, 2026-12-04): audit the backend first and give it the care the frontend has had. Studio and the NodeGX editor stay, said little about. §0b is the case; `docs/CANON.md` v2 the wording; `reviews/backend-first-canon-2026-12-03.md` §6 every ruling of the day. |
 | D2 | **Does a plain React app that uses `@nodegx/nodes-react` count as a NodeGX app?** Phase 111 R6 recommends publishing that package so the honesty number applies to code written outside NodeGX. | ✅ **Publish it, as P111 R6 says, and call it a way in and out.** It gives a React app restraint and node tests. It can't give the editor or do-it-yourself editors, which read the project format. The site says so plainly. |
 
 ## 6. Where each phase stands

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend-first rulings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a ruling sheet for one person, plain and quick to answer.
+   IDEA: a surveyor's field form — each question a stamped box, ticked in ink.
+   PICTURE: the form itself, with a progress rule along the top.
+   COLOUR and TYPE: survey map card — land ground, ink, contour brown labels, route magenta for a chosen answer; Overpass.
+   LAYOUT: one calm column, 760px, sections with short headings; sticky progress above 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--card:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e8efe9);
+--soft:light-dark(#4d5d66,#9fb2b8);--line:light-dark(#d9dccd,#24404c);--brown:light-dark(#a8551b,#e19a5f);
+--pick:light-dark(#d6127e,#ff5fb0);--pickbg:light-dark(#fde7f2,#3a1229);--sea:light-dark(#bfe3ee,#173a48)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:780px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:36px 0 18px}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--brown);font-weight:600;font-size:14px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;color:var(--ink);font-weight:600}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:14px 0 12px;font-weight:800;text-wrap:balance}
+.lede{max-width:64ch;color:var(--soft);margin:0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line)}
+.meter{height:8px;border-radius:4px;background:var(--sea);overflow:hidden}.meter i{display:block;height:100%;background:var(--pick);width:0;transition:width .3s}
+.barrow{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px;font-size:14px;flex-wrap:wrap}
+#status{color:var(--soft)}
+button{font:inherit;cursor:pointer}
+.copy{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.copy:focus-visible,.opt:focus-visible,textarea:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+h2{font-size:24px;margin:40px 0 6px;line-height:1.2}
+.sec{color:var(--soft);margin:0 0 14px;max-width:64ch}
+.q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.q h3{font-size:18px;margin:0 0 6px;line-height:1.3}
+.q .why{margin:0 0 10px;color:var(--soft)}
+.q blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--brown);background:light-dark(#f6f4ea,#0f2029);font-size:15px}
+.q blockquote p{margin:0 0 8px}.q blockquote p:last-child{margin:0}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{text-align:start;min-height:44px;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);display:flex;gap:10px;align-items:flex-start}
+.opt b{font-weight:600}.opt small{display:block;color:var(--soft);font-size:14px}
+.opt .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);margin-top:2px}
+.opt[aria-pressed=true]{border-color:var(--pick);background:var(--pickbg)}.opt[aria-pressed=true] .dot{border-color:var(--pick);background:var(--pick);box-shadow:inset 0 0 0 3px var(--pickbg)}
+.rec{color:var(--brown);font-size:13px;font-weight:600;margin-inline-start:6px}
+textarea{width:100%;margin-top:10px;min-height:64px;font:16px/1.45 Overpass,system-ui,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.saved{font-size:13px;color:var(--soft);margin-top:6px;min-height:1.2em}
+footer{padding:40px 0 60px;color:var(--soft);font-size:14px;border-top:1px solid var(--line);margin-top:40px}
+@media(max-width:900px){.bar{position:static}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="top"><span>NodeGX · rulings for Richard · 3 December 2026</span><a class="pill" href="https://nodegx.io" target="_blank" rel="noopener">nodegx.io ↗</a></div>
+  <h1>Your calls on backend first, the new canon and what happens next</h1>
+  <p class="lede">Each box is one decision, in plain words, with my recommendation marked. Your answers save as you click. When you're done, say "done" in the chat and I'll read them and get on with it. Nothing is pushed or published until you've answered here.</p>
+</header>
+<div class="bar">
+  <div class="meter"><i id="meter"></i></div>
+  <div class="barrow"><span id="count">0 of 0 answered</span><span id="status">Connecting…</span><button class="copy" id="copy" type="button">Copy my answers</button></div>
+</div>
+<main id="form"></main>
+<footer>The full old → new wording is in <code>dev-docs/reviews/backend-first-canon-2026-12-03.md</code> on branch <code>claude/backend-first-canon-1338b6</code>. Made with NodeGX · <a href="https://nodegx.io" target="_blank" rel="noopener">nodegx.io</a></footer>
+</div>
+<script>
+{
+const APPROVE=[['approve','Approve as written','',true],['change','Change it','Say how in the note box'],['cut','Cut it','Leave this out of the canon']];
+const SECTIONS=[
+{h:'1. The decision',d:'Everything else follows from this one.',qs:[
+ {id:'identity',t:'Is NodeGX now "the backend and back office", with editors made on demand as the main way people touch it?',
+  why:'Your projects already work this way: the Money Printer hub, DBU, and the Cairn, HiveClip and quoting windows are NodeGX backends and back offices, with plain code beside them. Nobody in them opens Studio or the full editor day to day. If yes: the canon leads with the backend; Studio and the full editor stay but stop being the headline; "make your AI coder a true copilot" (D8) becomes a feature, not the reason. It is recorded as ruling D9 in DIRECTION.md.',
+  opts:[['yes','Yes, record it as D9','',true],['yes-but','Yes, but…','Say what to change in the note'],['no','No, keep the copilot framing as the lead','']]}
+]},
+{h:'2. The canon\'s new words',d:'The sentences people will read on nodegx.io, in the READMEs and in what the AI coder says. Each box shows the new text.',qs:[
+ {id:'c-open',t:'The opening paragraph',q:['Your AI coder can already build you a whole app. NodeGX is the part of it that has to stay right: the backend and the back office. Your AI coder builds them through gates it can\'t route around, you can see and change them yourself, and they go online free on your own Cloudflare account.'],why:'Was: "Your AI coder can already build you a whole app. NodeGX is about what happens around that."',opts:APPROVE},
+ {id:'c-finished',t:'"When it\'s finished" (the day-30 promise)',q:['When it\'s finished, the app is yours in a way code from an agency never is. The project is a folder of files on your computer. Ask your AI coder for an editor that matches how you think about your app, with only the things you change in it: the prices, the orders to check, the replies waiting for your yes. You can still change it yourself on day 30. NodeGX Studio, an open-source editor for pages, elements, workflows and data, and the NodeGX editor are there too. They work without the AI. Nobody charges you for them or can take them away.'],why:'Was: Studio installed beside the app, and an editor of your own only "if Studio itself is more than you want".',opts:APPROVE},
+ {id:'c-fits',t:'New section: "Where NodeGX fits" (plain code beside it, by design)',q:['NodeGX holds the parts of an app that must be right, visible and changeable later: the records and the accounts, who can see what, the workflows that run on their own, the decisions a person approves, and the screens where someone checks and changes all of that.','The rest can be plain code beside it. A game\'s 3D world, a site\'s own look, an engine that turns recordings into clips… That code talks to the NodeGX backend with a key that can do only what it needs, and NodeGX gives a person the window onto it. This is the design, not a limit.'],why:'Replaces the unapproved "Where NodeGX fits, and where it stops" draft of 3 November, which framed plain code as a limit.',opts:APPROVE},
+ {id:'c-loop',t:'New section: "A person in the loop" (now at run time too)',q:['While it builds, you can stop the AI: Hold refuses its next change until you release it. When the app runs, the same rule holds for what it does on someone\'s behalf. A message it would send, money it would spend, a page it would publish, a record that belongs to someone else: the app proposes it, and a person approves, edits or rejects it first. The AI writes the proposal; a person says yes.'],why:'Today each app builds the approval by hand (you have done it at least five times). The built-in step is listed as a direction, not a fact.',opts:APPROVE},
+ {id:'c-ways',t:'"Ways to touch your app": an editor made for you first, Studio and the full editor second',q:['New first row: An editor made for you. A page or a window your AI coder builds for this app, over the same files and records. Shows only what you check, change or approve. When: every day; the main way a person works with a NodeGX app.','Studio and the NodeGX editor stay. They matter most to people whose AI coder can\'t yet build them an editor of their own, and we expect that gap to close within about a year as the models improve.'],why:'Two things to look at: "the main way a person works with a NodeGX app" is true of your projects but nobody else has been measured; "within about a year" is your forecast, said in the canon\'s voice.',opts:APPROVE},
+ {id:'c-online',t:'"Putting it online": Cloudflare first, a rented server second',q:['Your AI coder puts the app and its backend on your own Cloudflare account and gives you the address. One Worker holds the pages, the records, the accounts, the files, the cloud functions and the schedules. A free Cloudflare account is enough; past the free plan\'s daily limit, Cloudflare refuses requests rather than charging you.','If you would rather rent a Linux server, the AI ships the app and its database there over SSH instead.'],why:'Was SSH only. The Cloudflare sentences come from @nodegx/backend\'s README. Today it is a terminal command; from Claude Desktop with no terminal is phase 135.',opts:APPROVE},
+ {id:'c-rules',t:'The rules the AI coder follows (3 changed, 6 and 7 new)',q:['3. When the plan is done, hand over: say what they own, offer an editor made for the things they will change, say that Studio and the NodeGX editor are there too, and say how to come back.','6. Put what must be right, visible and changeable in NodeGX… Write what is written once for one app (a game\'s world, an engine, a one-off script) as plain code beside it, calling the backend with a key that can do only what it needs. Never force that code into nodes, and never move a rule out of the backend into it.','7. Anything the app sends, spends, publishes or changes on someone\'s behalf waits for a person: build it as a proposal the person approves, edits or rejects in the app\'s back office, and let the workflow act only after that.'],why:'These go into every new project\'s CLAUDE.md and the NodeGX server\'s briefing.',opts:APPROVE},
+ {id:'c-going',t:'New section: "Where we are going" (said as directions, never as facts)',q:['A backend-only start (npm create nodegx making only the backend and back office, with a small client library). A workflow step that waits for a person. One NodeGX part inside a plain page. Templates from real projects, contributed with invented data.'],why:'Nothing outside the repo may say these as true until they are built.',opts:APPROVE}
+]},
+{h:'3. Licences',d:'Not legal advice: a plain reading to decide on.',qs:[
+ {id:'lic-client',t:'What licence should the future client library carry (the small piece a plain-code app or game links to for sign-in, saves and leaderboards)?',
+  why:'Today @nodegx/backend, @nodegx/mcp and create-nodegx are GPL-3.0-only; the engine inside the backend is MIT. An app that only calls the backend over the web is usually read as outside the GPL. An app that links a GPL library is usually read as having to be GPL too, which a game studio or an agency would avoid.',
+  opts:[['mit-client','MIT for the client library; leave the rest as it is','',true],['mit-both','MIT for the client library and @nodegx/backend',''],['gpl','Keep everything GPL-3.0',''],['later','Decide when the library exists','']]},
+ {id:'lic-contrib',t:'Which licences may a contributed template or component carry?',
+  why:'A template gets copied into someone\'s app. A GPL template would arguably make their app GPL. The editor\'s own "Share as template" already asks people for CC0 or MIT. The pipeline currently allows MIT, CC0, Apache, BSD and GPL-3.',
+  opts:[['mit-cc0','MIT or CC0 only','Matches the template shelf; I tighten the gate',true],['any-open','Any open licence, as now',''],['note','Something else','Say which in the note']]}
+]},
+{h:'4. What I do next',d:'Each is a go or a not-yet. Nothing outward-facing happens without the matching yes here.',qs:[
+ {id:'merge',t:'Merge the branch into cline-dev?',why:'Four commits: the canon, D9, the contribution pipeline, the review file. Merging is local; pushing and the 0.4.7 cut stay separate.',
+  opts:[['yes','Yes, merge it (with your changes from above)','',true],['not-yet','Not yet','']]},
+ {id:'outside',t:'Update the pages outside this repo to the new words?',why:'33 quotes in 9 files: nodegx.io\'s home, start and studio pages; learn.nodegx.io\'s what-is, three-ways and studio pages; Studio\'s Help tab and welcome page. nodegx.io goes live when pushed, so I will still ask before that push.',
+  opts:[['yes','Yes, one session per repo','',true],['site-only','Only nodegx.io for now',''],['not-yet','Not yet','']]},
+ {id:'mcp-line',t:'Loosen the NodeGX server\'s "no hand-made HTML and JavaScript" instruction?',why:'Every AI coder that connects is told not to write hand-made HTML and JavaScript. Rule 6 says plain code beside the backend is the design. The change: plain code is fine for what\'s written once (a game world, an engine); the backend and back office stay NodeGX.',
+  opts:[['yes','Yes, loosen it that way','',true],['no','No, keep it strict','']]},
+ {id:'build-first',t:'Which direction do we build first?',why:'A backend-only start + client library gives plain-code apps, games and small sites sign-in, records, saves and leaderboards. The approval step is a workflow step that waits for a person to approve, edit or reject — the thing you have hand-built five times.',
+  opts:[['backend-only','The backend-only start and client library','Ranked first in your review',true],['approval','The approval step',''],['both','Both, in two lanes',''],['neither','Neither yet','']]},
+ {id:'harvest',t:'Which harvest goes first?',why:'The dry run: the review window (Cairn style) scans clean today; the metrics hub needs an invented seed and a README for strangers; the coaching app needs the most work (live server notes, real learners in components).',
+  opts:[['review-window','The review window','Scans clean today',true],['metrics-hub','The metrics hub',''],['coaching','The coaching app',''],['none','None yet','']]},
+ {id:'board',t:'Put D9 on the BOARD?',why:'Lanes for whichever direction you picked above, and the canon follow-ups, so every session sees them.',
+  opts:[['yes','Yes, after the merge','',true],['no','No','']]},
+ {id:'library',t:'Add a card to the shared _library so every project\'s session finds the harvest skill?',why:'Without it, a session in another project won\'t know the harvest path exists.',
+  opts:[['yes','Yes','',true],['no','No','']]}
+]},
+{h:'5. Anything else',d:'',qs:[{id:'anything',t:'Anything I missed, or want done differently?',why:'',opts:[]}]}
+];
+const ALL=SECTIONS.flatMap(s=>s.qs);const ASK=ALL.filter(q=>q.opts.length);
+const state={};let db=null;const chain={};const timers={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $=id=>document.getElementById(id);
+$('form').innerHTML=SECTIONS.map(s=>`<h2>${esc(s.h)}</h2>${s.d?`<p class="sec">${esc(s.d)}</p>`:''}`+s.qs.map(q=>`<section class="q" id="q-${q.id}"><h3>${esc(q.t)}</h3>${q.q?`<blockquote>${q.q.map(p=>`<p>${esc(p)}</p>`).join('')}</blockquote>`:''}${q.why?`<p class="why">${esc(q.why)}</p>`:''}<div class="opts">${q.opts.map(([v,l,sub,rec])=>`<button type="button" class="opt" aria-pressed="false" data-q="${q.id}" data-v="${v}"><span class="dot"></span><span><b>${esc(l)}</b>${rec?'<span class="rec">recommended</span>':''}${sub?`<small>${esc(sub)}</small>`:''}</span></button>`).join('')}</div><textarea data-note="${q.id}" placeholder="${q.opts.length?'Note (optional)':'Write anything here'}" aria-label="Note for: ${esc(q.t)}"></textarea><div class="saved" id="s-${q.id}"></div></section>`).join('')).join('');
+function paint(){for(const q of ALL){const a=state[q.id]||{};document.querySelectorAll(`[data-q="${q.id}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===a.choice)));const t=document.querySelector(`[data-note="${q.id}"]`);if(t&&document.activeElement!==t)t.value=a.note||''}
+ const n=ASK.filter(q=>state[q.id]&&state[q.id].choice).length;$('count').textContent=`${n} of ${ASK.length} answered`;$('meter').style.width=(100*n/ASK.length)+'%'}
+function local(){try{localStorage.setItem('ngx-rulings',JSON.stringify(state))}catch(e){}}
+try{Object.assign(state,JSON.parse(localStorage.getItem('ngx-rulings')||'{}'))}catch(e){}
+paint();
+function save(id){const body={choice:(state[id]||{}).choice||'',note:(state[id]||{}).note||'',at:new Date().toLocaleString()};local();const el=$('s-'+id);
+ if(!db){el.textContent='Saved in this browser only — use Copy my answers';return}
+ el.textContent='Saving…';chain[id]=(chain[id]||Promise.resolve()).then(()=>db.doc('rulings/'+id).set(body)).then(()=>{el.textContent='Saved'},e=>{el.textContent='Not saved ('+(e&&e.code||'error')+') — use Copy my answers'})}
+document.addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const id=b.dataset.q;state[id]={...(state[id]||{}),choice:b.dataset.v};paint();save(id)});
+document.addEventListener('input',e=>{const t=e.target.closest('textarea[data-note]');if(!t)return;const id=t.dataset.note;state[id]={...(state[id]||{}),note:t.value};clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id),900)});
+$('copy').addEventListener('click',async()=>{const lines=ALL.map(q=>{const a=state[q.id]||{};const o=q.opts.find(x=>x[0]===a.choice);return `${q.id}: ${o?o[1]:(q.opts.length?'(no answer)':'')}${a.note?` — ${a.note}`:''}`});
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy failed'}setTimeout(()=>{$('copy').textContent='Copy my answers'},2000)});
+(async()=>{const w=window.claude;if(!w||!w.use){$('status').textContent='Saving in this browser only';return}
+ db=await w.use('db');if(!db){$('status').textContent='Saving in this browser only';return}
+ const t=setTimeout(()=>{$('status').textContent='Can\'t reach saved answers yet'},10000);
+ db.collection('rulings').onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(t);$('status').textContent='Answers save to the page'}
+  for(const d of snap.docs){const v=d.data()||{};state[d.id]={choice:typeof v.choice==='string'?v.choice:'',note:typeof v.note==='string'?v.note:''}}paint()},
+  e=>{clearTimeout(t);$('status').textContent='Saving unavailable ('+e.code+')'})})();
+}
+</script>
+</body>
+</html>

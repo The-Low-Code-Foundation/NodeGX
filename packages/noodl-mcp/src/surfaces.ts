@@ -62,15 +62,16 @@ function canonMoment(lead: string): string {
 export const SURFACES_DOCTRINE_MD = [
   '## Where the person sees the app',
   '',
-  'The person may not read code. What they see is one of three surfaces, and NodeGX names them the same way',
+  'The person may not read code. What they see is one of the surfaces below, and NodeGX names them the same way',
   'everywhere: the text below is `docs/CANON.md`, the page every NodeGX surface quotes, and when you tell the person',
-  'what they can do, say it in these words. The part in the chat is `show_mini_editor`; NodeGX Studio is',
-  '`open_studio` (inside the conversation where the host draws it, otherwise a URL beside it); the NodeGX editor is',
+  'what they can do, say it in these words. An editor made for them is one you build: a page or window in this app',
+  'over its records, with only what they check, change or approve. The part in the chat is `show_mini_editor`;',
+  'NodeGX Studio is `open_studio` (inside the conversation where the host draws it, otherwise a URL beside it); the NodeGX editor is',
   `\`open_in_editor\`, once it is installed (${EDITOR_DOWNLOAD}, then the person presses Connect Claude in it).`,
   'Studio does not edit every node: a `States` node, a Function or Script node, an Expression you wrote (it edits only',
   'the ones its own composer made), a logic component placed on a page. When you build one, rule 4 below applies.',
   '',
-  ...(['Which AI coder', 'Three ways to touch your app', 'The wiring underneath', 'Get the tools', RULES_HEADING] as const).flatMap(
+  ...(['Which AI coder', 'Ways to touch your app', 'The wiring underneath', 'Get the tools', RULES_HEADING] as const).flatMap(
     (heading) => [`### ${heading}`, '', CANON[heading], '']
   )
 ].join('\n');
@@ -132,8 +133,8 @@ export function handoverFor(store: ProjectStore): Handover | undefined {
   return {
     note:
       `Every page the scope agreed (${INITIAL_SCOPE}) is built: the plan is done, so hand over now, in one message ` +
-      'and no questions: what they own, what they can change in Studio themselves, that an editor can be built for ' +
-      'them if Studio is too much, and how to come back. Say it from `theyOwn` and `comeBack`, the canon\'s words.',
+      'and no questions: what they own, an editor with only the things they will change (offer to make it), and how ' +
+      'to come back. Say it from `theyOwn` and `comeBack`, the canon\'s words.',
     theyOwn: canonMoment("When it's finished,"),
     comeBack: canonMoment('When you want more,'),
     rule: canonRule(3)
