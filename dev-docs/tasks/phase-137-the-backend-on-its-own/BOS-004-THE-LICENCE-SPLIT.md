@@ -18,8 +18,8 @@ and can't be relabelled, measured in the audit §7 with esbuild metafiles:
 ## 2. Scope (option B, the recommendation)
 
 1. **The Worker MIT-clean:** the four contract files move into `nodegx-backend` (or `nodegx-project-contract` is
-   relabelled MIT: every file in it is Richard's; the first session runs `git log --format=%an` over the package to
-   confirm before either).
+   relabelled MIT: all 59 of its commits are Richard's, `git log --format=%an -- packages/nodegx-project-contract`,
+   2026-12-04).
 2. **The deploy MIT-clean:** `cloudDeployCore.ts`'s two functions the deploy uses (`cloudBundleNameFrom`,
    `deployCloudBundle`) and `viewerBuild.ts`'s `readViewerBuild` move into `nodegx-backend/cloudflare/`, and the editor
    and the preview import them from there (one copy, so the bundle name can't drift: `cloudFunctions.ts:436` says why).

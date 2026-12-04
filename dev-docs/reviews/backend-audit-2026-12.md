@@ -175,7 +175,7 @@ P132-LISTLINETWOFIELDS) and P135's tools (ODT-004 to ODT-006).
 
 `packages/nodegx-backend-npm` (`license: GPL-3.0-only`) packs three built files and depends on two GPL packages at run
 time (`package.json`: `@nodegx/export` GPL-3.0, `@nodegx/preview` GPL-3.0-only). An esbuild metafile of each, every
-input classified (script: the session scratchpad's `measure-reach.mjs`, rerunnable from any checkout):
+input classified (script: [`measure-reach.mjs`](../tasks/phase-137-the-backend-on-its-own/measure-reach.mjs), rerunnable from any checkout):
 
 | file | inputs | GPL-labelled packages it reaches | from Noodl's first commit (GPL-3.0, root `LICENSE`) | authors other than Richard |
 |---|---|---|---|---|
