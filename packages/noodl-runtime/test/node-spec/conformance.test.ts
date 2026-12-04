@@ -96,7 +96,25 @@ const KNOWN_ROWS: Record<string, KnownRow[]> = {
   // generator could name at mount, so the throw below never reached a play): a `value-<state>-<v>` written while the node is in that
   // state flags the output `v` whether or not `v` is in Values (states.ts :534-541), and a port the node does not have THROWS inside
   // the setter. Narrow: the runtime threw with that sentence.
-  States: [{ row: 'P107-S82-STATESVALUEPORT — a value input for a name not in Values, written while in its state, throws (no such output port)', matches: (d) => threwWith(d, "doesn't have a port named") }]
+  States: [{ row: 'P107-S82-STATESVALUEPORT — a value input for a name not in Values, written while in its state, throws (no such output port)', matches: (d) => threwWith(d, "doesn't have a port named") }],
+  // CI1203-JS2UNSAVEDSIGNAL (2026-12-03, again 12-04 on seed 20791): Code replaced while the app runs, and the runtime fires a
+  // signal output the new code declares that the placing's own Code never had; the spec sends nothing (script.ts :383). No app
+  // reaches it (Code is edit-only). Narrow: a play that sets Code, a difference that IS a signal the runtime sent, on a port the
+  // placing's Code does not name.
+  Javascript2: [
+    {
+      row: 'CI1203-JS2UNSAVEDSIGNAL — Code replaced at runtime: the runtime fires a signal output the placing never saved',
+      matches: (d) => {
+        const sent = d.difference.actual as { t?: string; port?: string } | undefined;
+        return (
+          d.steps.some((s) => typeof s === 'object' && s !== null && (s as { set?: string }).set === 'code') &&
+          sent?.t === 'signal' &&
+          typeof sent.port === 'string' &&
+          !String(d.params.code ?? '').includes(sent.port)
+        );
+      }
+    }
+  ]
 };
 
 /**

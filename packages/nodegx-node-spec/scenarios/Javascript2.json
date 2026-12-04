@@ -426,5 +426,32 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "Code replaced while the app runs: a signal output the placing never saved — the spec sends nothing; the runtime fires it",
+    "because": "CI1203-JS2UNSAVEDSIGNAL — spec v2 (NSP-020 §6.6) sends nothing on an output the placing never saved (script.ts :383); javascript.ts fires a signal the new code declares. Unreachable in an app (Code is edit-only). Known on the runtime until the owner rules which side moves; pinned so the day seed no longer decides the run (seeds 20789, 20791)",
+    "row": "CI1203-JS2UNSAVEDSIGNAL",
+    "params": {
+      "code": "let runs = 0;\nScript.Inputs = { a: 'number' };\nScript.Outputs = { doubled: 'string', inited: 'boolean', runs: 'number', tick: 'signal' };\nScript.OnInit = function () {\n  Script.setOutputs({ inited: true });\n};\nScript.Setters.a = function (value) {\n  Script.Outputs.doubled = String(Script.Inputs.a) + String(value);\n};\nScript.OnInputsChanged = function () {\n  runs += 1;\n  Script.Outputs.runs = runs;\n};\nScript.Signals.go = function () {\n  Script.Outputs.tick();\n};",
+      "a": 1
+    },
+    "wiredOutputs": [
+      "doubled",
+      "inited",
+      "runs",
+      "tick"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "code",
+        "value": "define({\n  inputs: { go: 'signal', a: '*' },\n  outputs: { got: 'string', done: 'signal' },\n  go: function (inputs, outputs) {\n    this.g = (this.g || 0) + 1;\n    outputs.got = this.g + ':' + inputs.a;\n    outputs.done();\n  }\n})"
+      },
+      "settle",
+      {
+        "signal": "go"
+      },
+      "settle"
+    ]
   }
 ]

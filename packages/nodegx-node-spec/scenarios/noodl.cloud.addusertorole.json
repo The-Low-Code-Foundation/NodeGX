@@ -31,5 +31,51 @@
       { "times": 1, "answer": { "ok": null } },
       { "answer": { "throws": "the database is locked" } }
     ] } }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of world.host (set error, roleCreated, roles), which some day seeds never draw — generated sequence 3 of day seed 20700",
+    "params": {
+      "role": true,
+      "userId": " ",
+      "createRole": null,
+      "treatUnchangedAs": "failure"
+    },
+    "steps": [
+      {
+        "signal": "add"
+      },
+      {
+        "advance": 100
+      },
+      "settle",
+      {
+        "set": "treatUnchangedAs",
+        "value": "unchanged"
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 4292500996,
+      "host": {
+        "services": [
+          "roles"
+        ],
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "outcome": "unchanged",
+                "roles": [
+                  "staff",
+                  "editors"
+                ],
+                "code": "role/already-member",
+                "error": "Nothing to do."
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 ]
