@@ -21,12 +21,45 @@ let appListeners;
 let checkForUpdates;
 let ipcHandlers;
 let mockUpdater;
+let openExternal;
+let netRequests;
+// What the fake GitHub releases API answers. `null` makes the request fail.
+let releasesPayload;
 
-function loadModule({ platform = 'darwin' } = {}) {
+function fakeNetRequest({ url }) {
+  netRequests.push(url);
+  const handlers = {};
+  return {
+    on: (event, fn) => {
+      handlers[event] = fn;
+    },
+    // Answers synchronously: the suite runs on fake timers, so nothing here may
+    // wait on a tick. Promise continuations still run on `await`.
+    end: () => {
+      if (releasesPayload === null) {
+        handlers.error && handlers.error(new Error('offline'));
+        return;
+      }
+      const responseHandlers = {};
+      handlers.response({
+        statusCode: 200,
+        on: (event, fn) => {
+          responseHandlers[event] = fn;
+        }
+      });
+      responseHandlers.data(JSON.stringify(releasesPayload));
+      responseHandlers.end();
+    }
+  };
+}
+
+function loadModule({ platform = 'darwin', arch = 'x64' } = {}) {
   jest.resetModules();
   updaterListeners = {};
   appListeners = {};
   ipcHandlers = {};
+  openExternal = jest.fn(() => Promise.resolve());
+  netRequests = [];
 
   // `checkForUpdates()` returns a promise in the real electron-updater. It
   // resolves here; failure is delivered through the 'error' listener, which is
@@ -53,7 +86,8 @@ function loadModule({ platform = 'darwin' } = {}) {
       // No windows, so `broadcast()` is a no-op and no state reaches a
       // renderer. These tests are about the main process's own behaviour.
       BrowserWindow: { getAllWindows: () => [] },
-      net: { request: () => ({ on: () => {}, end: () => {} }) }
+      shell: { openExternal },
+      net: { request: fakeNetRequest }
     }),
     { virtual: true }
   );
@@ -76,12 +110,16 @@ function loadModule({ platform = 'darwin' } = {}) {
   // `process.platform` is read inside setupAutoUpdate, not at require time, so
   // the override has to outlive this function. afterEach puts it back.
   Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+  // The feed file depends on the arch too (`latest-linux-arm64.yml`), and the machine running
+  // this suite is often an arm64 Mac.
+  Object.defineProperty(process, 'arch', { value: arch, configurable: true });
 
   // eslint-disable-next-line global-require
   return require('../src/main/src/autoupdater');
 }
 
 const REAL_PLATFORM = Object.getOwnPropertyDescriptor(process, 'platform');
+const REAL_ARCH = Object.getOwnPropertyDescriptor(process, 'arch');
 
 const fakeWindow = { webContents: { send: jest.fn() } };
 
@@ -93,6 +131,7 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
   Object.defineProperty(process, 'platform', REAL_PLATFORM);
+  Object.defineProperty(process, 'arch', REAL_ARCH);
 });
 
 describe('setupAutoUpdate — request cadence (F66)', () => {
@@ -214,7 +253,7 @@ describe('setupAutoUpdate — request cadence (F66)', () => {
 });
 
 describe('setupAutoUpdate — platforms that opt out', () => {
-  it('never checks on Linux (F74 — there is no feed to read)', () => {
+  it('never asks electron-updater on Linux (F74 — it cannot replace an AppImage it did not launch)', () => {
     const { setupAutoUpdate } = loadModule({ platform: 'linux' });
     setupAutoUpdate(fakeWindow);
 
@@ -356,6 +395,9 @@ describe('ordering the versions offered', () => {
   it('reads the feed file this platform can actually install', () => {
     expect(loadModule({ platform: 'darwin' }).__internal.FEED_FILE).toBe('latest-mac.yml');
     expect(loadModule({ platform: 'win32' }).__internal.FEED_FILE).toBe('latest.yml');
+    // GH30: every release carries `latest-linux.yml` beside its AppImage, .deb and .rpm.
+    expect(loadModule({ platform: 'linux' }).__internal.FEED_FILE).toBe('latest-linux.yml');
+    expect(loadModule({ platform: 'linux', arch: 'arm64' }).__internal.FEED_FILE).toBe('latest-linux-arm64.yml');
   });
 });
 
@@ -421,5 +463,164 @@ describe('which releases the picker may offer', () => {
     const [newest] = __internal.installableFrom(RELEASES, 'latest-mac.yml');
 
     expect(newest).toMatchObject({ version: '0.2.0-beta.1', tag: 'v0.2.0-beta.1', notes: 'beta notes', prerelease: true });
+  });
+});
+
+/**
+ * GH30-LINUXNOTIFY — on Linux a person had no way to learn a new version exists.
+ *
+ * `setupAutoUpdate()` returned before registering any `update:*` handler on Linux, because
+ * electron-updater cannot replace an AppImage it did not launch and a .deb or .rpm is the package
+ * manager's business. That is the right answer to "can we replace the binary?" and the wrong one to
+ * "can we tell them there is a new one?". Electron also logged "No handler registered for
+ * 'update:get-state'" on every launch. Linux now gets the same seven channels, backed by a
+ * notify-only implementation: it reads the GitHub releases list (what `update:list-versions` already
+ * reads), offers a newer release that carries a Linux feed, and "download" opens that release's page
+ * in the browser. Nothing is downloaded, replaced or run.
+ */
+describe('Linux: notify only (GH30-LINUXNOTIFY)', () => {
+  const os = require('os');
+  const fs = require('fs');
+  const path = require('path');
+
+  const CHANNELS = [
+    'update:get-state',
+    'update:check',
+    'update:list-versions',
+    'update:set-include-prereleases',
+    'update:download',
+    'update:install',
+    'update:dismiss'
+  ];
+
+  const linuxRelease = (tag, extra = {}) => ({
+    tag_name: tag,
+    name: tag.replace(/^v/, ''),
+    body: `notes for ${tag}`,
+    draft: false,
+    prerelease: false,
+    assets: [{ name: 'latest-linux.yml' }, { name: `NodeGX-${tag}-linux-x86_64.AppImage` }],
+    ...extra
+  });
+
+  let resourcesDir;
+  const REAL_RESOURCES = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+
+  // A packaged app's `app-update.yml`, which names the repo whose releases are read.
+  beforeAll(() => {
+    resourcesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh30-'));
+    fs.writeFileSync(path.join(resourcesDir, 'app-update.yml'), 'provider: github\nowner: acme\nrepo: nodegx\n');
+  });
+  afterAll(() => {
+    fs.rmSync(resourcesDir, { recursive: true, force: true });
+  });
+  beforeEach(() => {
+    Object.defineProperty(process, 'resourcesPath', { value: resourcesDir, configurable: true });
+    releasesPayload = [linuxRelease('v0.1.5'), linuxRelease('v0.1.4'), linuxRelease('v0.1.3')];
+  });
+  afterEach(() => {
+    if (REAL_RESOURCES) Object.defineProperty(process, 'resourcesPath', REAL_RESOURCES);
+    else delete process.resourcesPath;
+  });
+
+  async function settle() {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  }
+
+  async function launchOnLinux() {
+    const mod = loadModule({ platform: 'linux' });
+    mod.setupAutoUpdate(fakeWindow);
+    await settle();
+    return mod;
+  }
+
+  it('registers every channel the renderer invokes, so `update:get-state` is never unhandled', async () => {
+    await launchOnLinux();
+    for (const channel of CHANNELS) expect(typeof ipcHandlers[channel]).toBe('function');
+  });
+
+  it('reports a newer release as available, with its notes and the page to get it from', async () => {
+    await launchOnLinux();
+
+    const state = ipcHandlers['update:get-state']();
+    expect(state).toMatchObject({
+      status: 'available',
+      currentVersion: '0.1.4',
+      targetVersion: '0.1.5',
+      releaseNotes: 'notes for v0.1.5',
+      installMethod: 'manual',
+      releaseUrl: 'https://github.com/acme/nodegx/releases/tag/v0.1.5'
+    });
+    expect(netRequests).toEqual(['https://api.github.com/repos/acme/nodegx/releases?per_page=30']);
+  });
+
+  it('stays quiet when nothing newer has a Linux build', async () => {
+    // 0.2.0 is newer but published only a macOS feed: a Linux user could not get it.
+    releasesPayload = [
+      linuxRelease('v0.2.0', { assets: [{ name: 'latest-mac.yml' }] }),
+      linuxRelease('v0.1.4'),
+      linuxRelease('v0.1.3')
+    ];
+    await launchOnLinux();
+
+    expect(ipcHandlers['update:get-state']().status).toBe('idle');
+  });
+
+  it('offers a pre-release only once the person has asked to see pre-releases', async () => {
+    releasesPayload = [linuxRelease('v0.2.0-beta.1', { prerelease: true }), linuxRelease('v0.1.4')];
+    await launchOnLinux();
+    expect(ipcHandlers['update:get-state']().status).toBe('idle');
+
+    await ipcHandlers['update:set-include-prereleases'](null, true);
+    expect(ipcHandlers['update:get-state']()).toMatchObject({ status: 'available', targetVersion: '0.2.0-beta.1' });
+  });
+
+  it('a failed check shows nothing and is retried later, not every minute', async () => {
+    releasesPayload = null;
+    await launchOnLinux();
+    expect(ipcHandlers['update:get-state']().status).toBe('idle');
+    expect(netRequests).toHaveLength(1);
+
+    jest.advanceTimersByTime(4 * MINUTE);
+    await settle();
+    expect(netRequests).toHaveLength(1);
+    releasesPayload = [linuxRelease('v0.1.5')];
+    jest.advanceTimersByTime(1 * MINUTE);
+    await settle();
+    expect(netRequests).toHaveLength(2);
+    expect(ipcHandlers['update:get-state']().status).toBe('available');
+  });
+
+  it('"download" opens the release page and never downloads, replaces or restarts anything', async () => {
+    await launchOnLinux();
+
+    await ipcHandlers['update:download'](null, undefined);
+    ipcHandlers['update:install']();
+    jest.advanceTimersByTime(24 * HOUR);
+    await settle();
+
+    expect(openExternal).toHaveBeenCalledWith('https://github.com/acme/nodegx/releases/tag/v0.1.5');
+    expect(mockUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(mockUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(mockUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(mockUpdater.setFeedURL).not.toHaveBeenCalled();
+    expect(ipcHandlers['update:get-state']().status).not.toBe('downloading');
+  });
+
+  it('opens the page of the version picked, not always the newest', async () => {
+    await launchOnLinux();
+    await ipcHandlers['update:list-versions']();
+
+    await ipcHandlers['update:download'](null, '0.1.3');
+    expect(openExternal).toHaveBeenCalledWith('https://github.com/acme/nodegx/releases/tag/v0.1.3');
+  });
+
+  it('still honours `autoUpdate=no`: no request, no handlers', async () => {
+    process.env.autoUpdate = 'no';
+    await launchOnLinux();
+
+    jest.advanceTimersByTime(24 * HOUR);
+    expect(netRequests).toHaveLength(0);
+    expect(ipcHandlers['update:get-state']).toBeUndefined();
   });
 });

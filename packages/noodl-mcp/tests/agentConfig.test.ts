@@ -310,7 +310,8 @@ describe('BST-005 the server registers itself, by construction', () => {
     const registration = selfRegistration('/tmp/some-project');
     expect(registration).not.toBeNull();
     expect(registration!.command).toBe(process.execPath);
-    expect(registration!.args.slice(1)).toEqual(['/tmp/some-project', '--allow-writes']);
+    // P112-OWN026-MCPJSONABSPATH — the project is `.`, resolved by the server when it starts.
+    expect(registration!.args.slice(1)).toEqual(['.', '--allow-writes']);
     expect(path.isAbsolute(registration!.args[0])).toBe(true);
   });
 
@@ -319,7 +320,7 @@ describe('BST-005 the server registers itself, by construction', () => {
     const cached = '/Users/someone/.npm/_npx/aabc33aa1e2306c2/node_modules/.bin/noodl-mcp';
     const registration = selfRegistration('/tmp/some-project', cached)!;
     const { name, version } = require('../package.json');
-    const npx = ['-y', `${name}@${version}`, '/tmp/some-project', '--allow-writes'];
+    const npx = ['-y', `${name}@${version}`, '.', '--allow-writes'];
     if (process.platform === 'win32') expect([registration.command, ...registration.args]).toEqual(['cmd', '/c', 'npx', ...npx]);
     else expect([registration.command, ...registration.args]).toEqual(['npx', ...npx]);
     expect(JSON.stringify(registration)).not.toContain('_npx');
@@ -498,17 +499,18 @@ describe('P112-OWN018-PROJECTAGENTS — AGENTS.md beside CLAUDE.md', () => {
     // The project's own rule reaches every agent.
     expect(agents).toContain('Editing that JSON by hand skips');
     expect(agents).toContain(OPTIONS.summary);
-    // An agent that never reads .mcp.json gets the command to register, env included — and the folder as a
-    // placeholder, because AGENTS.md is committed and the absolute path names this machine's user.
+    // An agent that never reads .mcp.json gets the command to register, env included — and every absolute path as a
+    // placeholder, because AGENTS.md is committed and those paths name this machine (TAROT-AGENTSPATHS).
     expect(agents).toContain(
-      'ELECTRON_RUN_AS_NODE=1 /Applications/NodeGX.app/Contents/MacOS/NodeGX ' +
-        '/Applications/NodeGX.app/Contents/Resources/noodl-mcp/noodl-mcp.cjs <this folder> --allow-writes'
+      'ELECTRON_RUN_AS_NODE=1 <path to NodeGX> <path to noodl-mcp.cjs> <this folder> --allow-writes'
     );
+    expect(agents).not.toContain('/Applications/NodeGX.app');
     expect(agents).not.toContain('/tmp/proj');
     expect(agents).not.toContain('is registered for this folder in');
     expect(claude).toContain('is registered for this folder in');
     // Everything but that paragraph is the same file.
-    const withoutServer = (t: string) => t.replace(/Use the `[^`]+` MCP server instead[\s\S]*?\n\n(```[\s\S]*?```\n\n)?/, '');
+    const withoutServer = (t: string) =>
+      t.replace(/Use the `[^`]+` MCP server instead[\s\S]*?\n\n(```[\s\S]*?```\n\n)?(Each `<path to …>`[^\n]*\n\n)?/, '');
     expect(withoutServer(agents)).toBe(withoutServer(claude));
   });
 

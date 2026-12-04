@@ -814,5 +814,31 @@
       "settle",
       "settle"
     ]
+  },
+  {
+    "name": "Navigate, then Navigate again a frame later with a millisecond between: each press routes once and Done comes with the second route",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20789 left the afterInputs drop-set on the navigate branch alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {},
+    "steps": [
+      {
+        "signal": "navigate"
+      },
+      "settle",
+      {
+        "signal": "navigate"
+      },
+      {
+        "advance": 1
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "router": {
+        "names": [
+          "Main"
+        ]
+      }
+    }
   }
 ]

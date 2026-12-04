@@ -35,6 +35,13 @@ export interface UpdateState {
   bytesPerSecond: number;
   error: string | null;
   dismissed: boolean;
+  /**
+   * `manual` on Linux: the app cannot replace itself, so "download" opens the release page (`releaseUrl`) and the
+   * person updates through their package manager or a new AppImage (GH30-LINUXNOTIFY). Optional so an older main
+   * process that never sends it still reads as `in-app`.
+   */
+  installMethod?: 'in-app' | 'manual';
+  releaseUrl?: string | null;
 }
 
 const INITIAL: UpdateState = {
@@ -50,7 +57,9 @@ const INITIAL: UpdateState = {
   total: 0,
   bytesPerSecond: 0,
   error: null,
-  dismissed: false
+  dismissed: false,
+  installMethod: 'in-app',
+  releaseUrl: null
 };
 
 export function useUpdateState() {
@@ -70,8 +79,9 @@ export function useUpdateState() {
         if (!cancelled && next) setState(next);
       })
       .catch(() => {
-        // No handler registered — Linux, or `autoUpdate=no`. There is nothing
-        // to show and nothing to report; the UI simply never appears.
+        // No handler registered — `autoUpdate=no`. There is nothing to show and
+        // nothing to report; the UI simply never appears. (Linux registers
+        // notify-only handlers since GH30-LINUXNOTIFY.)
       });
 
     return () => {

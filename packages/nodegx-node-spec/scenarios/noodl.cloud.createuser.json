@@ -38,5 +38,36 @@
       { "times": 1, "answer": { "ok": null } },
       { "answer": { "throws": "the database is locked" } }
     ] } }
+  },
+  {
+    "name": "Create for a user who already exists, Treat Unchanged As Failure: Error says why, then Failure",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left the world.host drop-set on the unchanged-as-failure branch (Error and User Id) alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "username": -1,
+      "treatUnchangedAs": "failure"
+    },
+    "steps": [
+      {
+        "signal": "create"
+      },
+      "settle"
+    ],
+    "world": {
+      "host": {
+        "services": [
+          "users"
+        ],
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "outcome": "unchanged",
+                "error": "A user with the username \"taken\" already exists."
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 ]

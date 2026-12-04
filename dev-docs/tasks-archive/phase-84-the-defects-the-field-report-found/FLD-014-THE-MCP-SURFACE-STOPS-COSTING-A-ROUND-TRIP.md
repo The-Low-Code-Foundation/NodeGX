@@ -85,3 +85,33 @@ There is no existing behaviour to collide with.
   today; changing them breaks every existing client to satisfy a symmetry nobody asked for.
 - ⚠️ `set` being `.strict()` is what makes accepting `set.parameters` safe. If anyone relaxes that
   strictness later, this becomes a silent-strip bug.
+
+## 6. Status — 2026-12-03: all six scope items landed at `24d1bd335`
+
+Re-measured first: nothing of FLD-014 had landed (no commit names it; `visualRoots` sent to `create_component` was
+*refused* by P109-S12's unknown-argument check, which is safer than the silent strip §2 describes, but still a failed
+round trip). Built in the order the overnight brief gave, all in `packages/noodl-mcp`:
+
+| scope item | how | where |
+|---|---|---|
+| Round-trip pair (`visual_roots` / `visualRoots`, `allow_unknown_types` / `allowUnknownTypes`) | **generic**, not a table: a top-level key that differs from exactly one declared key only in case and `_`/`-` is renamed to it, on both doors (`validateToolInput` and `call_tool`), when the declared key is absent. `set.visualRoots` on `update_component` by name. | `argumentAliases.ts` `foldDialects`, `NESTED_ALIASES` |
+| `plan_id` on `create_plan`'s response | beside `planId`; `planId` is also accepted as an argument by the rule above | `planTools.ts` |
+| Operation ids | **`submittedIndex` + one sentence in the note**, not renumbering (§3 and §5 prefer it). So AC3 is met as "every returned id and `submittedIndex` point at what was sent", not "ids follow the returned order" | `planTools.ts` |
+| Granular `operations` in `stage_plan_operation` | update only, through `applyOperationBatch` — the function `update_component`'s `operations` door now calls too, so the two cannot drift. A create is refused with the reason. `operations` is declared as `z.any()` and checked against `update_component`'s item schema in the handler | `author.ts`, `planTools.ts` |
+| `parameters` inside `set` | moved out beside `set` before the strict `set` sees it; a key named in both is refused by name | `argumentAliases.ts` |
+| Snake aliases for the backend's camelCase inputs | the same generic rule: 113 snake spellings of camelCase keys, 154 dialect spellings in all, across 88 tools. Top level only | `argumentAliases.ts` |
+
+🔴 **Budget.** The resident surface (`toolDisclosure.test.ts`) read **8,280 / 8,280, 0 free**, before the work. Nothing
+above adds to any advertised schema except `stage_plan_operation`: its description was rewritten shorter to carry the
+new door and the create refusal (−14 characters), and `operations: z.any()` costs 15 on the wire. Measured after:
+**8,280 / 8,280**. The budget was not raised. The aliases live in input normalisation, which no schema shows.
+
+**Behaviour change, deliberate.** P109-S12's two specs that pinned `visualRoots` → refused now pin a real misspelling
+(`visualRoot`) → refused with `didYouMean`. The stranger round's own call (`visualRoots` holding a JSON *string*) still
+writes nothing: the schema refuses the string.
+
+**Tests.** `tests/fld014RoundTrip.test.ts`, 14 specs: 12 red against the unfixed source (the 2 green are the
+"nothing removed" controls), 14/14 after. AC2's walk enumerates every declared key of every registered tool and
+asserts the alias and the original reach the handler identically through the real `validateToolInput`. AC4: the
+component written via `operations` and via the full graph is identical on disk (`modified` aside). Suite: 17 failed
+in 10 files, the same as tonight's ledgered baseline. Ledger: `GH43-MCPCONSISTENCY`.

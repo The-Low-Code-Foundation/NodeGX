@@ -15,6 +15,20 @@ import { startLocalBackend } from '@noodl-models/BackendServices/startLocalBacke
 import { ProjectModel } from '@noodl-models/projectmodel';
 
 import { CloudFunctionDeployer } from '../../../../services/CloudFunctionDeployer';
+import { ToastLayer } from '../../../ToastLayer/ToastLayer';
+
+/**
+ * P136-ADOPTEDDELETE / P136-ADOPTEDSTOP: the panel never renders this hook's
+ * `error`, so a refused Delete or Stop (a backend an agent started and still
+ * runs) said nothing at all. The main process's own sentence goes in a toast,
+ * without the "Error invoking remote method …" wrapper Electron puts round it.
+ */
+function showRefusal(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  const message = raw.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
+  ToastLayer.showError(message);
+  return message;
+}
 
 /** Backend metadata as stored in config.json */
 export interface LocalBackendMetadata {
@@ -196,8 +210,7 @@ export function useLocalBackends(): UseLocalBackendsReturn {
         await refresh();
         return true;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to delete backend';
-        setError(message);
+        setError(showRefusal(err, 'Failed to delete backend'));
         return false;
       } finally {
         setIsOperating(false);
@@ -256,8 +269,7 @@ export function useLocalBackends(): UseLocalBackendsReturn {
         await refresh();
         return true;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to stop backend';
-        setError(message);
+        setError(showRefusal(err, 'Failed to stop backend'));
         return false;
       } finally {
         setIsOperating(false);

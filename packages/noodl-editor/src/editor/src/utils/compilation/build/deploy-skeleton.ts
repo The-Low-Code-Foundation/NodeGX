@@ -97,13 +97,16 @@ export interface DeployQuestion {
   confirmText: string;
 }
 
+/** An address on this computer: what no visitor's copy of a deployed app can reach. */
+const LOOPBACK_URL = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
+
 /**
  * P112-OWN023-DEPLOYLOOPBACK (ruled 2026-10-26: "when the DB is local, then you push to a VM, you push the DB too", and a
  * warning when they don't): a route that writes the front end only, for an app whose backend runs on this computer.
  * Undefined when the endpoint is anywhere else.
  */
 export function localBackendQuestion(endpoint: string | undefined): DeployQuestion | undefined {
-  if (!endpoint || !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(endpoint)) return undefined;
+  if (!endpoint || !LOOPBACK_URL.test(endpoint)) return undefined;
   return {
     title: 'This app’s backend runs on this computer',
     text:
@@ -113,6 +116,62 @@ export function localBackendQuestion(endpoint: string | undefined): DeployQuesti
       'or run nodegx-deploy with --full-stack. Deploy the front end only?',
     confirmText: 'Deploy the front end only'
   };
+}
+
+/** A Backend Services entry (Supabase, PocketBase, Directus, custom) whose address is on this computer. */
+export interface LocalBackendService {
+  id: string;
+  name: string;
+  url: string;
+}
+
+/**
+ * P112-OWN023-DEPLOYLOOPBACK, the third-party half (ruled 2026-10-26: "we can't push every backend in the world to a
+ * VM", so when the backend is someone else's, such as a local Supabase, warn: "Your backend is local, make sure you have
+ * a production one"). The project's `backendServices` entries whose address is on this computer, in their order.
+ * `endpoint` is the project's own NodeGX backend: an entry at that address is that backend, which the routes above
+ * already speak about (and a full-stack deploy carries), so it is left out.
+ */
+export function localBackendServices(backendServices: unknown, endpoint?: string): LocalBackendService[] {
+  const backends = (backendServices as { backends?: unknown } | null | undefined)?.backends;
+  if (!Array.isArray(backends)) return [];
+  const found: LocalBackendService[] = [];
+  for (const entry of backends as { id?: unknown; name?: unknown; url?: unknown }[]) {
+    if (!entry || typeof entry.url !== 'string' || !LOOPBACK_URL.test(entry.url)) continue;
+    if (endpoint && entry.url.replace(/\/+$/, '') === endpoint.replace(/\/+$/, '')) continue;
+    const id = String(entry.id ?? '');
+    found.push({ id, name: typeof entry.name === 'string' && entry.name ? entry.name : id, url: entry.url });
+  }
+  return found;
+}
+
+const serviceList = (services: readonly LocalBackendService[]) =>
+  services.map((s) => `${s.name} (${s.url})`).join(', ');
+
+/** Before a deploy: what a confirm says when a Backend Services entry is on this computer, or undefined. */
+export function localBackendServicesQuestion(services: readonly LocalBackendService[]): DeployQuestion | undefined {
+  if (!services.length) return undefined;
+  return {
+    title: services.length === 1 ? 'A backend this app uses runs on this computer' : 'Backends this app uses run on this computer',
+    text:
+      `The deployed app will look for ${serviceList(services)} on each visitor’s own computer, so what ` +
+      `${services.length === 1 ? 'it holds' : 'they hold'} will work for no one else, and no deploy can take ` +
+      `${services.length === 1 ? 'it' : 'them'} along. Make sure you have a production one, and point Backend ` +
+      'Services at its address before you deploy for real. Deploy anyway?',
+    confirmText: 'Deploy anyway'
+  };
+}
+
+/** After a deploy: the sentence `warnings` carries when a Backend Services entry is on this computer, or undefined. */
+export function localBackendServicesWarning(services: readonly LocalBackendService[]): string | undefined {
+  if (!services.length) return undefined;
+  const one = services.length === 1;
+  return (
+    `This app uses ${one ? 'a backend' : 'backends'} on this computer: ${serviceList(services)}. The deployed copy ` +
+    `will ask each visitor's own computer for ${one ? 'it' : 'them'}, so what ${one ? 'it holds' : 'they hold'} ` +
+    `will not work for anyone else, and no deploy can carry ${one ? 'it' : 'them'} along. Make sure you have a ` +
+    'production one: point Backend Services at its address, then deploy again.'
+  );
 }
 
 /**

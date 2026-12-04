@@ -498,6 +498,30 @@ function productHostStyle() {
   return '<style>html,body{margin:0;padding:0}</style>';
 }
 
+/**
+ * EXT-QUOTES-RENDERSCRIPTS — the project as a JavaScript literal that is safe INSIDE a `<script>` element.
+ *
+ * The page carries the project as `window.projectData = {…}` in an inline script, and the project holds
+ * every Function node's code and every `scripts/` file as strings. The HTML parser does not know about
+ * JavaScript strings: a `</script>` anywhere in them (a project that builds a downloadable HTML file has
+ * one) ends the element there. Measured on a client's quote project: the first half became two
+ * SyntaxErrors, `projectData` never existed, `render_report` said blank, and the second half landed in the
+ * page as text with its `\n` escapes showing, which read like JSON escaped twice. Writing every `<` as
+ * `\u003c` (and U+2028/U+2029, which old engines treat as line ends) keeps the value byte for byte and
+ * leaves the parser nothing to close on: no `</script>`, no `<!--`, no `<script`.
+ */
+function inlineScriptJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/** Text for the `<title>` element: the same parser reads it as raw text up to `</title>`. */
+function escapeHtmlText(text) {
+  return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}
+
 const MIME = {
   '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf'
@@ -545,7 +569,7 @@ function buildHtml(cb) {
 
       cb(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>${projectData.name}</title>
+<title>${escapeHtmlText(projectData.name)}</title>
 ${tokens}
 ${productHostStyle()}
 </head><body><div id="root"></div>
@@ -556,7 +580,7 @@ ${dependencies}
 ${modulesMain}
 <script src="/noodl.viewer.js"></script>
 <script>
-window.projectData = ${JSON.stringify(projectData)};
+window.projectData = ${inlineScriptJson(projectData)};
 document.addEventListener("DOMContentLoaded", function () {
   window.Noodl._viewerReact.renderDeployed(document.getElementById('root'), __noodl_modules, window.projectData);
 });

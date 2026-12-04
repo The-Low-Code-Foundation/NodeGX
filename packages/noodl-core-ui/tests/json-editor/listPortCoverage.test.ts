@@ -38,6 +38,18 @@
  *    ⚠️ The deprecated `Options` twin keeps its `array` items port and is left alone.
  *
  * New totals: 54 inputs / 40 outputs / 94 combined.
+ *
+ * ⚠️ 2026-12-02 (P112-OWN021-LISTPORTCENSUS): a snapshot update again — the invariant held, every new
+ * port resolves to a covered type and so gets the list editor. Measured against the catalog at
+ * `0ce92adc7`, the last update here:
+ * - +27 `stringlist` inputs: `dataAttributes` on every visual node (ISL-009, `0951dbbe3`, Richard's
+ *   ruling 2026-10-02 — 26 rows, `Button`, `Checkbox`, `Radio Button` and `Text Input` twice: the legacy
+ *   type and its `net.noodl.controls.*` replacement) and `Function.uses`.
+ * - +1 `array` and +1 `object` input: `Model Request`'s `messages` and `outputSchema`.
+ * - +4 outputs, none editable: `Parse Feed.items` (array), `Model Request.json` / `.usage` and
+ *   `Parse XML.result` (object).
+ *
+ * New totals: 83 inputs / 44 outputs / 127 combined.
  */
 
 import { listPortTypeFor, LIST_PORT_TYPES } from '@noodl-core-ui/components/json-editor/utils/listValueCodec';
@@ -107,20 +119,20 @@ describe('ERG-003 criterion 2 — the list-shaped port surface, derived from the
     }
   });
 
-  it('the input census — 54 editable ports', () => {
-    // Unchanged at 54: `Dropdown.items` moved between types rather than appearing or leaving.
-    expect(inputs.length).toBe(54);
-    expect(countBy(inputs)).toEqual({ array: 11, object: 7, stringlist: 28, proplist: 7, optionslist: 1 });
+  it('the input census — 83 editable ports', () => {
+    // 54 until ISL-009's `dataAttributes` list landed on every visual node (see the header, 2026-12-02).
+    expect(inputs.length).toBe(83);
+    expect(countBy(inputs)).toEqual({ array: 12, object: 8, stringlist: 55, proplist: 7, optionslist: 1 });
   });
 
-  it('the spec’s 69 was inputs + outputs, and 40 of those are outputs with no editor', () => {
-    expect(outputs.length).toBe(40);
-    expect(countBy(outputs)).toEqual({ array: 29, object: 11, stringlist: 0, proplist: 0, optionslist: 0 });
+  it('the spec’s 69 was inputs + outputs, and 44 of those are outputs with no editor', () => {
+    expect(outputs.length).toBe(44);
+    expect(countBy(outputs)).toEqual({ array: 30, object: 14, stringlist: 0, proplist: 0, optionslist: 0 });
 
     // The exact arithmetic behind §0's table, so the correction stays checkable.
     const combined = countBy([...inputs, ...outputs]);
-    expect(combined).toEqual({ array: 40, stringlist: 28, object: 18, proplist: 7, optionslist: 1 });
-    expect(inputs.length + outputs.length).toBe(94);
+    expect(combined).toEqual({ array: 42, stringlist: 55, object: 22, proplist: 7, optionslist: 1 });
+    expect(inputs.length + outputs.length).toBe(127);
   });
 
   it('names the nodes each type appears on, so a catalog change is legible in the diff', () => {
@@ -131,6 +143,7 @@ describe('ERG-003 criterion 2 — the list-shaped port surface, derived from the
       'Global Store',
       'JWT Sign',
       'Log',
+      'Model Request',
       'Object Changed',
       'Send Email',
       'Server-Sent Events',
@@ -143,6 +156,7 @@ describe('ERG-003 criterion 2 — the list-shaped port surface, derived from the
       'Array Map',
       'Create New Array',
       'Filter Records',
+      'Model Request',
       // ⚠️ `Options` is the deprecated twin and keeps its `array` items port. Only the live
       // `Dropdown` moved — see below.
       'Options',

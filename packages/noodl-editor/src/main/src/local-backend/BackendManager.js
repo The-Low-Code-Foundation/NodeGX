@@ -249,7 +249,7 @@ class BackendManager {
     // ==========================================================================
 
     ipcMain.handle('backend:listTriggers', async (_, id) =>
-      this.requireRunning(id, 'list triggers').request('GET', '/admin/triggers')
+      (await this.requireRunning(id, 'list triggers')).request('GET', '/admin/triggers')
     );
     ipcMain.handle('backend:setTriggerEnabled', async (_, id, triggerId, enabled) =>
       this.setTriggerEnabled(id, triggerId, enabled)
@@ -308,14 +308,68 @@ class BackendManager {
   /**
    * The supervisor for a running backend, or throw the message every proxied
    * handler used to throw when the server wasn't running.
+   *
+   * P136-ADOPTEDDATA: a backend another spawner started (noodl-mcp, another
+   * editor) that `getStatus` reports as running counts too. The proxied calls
+   * then go to it through a handle with no child: a `ServiceSupervisor` that is
+   * never started and never put in `runningBackends`, so Stop, quit and delete
+   * cannot reach the agent's process through it. Its endpoint is the port
+   * `/health` just answered on for this backendId, not the record's `endpoint`
+   * text, so the admin token goes only where the identity was checked.
    * @private
    */
-  requireRunning(id, action) {
+  async requireRunning(id, action) {
     const supervisor = this.runningBackends.get(id);
-    if (!supervisor || !supervisor.isRunning()) {
-      throw new Error(`Backend must be running to ${action}`);
+    if (supervisor && supervisor.isRunning()) return supervisor;
+    const adoptable = await this.registry.findAdoptable(id);
+    if (adoptable) return this.adoptedHandle(id, adoptable.record);
+    throw new Error(`Backend must be running to ${action}`);
+  }
+
+  /**
+   * A handle on a backend another spawner started (P136-ADOPTEDDATA): a
+   * `ServiceSupervisor` that is never started and never put in
+   * `runningBackends`, so nothing here can stop or signal the process.
+   * @private
+   */
+  adoptedHandle(id, record) {
+    const handle = new ServiceSupervisor({
+      id,
+      name: record.backendName || id,
+      // The same `<backendsPath>/<id>` dir both spawners give the service, so
+      // its `secrets.json` (the admin token) is the one this backend minted.
+      dataDir: path.join(this.backendsPath, id),
+      port: record.port
+    });
+    handle.endpoint = `http://127.0.0.1:${record.port}`;
+    return handle;
+  }
+
+  /**
+   * Every backend the editor can talk to right now: its own running children,
+   * then each one another spawner started that `findAdoptable` verifies (live
+   * owner with a fresh heartbeat, live pid, `/health` answering this id). The
+   * lists — Workflows, workflow status, the proposals queue, Execution History
+   * — read this, so an adopted backend is in them (P136-ADOPTEDLISTS).
+   * @private
+   * @returns {Promise<{ id: string, name: string, supervisor: ServiceSupervisor }[]>}
+   */
+  async runningHandles() {
+    const own = [];
+    for (const [id, supervisor] of this.runningBackends) {
+      if (supervisor.isRunning()) own.push({ id, name: supervisor.config.name, supervisor });
     }
-    return supervisor;
+    const ownIds = new Set(own.map((h) => h.id));
+    const others = this.registry.listRecords().filter((r) => r && r.backendId && !ownIds.has(r.backendId));
+    const adopted = await Promise.all(
+      others.map(async (r) => {
+        const adoptable = await this.registry.findAdoptable(r.backendId).catch(() => null);
+        if (!adoptable) return null;
+        const supervisor = this.adoptedHandle(r.backendId, adoptable.record);
+        return { id: r.backendId, name: supervisor.config.name, supervisor };
+      })
+    );
+    return own.concat(adopted.filter(Boolean));
   }
 
   /**
@@ -454,6 +508,13 @@ class BackendManager {
     // Stop if running
     if (this.runningBackends.has(id)) {
       await this.stopBackend(id);
+    } else {
+      // P136-ADOPTEDDELETE: a backend another process started (an agent's
+      // `provision_backend`, another editor) is running from this very dir. The
+      // `fs.rm` below would take its database, its admin secret and the shared
+      // record out from under the live process, so refuse instead.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) throw this.inUseElsewhere(adoptable.record.owner, 'delete');
     }
 
     const backendPath = path.join(this.backendsPath, id);
@@ -499,6 +560,18 @@ class BackendManager {
     // predecessor that was holding it — or, worse, the reaper could settle a
     // record we had just overwritten.
     if (this.sweepPromise) await this.sweepPromise;
+
+    // P136-EDITORADOPT: another spawner's backend for this id is alive and
+    // answering `/health`. A second copy would die on its port, so adopt it.
+    const adoptable = await this.registry.findAdoptable(id);
+    if (adoptable) {
+      safeLog(`Backend ${id} is already running (started by ${adoptable.record.owner.kind}); adopting it`);
+      this.startErrors.delete(id);
+      return this.adoptedStatus(adoptable);
+    }
+    // Whatever record is there now (a backend still coming up, a stale one the
+    // sweep will settle) is put back exactly as it was if this start fails.
+    const priorRecordText = this.registry.readRecordText(id);
 
     // Load config
     const config = await this.getBackend(id);
@@ -582,8 +655,10 @@ class BackendManager {
       }
     } catch (e) {
       // The child either never existed or is on its way out; either way the
-      // record must not survive this call.
-      this.registry.forgetSpawn(id);
+      // record must not survive this call. A record that was there BEFORE this
+      // call is not ours to delete: it goes back byte-for-byte (P136-EDITORADOPT).
+      if (priorRecordText !== null) this.registry.restoreRecordText(id, priorRecordText);
+      else this.registry.forgetSpawn(id);
       // Remember the failure so getStatus() can report "persistence unavailable"
       // for this stopped backend, and rethrow so backend:start rejects loudly.
       this.startErrors.set(id, {
@@ -624,6 +699,11 @@ class BackendManager {
   async stopBackend(id) {
     const supervisor = this.runningBackends.get(id);
     if (!supervisor) {
+      // P136-ADOPTEDSTOP: not our child, but it may be one another process
+      // started and this editor adopted. Answering `{ running: false }` there
+      // left the badge on Running with nothing saying why; say why instead.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) throw this.inUseElsewhere(adoptable.record.owner, 'stop');
       safeLog(`Backend ${id} not running`);
       return { running: false };
     }
@@ -648,6 +728,12 @@ class BackendManager {
   async getStatus(id) {
     const supervisor = this.runningBackends.get(id);
     if (!supervisor || !supervisor.isRunning()) {
+      // P136-EDITORADOPT: not OUR child — but noodl-mcp (or another editor) may
+      // have started it, and the shared record plus `/health` says so. Reported
+      // as running, with who started it, so the project lifecycle adopts it
+      // instead of spawning a second copy onto the same port.
+      const adoptable = await this.registry.findAdoptable(id);
+      if (adoptable) return this.adoptedStatus(adoptable);
       // Not running. If the last start attempt failed, surface why so the UI
       // can distinguish "stopped" from "could not persist". A child that died
       // after starting shows its exit + log tail.
@@ -688,6 +774,51 @@ class BackendManager {
   }
 
   /**
+   * The status of a backend another spawner started (P136-EDITORADOPT), from
+   * its shared record and the `/health` it just answered.
+   * @private
+   */
+  adoptedStatus({ record, health }) {
+    return {
+      running: true,
+      port: record.port,
+      endpoint: record.endpoint || `http://127.0.0.1:${record.port}`,
+      pid: record.pid,
+      owner: { kind: record.owner.kind, pid: record.owner.pid },
+      persistence: health.persistence || { mode: 'unknown', persistent: false, ephemeral: false, error: null },
+      workflows: health.workflows
+    };
+  }
+
+  /**
+   * The refusal Delete and Stop give on a backend another process started
+   * (P136-ADOPTEDDELETE, P136-ADOPTEDSTOP). It names the starter from the same
+   * `owner` `getStatus` reports, and says where the stop has to happen. The
+   * message is the whole contract: Electron passes only `message` to the
+   * renderer, so `code` is for callers in this process.
+   * @private
+   */
+  inUseElsewhere(owner, verb) {
+    const kind = (owner && owner.kind) || 'another process';
+    const pid = owner && owner.pid ? `, process ${owner.pid}` : '';
+    const who =
+      kind === 'noodl-mcp'
+        ? `an agent (noodl-mcp${pid})`
+        : kind === 'editor'
+        ? `another NodeGX editor (editor${pid})`
+        : `${kind}${pid ? ` (${pid.slice(2)})` : ''}`;
+    const message =
+      verb === 'delete'
+        ? `This backend is in use by another process: ${who} started it and is still running it. ` +
+          'Stop it there first, then delete it here.'
+        : `This backend is in use by another process: ${who} started it, so this editor cannot stop it. ` +
+          'Stop it there first.';
+    const error = new Error(message);
+    error.code = 'BACKEND_IN_USE_ELSEWHERE';
+    return error;
+  }
+
+  /**
    * Endpoints of all currently-running backends (used by the execution-history
    * IPC merge — the services own their execution stores now).
    *
@@ -696,21 +827,18 @@ class BackendManager {
    * dev-open no longer relaxes the admin gate. `ExecutionHistoryManager` fetches
    * those two paths itself rather than through `ServiceSupervisor.request`, so
    * this is the only place it can be handed the token.
-   * @returns {{ id: string, name: string, endpoint: string, adminToken: string|null }[]}
+   *
+   * P136-ADOPTEDLISTS: async, because it includes the backends another spawner
+   * started that this editor adopted, and verifying one costs a `/health`.
+   * @returns {Promise<{ id: string, name: string, endpoint: string, adminToken: string|null }[]>}
    */
-  getRunningEndpoints() {
-    const result = [];
-    for (const [id, supervisor] of this.runningBackends) {
-      if (supervisor.isRunning()) {
-        result.push({
-          id,
-          name: supervisor.config.name,
-          endpoint: supervisor.endpoint,
-          adminToken: supervisor.adminToken()
-        });
-      }
-    }
-    return result;
+  async getRunningEndpoints() {
+    return (await this.runningHandles()).map(({ id, name, supervisor }) => ({
+      id,
+      name,
+      endpoint: supervisor.endpoint,
+      adminToken: supervisor.adminToken()
+    }));
   }
 
   /**
@@ -736,7 +864,7 @@ class BackendManager {
    * @param {string} [route]
    */
   async openDashboard(id, route) {
-    const supervisor = this.requireRunning(id, 'open the backend manager');
+    const supervisor = await this.requireRunning(id, 'open the backend manager');
     const token = supervisor.adminToken();
     let account = false;
     try {
@@ -759,7 +887,7 @@ class BackendManager {
    * @param {'postgres'|'supabase'|'json'} format
    */
   async exportSchema(id, format = 'json') {
-    const supervisor = this.requireRunning(id, 'export schema');
+    const supervisor = await this.requireRunning(id, 'export schema');
     const result = await supervisor.request('GET', `/admin/schema-export?format=${encodeURIComponent(format)}`);
     return result.content;
   }
@@ -774,7 +902,7 @@ class BackendManager {
    * @returns {Promise<Object>} Schema with tables array
    */
   async getSchema(id) {
-    const supervisor = this.requireRunning(id, 'get schema');
+    const supervisor = await this.requireRunning(id, 'get schema');
     return supervisor.request('GET', '/admin/schema');
   }
 
@@ -785,7 +913,7 @@ class BackendManager {
    * @returns {Promise<Object|null>} Table schema
    */
   async getTableSchema(id, tableName) {
-    const supervisor = this.requireRunning(id, 'get table schema');
+    const supervisor = await this.requireRunning(id, 'get table schema');
     try {
       return await supervisor.request('GET', `/admin/schema/${encodeURIComponent(tableName)}`);
     } catch (e) {
@@ -800,7 +928,7 @@ class BackendManager {
    * @returns {Promise<Object>} Result with success status
    */
   async createTable(id, tableSchema) {
-    const supervisor = this.requireRunning(id, 'create table');
+    const supervisor = await this.requireRunning(id, 'create table');
     const result = await supervisor.request('POST', '/admin/schema', {
       action: 'createTable',
       table: tableSchema.name,
@@ -818,7 +946,7 @@ class BackendManager {
    * @returns {Promise<Object>} Result with success status
    */
   async addColumn(id, tableName, column) {
-    const supervisor = this.requireRunning(id, 'add column');
+    const supervisor = await this.requireRunning(id, 'add column');
     await supervisor.request('POST', '/admin/schema', { action: 'addColumn', table: tableName, column });
     safeLog(`Added column: ${column.name} to table ${tableName}`);
     return { success: true, tableName, columnName: column.name };
@@ -838,7 +966,7 @@ class BackendManager {
    * @returns {Promise<Object>} `{ success, changed, from, rebuilt, convertedValues }`
    */
   async changeColumnType(id, tableName, columnName, newType) {
-    const supervisor = this.requireRunning(id, 'change column type');
+    const supervisor = await this.requireRunning(id, 'change column type');
     const result = await supervisor.request('POST', '/admin/schema', {
       action: 'changeColumnType',
       table: tableName,
@@ -896,7 +1024,7 @@ class BackendManager {
    * @returns {Promise<{results: Object[], count?: number}>}
    */
   async queryRecords(id, options) {
-    const supervisor = this.requireRunning(id, 'query records');
+    const supervisor = await this.requireRunning(id, 'query records');
 
     const params = new URLSearchParams();
     params.set('limit', String(options.limit || 50));
@@ -945,7 +1073,7 @@ class BackendManager {
    * @param {Object} workflow - Workflow export data
    */
   async updateWorkflow(backendId, name, workflow) {
-    const supervisor = this.requireRunning(backendId, 'update workflows');
+    const supervisor = await this.requireRunning(backendId, 'update workflows');
     return supervisor.request('PUT', `/admin/workflows/${encodeURIComponent(name)}`, workflow);
   }
 
@@ -954,8 +1082,11 @@ class BackendManager {
    * @param {string} backendId - Backend ID
    */
   async getWorkflowStatus(backendId) {
-    const supervisor = this.runningBackends.get(backendId);
-    if (!supervisor || !supervisor.isRunning()) {
+    // P136-ADOPTEDLISTS: an adopted backend answers too.
+    let supervisor;
+    try {
+      supervisor = await this.requireRunning(backendId, 'read the workflow status');
+    } catch (e) {
       return { initialized: false, workflowCount: 0, functions: [] };
     }
     return supervisor.request('GET', '/admin/workflows');
@@ -976,10 +1107,9 @@ class BackendManager {
    * @returns {Promise<{backendId: string, backendName: string, workflows: unknown[], error?: string}[]>}
    */
   async listAllWorkflowDefs() {
-    const running = this.getRunningEndpoints();
+    const running = await this.runningHandles();
     return Promise.all(
-      running.map(async ({ id, name }) => {
-        const supervisor = this.runningBackends.get(id);
+      running.map(async ({ id, name, supervisor }) => {
         const projectDir = supervisor && supervisor.config && supervisor.config.projectDir;
         try {
           const result = await supervisor.request('GET', '/admin/workflow-defs');
@@ -1040,7 +1170,7 @@ class BackendManager {
 
   /** P132 BWF-008: on or off, on the backend and in the project's file together. */
   async setTriggerEnabled(backendId, triggerId, enabled) {
-    const supervisor = this.requireRunning(backendId, 'turn a trigger on or off');
+    const supervisor = await this.requireRunning(backendId, 'turn a trigger on or off');
     const path_ = `/admin/triggers/${encodeURIComponent(triggerId)}`;
     const was = await supervisor.request('GET', path_).then((r) => r && r.trigger).catch(() => null);
     // POST, as the backend serves it (`admin-triggers.ts`); the editor sent PUT, which nothing answers
@@ -1056,7 +1186,7 @@ class BackendManager {
 
   /** P132 BWF-008: off the backend and out of the project's file together. A webhook put back gets a new secret. */
   async deleteTrigger(backendId, triggerId) {
-    const supervisor = this.requireRunning(backendId, 'delete a trigger');
+    const supervisor = await this.requireRunning(backendId, 'delete a trigger');
     const path_ = `/admin/triggers/${encodeURIComponent(triggerId)}`;
     const was = await supervisor.request('GET', path_).then((r) => r && r.trigger).catch(() => null);
     const { answer } = await this.writeBoth(supervisor, {
@@ -1088,7 +1218,7 @@ class BackendManager {
    * @param {Object} [payload] - The run payload; `{}` when omitted.
    */
   async runWorkflowDef(backendId, workflowId, payload) {
-    const supervisor = this.requireRunning(backendId, 'run a workflow');
+    const supervisor = await this.requireRunning(backendId, 'run a workflow');
     try {
       return await supervisor.request('POST', `/admin/workflow-defs/${encodeURIComponent(workflowId)}/run`, {
         payload: payload || {}
@@ -1107,7 +1237,7 @@ class BackendManager {
    * @param {string} executionId
    */
   async cancelWorkflowRun(backendId, executionId) {
-    const supervisor = this.requireRunning(backendId, 'cancel a workflow run');
+    const supervisor = await this.requireRunning(backendId, 'cancel a workflow run');
     return supervisor.request('POST', `/admin/workflow-runs/${encodeURIComponent(executionId)}/cancel`);
   }
 
@@ -1127,7 +1257,7 @@ class BackendManager {
    * @param {string} backendId
    */
   async getWorkflowStepKinds(backendId) {
-    const supervisor = this.requireRunning(backendId, 'read the step-kind catalog');
+    const supervisor = await this.requireRunning(backendId, 'read the step-kind catalog');
     return supervisor.request('GET', '/admin/workflow-step-kinds');
   }
 
@@ -1140,7 +1270,7 @@ class BackendManager {
    * @param {string} workflowId
    */
   async getWorkflowDef(backendId, workflowId) {
-    const supervisor = this.requireRunning(backendId, 'read a workflow');
+    const supervisor = await this.requireRunning(backendId, 'read a workflow');
     return supervisor.request('GET', `/admin/workflow-defs/${encodeURIComponent(workflowId)}`);
   }
 
@@ -1158,7 +1288,7 @@ class BackendManager {
    * @param {Object} workflow - A WorkflowInput (id, name, entry, steps, ...)
    */
   async saveWorkflowDef(backendId, workflow) {
-    const supervisor = this.requireRunning(backendId, 'save a workflow');
+    const supervisor = await this.requireRunning(backendId, 'save a workflow');
     // P132 BWF-008: then the project's file (BKO-001 R1). What was there first, so a failed file write can put it back.
     const id = workflow && workflow.id;
     const path_ = id ? `/admin/workflow-defs/${encodeURIComponent(id)}` : null;
@@ -1187,7 +1317,7 @@ class BackendManager {
    * @param {string} workflowId
    */
   async deleteWorkflowDef(backendId, workflowId) {
-    const supervisor = this.requireRunning(backendId, 'delete a workflow');
+    const supervisor = await this.requireRunning(backendId, 'delete a workflow');
     const projectDir = supervisor.config && supervisor.config.projectDir;
     if (projectDir) {
       const file = projectAutomations.readProjectAutomations(projectDir);
@@ -1222,7 +1352,7 @@ class BackendManager {
    * @param {Object} workflow - A WorkflowInput
    */
   async validateWorkflowDef(backendId, workflow) {
-    const supervisor = this.requireRunning(backendId, 'validate a workflow');
+    const supervisor = await this.requireRunning(backendId, 'validate a workflow');
     return supervisor.request('POST', '/admin/workflow-defs/validate', workflow);
   }
 
@@ -1237,7 +1367,7 @@ class BackendManager {
    * would be the half-wired UI this phase keeps refusing to build.
    */
   async listAllWorkflowProposals() {
-    const running = this.getRunningEndpoints();
+    const running = await this.getRunningEndpoints();
     return Promise.all(
       running.map(async ({ id, name }) => {
         try {

@@ -9,7 +9,8 @@
  * three files describe (its nouns, its relations, the other systems they name), to the engine's
  * step kinds, and to the specced nodes that do the work; this module checks every binding by
  * name and refuses with the name expected (AC3). What it cannot check — a node specced nowhere
- * because it runs only in the cloud (NSP-022) — it counts as `outside`, never hides.
+ * — it counts as `outside`, never hides. NSP-022 specced the seventeen cloud-only nodes that
+ * were the only such nodes (P107-S101-VERBSPECCED), so today nothing is outside.
  *
  * `verb-project.ts` projects a verb to a workflow definition and to claims. This module imports
  * nothing from the projection, so the validator can run before any schema exists.
@@ -27,13 +28,13 @@ export interface VerbNode {
   /** The node's name in the editor. */
   label: string;
   runs: readonly NodeRuns[];
-  /** True when `@nodegx/node-spec` carries its spec (NSP-014); false for the cloud-only nodes NSP-022 still owes. */
+  /** True when `@nodegx/node-spec` carries its spec (NSP-014, NSP-022): pinned by test to the spec package's scenario files. */
   specced: boolean;
 }
 
 /**
- * The nodes a verb's step may bind to, by type id — NSP-014's 24 (specced, graded on the runtime)
- * and NSP-022's 17 (cloud only, not specced). Where each runs is the census's `availableIn`
+ * The nodes a verb's step may bind to, by type id — NSP-014's 24 (graded on the runtime) and
+ * NSP-022's 17 (cloud only, graded on the cloud target), every one specced. Where each runs is the census's `availableIn`
  * (P107 CENSUS.md), pinned by test against the spec package's scenario files.
  */
 export const VERB_NODES: Readonly<Record<string, VerbNode>> = Object.freeze({
@@ -63,27 +64,27 @@ export const VERB_NODES: Readonly<Record<string, VerbNode>> = Object.freeze({
   'Open File Picker': { label: 'Open File Picker', runs: ['app'], specced: true },
   SubscribeToChanges: { label: 'Subscribe To Changes', runs: ['app'], specced: true },
   'Upload File': { label: 'Upload File', runs: ['app'], specced: true },
-  // NSP-022 — cloud only, specced nowhere yet
-  'noodl.cloud.addusertorole': { label: 'Add User To Role', runs: ['server'], specced: false },
-  'noodl.cloud.aggregate': { label: 'Aggregate Records', runs: ['server'], specced: false },
-  'noodl.cloud.createuser': { label: 'Create User', runs: ['server'], specced: false },
-  'noodl.cloud.deleteuser': { label: 'Delete User', runs: ['server'], specced: false },
-  'noodl.cloud.getuserroles': { label: 'Get User Roles', runs: ['server'], specced: false },
-  'noodl.cloud.hmac': { label: 'HMAC', runs: ['server'], specced: false },
-  'noodl.cloud.jwtsign': { label: 'JWT Sign', runs: ['server'], specced: false },
-  'noodl.cloud.jwtverify': { label: 'JWT Verify', runs: ['server'], specced: false },
-  'noodl.cloud.listusersinrole': { label: 'List Users In Role', runs: ['server'], specced: false },
-  'noodl.cloud.modelrequest': { label: 'Model Request', runs: ['server'], specced: false },
-  'noodl.cloud.removeuserfromrole': { label: 'Remove User From Role', runs: ['server'], specced: false },
-  'noodl.cloud.request': { label: 'Request', runs: ['server'], specced: false },
-  'noodl.cloud.response': { label: 'Response', runs: ['server'], specced: false },
-  'noodl.cloud.secret': { label: 'Secret', runs: ['server'], specced: false },
-  'noodl.cloud.sendemail': { label: 'Send Email', runs: ['server'], specced: false },
-  'noodl.cloud.updateuser': { label: 'Update User', runs: ['server'], specced: false },
-  'noodl.cloud.verifysessiontoken': { label: 'Verify Session Token', runs: ['server'], specced: false }
+  // NSP-022 — cloud only, specced on the cloud target
+  'noodl.cloud.addusertorole': { label: 'Add User To Role', runs: ['server'], specced: true },
+  'noodl.cloud.aggregate': { label: 'Aggregate Records', runs: ['server'], specced: true },
+  'noodl.cloud.createuser': { label: 'Create User', runs: ['server'], specced: true },
+  'noodl.cloud.deleteuser': { label: 'Delete User', runs: ['server'], specced: true },
+  'noodl.cloud.getuserroles': { label: 'Get User Roles', runs: ['server'], specced: true },
+  'noodl.cloud.hmac': { label: 'HMAC', runs: ['server'], specced: true },
+  'noodl.cloud.jwtsign': { label: 'JWT Sign', runs: ['server'], specced: true },
+  'noodl.cloud.jwtverify': { label: 'JWT Verify', runs: ['server'], specced: true },
+  'noodl.cloud.listusersinrole': { label: 'List Users In Role', runs: ['server'], specced: true },
+  'noodl.cloud.modelrequest': { label: 'Model Request', runs: ['server'], specced: true },
+  'noodl.cloud.removeuserfromrole': { label: 'Remove User From Role', runs: ['server'], specced: true },
+  'noodl.cloud.request': { label: 'Request', runs: ['server'], specced: true },
+  'noodl.cloud.response': { label: 'Response', runs: ['server'], specced: true },
+  'noodl.cloud.secret': { label: 'Secret', runs: ['server'], specced: true },
+  'noodl.cloud.sendemail': { label: 'Send Email', runs: ['server'], specced: true },
+  'noodl.cloud.updateuser': { label: 'Update User', runs: ['server'], specced: true },
+  'noodl.cloud.verifysessiontoken': { label: 'Verify Session Token', runs: ['server'], specced: true }
 });
 
-/** The engine's fifteen step kinds (`nodegx-backend/src/workflow/types.ts` `StepKind`), pinned by test against that file. */
+/** The engine's twenty-two step kinds (`nodegx-backend/src/workflow/types.ts` `StepKind`), pinned by test against that file. */
 export const VERB_STEP_KINDS: readonly string[] = Object.freeze([
   'call-function',
   'branch',
@@ -99,7 +100,15 @@ export const VERB_STEP_KINDS: readonly string[] = Object.freeze([
   'filter',
   'sort',
   'deduplicate',
-  'split'
+  'split',
+  // P132 BWF-005/006/007/013: backend workflows by hand (REL044-STEPKINDS)
+  'create-record',
+  'update-record',
+  'delete-record',
+  'find-records',
+  'http-request',
+  'send-email',
+  'run-workflow'
 ]);
 
 export const VERB_DOES: readonly VerbDoes[] = Object.freeze(['make', 'update', 'end', 'remove', 'keep', 'ask']);
@@ -304,7 +313,7 @@ export function validateVerbs(verbs: unknown, world: Pick<WorldFiles, 'nouns' | 
         if (s.node !== undefined) say(`${sat}.node`, 'nothing: a keep does nothing, and binds to no node', s.node, `${sat} ("${vid}/${sid}") keeps ${show(s.on)} and names a node.`);
       } else if (node !== undefined) {
         const known = VERB_NODES[node];
-        if (!known) say(`${sat}.node`, `one of the specced nodes: ${list(specced)}`, s.node, `${sat} ("${vid}/${sid}") binds to ${show(s.node)}, which no spec knows; the nodes a step can bind to are ${list(specced)} (and the cloud-only nodes, counted as outside).`);
+        if (!known) say(`${sat}.node`, `one of the specced nodes: ${list(specced)}`, s.node, `${sat} ("${vid}/${sid}") binds to ${show(s.node)}, which no spec knows; the nodes a step can bind to are ${list(specced)}${specced.length < Object.keys(VERB_NODES).length ? ' (and the nodes specced nowhere yet, counted as outside)' : ''}.`);
         else {
           if (!known.specced) outside.push({ verb: vid, step: sid, node });
           if (runs && !known.runs.includes(runs)) {

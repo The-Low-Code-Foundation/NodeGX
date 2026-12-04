@@ -55,7 +55,7 @@ import {
 } from '../toolGroups';
 import type { FindToolsResponse } from './responses';
 import { normalizeArguments } from './argumentAliases';
-import { refusalHintFor, unknownArgumentKeys, unknownArgumentsRefusal } from './unknownArguments';
+import { declaredKeys, refusalHintFor, unknownArgumentKeys, unknownArgumentsRefusal } from './unknownArguments';
 import { errorResult, guarded, jsonResult } from './util';
 
 /** A node as it arrives at a write door: only its `type` matters here. */
@@ -666,7 +666,7 @@ export function registerCallTool(server: McpServer, disclosure: ToolDisclosure):
           // `tools/call` gets (P109-S12, `refuseUnknownArguments`) runs here too, in the same words. DeepSeek sent
           // `update_component` its wires as a top-level `connections` beside `set`: `updated`, 0 errors, no wires.
           // FIX-04 C — the same spellings a direct call is forgiven (`argumentAliases.ts`), before the same check.
-          const sent = normalizeArguments(args.name, args.arguments ?? {}) as Record<string, unknown>;
+          const sent = normalizeArguments(args.name, args.arguments ?? {}, declaredKeys(schema)) as Record<string, unknown>;
           const unknown = unknownArgumentKeys(schema, sent);
           if (unknown.length > 0) {
             const hint = refusalHintFor(server, args.name, sent, unknown);

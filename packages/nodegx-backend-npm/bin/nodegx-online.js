@@ -32,7 +32,8 @@ const HELP = `@nodegx/backend ${PKG.version} — put a NodeGX app online on your
   npx @nodegx/backend domain find|check|buy|status|email …
       Finds and buys the app's own name on your Cloudflare account, and sets up its email.
 
-Every option of deploy: npx @nodegx/backend deploy cloudflare --help`;
+Every option of deploy: npx @nodegx/backend deploy cloudflare --help
+The guide, step by step: https://the-low-code-foundation.github.io/NodeGX/docs/deploy/cloudflare`;
 
 /** A file inside an installed package, found the way Node finds the package (no `exports` map in the way). */
 function packageFile(name, rel) {
@@ -77,6 +78,7 @@ function wrangler(args) {
   const { wranglerCommand } = require(need(path.join(DIST, 'cloudflare-deploy.cjs'), 'The deploy (dist/cloudflare-deploy.cjs)'));
   const [cmd, ...pre] = wranglerCommand();
   const run = spawnSync(cmd, [...pre, ...args], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  if (run.error) process.stderr.write(`@nodegx/backend: wrangler could not be started (${[cmd, ...pre].join(' ')}: ${run.error.code || run.error.message}).\n`);
   return run.status ?? 1;
 }
 

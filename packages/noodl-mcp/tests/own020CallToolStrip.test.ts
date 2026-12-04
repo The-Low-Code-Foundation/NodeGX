@@ -96,15 +96,19 @@ describe('P112-OWN020-CALLTOOLSTRIP — call_tool refuses an argument the tool d
     expect(res.isError).toBe(false);
     expect(res.data.ok).toBe(false);
     expect(res.data.error.code).toBe('invalid-argument');
-    expect(res.data.error.message).toContain('update_component has no argument "connections"');
+    // Since 328f1dd1d (P112-OWN026-UPDATEASCREATE) a create_component key sent to update_component gets the hint that
+    // says where it goes, not the generic "has no argument" sentence: still refused by name, and now told the fix.
+    expect(res.data.error.message).toContain("`connections` is create_component's");
+    expect(res.data.error.message).toContain('inside `set`');
     expect(res.data.error.details.unknownArguments).toEqual(['connections']);
     expect(nodesOnDisk()).toBe(before);
   });
 
   it('offers the declared spelling, as a direct call does', async () => {
-    const res = await callTool(client, 'create_component', { path: 'Pages/Two', nodes: NODES, visualRoots: ['hm_page'] });
+    // P84 FLD-014 — `visualRoots` (case and underscores only) is now taken as `visual_roots`; a misspelling is not.
+    const res = await callTool(client, 'create_component', { path: 'Pages/Two', nodes: NODES, visualRoot: ['hm_page'] });
     expect(res.data.ok).toBe(false);
-    expect(res.data.error.details.didYouMean).toEqual({ visualRoots: 'visual_roots' });
+    expect(res.data.error.details.didYouMean).toEqual({ visualRoot: 'visual_roots' });
     expect(fs.existsSync(path.join(dir, 'components', 'Pages', 'Two'))).toBe(false);
   });
 

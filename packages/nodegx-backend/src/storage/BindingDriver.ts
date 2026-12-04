@@ -36,6 +36,8 @@ export interface BucketBindingObject {
   size: number;
   uploaded: Date;
   arrayBuffer(): Promise<ArrayBuffer>;
+  /** What `put` was told the object is (COMMUNITY-CFTHUMB: a cached thumbnail's type). */
+  httpMetadata?: { contentType?: string };
 }
 
 /**
@@ -43,11 +45,11 @@ export interface BucketBindingObject {
  * map-backed fake (`tests/p115-hst012-binding-driver.test.ts`).
  */
 export interface BucketBinding {
-  put(key: string, value: ArrayBuffer | Uint8Array): Promise<unknown>;
+  put(key: string, value: ArrayBuffer | Uint8Array, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string, options?: { range?: { offset: number; length: number } }): Promise<BucketBindingObject | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(key: string): Promise<void>;
-  list(options?: { cursor?: string }): Promise<{ objects: Array<{ key: string; uploaded: Date }>; truncated: boolean; cursor?: string }>;
+  list(options?: { cursor?: string; prefix?: string }): Promise<{ objects: Array<{ key: string; uploaded: Date }>; truncated: boolean; cursor?: string }>;
 }
 
 /** The error a missing object reads as: the same `code` `fs.readFileSync` throws, so callers branch once. */

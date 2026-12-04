@@ -108,11 +108,17 @@ describe('DEF-018/DEF-020 — the layout system doing nothing and saying nothing
       path: 'Pages/D18',
       nodes: [
         { id: 'pg', type: 'Page', parameters: { title: 'D18', urlPath: 'd18' } },
+        // Both arms sit in a 700 px band. Since 73d7696ec (P107-C134) Auto Fit never draws more columns than children, so at
+        // the full 1280 px five buttons get five 243 px columns, wider than any label, and the drive measured no overlap
+        // (CI1203-MCPD28GONE). The members band's columns were narrower than its buttons; 700 px gives five 127 px
+        // columns, which is that shape again: a label wraps to its column, but a word longer than the column cannot, and
+        // "Announcements board" draws 15 px across its neighbour (measured 2026-12-03). The control arm sits in the same band.
+        { id: 'band', type: 'Group', parent: 'pg', parameters: { width: { value: 700, unit: 'px' } } },
         // The defect arm: autoFit columns, the composition verbatim.
         {
           id: 'cols',
           type: 'net.noodl.visual.columns',
-          parent: 'pg',
+          parent: 'band',
           parameters: { sizing: 'autoFit', minWidth: 120, marginX: 16, marginY: 16 }
         },
         ...LABELS.map((label, i) => ({
@@ -125,7 +131,7 @@ describe('DEF-018/DEF-020 — the layout system doing nothing and saying nothing
         {
           id: 'ctlcols',
           type: 'net.noodl.visual.columns',
-          parent: 'pg',
+          parent: 'band',
           parameters: { sizing: 'autoFit', minWidth: 120, marginX: 16, marginY: 16 }
         },
         ...LABELS.map((label, i) => ({

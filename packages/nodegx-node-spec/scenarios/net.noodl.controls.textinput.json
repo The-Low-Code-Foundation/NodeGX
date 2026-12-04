@@ -25175,5 +25175,38 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "pressed and focused, then Mounted off, an Enter and a Focus action in one frame: the key's paint takes the field off the page, Pressed and Focused with it (Will Unmount, Blurred), so the key finds nothing and the Focus is Unchanged; Mounted on and a Focus: Did Mount, Focused, Done",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left person.key's leaving branch swapped with nothing alive (the frame's end makes the same leave, so only the Focus between them tells the two apart); the existing every-act leave scenario never held a press. Pinned so the kill does not depend on the day",
+    "params": {},
+    "steps": [
+      "settle",
+      {
+        "act": "press"
+      },
+      "settle",
+      {
+        "set": "mounted",
+        "value": false
+      },
+      {
+        "act": "key",
+        "value": "Enter"
+      },
+      {
+        "signal": "focus"
+      },
+      "settle",
+      {
+        "set": "mounted",
+        "value": true
+      },
+      "settle",
+      {
+        "signal": "focus"
+      },
+      "settle"
+    ]
   }
 ]

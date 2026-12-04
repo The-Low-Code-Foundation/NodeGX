@@ -180,7 +180,7 @@ describe('ONT-006 — the world tools read the fourth file, verbs.json', () => {
     expect(enrol.words[0]).toMatch(/^Enrol a member: “When a membership is activated/);
   });
 
-  it('a step bound to a cloud-only node is counted as outside, never refused', async () => {
+  it('a step bound to a cloud-only node is never refused, and since NSP-022 specced it nothing is outside', async () => {
     const read = await call<Report>(session, 'validate_world');
     const verbs = readVerbs();
     const enrol = verbs.verbs.find((v: { id: string }) => v.id === 'enrol');
@@ -188,7 +188,7 @@ describe('ONT-006 — the world tools read the fourth file, verbs.json', () => {
     mailing.node = 'noodl.cloud.sendemail';
     const { isError, data } = await call<Written & { verbs?: VerbsReport }>(session, 'write_world', { ...readWorld(VERBS_FIXTURE), verbs, ifRevision: read.data.revision });
     expect(isError).toBe(false);
-    expect(data.verbs!.outside).toEqual([{ verb: 'enrol', step: 'mailing', node: 'noodl.cloud.sendemail' }]);
+    expect(data.verbs!.outside).toEqual([]);
   });
 
   it('a write that leaves the verbs out keeps them, and is refused when the world it writes breaks them', async () => {

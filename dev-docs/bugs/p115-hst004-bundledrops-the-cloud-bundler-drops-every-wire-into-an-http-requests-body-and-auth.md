@@ -1,12 +1,14 @@
 ---
 id: P115-HST004-BUNDLEDROPS
 title: "cloud deploy: the headless cloud bundler drops every wire into an HTTP Request's body, header or auth ports, so the function calls the API without them and still answers success"
-status: open
+status: fixed
+commit: 6dc8c1b23
 severity: high
 area: cloud deploy / bundle (`packages/noodl-editor/src/editor/src/utils/exporter/util.ts` `exportComponent`, the `getConnectionHealth` filter; `net.noodl.HTTP` has no editor-side port adapter in `models/NodeTypeAdapters/`)
 found: P115 HST-004 session 2, 2026-11-04, Fixture B's `subscribe` written by the MCP and bundled by `packages/noodl-mcp/dist/cloud-bundle.cjs`
 evidence: dev-docs/tasks/phase-115-online-on-your-own-account/HST-004-A-WORKFLOW-ON-A-WORKER.md §7
-kit: core
+kit: mcp
+regression: packages/noodl-mcp/tests/p115HttpWiresBundle.test.ts
 ---
 
 A cloud function written by the MCP (`create_component`, 0 errors): Request (`email`) → Secret `MAILCHIMP_KEY` → HTTP
@@ -45,3 +47,27 @@ each of the five prefixes wired, and count the wires.
 
 **Worked around in the P115 spike only:** `spike-worker/build.mjs` puts back the wires the bundle lost, read from the
 project's own `connections.json`, and says so in its output.
+
+## Fixed — 2026-12-03 (commit 6dc8c1b23)
+
+**Re-measured first on HEAD 34b13716f:** the bundler built from source into a temp file, run on a copy of Fixture B,
+shipped **8** of 10 wires, `failures: []`, with exactly `body-email_address` and `auth-authToken` missing. Still live.
+
+**Fix (the first proposal):** the HTTP Request's port list moved out of `httpnode.ts`'s `updatePorts` into
+`noodl-runtime/src/nodes/std-library/data/http-ports.ts` unchanged (`httpRequestPorts(parameters)`; `updatePorts` now
+sends what it returns). The editor reads that same list in a new cloud-only family, `HTTP_TYPES` /
+`httpPortsForNode` in `cloudDynamicPorts.ts`, written by `CloudHttpPortsAdapter` (in `CLOUD_DYNAMIC_PORT_ADAPTERS`, so
+the headless bundler gets it, and in `registeradapters.ts`, so the editor canvas does). One writer per node, as the
+other families. Browser components are untouched: their viewer already sends these ports.
+
+**After:** Fixture B ships **10 of 10**. The regression bundles a one-function project with `body-`, `auth-`,
+`header-`, `query-`, `path-` and an `out-` (response mapping) wire: 7 of 10 cases red with the dispatch line disabled,
+10/10 green with it. Its control, a wire into `body-nickname` (not in Body Fields), is still dropped, so the health
+check still filters.
+
+**`kit:` changed from `core` to `mcp`:** `@nodegx/core` is `packages/nodegx-core`, which this path never reaches; the
+bundler that lost the wires ships as `@nodegx/mcp`'s `dist/cloud-bundle.cjs`, and the regression runs in that suite.
+
+**Still not measured** (unchanged from above): the editor's own Deploy button driven live (it reads the same adapters,
+so it should now agree), and a browser export (`nodegx export`) of a page with the same wiring with no viewer running.
+

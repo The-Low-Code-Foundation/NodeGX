@@ -1,0 +1,2594 @@
+{
+  "name": "Group",
+  "allowChildren": true,
+  "useVariants": true,
+  "visualStates": [
+    {
+      "name": "neutral",
+      "label": "Neutral"
+    },
+    {
+      "name": "hover",
+      "label": "Hover"
+    }
+  ],
+  "connectionPanel": {
+    "groupPriority": [
+      "General",
+      "Style",
+      "Events",
+      "Mounted",
+      "Hover Events",
+      "Pointer Events",
+      "Focus",
+      "Scroll"
+    ]
+  },
+  "dynamicports": [
+    {
+      "condition": "flexDirection != none",
+      "inputs": [
+        "scrollEnabled"
+      ]
+    },
+    {
+      "condition": "flexDirection != none AND scrollEnabled = true",
+      "inputs": [
+        "nativeScroll"
+      ]
+    },
+    {
+      "condition": "flexDirection != none AND scrollEnabled = true AND nativeScroll = false",
+      "inputs": [
+        "scrollBounceEnabled",
+        "scrollSnapEnabled",
+        "showScrollbar",
+        "scrollToElement.do",
+        "scrollToElement.element",
+        "scrollToElement.duration",
+        "scrollToIndex.do",
+        "scrollToIndex.index",
+        "scrollToIndex.duration"
+      ]
+    },
+    {
+      "condition": "flexDirection != none AND scrollEnabled = true AND scrollSnapEnabled = true",
+      "inputs": [
+        "scrollSnapToEveryItem"
+      ]
+    },
+    {
+      "condition": "flexDirection != none",
+      "inputs": [
+        "flexWrap"
+      ]
+    },
+    {
+      "condition": "flexWrap = wrap OR flexWrap = wrap-reverse",
+      "inputs": [
+        "alignContent"
+      ]
+    },
+    {
+      "condition": "flexDirection = row OR flexWrap = wrap OR flexWrap = wrap-reverse",
+      "inputs": [
+        "columnGap"
+      ]
+    },
+    {
+      "condition": "flexDirection = column OR flexWrap = wrap OR flexWrap = wrap-reverse",
+      "inputs": [
+        "rowGap"
+      ]
+    },
+    {
+      "condition": "sizeMode = explicit OR sizeMode = contentHeight OR sizeMode NOT SET",
+      "inputs": [
+        "width"
+      ]
+    },
+    {
+      "condition": "sizeMode = explicit OR sizeMode = contentWidth OR sizeMode NOT SET",
+      "inputs": [
+        "height"
+      ]
+    },
+    {
+      "condition": "pointerEventsMode = explicit",
+      "inputs": [
+        "pointerEventsEnabled"
+      ]
+    },
+    {
+      "condition": "acceptFileDrops = true",
+      "inputs": [
+        "acceptedFileTypes"
+      ],
+      "outputs": [
+        "filesDropped",
+        "filesRejected",
+        "droppedFile",
+        "droppedFiles",
+        "droppedFileName",
+        "droppedFileType",
+        "droppedFileSizeInBytes",
+        "isDragOver"
+      ]
+    },
+    {
+      "condition": "draggable = true",
+      "inputs": [
+        "dragValue",
+        "dragKind",
+        "holdToDrag",
+        "holdTime"
+      ],
+      "outputs": [
+        "pickedUp",
+        "landed",
+        "dragCancelled",
+        "isLifted"
+      ]
+    },
+    {
+      "condition": "acceptDrops = true",
+      "inputs": [
+        "acceptKind",
+        "makeRoom",
+        "dropZoneName"
+      ],
+      "outputs": [
+        "dropped",
+        "droppedValue",
+        "dropIndex",
+        "isDropTarget"
+      ]
+    },
+    {
+      "condition": "borderStyle = solid OR borderStyle = dashed OR borderStyle = dotted ",
+      "inputs": [
+        "borderWidth",
+        "borderColor"
+      ]
+    },
+    {
+      "condition": "borderLeftStyle = solid OR borderLeftStyle = dashed OR borderLeftStyle = dotted OR borderStyle = solid OR borderStyle = dashed OR borderStyle = dotted ",
+      "inputs": [
+        "borderLeftWidth",
+        "borderLeftColor"
+      ]
+    },
+    {
+      "condition": "borderTopStyle = solid OR borderTopStyle = dashed OR borderTopStyle = dotted OR borderStyle = solid OR borderStyle = dashed OR borderStyle = dotted ",
+      "inputs": [
+        "borderTopWidth",
+        "borderTopColor"
+      ]
+    },
+    {
+      "condition": "borderRightStyle = solid OR borderRightStyle = dashed OR borderRightStyle = dotted OR borderStyle = solid OR borderStyle = dashed OR borderStyle = dotted ",
+      "inputs": [
+        "borderRightWidth",
+        "borderRightColor"
+      ]
+    },
+    {
+      "condition": "borderBottomStyle = solid OR borderBottomStyle = dashed OR borderBottomStyle = dotted OR borderStyle = solid OR borderStyle = dashed OR borderStyle = dotted ",
+      "inputs": [
+        "borderBottomWidth",
+        "borderBottomColor"
+      ]
+    },
+    {
+      "condition": "boxShadowEnabled = true",
+      "inputs": [
+        "boxShadowSource"
+      ]
+    },
+    {
+      "condition": "boxShadowEnabled = true AND boxShadowSource = token",
+      "inputs": [
+        "boxShadowToken"
+      ]
+    },
+    {
+      "condition": "boxShadowEnabled = true AND boxShadowSource != token",
+      "inputs": [
+        "boxShadowOffsetX",
+        "boxShadowOffsetY",
+        "boxShadowInset",
+        "boxShadowBlurRadius",
+        "boxShadowSpreadRadius",
+        "boxShadowColor"
+      ]
+    },
+    {
+      "name": "namedports/derived",
+      "parameter": "dataAttributes",
+      "accept": {
+        "pattern": "^data-[a-z0-9][a-z0-9._-]*$",
+        "rule": "a data attribute name: \"data-\", then a lowercase letter or digit, then lowercase letters, digits, \".\", \"_\" or \"-\"",
+        "example": "data-testid"
+      },
+      "port": {
+        "name": "{{*}}",
+        "displayName": "{{*}}",
+        "type": "string",
+        "plug": "input",
+        "group": "Data Attributes",
+        "description": "Written on this element as {{*}}"
+      }
+    }
+  ],
+  "inputs": {
+    "cssClassName": {
+      "index": 100010,
+      "displayName": "CSS Class",
+      "group": "Advanced HTML",
+      "type": "string",
+      "default": "",
+      "description": "Extra CSS class names to put on this element, for styling from a stylesheet you supply",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "styleCss": {
+      "index": 100011,
+      "displayName": "CSS Style",
+      "group": "Advanced HTML",
+      "type": {
+        "name": "string",
+        "codeeditor": "text",
+        "allowEditOnly": true
+      },
+      "default": "/* background-color: red; */",
+      "description": "Raw CSS declarations applied to this element, overriding the styling ports above",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "dataAttributes": {
+      "index": 100015,
+      "displayName": "Data Attributes",
+      "group": "Data Attributes",
+      "type": {
+        "name": "stringlist",
+        "allowEditOnly": true
+      },
+      "description": "data-* names (data-testid) for tests and scripts to find this element by; each gets a value input",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollIntoView": {
+      "index": 100020,
+      "displayName": "Scroll Into View",
+      "group": "Scroll Into View",
+      "type": "signal",
+      "description": "Scrolls the page, or the scrolling Group holding this element, until the element can be seen",
+      "valueChangedToTrue": "fn:function () {\n                    if (typeof document === 'undefined')\n                        return;\n                    var node = this;\n                    node.scheduleAfterInputsHaveUpdated(function () {\n                        // Held until the element exists; presses before then coalesce into one scroll.\n                        if (node.getDOMElement())\n                            runScrollIntoView(node);\n                        else\n                            node._pendingScrollIntoView = true;\n                    });\n                }"
+    },
+    "scrollIntoViewAlign": {
+      "index": 100021,
+      "displayName": "Scroll Align",
+      "group": "Scroll Into View",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Nearest edge",
+            "value": "nearest"
+          },
+          {
+            "label": "Start",
+            "value": "start"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "End",
+            "value": "end"
+          }
+        ]
+      },
+      "default": "nearest",
+      "description": "Where Scroll Into View leaves the element: Nearest edge moves only as far as needed",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "variant": {
+      "displayName": "Variant",
+      "group": "General",
+      "description": "Name of a saved variant of this node type to apply, replacing the styling set here",
+      "type": {
+        "name": "string",
+        "allowConnectionsOnly": true
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "mounted": {
+      "displayName": "Mounted",
+      "index": 9999,
+      "type": "boolean",
+      "group": "General",
+      "description": "Removes the element from the page entirely when false, unlike Visible which leaves its space behind. Wired, it counts as true until the first value arrives, so set it to false here to start hidden (a lock, a private screen)",
+      "default": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "flexDirection": {
+      "index": 12,
+      "displayName": "Layout",
+      "group": "Layout",
+      "description": "How children are stacked: None positions them absolutely, Vertical stacks them down, Horizontal across",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Vertical",
+            "value": "column"
+          },
+          {
+            "label": "Horizontal",
+            "value": "row"
+          }
+        ]
+      },
+      "default": "column",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollToIndex.do": {
+      "displayName": "Scroll To Index",
+      "description": "Scrolls to the child at Index, then fires Done — or Failure with the reason it could not",
+      "group": "Scroll To Index",
+      "type": "signal",
+      "index": 505,
+      "valueChangedToTrue": "fn:function () {\n                var _this = this;\n                // NDA-012 (Visual) A3. Both scroll actions used to test `innerReactComponentRef`, and\n                // at *different times* — this one inside `scheduleAfterInputsHaveUpdated`, its sibling\n                // before scheduling — so a `Do` in the frame the Group mounts was honoured by one and\n                // dropped by the other. Neither placement worked: the ref commits after the graph\n                // update either way. `withInnerComponent` waits for the ref itself.\n                //\n                // The scheduling stays. It is not the guard — it is what lets `Index` and `Duration`\n                // land in the same frame as the `Do` that reads them.\n                this.scheduleAfterInputsHaveUpdated(function () {\n                    var childIndex = _this._internal.scrollIndex;\n                    var duration = _this._internal.scrollIndexDuration;\n                    // B2: the component returns why it did nothing, and that reaches a deployed app.\n                    // ERG-001 §4 turns that return value into the contract's outcome — the raise still\n                    // happens, inside `reportOutcome`, and `Completed` now fires either way.\n                    _this.outcomeOnInnerComponent(function (inner) {\n                        var reason = inner.scrollToIndex(childIndex, duration);\n                        return typeof reason === 'string' ? \"Scroll To Index did nothing: \".concat(reason) : undefined;\n                    }, { code: 'group/scroll-to-index-failed' });\n                });\n            }"
+    },
+    "scrollToElement.do": {
+      "displayName": "Scroll To Element",
+      "description": "Scrolls to the element on Element; fired in the same frame the Group mounts, it is held until the Group exists rather than dropped",
+      "group": "Scroll To Element",
+      "type": "signal",
+      "index": 500,
+      "valueChangedToTrue": "fn:function () {\n                var _this = this;\n                this.scheduleAfterInputsHaveUpdated(function () {\n                    var element = _this._internal.scrollElement;\n                    var duration = _this._internal.scrollElementDuration;\n                    _this.outcomeOnInnerComponent(function (inner) {\n                        var reason = inner.scrollToElement(element, duration);\n                        return typeof reason === 'string' ? \"Scroll To Element did nothing: \".concat(reason) : undefined;\n                    }, { code: 'group/scroll-to-element-failed' });\n                });\n            }"
+    },
+    "scrollToElement.element": {
+      "displayName": "Element",
+      "description": "Which element to scroll to, taken from another node's DOM Element output",
+      "group": "Scroll To Element",
+      "type": "reference",
+      "index": 501,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollToElement.duration": {
+      "displayName": "Duration",
+      "description": "How long the scroll animation takes, in milliseconds; 0 jumps",
+      "group": "Scroll To Element",
+      "type": "number",
+      "default": 500,
+      "index": 502,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollToIndex.index": {
+      "displayName": "Index",
+      "description": "Zero-based index of the child to scroll to",
+      "group": "Scroll To Index",
+      "type": "number",
+      "default": 0,
+      "index": 506,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollToIndex.duration": {
+      "displayName": "Duration",
+      "description": "How long the scroll animation takes, in milliseconds; 0 jumps",
+      "group": "Scroll To Index",
+      "type": "number",
+      "default": 500,
+      "index": 507,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "focus": {
+      "displayName": "Focus",
+      "type": "signal",
+      "description": "Gives this group keyboard focus, so key events reach it",
+      "group": "Focus",
+      "valueChangedToTrue": "fn:function () {\n                var outcome = this.beginOutcome();\n                // P107-C95 (R16: \"Unchanged, like the field\") — a Group off the page lists nothing and fires nothing; a Focus is\n                // not kept for later (R13). `_canFocus` is what the tracker asks.\n                var took = this.context.setNodeFocused(this, true) !== false;\n                this.setDiagnostic('focus/not-mounted', took\n                    ? null\n                    : 'Focus arrived while this group was not on the page, so nothing was focused. A Focus is not kept ' +\n                        'for later: send it once the group has mounted, for example from its Did Mount');\n                this.reportOutcome(outcome, took ? 'done' : 'unchanged');\n            }"
+    },
+    "transformX": {
+      "group": "Placement",
+      "displayName": "Pos X",
+      "description": "Moves the element right after layout, without moving its siblings",
+      "default": 0,
+      "index": 300,
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "transformY": {
+      "group": "Placement",
+      "displayName": "Pos Y",
+      "description": "Moves the element down after layout, without moving its siblings",
+      "default": 0,
+      "index": 301,
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "transformRotation": {
+      "index": 302,
+      "group": "Placement",
+      "displayName": "Rotation",
+      "description": "Rotates the element clockwise in degrees, without affecting the layout",
+      "default": 0,
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "deg"
+        ],
+        "defaultUnit": "deg"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "transformScale": {
+      "index": 303,
+      "group": "Placement",
+      "displayName": "Scale",
+      "description": "Scales the element about its transform origin; 1 leaves it unscaled",
+      "default": 1,
+      "allowVisualStates": true,
+      "type": {
+        "name": "number"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "transformOriginX": {
+      "index": 304,
+      "group": "Placement",
+      "displayName": "Transform Origin X",
+      "description": "Horizontal point the element rotates and scales around, as a fraction of its width",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "%"
+      },
+      "default": "50",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "transformOriginY": {
+      "index": 305,
+      "group": "Placement",
+      "displayName": "Transform Origin Y",
+      "description": "Vertical point the element rotates and scales around, as a fraction of its height",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "%"
+      },
+      "default": "50",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "visible": {
+      "index": 210,
+      "displayName": "Visible",
+      "description": "Hides the element while keeping the space it occupies in the layout",
+      "group": "Style",
+      "default": true,
+      "type": "boolean",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "zIndex": {
+      "index": 211,
+      "displayName": "zIndex",
+      "description": "Paint order among overlapping siblings; higher numbers paint on top",
+      "group": "Style",
+      "type": "number",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "pointerEventsMode": {
+      "index": 403,
+      "displayName": "Pointer Events Mode",
+      "description": "Whether pointer handling is inherited from the parent or set explicitly on this element",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Inherit",
+            "value": "inherit"
+          },
+          {
+            "label": "Explicit",
+            "value": "explicit"
+          }
+        ]
+      },
+      "default": "inherit",
+      "group": "Pointer Events",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Pointer events mode</h3><p>Control if mouse and touch events are enabled on this node</p><p>- Inherit: Same settings as parent</p><p>- Explicit: Enable control on this element</p>"
+    },
+    "pointerEventsEnabled": {
+      "index": 404,
+      "displayName": "Pointer Events Enabled",
+      "description": "When disabled, mouse and touch events pass through to whatever is behind this element",
+      "type": "boolean",
+      "group": "Pointer Events",
+      "default": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Pointer events enabled</h3><p>- Enabled: This element will receive mouse and touch events</p><p>- Disabled: No mouse or touch events will be captured by this element and the element below will receive it instead</p>"
+    },
+    "acceptFileDrops": {
+      "index": 350,
+      "group": "File Drop",
+      "displayName": "Accept File Drops",
+      "type": "boolean",
+      "default": false,
+      "description": "Lets a file dragged from the desktop be dropped onto this element, which reveals the File Drop outputs below",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Accept file drops</h3><p>Lets a file dragged in from the desktop be dropped onto this element</p><p>The File Drop outputs appear once this is on — wire File to an Upload File node, and Is Dragging Over to a border or background so the zone reacts</p>"
+    },
+    "acceptedFileTypes": {
+      "index": 351,
+      "group": "File Drop",
+      "displayName": "Accepted file types",
+      "type": "string",
+      "description": "Comma-separated extensions or MIME types this element will take — \".png, .jpg\" or \"image/*\"; leave blank to accept every file. A drop of nothing but rejected files fires Files Rejected instead of Files Dropped",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Accepted file types</h3><p>Comma-separated extensions or MIME types this element will take</p><p>- \".png, .jpg\" matches by file name</p><p>- \"image/*\" matches a whole MIME group</p><p>- Blank accepts every file</p><p>A drop carrying nothing acceptable fires Files Rejected rather than Files Dropped</p>"
+    },
+    "draggable": {
+      "index": 360,
+      "group": "Drag Source",
+      "displayName": "Draggable",
+      "type": "boolean",
+      "default": false,
+      "description": "Lets a person pick this element up and drop it on an element with Accept Drops on. A see-through copy follows the pointer; the element itself stays put until the graph moves it",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Draggable</h3><p>Lets a person pick this element up and drop it on an element with Accept Drops on</p><p>A see-through copy follows the pointer and the element stays where it is, faded, until the graph moves it — wire the zone's Dropped to the command that does the move</p><p>On touch, a press is held for Hold Time while a ring fills; with a mouse it picks up as soon as it moves. Space picks it up from the keyboard</p>"
+    },
+    "dragValue": {
+      "index": 361,
+      "group": "Drag Source",
+      "displayName": "Drag Value",
+      "type": "*",
+      "description": "What this element carries — usually the id of the item it shows. A drop zone reports it as Dropped Value",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "dragKind": {
+      "index": 362,
+      "group": "Drag Source",
+      "displayName": "Drag Kind",
+      "type": "string",
+      "description": "Optional name for what this is — \"card\", \"task\". A zone with an Accept Kind only takes sources whose Drag Kind matches",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "holdToDrag": {
+      "index": 363,
+      "group": "Drag Source",
+      "displayName": "Hold To Drag",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "value": "touch",
+            "label": "On touch"
+          },
+          {
+            "value": "always",
+            "label": "Always"
+          },
+          {
+            "value": "never",
+            "label": "Never"
+          }
+        ]
+      },
+      "default": "touch",
+      "description": "Whether a press must be held before it picks up. On touch (the default) a finger holds for Hold Time while a ring fills, so a moving finger still scrolls; a mouse picks up as soon as it moves",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "holdTime": {
+      "index": 364,
+      "group": "Drag Source",
+      "displayName": "Hold Time",
+      "type": "number",
+      "default": 0.5,
+      "description": "How long a held press takes to pick up, in seconds",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "acceptDrops": {
+      "index": 370,
+      "group": "Drop Zone",
+      "displayName": "Accept Drops",
+      "type": "boolean",
+      "default": false,
+      "description": "Lets a Draggable element be dropped here, which reveals the Drop Zone outputs. The innermost zone under the pointer takes the drop",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }",
+      "tooltip": "<h3>Accept drops</h3><p>Lets a Draggable element be dropped here</p><p>Drag Over is true while one is held over this zone; Dropped fires on the drop with Dropped Value and Drop Index</p><p>With Make Room on, the children slide apart to show where it will land</p>"
+    },
+    "acceptKind": {
+      "index": 371,
+      "group": "Drop Zone",
+      "displayName": "Accept Kind",
+      "type": "string",
+      "description": "Comma-separated Drag Kinds this zone takes; leave blank to take any Draggable. A source of another kind never lights this zone up",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "makeRoom": {
+      "index": 372,
+      "group": "Drop Zone",
+      "displayName": "Make Room",
+      "type": "boolean",
+      "default": true,
+      "description": "Slides the children apart to open a gap where the drop will land, while it hovers. Off keeps the children still and only reports Drop Index",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "dropZoneName": {
+      "index": 373,
+      "group": "Drop Zone",
+      "displayName": "Zone Name",
+      "type": "string",
+      "description": "What a screen reader hears this zone called while a card is moved with the keyboard — \"Thursday\". Falls back to the element's accessible label",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderStyle": {
+      "index": 203,
+      "displayName": "Border Style",
+      "editorName": "Border Style ",
+      "description": "Line style for all four edges; None hides the border and leaves Border Width and Color inactive",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Solid",
+            "value": "solid"
+          },
+          {
+            "label": "Dotted",
+            "value": "dotted"
+          },
+          {
+            "label": "Dashed",
+            "value": "dashed"
+          }
+        ]
+      },
+      "default": "none",
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-all",
+        "label": ""
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderWidth": {
+      "index": 204,
+      "displayName": "Border Width",
+      "editorName": "Border Width ",
+      "description": "Thickness of the border in pixels, which adds to the element's size unless Box Sizing accounts for it",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "default": 2,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-all",
+        "label": ""
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderColor": {
+      "index": 205,
+      "displayName": "Border Color",
+      "editorName": "Border Color ",
+      "description": "Colour of the border, which has no effect while Border Style is None",
+      "group": "Border Style",
+      "type": "color",
+      "default": "#000000",
+      "allowVisualStates": true,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-all",
+        "label": ""
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderLeftStyle": {
+      "index": 207,
+      "displayName": "Border Style",
+      "editorName": "Border Style (Left)",
+      "description": "Line style for the left edge only, overriding Border Style; None hides that edge",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Solid",
+            "value": "solid"
+          },
+          {
+            "label": "Dotted",
+            "value": "dotted"
+          },
+          {
+            "label": "Dashed",
+            "value": "dashed"
+          }
+        ]
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-left",
+        "label": "Left"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderLeftWidth": {
+      "index": 208,
+      "displayName": "Border Width",
+      "editorName": "Border Width (Left)",
+      "description": "Thickness of the left edge in pixels, and it adds to the element's size",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-left",
+        "label": "Left"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderLeftColor": {
+      "index": 209,
+      "displayName": "Border Color",
+      "editorName": "Border Color (Left)",
+      "description": "Colour of the left edge only, overriding Border Color",
+      "group": "Border Style",
+      "type": "color",
+      "allowVisualStates": true,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-left",
+        "label": "Left"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderTopStyle": {
+      "index": 211,
+      "displayName": "Border Style",
+      "editorName": "Border Style (Top)",
+      "description": "Line style for the top edge only, overriding Border Style; None hides that edge",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Solid",
+            "value": "solid"
+          },
+          {
+            "label": "Dotted",
+            "value": "dotted"
+          },
+          {
+            "label": "Dashed",
+            "value": "dashed"
+          }
+        ]
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-top",
+        "label": "Top"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderTopWidth": {
+      "index": 212,
+      "displayName": "Border Width",
+      "editorName": "Border Width (Top)",
+      "description": "Thickness of the top edge in pixels, and it adds to the element's size",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-top",
+        "label": "Top"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderTopColor": {
+      "index": 213,
+      "displayName": "Border Color",
+      "editorName": "Border Color (Top)",
+      "description": "Colour of the top edge only, overriding Border Color",
+      "group": "Border Style",
+      "type": "color",
+      "allowVisualStates": true,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-top",
+        "label": "Top"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderRightStyle": {
+      "index": 215,
+      "displayName": "Border Style",
+      "editorName": "Border Style (Right)",
+      "description": "Line style for the right edge only, overriding Border Style; None hides that edge",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Solid",
+            "value": "solid"
+          },
+          {
+            "label": "Dotted",
+            "value": "dotted"
+          },
+          {
+            "label": "Dashed",
+            "value": "dashed"
+          }
+        ]
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-right",
+        "label": "Right"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderRightWidth": {
+      "index": 216,
+      "displayName": "Border Width",
+      "editorName": "Border Width (Right)",
+      "description": "Thickness of the right edge in pixels, and it adds to the element's size",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-right",
+        "label": "Right"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderRightColor": {
+      "index": 217,
+      "displayName": "Border Color",
+      "editorName": "Border Color (Right)",
+      "description": "Colour of the right edge only, overriding Border Color",
+      "group": "Border Style",
+      "type": "color",
+      "allowVisualStates": true,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-right",
+        "label": "Right"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderBottomStyle": {
+      "index": 219,
+      "displayName": "Border Style",
+      "editorName": "Border Style (Bottom)",
+      "description": "Line style for the bottom edge only, overriding Border Style; None hides that edge",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Solid",
+            "value": "solid"
+          },
+          {
+            "label": "Dotted",
+            "value": "dotted"
+          },
+          {
+            "label": "Dashed",
+            "value": "dashed"
+          }
+        ]
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-bottom",
+        "label": "Bottom"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderBottomWidth": {
+      "index": 220,
+      "displayName": "Border Width",
+      "editorName": "Border Width (Bottom)",
+      "description": "Thickness of the bottom edge in pixels, and it adds to the element's size",
+      "group": "Border Style",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-bottom",
+        "label": "Bottom"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderBottomColor": {
+      "index": 221,
+      "displayName": "Border Color",
+      "editorName": "Border Color (Bottom)",
+      "description": "Colour of the bottom edge only, overriding Border Color",
+      "group": "Border Style",
+      "type": "color",
+      "allowVisualStates": true,
+      "tab": {
+        "group": "border-styles",
+        "tab": "borders-bottom",
+        "label": "Bottom"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderRadius": {
+      "index": 240,
+      "displayName": "Corner Radius",
+      "editorName": "Corner Radius ",
+      "description": "Rounds all four corners, except any corner that sets its own radius",
+      "group": "Corner Radius",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "default": 0,
+      "tab": {
+        "group": "corners",
+        "tab": "corners-all",
+        "label": ""
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderTopLeftRadius": {
+      "index": 241,
+      "displayName": "Corner Radius",
+      "editorName": "Corner Radius (TopLeft)",
+      "description": "Rounds the top-left corner only, overriding Corner Radius",
+      "group": "Corner Radius",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "tab": {
+        "group": "corners",
+        "tab": "corners-top-left",
+        "label": "TopLeft"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderTopRightRadius": {
+      "index": 242,
+      "displayName": "Corner Radius",
+      "editorName": "Corner Radius (TopRight)",
+      "description": "Rounds the top-right corner only, overriding Corner Radius",
+      "group": "Corner Radius",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "tab": {
+        "group": "corners",
+        "tab": "corners-top-right",
+        "label": "TopRight"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderBottomRightRadius": {
+      "index": 243,
+      "displayName": "Corner Radius",
+      "editorName": "Corner Radius (BottomRight)",
+      "description": "Rounds the bottom-right corner only, overriding Corner Radius",
+      "group": "Corner Radius",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "tab": {
+        "group": "corners",
+        "tab": "corners-bottom-right",
+        "label": "BottomRight"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "borderBottomLeftRadius": {
+      "index": 244,
+      "displayName": "Corner Radius",
+      "editorName": "Corner Radius (BottomLeft)",
+      "description": "Rounds the bottom-left corner only, overriding Corner Radius",
+      "group": "Corner Radius",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "tab": {
+        "group": "corners",
+        "tab": "corners-bottom-left",
+        "label": "BottomLeft"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowEnabled": {
+      "index": 250,
+      "group": "Box Shadow",
+      "displayName": "Shadow Enabled",
+      "description": "Turns the drop shadow on",
+      "type": "boolean",
+      "default": false,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowSource": {
+      "index": 250.5,
+      "group": "Box Shadow",
+      "displayName": "Shadow Source",
+      "description": "Where the shadow comes from: Custom builds it from the six fields below; From a style token wears one of the project’s shadow tokens, so every element sharing that token changes together",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Custom",
+            "value": "custom"
+          },
+          {
+            "label": "From a style token",
+            "value": "token"
+          }
+        ]
+      },
+      "default": "custom",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowToken": {
+      "index": 250.7,
+      "group": "Box Shadow",
+      "displayName": "Shadow Token",
+      "description": "The project shadow this element wears, as var(--shadow-md). Pick one from the list; compose new ones in the Styles panel",
+      "type": "string",
+      "default": "var(--shadow-md)",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowOffsetX": {
+      "index": 251,
+      "group": "Box Shadow",
+      "displayName": "Offset X",
+      "description": "How far to the right the shadow is cast from the element",
+      "default": 0,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowOffsetY": {
+      "index": 252,
+      "group": "Box Shadow",
+      "displayName": "Offset Y",
+      "description": "How far down the shadow is cast from the element",
+      "default": 0,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowBlurRadius": {
+      "index": 253,
+      "group": "Box Shadow",
+      "displayName": "Blur Radius",
+      "description": "How soft the shadow edge is; 0 gives a hard edge",
+      "default": 5,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowSpreadRadius": {
+      "index": 254,
+      "group": "Box Shadow",
+      "displayName": "Spread Radius",
+      "description": "How much larger than the element the shadow is drawn",
+      "default": 2,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowInset": {
+      "index": 255,
+      "group": "Box Shadow",
+      "displayName": "Inset",
+      "description": "Draws the shadow inside the element instead of behind it",
+      "type": "boolean",
+      "default": false,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxShadowColor": {
+      "index": 256,
+      "group": "Box Shadow",
+      "displayName": "Shadow Color",
+      "description": "Colour of the shadow, including how transparent it is",
+      "type": "color",
+      "default": "#00000033",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backgroundImage": {
+      "index": 202,
+      "group": "Style",
+      "displayName": "Background Image",
+      "description": "A picture painted behind the children. Combine it with Background Gradient to lay a scrim over the picture so text on top stays readable",
+      "type": {
+        "name": "image"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backgroundGradient": {
+      "index": 203,
+      "group": "Style",
+      "displayName": "Gradient",
+      "description": "A CSS gradient painted as the ground — normally a design token such as \"var(--gradient-brand)\". It is drawn ON TOP of Background Image, which is what makes it usable as a legibility scrim",
+      "type": {
+        "name": "string"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backgroundSize": {
+      "index": 204,
+      "group": "Style",
+      "displayName": "Background Size",
+      "description": "How the background picture fills the box. Cover crops it to fill; contain fits it whole",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Cover",
+            "value": "cover"
+          },
+          {
+            "label": "Contain",
+            "value": "contain"
+          },
+          {
+            "label": "Original Size",
+            "value": "auto"
+          }
+        ]
+      },
+      "default": "cover",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backgroundPosition": {
+      "index": 205,
+      "group": "Style",
+      "displayName": "Background Position",
+      "description": "Which part of the picture stays in view when Cover crops it",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Top",
+            "value": "top center"
+          },
+          {
+            "label": "Bottom",
+            "value": "bottom center"
+          },
+          {
+            "label": "Left",
+            "value": "center left"
+          },
+          {
+            "label": "Right",
+            "value": "center right"
+          }
+        ]
+      },
+      "default": "center",
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backdropBlur": {
+      "index": 206,
+      "group": "Style",
+      "displayName": "Backdrop Blur",
+      "description": "Blurs whatever is painted BEHIND this element, so a translucent panel reads as frosted glass over the ground it sits on. Needs a see-through Background Color to show at all",
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px"
+      },
+      "default": 0,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "clip": {
+      "index": 19,
+      "displayName": "Clip Content",
+      "description": "Hides any child that overflows the group instead of letting it spill out",
+      "type": "boolean",
+      "group": "Layout",
+      "default": false,
+      "tooltip": "<h3>Clip content</h3><p>Controls if elements that are too big to fit will be clipped</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/clip-enabled.svg\"><h3>Enabled</h3></div><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/clip-disabled.svg\"><h3>Disabled</h3></div></div>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollEnabled": {
+      "index": 54,
+      "group": "Scroll",
+      "displayName": "Enable Scroll",
+      "description": "Lets the user scroll the children when they do not all fit",
+      "type": "boolean",
+      "default": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollSnapEnabled": {
+      "index": 55,
+      "displayName": "Snap",
+      "description": "Makes scrolling settle on item boundaries rather than anywhere",
+      "group": "Scroll",
+      "type": "boolean",
+      "default": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollSnapToEveryItem": {
+      "index": 56,
+      "displayName": "Snap To Every Item",
+      "description": "Snaps to each item in turn instead of allowing a fast flick past several",
+      "group": "Scroll",
+      "type": "boolean",
+      "default": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "showScrollbar": {
+      "index": 57,
+      "displayName": "Show Scrollbar",
+      "description": "Shows a scrollbar rather than scrolling invisibly",
+      "group": "Scroll",
+      "type": "boolean",
+      "default": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "scrollBounceEnabled": {
+      "index": 58,
+      "displayName": "Bounce at boundaries",
+      "description": "Lets the content overscroll and spring back at the ends",
+      "group": "Scroll",
+      "type": "boolean",
+      "default": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "nativeScroll": {
+      "index": 60,
+      "group": "Scroll",
+      "displayName": "Native platform scroll",
+      "description": "Uses the browser's own scrolling, which is smoother; turn it off to get snapping and the Scroll To actions",
+      "type": "boolean",
+      "default": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "as": {
+      "index": 100000,
+      "group": "Advanced HTML",
+      "displayName": "Tag",
+      "description": "HTML element to render as, which changes nothing visually but matters for screen readers and SEO",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "<div>",
+            "value": "div"
+          },
+          {
+            "label": "<section>",
+            "value": "section"
+          },
+          {
+            "label": "<article>",
+            "value": "article"
+          },
+          {
+            "label": "<aside>",
+            "value": "aside"
+          },
+          {
+            "label": "<nav>",
+            "value": "nav"
+          },
+          {
+            "label": "<header>",
+            "value": "header"
+          },
+          {
+            "label": "<footer>",
+            "value": "footer"
+          },
+          {
+            "label": "<main>",
+            "value": "main"
+          },
+          {
+            "label": "<span>",
+            "value": "span"
+          }
+        ]
+      },
+      "default": "div",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "sizeMode": {
+      "index": 10,
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "value": "explicit",
+            "label": "Explicit"
+          },
+          {
+            "value": "contentWidth",
+            "label": "Content Width"
+          },
+          {
+            "value": "contentHeight",
+            "label": "Content Height"
+          },
+          {
+            "value": "contentSize",
+            "label": "Content Size"
+          }
+        ],
+        "allowEditOnly": true,
+        "sizeComp": "mode"
+      },
+      "group": "Dimensions",
+      "displayName": "Size Mode",
+      "description": "Whether Width and Height are used as given, or the element sizes itself to fit its contents",
+      "default": "explicit",
+      "allowVisualStates": true,
+      "onChange": "fn:function (value) {\n                    // A connection can deliver `undefined`, and the generic prop setter\n                    // deletes the prop when it does. An absent `sizeMode` is not a fifth\n                    // mode — `Layout.size` would stop assigning a width at all and the\n                    // node would keep whatever `defaultCss` happened to leave behind. Per\n                    // the Empty-Value Contract, undefined abstains: put the node's own\n                    // declared default back.\n                    if (value === undefined) {\n                        this.props.sizeMode = defaultSizeMode;\n                        return;\n                    }\n                    // The port is an enum, but a connection can carry any value at all.\n                    // Report it here — once, when it arrives, attributed to this node —\n                    // rather than from `Layout.size`, which would repeat it every render.\n                    if (!SIZE_MODES.includes(value)) {\n                        this.raiseRuntimeError('dimensions/unknown-size-mode', \"Unknown Size Mode '\".concat(String(value), \"'. Expected one of \").concat(SIZE_MODES.join(', '), \".\"));\n                    }\n                }",
+      "tooltip": {
+        "explicit": {
+          "standard": "Explicit width & height",
+          "extended": "<h3>Explicit width & height</h3><p>Set width & height explicitly in pixels(px), percentage(%) or viewport size(vh/vw).</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/size-mode-explicit.svg\"></div></div>"
+        },
+        "contentWidth": {
+          "standard": "Content width & explicit height",
+          "extended": "<h3>Content width & explicit height</h3><p>The width will match the width of the content. Height is set explicitly.</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/size-mode-content-width.svg\"></div></div>"
+        },
+        "contentHeight": {
+          "standard": "Explicit width & content height",
+          "extended": "<h3>Explicit width & content height</h3><p>The width is set explicitly. The height will match the height of the content</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/size-mode-content-height.svg\"></div></div>"
+        },
+        "contentSize": {
+          "standard": "Content width & height",
+          "extended": "<h3>Content width & height</h3><p>The width and height will match the size of the content</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/size-mode-content-size.svg\"></div></div>"
+        }
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "width": {
+      "index": 11,
+      "group": "Dimensions",
+      "displayName": "Width",
+      "description": "Width of the element; how the value is read depends on Size Mode",
+      "type": {
+        "name": "dimension",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "default": 100,
+      "allowVisualStates": true,
+      "onChange": "fn:function (value) {\n                    // `value` is undefined whenever a connection abstains, and was read\n                    // through unguarded until NDA-016 — a plain TypeError in a render path.\n                    this.props.fixedWidth = value ? value.isFixed : undefined;\n                }",
+      "tooltip": {
+        "dimension": "<h3>Width</h3><p>- %: Relative to parents size. If 'fixed' is false this element will resize to share space with siblings. If 'Clip Content' is disabled, it'll also expand to fit the boundaries of all its content</p><p>- px: Pixels</p><p>- vw: Relative to viewport width. 100 makes the element the same width as the screen</p><p>- vh: Relative to viewport height. 100 makes the element the same height as the screen</p>",
+        "fixed": "<h3>Fixed</h3><p>- Enabled: Elements will be the exact size set</p><p>- Disabled: Element will resize to fill up empty space, or shrink to make space for siblings. Use the dimension constraints, min and max size, to control the boundaries</p>"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "height": {
+      "index": 13,
+      "group": "Dimensions",
+      "displayName": "Height",
+      "description": "Height of the element; how the value is read depends on Size Mode",
+      "type": {
+        "name": "dimension",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "default": 100,
+      "allowVisualStates": true,
+      "onChange": "fn:function (value) {\n                    // See the note on `width`.\n                    this.props.fixedHeight = value ? value.isFixed : undefined;\n                }",
+      "tooltip": {
+        "dimension": "<h3>Height</h3><p>- %: Relative to parents size. If 'fixed' is false this element will resize to share space with siblings. If 'Clip Content' is disabled, it'll also expand to fit the boundaries of all its content</p><p>- px: Pixels</p><p>- vw: Relative to viewport width. 100 makes the element the same width as the screen</p><p>- vh: Relative to viewport height. 100 makes the element the same height as the screen</p>",
+        "fixed": "<h3>Fixed</h3><p>- Enabled: Elements will be the exact size set</p><p>- Disabled: Element will resize to fill up empty space, or shrink to make space for siblings. Use the dimension constraints, min and max size, to control the boundaries</p>"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "alignX": {
+      "index": 5,
+      "group": "Alignment",
+      "displayName": "Align X",
+      "description": "Horizontal alignment of this element within the space its parent gives it",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Left",
+            "value": "left"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Right",
+            "value": "right"
+          }
+        ],
+        "alignComp": "horizontal"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "alignY": {
+      "index": 6,
+      "group": "Alignment",
+      "displayName": "Align Y",
+      "description": "Vertical alignment of this element within the space its parent gives it",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Top",
+            "value": "top"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Bottom",
+            "value": "bottom"
+          }
+        ],
+        "alignComp": "vertical"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "blockTouch": {
+      "index": 450,
+      "displayName": "Block Pointer Events",
+      "description": "Stops every pointer event that lands here from reaching the nodes this one sits inside. Blunt: it takes hover and pointer-down with it, so reach for Click Bubbling first if it is only clicks you want to keep in",
+      "group": "Pointer Events",
+      "type": "boolean",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "clickBubbling": {
+      "index": 451,
+      "displayName": "Click Bubbling",
+      "description": "Whether a click here also fires Click on the nodes this one sits inside. Automatic keeps it here as soon as this node's own Click is connected, so a button inside a clickable card runs the button and not the card; Always is the older behaviour where both run; Never keeps every click here, wired or not. Note that an element at zero opacity takes no pointer events at all",
+      "group": "Pointer Events",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Automatic",
+            "value": "auto"
+          },
+          {
+            "label": "Always",
+            "value": "always"
+          },
+          {
+            "label": "Never",
+            "value": "never"
+          }
+        ]
+      },
+      "default": "auto",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "alignItems": {
+      "index": 13,
+      "group": "Align and justify content",
+      "displayName": "Align Items",
+      "description": "Where children sit across the layout direction",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Start",
+            "value": "flex-start"
+          },
+          {
+            "label": "End",
+            "value": "flex-end"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Stretch",
+            "value": "stretch"
+          }
+        ],
+        "alignComp": "align-items"
+      },
+      "default": "flex-start",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "justifyContent": {
+      "index": 14,
+      "group": "Align and justify content",
+      "displayName": "Justify Content",
+      "description": "Where children sit along the layout direction when they do not fill it",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Start",
+            "value": "flex-start"
+          },
+          {
+            "label": "End",
+            "value": "flex-end"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Space Between",
+            "value": "space-between"
+          },
+          {
+            "label": "Space Around",
+            "value": "space-around"
+          },
+          {
+            "label": "Space Evenly",
+            "value": "space-evenly"
+          }
+        ],
+        "alignComp": "justify-content"
+      },
+      "default": "flex-start",
+      "applyDefault": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "flexWrap": {
+      "index": 15,
+      "displayName": "Multi Line Wrap",
+      "description": "Lets children wrap onto another line when they do not fit on one",
+      "group": "Layout",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Off",
+            "value": "nowrap"
+          },
+          {
+            "label": "On",
+            "value": "wrap"
+          },
+          {
+            "label": "On Reverse",
+            "value": "wrap-reverse"
+          }
+        ]
+      },
+      "default": "nowrap",
+      "onChange": "fn:function (value) {\n                this.props.flexWrap = value;\n                this.forceUpdate(); //scroll direction needs to be recomputed\n            }",
+      "applyDefault": false,
+      "tooltip": "<h3>Multiline wrap</h3><p>Elements will wrap to the next line when there's not enough space</p><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/multiline-h.svg\"><p>Using a horizontal layout</p></div><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/multiline-v.svg\"><p>Using a vertical layout</p></div></div>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "alignContent": {
+      "index": 16,
+      "group": "Layout",
+      "displayName": "Align Content",
+      "description": "Where the wrapped lines sit as a group; only applies once Multi Line Wrap is on",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Start",
+            "value": "flex-start"
+          },
+          {
+            "label": "End",
+            "value": "flex-end"
+          },
+          {
+            "label": "Center",
+            "value": "center"
+          },
+          {
+            "label": "Space Between",
+            "value": "space-between"
+          },
+          {
+            "label": "Space Around",
+            "value": "space-around"
+          },
+          {
+            "label": "Space Evenly",
+            "value": "space-evenly"
+          }
+        ],
+        "alignComp": "align-content"
+      },
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "rowGap": {
+      "index": 17,
+      "displayName": "Vertical Gap",
+      "description": "Space between children on the vertical axis",
+      "group": "Layout",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%",
+          "em"
+        ],
+        "defaultUnit": "px"
+      },
+      "default": 0,
+      "applyDefault": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "columnGap": {
+      "index": 18,
+      "displayName": "Horizontal Gap",
+      "description": "Space between children on the horizontal axis",
+      "group": "Layout",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%",
+          "em"
+        ],
+        "defaultUnit": "px"
+      },
+      "default": 0,
+      "applyDefault": false,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "backgroundColor": {
+      "index": 201,
+      "displayName": "Background Color",
+      "description": "Fill colour behind the children",
+      "group": "Style",
+      "type": "color",
+      "default": "transparent",
+      "applyDefault": false,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "minWidth": {
+      "index": 400,
+      "group": "Dimension Constraints",
+      "displayName": "Min Width",
+      "description": "Smallest width the element may shrink to, taking priority over Width",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "tooltip": "<h3>Minimum width</h3><p>This is prioritized over other properties, so the element won't shrink below this size</p>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "maxWidth": {
+      "index": 401,
+      "group": "Dimension Constraints",
+      "displayName": "Max Width",
+      "description": "Largest width the element may grow to, taking priority over Width",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "tooltip": "<h3>Maximum width</h3><p>This is prioritized over other properties, so the element won't grow beyond this size</p>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "minHeight": {
+      "index": 402,
+      "group": "Dimension Constraints",
+      "displayName": "Min Height",
+      "description": "Smallest height the element may shrink to, taking priority over Height",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "tooltip": "<h3>Minimum height</h3><p>This is prioritized over other properties, so the element won't shrink below this size</p>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "maxHeight": {
+      "index": 403,
+      "group": "Dimension Constraints",
+      "displayName": "Max Height",
+      "description": "Largest height the element may grow to, taking priority over Height",
+      "allowVisualStates": true,
+      "type": {
+        "name": "number",
+        "units": [
+          "%",
+          "px",
+          "vw",
+          "vh"
+        ],
+        "defaultUnit": "%"
+      },
+      "tooltip": "<h3>Maximum height</h3><p>This is prioritized over other properties, so the element won't grow beyond this size</p>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "opacity": {
+      "index": 200,
+      "group": "Style",
+      "displayName": "Opacity",
+      "description": "How opaque this element is, from 0 for invisible to 1 for solid",
+      "type": "number",
+      "default": 1,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "mixBlendMode": {
+      "index": 201,
+      "group": "Style",
+      "displayName": "Blend Mode",
+      "description": "How this element's colours blend with whatever is painted behind it",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "Normal",
+            "value": "normal"
+          },
+          {
+            "label": "Multiply",
+            "value": "multiply"
+          },
+          {
+            "label": "Screen",
+            "value": "screen"
+          },
+          {
+            "label": "Overlay",
+            "value": "overlay"
+          },
+          {
+            "label": "Darken",
+            "value": "darken"
+          },
+          {
+            "label": "Lighten",
+            "value": "lighten"
+          },
+          {
+            "label": "Color Dodge",
+            "value": "color-dodge"
+          },
+          {
+            "label": "Color Burn",
+            "value": "color-burn"
+          },
+          {
+            "label": "Hard Light",
+            "value": "hard-light"
+          },
+          {
+            "label": "Soft Light",
+            "value": "soft-light"
+          },
+          {
+            "label": "Difference",
+            "value": "difference"
+          },
+          {
+            "label": "Exclusion",
+            "value": "exclusion"
+          },
+          {
+            "label": "Hue",
+            "value": "hue"
+          },
+          {
+            "label": "Saturation",
+            "value": "saturation"
+          },
+          {
+            "label": "Color",
+            "value": "color"
+          },
+          {
+            "label": "Luminosity",
+            "value": "luminosity"
+          }
+        ]
+      },
+      "default": "normal",
+      "applyDefault": false,
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "boxSizing": {
+      "index": 63,
+      "group": "Margin and padding",
+      "displayName": "Box Sizing",
+      "description": "Whether Width and Height include this element's padding and border, or only its content",
+      "default": "border-box",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "value": "border-box",
+            "label": "Include padding and border"
+          },
+          {
+            "value": "content-box",
+            "label": "Content only"
+          }
+        ]
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "paddingLeft": {
+      "index": 64,
+      "group": "Margin and padding",
+      "default": 0,
+      "applyDefault": false,
+      "displayName": "Pad Left",
+      "description": "Space inside the element's left edge, between it and its content",
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "padding-left"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "paddingRight": {
+      "index": 65,
+      "group": "Margin and padding",
+      "default": 0,
+      "applyDefault": false,
+      "displayName": "Pad Right",
+      "description": "Space inside the element's right edge, between it and its content",
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "padding-right"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "paddingTop": {
+      "index": 66,
+      "group": "Margin and padding",
+      "displayName": "Pad Top",
+      "description": "Space inside the element's top edge, between it and its content",
+      "default": 0,
+      "applyDefault": false,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "padding-top"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "paddingBottom": {
+      "index": 67,
+      "group": "Margin and padding",
+      "displayName": "Pad Bottom",
+      "description": "Space inside the element's bottom edge, between it and its content",
+      "default": 0,
+      "applyDefault": false,
+      "type": {
+        "name": "number",
+        "units": [
+          "px"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "padding-bottom"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "marginLeft": {
+      "index": 1,
+      "group": "Margin and padding",
+      "displayName": "Margin Left",
+      "description": "Space outside the element's left edge, between it and its neighbours",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "margin-left"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "marginRight": {
+      "index": 2,
+      "group": "Margin and padding",
+      "displayName": "Margin Right",
+      "description": "Space outside the element's right edge, between it and its neighbours",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "margin-right"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "marginTop": {
+      "index": 3,
+      "group": "Margin and padding",
+      "displayName": "Margin Top",
+      "description": "Space outside the element's top edge, between it and its neighbours",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "margin-top"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "marginBottom": {
+      "index": 4,
+      "group": "Margin and padding",
+      "displayName": "Margin Bottom",
+      "description": "Space outside the element's bottom edge, between it and its neighbours",
+      "type": {
+        "name": "number",
+        "units": [
+          "px",
+          "%"
+        ],
+        "defaultUnit": "px",
+        "marginPaddingComp": "margin-bottom"
+      },
+      "allowVisualStates": true,
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    },
+    "position": {
+      "index": 11,
+      "displayName": "Position",
+      "description": "How the element is placed: In Layout follows its siblings, Absolute ignores them, Sticky pins to the parent edge on overflow, Fixed stays put and takes no space",
+      "group": "Layout",
+      "type": {
+        "name": "enum",
+        "enums": [
+          {
+            "label": "In Layout",
+            "value": "relative"
+          },
+          {
+            "label": "Absolute",
+            "value": "absolute"
+          },
+          {
+            "label": "Sticky",
+            "value": "sticky"
+          },
+          {
+            "label": "Fixed",
+            "value": "fixed"
+          }
+        ]
+      },
+      "default": "relative",
+      "tooltip": "<h3>Position</h3><div class=\"popup-layer-image-row\"><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/position-relative.svg\"><h3>Relative</h3><p>Relative to its siblings</p></div><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/position-absolute.svg\"><h3>Absolute</h3><p>Not affected by siblings or parent's layout</p></div><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/position-sticky.svg\"><h3>Sticky</h3><p>Stick to parent's edge on overflow</p></div><div class=\"popup-layer-image-item\"><img src=\"../assets/images/tooltips/position-sticky.svg\"><h3>Fixed</h3><p>Always stay in the same place and take no space in the layout</p></div></div>",
+      "set": "fn:function (value) {\n            // The editor cleared this parameter and the runtime is restoring the port's default\n            // (`node.ts` `_onNodeModelParameterUpdated`): a default again, as it would be after a reload.\n            if (this._inputsResetToDefault && this._inputsResetToDefault.has(name_15)) {\n                this._inputsResetToDefault.delete(name_15);\n                if (this._authoredInputs)\n                    this._authoredInputs.delete(name_15);\n                this._settingDefault = true;\n                try {\n                    return set.call(this, value);\n                }\n                finally {\n                    this._settingDefault = false;\n                }\n            }\n            if (this._authoredInputs)\n                this._authoredInputs.add(name_15);\n            return set.call(this, value);\n        }"
+    }
+  },
+  "inputOrder": [
+    "cssClassName",
+    "styleCss",
+    "dataAttributes",
+    "scrollIntoView",
+    "scrollIntoViewAlign",
+    "variant",
+    "mounted",
+    "flexDirection",
+    "scrollToIndex.do",
+    "scrollToElement.do",
+    "scrollToElement.element",
+    "scrollToElement.duration",
+    "scrollToIndex.index",
+    "scrollToIndex.duration",
+    "focus",
+    "transformX",
+    "transformY",
+    "transformRotation",
+    "transformScale",
+    "transformOriginX",
+    "transformOriginY",
+    "visible",
+    "zIndex",
+    "pointerEventsMode",
+    "pointerEventsEnabled",
+    "acceptFileDrops",
+    "acceptedFileTypes",
+    "draggable",
+    "dragValue",
+    "dragKind",
+    "holdToDrag",
+    "holdTime",
+    "acceptDrops",
+    "acceptKind",
+    "makeRoom",
+    "dropZoneName",
+    "borderStyle",
+    "borderWidth",
+    "borderColor",
+    "borderLeftStyle",
+    "borderLeftWidth",
+    "borderLeftColor",
+    "borderTopStyle",
+    "borderTopWidth",
+    "borderTopColor",
+    "borderRightStyle",
+    "borderRightWidth",
+    "borderRightColor",
+    "borderBottomStyle",
+    "borderBottomWidth",
+    "borderBottomColor",
+    "borderRadius",
+    "borderTopLeftRadius",
+    "borderTopRightRadius",
+    "borderBottomRightRadius",
+    "borderBottomLeftRadius",
+    "boxShadowEnabled",
+    "boxShadowSource",
+    "boxShadowToken",
+    "boxShadowOffsetX",
+    "boxShadowOffsetY",
+    "boxShadowBlurRadius",
+    "boxShadowSpreadRadius",
+    "boxShadowInset",
+    "boxShadowColor",
+    "backgroundImage",
+    "backgroundGradient",
+    "backgroundSize",
+    "backgroundPosition",
+    "backdropBlur",
+    "clip",
+    "scrollEnabled",
+    "scrollSnapEnabled",
+    "scrollSnapToEveryItem",
+    "showScrollbar",
+    "scrollBounceEnabled",
+    "nativeScroll",
+    "as",
+    "sizeMode",
+    "width",
+    "height",
+    "alignX",
+    "alignY",
+    "blockTouch",
+    "clickBubbling",
+    "alignItems",
+    "justifyContent",
+    "flexWrap",
+    "alignContent",
+    "rowGap",
+    "columnGap",
+    "backgroundColor",
+    "minWidth",
+    "maxWidth",
+    "minHeight",
+    "maxHeight",
+    "opacity",
+    "mixBlendMode",
+    "boxSizing",
+    "paddingLeft",
+    "paddingRight",
+    "paddingTop",
+    "paddingBottom",
+    "marginLeft",
+    "marginRight",
+    "marginTop",
+    "marginBottom",
+    "position"
+  ],
+  "outputs": {
+    "childIndex": {
+      "group": "Advanced",
+      "displayName": "Child Index",
+      "type": "number",
+      "description": "This element's position among its parent's children, counting from 0",
+      "get": "fn:function () {\n                    return this.childIndex;\n                }"
+    },
+    "this": {
+      "group": "Advanced",
+      "displayName": "This",
+      "type": "reference",
+      "description": "A reference to this node itself, for ports that take a node rather than a value",
+      "get": "fn:function () {\n                    return this;\n                }"
+    },
+    "screenPositionX": {
+      "group": "Bounding Box",
+      "displayName": "Screen Position X",
+      "type": "number",
+      "description": "Distance in pixels from the left edge of the window to this element's left edge",
+      "get": "fn:function () {\n                    return this.clientBoundingRect.x;\n                }",
+      "onFirstConnectionAdded": "fn:function () {\n                    this.boundingBoxObserver.addObserver();\n                }",
+      "onLastConnectionRemoved": "fn:function () {\n                    this.boundingBoxObserver.removeObserver();\n                }"
+    },
+    "screenPositionY": {
+      "group": "Bounding Box",
+      "displayName": "Screen Position Y",
+      "type": "number",
+      "description": "Distance in pixels from the top edge of the window to this element's top edge",
+      "get": "fn:function () {\n                    return this.clientBoundingRect.y;\n                }",
+      "onFirstConnectionAdded": "fn:function () {\n                    this.boundingBoxObserver.addObserver();\n                }",
+      "onLastConnectionRemoved": "fn:function () {\n                    this.boundingBoxObserver.removeObserver();\n                }"
+    },
+    "boundingWidth": {
+      "group": "Bounding Box",
+      "displayName": "Width",
+      "type": "number",
+      "description": "Width this element actually ended up with after layout, in pixels",
+      "get": "fn:function () {\n                    return this.clientBoundingRect.width;\n                }",
+      "onFirstConnectionAdded": "fn:function () {\n                    this.boundingBoxObserver.addObserver();\n                }",
+      "onLastConnectionRemoved": "fn:function () {\n                    this.boundingBoxObserver.removeObserver();\n                }"
+    },
+    "boundingHeight": {
+      "group": "Bounding Box",
+      "displayName": "Height",
+      "type": "number",
+      "description": "Height this element actually ended up with after layout, in pixels",
+      "get": "fn:function () {\n                    return this.clientBoundingRect.height;\n                }",
+      "onFirstConnectionAdded": "fn:function () {\n                    this.boundingBoxObserver.addObserver();\n                }",
+      "onLastConnectionRemoved": "fn:function () {\n                    this.boundingBoxObserver.removeObserver();\n                }"
+    },
+    "didMount": {
+      "group": "Mounted",
+      "displayName": "Did Mount",
+      "type": "signal",
+      "description": "Fires once this element has been added to the page and can be measured"
+    },
+    "willUnmount": {
+      "group": "Mounted",
+      "displayName": "Will Unmount",
+      "type": "signal",
+      "description": "Fires just before this element is removed from the page, while it still exists"
+    },
+    "childrenCount": {
+      "group": "Advanced",
+      "displayName": "Children Count",
+      "type": "number",
+      "description": "How many child elements are currently mounted inside this one",
+      "get": "fn:function () {\n                return this.childrenCount;\n            }"
+    },
+    "focused": {
+      "displayName": "Focused",
+      "type": "signal",
+      "group": "Focus",
+      "description": "Fires when this group takes keyboard focus"
+    },
+    "focusLost": {
+      "displayName": "Focus Lost",
+      "type": "signal",
+      "group": "Focus",
+      "description": "Fires when keyboard focus leaves this group"
+    },
+    "done": {
+      "type": "signal",
+      "displayName": "Done",
+      "group": "Events",
+      "description": "Fires once Focus, Scroll To Element or Scroll To Index has been carried out"
+    },
+    "completed": {
+      "type": "signal",
+      "displayName": "Completed",
+      "group": "Events",
+      "description": "Fires after every invocation, whatever the outcome — wire this to carry on regardless. Failure still fires and still carries its reason, so this cannot hide an error"
+    },
+    "unchanged": {
+      "type": "signal",
+      "displayName": "Unchanged",
+      "group": "Events",
+      "description": "Fires when Focus arrived while this group was not on the page, so nothing was focused"
+    },
+    "failure": {
+      "type": "signal",
+      "displayName": "Failure",
+      "group": "Events",
+      "description": "Fires when the action did nothing and says why on Error — most often a scroll target that is not inside this group, or a group that has still not mounted"
+    },
+    "filesRejected": {
+      "displayName": "Files Rejected",
+      "description": "Fires when a drop landed here but every file in it was excluded by Accepted file types",
+      "group": "File Drop",
+      "type": "signal"
+    },
+    "droppedFile": {
+      "displayName": "File",
+      "description": "The first accepted file, in the form an Upload File node takes",
+      "group": "File Drop",
+      "type": "*",
+      "get": "fn:function () {\n                    return this._internal.droppedFile;\n                }"
+    },
+    "droppedFiles": {
+      "displayName": "Files",
+      "description": "Every accepted file in the drop, as an array — a drop can carry more than one",
+      "group": "File Drop",
+      "type": "array",
+      "get": "fn:function () {\n                    return this._internal.droppedFiles;\n                }"
+    },
+    "droppedFileName": {
+      "displayName": "File Name",
+      "description": "Name of the first accepted file, extension included",
+      "group": "File Drop",
+      "type": "string",
+      "get": "fn:function () {\n                    return this._internal.droppedFile && this._internal.droppedFile.name;\n                }"
+    },
+    "droppedFileType": {
+      "displayName": "File Type",
+      "description": "MIME type the browser reports for the first accepted file, blank for one it does not recognise",
+      "group": "File Drop",
+      "type": "string",
+      "get": "fn:function () {\n                    return this._internal.droppedFile && this._internal.droppedFile.type;\n                }"
+    },
+    "droppedFileSizeInBytes": {
+      "displayName": "File Size In Bytes",
+      "description": "Size of the first accepted file, in bytes",
+      "group": "File Drop",
+      "type": "number",
+      "get": "fn:function () {\n                    return this._internal.droppedFile && this._internal.droppedFile.size;\n                }"
+    },
+    "isDragOver": {
+      "displayName": "Is Dragging Over",
+      "description": "True while a file is being dragged over this element — wire it to a border or background so the drop zone reacts",
+      "group": "File Drop",
+      "type": "boolean",
+      "get": "fn:function () {\n                    return !!this._internal.isDragOver;\n                }"
+    },
+    "pickedUp": {
+      "displayName": "Picked Up",
+      "description": "Fires when this element is lifted — after the hold on touch, on the first move with a mouse, on Space from the keyboard",
+      "group": "Drag Source",
+      "type": "signal"
+    },
+    "landed": {
+      "displayName": "Landed",
+      "description": "Fires when this element is dropped on a zone that took it, after the zone's Dropped",
+      "group": "Drag Source",
+      "type": "signal"
+    },
+    "dragCancelled": {
+      "displayName": "Cancelled",
+      "description": "Fires when a lifted element is let go over nothing that takes it, or Escape puts it back",
+      "group": "Drag Source",
+      "type": "signal"
+    },
+    "isLifted": {
+      "displayName": "Is Lifted",
+      "description": "True while this element is being dragged",
+      "group": "Drag Source",
+      "type": "boolean",
+      "get": "fn:function () {\n                    return !!this._internal.isLifted;\n                }"
+    },
+    "dropped": {
+      "displayName": "Dropped",
+      "description": "Fires when a Draggable is dropped here, after Dropped Value and Drop Index are up to date. Move the data here — the engine moves nothing",
+      "group": "Drop Zone",
+      "type": "signal"
+    },
+    "droppedValue": {
+      "displayName": "Dropped Value",
+      "description": "The Drag Value of the element dropped here",
+      "group": "Drop Zone",
+      "type": "*",
+      "get": "fn:function () {\n                    return this._internal.droppedValue;\n                }"
+    },
+    "dropIndex": {
+      "displayName": "Drop Index",
+      "description": "Where among this zone's children it landed, counting from 0 and leaving the dropped element itself out — so it is the index to insert at once it is removed from where it was",
+      "group": "Drop Zone",
+      "type": "number",
+      "get": "fn:function () {\n                    return this._internal.dropIndex;\n                }"
+    },
+    "isDropTarget": {
+      "displayName": "Drag Over",
+      "description": "True while something this zone takes is held over it — wire it to a background or border so the zone lights up",
+      "group": "Drop Zone",
+      "type": "boolean",
+      "get": "fn:function () {\n                    return !!this._internal.isDropTarget;\n                }"
+    },
+    "onScrollPositionChanged": {
+      "displayName": "Scroll Position",
+      "description": "How far the content is scrolled, in pixels from the start",
+      "type": "number",
+      "group": "Scroll",
+      "get": "fn:function () {\n                return this.outputPropValues[name_11];\n            }"
+    },
+    "onScrollStart": {
+      "displayName": "Scroll Start",
+      "type": "signal",
+      "group": "Scroll",
+      "description": "Fires when the user starts scrolling"
+    },
+    "onScrollEnd": {
+      "displayName": "Scroll End",
+      "type": "signal",
+      "group": "Scroll",
+      "description": "Fires when scrolling settles, including after a flick has coasted to a stop"
+    },
+    "onClick": {
+      "displayName": "Click",
+      "description": "Fires when this element is clicked or tapped",
+      "group": "Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "onFirstConnectionAdded": "fn:function () {\n        syncKeyboardClick(this);\n    }",
+      "onLastConnectionRemoved": "fn:function () {\n        syncKeyboardClick(this);\n    }"
+    },
+    "pointerDown": {
+      "displayName": "Pointer Down",
+      "description": "Fires when a mouse button is pressed or a finger touches this element",
+      "group": "Pointer Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onMouseDown": "fn:function () {\n                        this.sendSignalOnOutput('pointerDown');\n                    }",
+        "onTouchStart": "fn:function () {\n                        this.sendSignalOnOutput('pointerDown');\n                    }"
+      }
+    },
+    "pointerUp": {
+      "displayName": "Pointer Up",
+      "description": "Fires when the mouse button is released or the finger lifts over this element",
+      "group": "Pointer Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onMouseUp": "fn:function () {\n                        this.sendSignalOnOutput('pointerUp');\n                    }",
+        "onTouchEnd": "fn:function () {\n                        this.sendSignalOnOutput('pointerUp');\n                    }",
+        "onTouchCancel": "fn:function () {\n                        this.sendSignalOnOutput('pointerUp');\n                    }"
+      }
+    },
+    "pointerEnter": {
+      "displayName": "Pointer Enter",
+      "description": "Fires when the pointer moves onto this element, not counting its children",
+      "group": "Pointer Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onMouseEnter": "fn:function () {\n                        this.sendSignalOnOutput('pointerEnter');\n                    }"
+      }
+    },
+    "hoverStart": {
+      "displayName": "Hover Start",
+      "description": "Fires when the pointer moves over this element or any of its children",
+      "group": "Hover Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onMouseOver": "fn:function () {\n                        this.sendSignalOnOutput('hoverStart');\n                        this.setVisualStates(['hover']);\n                    }"
+      }
+    },
+    "hoverEnd": {
+      "displayName": "Hover End",
+      "description": "Fires when the pointer leaves this element",
+      "group": "Hover Events",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onMouseLeave": "fn:function () {\n                        this.sendSignalOnOutput('hoverEnd');\n                        this.setVisualStates(['']);\n                    }"
+      }
+    },
+    "filesDropped": {
+      "displayName": "Files Dropped",
+      "description": "Fires when one or more accepted files are dropped here, after every File Drop output is up to date",
+      "group": "File Drop",
+      "type": "signal",
+      "propPath": "pointer",
+      "props": {
+        "onDragEnter": "fn:function (e) {\n                        if (!fileDropArmed(this, e))\n                            return;\n                        e.preventDefault();\n                        // Dragging onto a child fires `dragleave` on this element and `dragenter` on the\n                        // child, so a plain boolean flickers off every time the pointer crosses an inner\n                        // edge. Counting enters and leaves is the standard answer and the only one that\n                        // survives a drop zone with content in it — which is every real drop zone, since\n                        // the \"Drop files here\" label is itself a child.\n                        // P107-C81 (ruled \"the zone tracks itself\"): the count belongs to one element. A zone redrawn under the drag (a new\n                        // Tag, Mounted off and on) never hears the old element's leave, so an enter on a new element starts it again.\n                        if (this._internal.dragElement !== e.currentTarget) {\n                            this._internal.dragElement = e.currentTarget;\n                            this._internal.dragDepth = 0;\n                        }\n                        this._internal.dragDepth = (this._internal.dragDepth || 0) + 1;\n                        setDragOver(this, true);\n                    }",
+        "onDragOver": "fn:function (e) {\n                        if (!fileDropArmed(this, e))\n                            return;\n                        // The one line that makes the element droppable. Without it `drop` never fires,\n                        // whatever else is wired.\n                        e.preventDefault();\n                        // Tells the browser to draw a copy cursor rather than the move-or-forbidden one.\n                        if (e.dataTransfer)\n                            e.dataTransfer.dropEffect = 'copy';\n                    }",
+        "onDragLeave": "fn:function (e) {\n                        if (!fileDropArmed(this, e))\n                            return;\n                        this._internal.dragDepth = Math.max(0, (this._internal.dragDepth || 0) - 1);\n                        if (this._internal.dragDepth === 0)\n                            setDragOver(this, false);\n                    }",
+        "onDrop": "fn:function (e) {\n                        var _this = this;\n                        if (!fileDropArmed(this, e))\n                            return;\n                        // Without this the browser leaves the app and renders the dropped file.\n                        e.preventDefault();\n                        // The innermost enabled drop zone owns the drop; an ancestor that also accepts\n                        // files does not get a second copy of it. Same rule `clickBubbling` applies.\n                        e.stopPropagation();\n                        this._internal.dragDepth = 0;\n                        setDragOver(this, false);\n                        var dropped = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];\n                        var accepted = dropped.filter(function (file) { return fileMatchesAcceptedTypes(file, _this._internal.acceptedFileTypes); });\n                        if (accepted.length === 0) {\n                            // A drop that produced nothing must not fire the completion signal — the same\n                            // clause of the Failure Contract that made `Open File Picker` report `Unchanged`\n                            // on an empty `FileList`. Silence is not an option either: an author who set\n                            // \"image/*\" and dropped a PDF would have no way to tell the app from a broken\n                            // one, so the refusal gets its own port.\n                            this._internal.droppedFiles = [];\n                            this._internal.droppedFile = undefined;\n                            flagFileDropOutputs(this);\n                            this.sendSignalOnOutput('filesRejected');\n                            return;\n                        }\n                        this._internal.droppedFiles = accepted;\n                        this._internal.droppedFile = accepted[0];\n                        flagFileDropOutputs(this);\n                        this.sendSignalOnOutput('filesDropped');\n                    }"
+      }
+    }
+  }
+}

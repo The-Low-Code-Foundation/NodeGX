@@ -37,8 +37,11 @@ export class HtmlProcessor {
 
     let baseUrl = parameters.baseUrl || settings.baseUrl || '/';
 
-    // Make sure the baseUrl always ends with a slash
-    if (settings.baseUrl && !settings.baseUrl.endsWith('/')) {
+    // Make sure the baseUrl always ends with a slash: every file name below is appended to it. 🔴
+    // P112-OWN036-BASEURLSLASH: this tested `settings.baseUrl`, so a base URL passed in (`nodegx-deploy --base-url
+    // /lab/x`, typed the way hosts write a path) was used as it came and glued onto every file name
+    // (`/lab/xindex-….js`). The one that is used is the one that is tested.
+    if (!baseUrl.endsWith('/')) {
       baseUrl = baseUrl + '/';
     }
 

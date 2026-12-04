@@ -50,7 +50,9 @@ import * as path from 'path';
 
 import {
   planRunOnValueChangeMigration,
-  RUN_ON_CHANGE_FAMILIES
+  projectPredatesRunOnValueChange,
+  RUN_ON_CHANGE_FAMILIES,
+  RUN_ON_VALUE_CHANGE_FORMAT_VERSION
 } from '../../noodl-editor/src/editor/src/models/ProjectPatches/runOnValueChangeMigration';
 
 import { readAsLegacyProject } from './templateArtefact';
@@ -71,7 +73,7 @@ const EMBEDDED_CONTENT = path.join(
  * as `hello-world` (below), and the planner's zero is then the truth, not a broken instrument.
  * A zero from the planner beside a non-zero here is still the broken instrument, and fails.
  */
-type Artefact = { name: string; project: { components?: unknown[] }; familyTypesInFiles: number };
+type Artefact = { name: string; project: { components?: unknown[] }; familyTypesInFiles: number; version: unknown };
 
 const FAMILY_TYPE_RE = new RegExp(`"type"\\s*:\\s*"(${Object.keys(RUN_ON_CHANGE_FAMILIES).join('|')})"`, 'g');
 const familyTypesIn = (text: string) => (text.match(FAMILY_TYPE_RE) ?? []).length;
@@ -102,7 +104,8 @@ function shippedArtefacts(): Artefact[] {
       found.push({
         name: `templates/${entry.name}`,
         project: readAsLegacyProject(dir) as never,
-        familyTypesInFiles: fs.existsSync(components) ? familyTypesIn(jsonTextUnder(components)) : 0
+        familyTypesInFiles: fs.existsSync(components) ? familyTypesIn(jsonTextUnder(components)) : 0,
+        version: JSON.parse(fs.readFileSync(path.join(dir, 'nodegx.project.json'), 'utf-8')).version
       });
     }
   }
@@ -111,7 +114,8 @@ function shippedArtefacts(): Artefact[] {
     for (const file of fs.readdirSync(EMBEDDED_CONTENT)) {
       if (!file.endsWith('.content.json')) continue;
       const text = fs.readFileSync(path.join(EMBEDDED_CONTENT, file), 'utf-8');
-      found.push({ name: file, project: JSON.parse(text), familyTypesInFiles: familyTypesIn(text) });
+      const project = JSON.parse(text);
+      found.push({ name: file, project, familyTypesInFiles: familyTypesIn(text), version: project.version });
     }
   }
 
@@ -146,6 +150,13 @@ describe('DEF-038 — every shipped template artefact is settled against NDA-017
       // files themselves hold no family node (P119 s2): then zero is the answer.
       if (artefact.familyTypesInFiles === 0) expect(plan.familyNodes).toBe(0);
       else expect(plan.familyNodes).toBeGreaterThan(0);
+      // 🔴 CI1203-MCPDBUDEF038 (2026-12-03): since P109 ISL-018 (b2ba0320a, ruled 2026-10-02) the clean-up is a one-time
+      // step for a project BELOW format 5 — `applypatches.js` and the exporter's `parseProject.ts` both skip it at 5, and
+      // the official writer pins only below 5 (`projectWillBeCleanedUp`). At format 5 an absent key is a ticked box to
+      // every reader, so nothing a load does can rewrite it, and there is nothing to settle. The Digital Bricks
+      // University templates (format 5, 282 unpinned keys each) read red here only because this gate planned the
+      // clean-up without asking whether it runs.
+      if (!projectPredatesRunOnValueChange(artefact.version)) return;
       expect(plan.writes).toEqual([]);
     }
   );
@@ -176,6 +187,13 @@ describe('DEF-038 — every shipped template artefact is settled against NDA-017
       // An artefact with no family node in its files has nothing to settle, so nothing to unsettle.
       if (artefact.familyTypesInFiles === 0) {
         expect(planRunOnValueChangeMigration(artefact.project as never).familyNodes).toBe(0);
+        return;
+      }
+      // A format-5 artefact is settled by its version, not by pins (above). Its control is that the version really is
+      // one the clean-up skips, beside the format-4 reading of the same predicate that the clean-up runs on.
+      if (!projectPredatesRunOnValueChange(artefact.version)) {
+        expect(Number(artefact.version)).toBeGreaterThanOrEqual(Number(RUN_ON_VALUE_CHANGE_FORMAT_VERSION));
+        expect(projectPredatesRunOnValueChange('4')).toBe(true);
         return;
       }
       type Raw = { components?: { name?: string; graph?: { roots?: unknown[] } }[] };

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/component-v2.json",
+  "id": "e7a1c0de-0000-4000-8000-000000000002",
+  "name": "App",
+  "path": "/App",
+  "type": "root",
+  "description": "EXT-QUOTES-RENDERSCRIPTS: a Function node whose scripts/ file (and inline code) holds a closing script tag."
+}

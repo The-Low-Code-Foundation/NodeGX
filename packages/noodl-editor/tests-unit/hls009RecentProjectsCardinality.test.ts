@@ -99,7 +99,10 @@ describe('HLS-009 AC3 — one writer of the recent-projects store', () => {
     // (`findDurableIdCollisions`) sit above `store()`. 🔴 The collision that row is about is
     // REPORTED and never repaired, so nothing was added here that writes: the array is still
     // one element long, which is the assertion, and the number after the colon is the address.
-    expect(writers).toEqual(['packages/noodl-editor/src/editor/src/utils/LocalProjectsModel.ts:114']);
+    // GH28-RECENTMERGE moved it once more, :114 to :141: `fetch()` now folds in the MCP server's own list
+    // (`~/.noodl/known-projects.json`) through `withKnownProjects`, which READS that file and writes nothing of its
+    // own to this key. The folded rows reach the store through this same one `store()`, so the count is still one.
+    expect(writers).toEqual(['packages/noodl-editor/src/editor/src/utils/LocalProjectsModel.ts:141']);
   });
 
   /**

@@ -88,7 +88,7 @@ The value input is runtime-determined: the editor pushes a single dynamic input 
 
 **Share a value between components with Set Variable and Variable**
 
-The idiomatic shared-state shape, contrasting per-instance and app-wide storage. In the form component, a String node snapshots the text field: because its saveValue (Set) is connected, keystrokes only latch a pending value, and the Button click commits it. The String's stored signal then fires the Set Variable's do, writing the committed text into the app-wide variable 'userName' (setWith 'string' types the dynamic value input). In a completely separate component, a Variable2 node bound to the same name reads the value reactively — its changed/value update the greeting automatically whenever the variable is written, with no connection between the two components.
+The idiomatic shared-state shape, contrasting per-instance and app-wide storage. In the form component, a String node snapshots the text field: because its Value box (Run On Value Change) is unticked (`runOnChange-value: false`), keystrokes only latch a pending value, and the Button click (Set) commits it — 🔴 an unset box reads ticked: every keystroke is stored, so the click's Set finds nothing new, reports Unchanged, and its Done never writes the variable. The String's stored signal then fires the Set Variable's do, writing the committed text into the app-wide variable 'userName' (setWith 'string' types the dynamic value input). In a completely separate component, a Variable2 node bound to the same name reads the value reactively — its changed/value update the greeting automatically whenever the variable is written, with no connection between the two components.
 
 ## Related nodes
 

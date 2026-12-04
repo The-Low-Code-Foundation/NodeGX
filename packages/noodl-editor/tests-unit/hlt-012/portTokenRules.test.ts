@@ -170,14 +170,20 @@ describe('HLT-012 ORDER — the rules a naive rewrite gets wrong', () => {
 // ─── the population ───────────────────────────────────────────────────────────
 
 describe('HLT-012 — the population the table is answering about', () => {
-  it('🔴 the catalog has 167 numeric ports and only 86 of them reach a token-capable field', () => {
+  it('🔴 the catalog has 169 numeric ports and only 86 of them reach a token-capable field', () => {
     // If this spec ever reports 0 for either, it is reading the wrong file, not measuring a
     // product that lost its ports ([[tests-0-total-can-mean-the-wrong-directory]]).
     //
     // 166 → 167 is HLT-017's `holdTime` (seconds a press is held before it picks up). It has no
     // units, so it never gets a field that could hold a token, and the 86 below does not move —
     // which is the reading that says the table was not asked about it.
-    expect(numericPorts().length).toBe(167);
+    //
+    // 167 → 169 is Upload File's `shrinkTo` and `photoQuality` (P121-TWO008-UPLOADSHRINK,
+    // 672b8b58c): a longer side in pixels and a JPEG or WebP quality from 1 to 100. Both are plain
+    // numbers with no units, so neither gets a token-capable field and the 86 again does not move.
+    // (GH34's Radio Button Group gaps, aa25c1e79, add no name: `rowGap` and `columnGap` were
+    // already Group's.)
+    expect(numericPorts().length).toBe(169);
     expect(tokenCapablePorts().length).toBe(86);
   });
 

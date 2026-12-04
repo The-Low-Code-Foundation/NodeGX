@@ -15,19 +15,13 @@
 import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
-import esbuild from 'esbuild';
-
-import { common } from './build-common.mjs';
 import { buildCloudBundle } from './build-cloud-bundle.mjs';
 import { buildKitExtract } from './build-kit-extract.mjs';
+import { buildServer } from './build-server.mjs';
 
-
-await esbuild.build({
-  ...common,
-  entryPoints: ['src/cli.ts'],
-  target: 'node18',
-  outfile: 'dist/noodl-mcp.cjs'
-});
+// P109-S36-STALEMCPDIST — the server, and beside it `dist/noodl-mcp.inputs.json`: the files it was built from, which a
+// server started from a checkout compares itself with (`build-server.mjs`, `src/serverBundle.ts`).
+await buildServer(path.resolve('dist/noodl-mcp.cjs'));
 
 /**
  * HLS-008 — the node catalog travels with the server, because `export_react` reads it.

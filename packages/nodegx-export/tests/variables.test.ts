@@ -261,11 +261,28 @@ describe('a wired Value under Run On Value Change is a row plus a sync effect', 
 // ---------------------------------------------------------------------------------------------
 
 describe('the gates', () => {
-  it('a wired Set defers, and says what a state write has no room for', () => {
+  it('a wired Set with Value still ticked defers — two writers store one value', () => {
+    // NPMAUDIT-EXPORTDEADCOUNTER. Ticked, Set is additive (NDA-017): Value writes every arrival through and Set stores
+    // again, and the export has no rule for the pair. Absent reads ticked, as everywhere in this file.
     const note = deferNote(withVariable('String', { feedFromVariable: true, setFrom: 'cheerButton' }).ir);
 
-    expect(note).toContain('its Set commits a pending value');
-    expect(note).toContain('latestValue');
+    expect(note).toContain('its Set is wired while Value still stores every arrival');
+    expect(note).toContain('untick Value');
+  });
+
+  it('a wired Set with Value unticked is the latch: the press stores what Value last held, cast', () => {
+    // NPMAUDIT-EXPORTDEADCOUNTER. Unticked, Value only parks the arrival (latestValue) and Set stores it — a row the
+    // press writes, never a sync effect.
+    const { ir } = withVariable('String', { feedFromVariable: true, setFrom: 'cheerButton', label: 'Shout line' });
+    setParam(nodeOf(ir, HOME, 'valueVar'), 'runOnChange-value', lit(false));
+    const app = emit(ir);
+    const out = homeFile(app);
+
+    expect(deferNote(ir)).toBeUndefined();
+    expect(out).toContain('const [shoutLine, setShoutLine] = useState<string | null>(');
+    expect(out).toContain('setShoutLine((stored) => { const arrival = visitorName.get(); if (arrival === undefined) return stored;');
+    expect(out).not.toContain('Graph-path sync (Variable)');
+    expect(out).toContain('{shoutLine}');
   });
 
   it('a consumed Changed defers — the latch rule, for the latch’s reason', () => {
@@ -355,7 +372,7 @@ describe('the gates', () => {
  * exports, builds under `tsc -b && vite build`, and runs. The drive is recorded in
  * EXP-011 §6 — a real headless Chrome typing into the field and reading the DOM back.
  *
- * The golden below is byte-for-byte the file that browser executed. Its value is not that it
+ * The golden below was byte-for-byte the file that browser executed (all but the latch lines, below). Its value is not that it
  * asserts more than the mutation tests above — it asserts less, in one place — but that it is the
  * artefact whose CONSEQUENCES were observed. A source-text assertion passes on dead code; this
  * text is pinned to a run where `Number("cake")` was watched to land on 0 in a live page.
@@ -364,8 +381,11 @@ describe('the gates', () => {
  *   - three mirrors (String/Number/Boolean) off one Variable, each with its own cast;
  *   - five constants folded away (a String, its Length, a Number, a Color token, a Boolean
  *     driving `mounted`);
- *   - one deliberate deferral — the Set-latched String, whose readout the drive confirmed
- *     stays empty rather than silently showing the wrong thing.
+ *   - the Set-latched String. Session 35 deferred it, and the drive confirmed its readout stayed
+ *     empty; NPMAUDIT-EXPORTDEADCOUNTER (2026-12-03) translates it as the latch (the project is
+ *     format 4, so its unset Value box under a wired Set reads unticked: Value parks, Set stores),
+ *     and the lines it adds are the press's write and the readout. Those lines were not in the
+ *     browser run; `the-mcp-examples-export.test.ts` grades the latch press by press instead.
  */
 
 const DIAL_FIXTURE = path.join(__dirname, 'fixtures', 'variable-dial');
@@ -380,6 +400,8 @@ import styles from './Home.module.css';
 /** Home. */
 export function HomePage() {
   const labelValue = useValue(label);
+  // From the String node "Latched label" — Set stores what Value last held, Value reads it.
+  const [latchedLabel, setLatchedLabel] = useState<string | null>('');
   // From the String node "Echoed label" — Value writes it under Run On Value Change, Value reads it.
   const [echoedLabel, setEchoedLabel] = useState<string | null>('');
   // From the Number node "Parsed number" — Value writes it under Run On Value Change, Value reads it.
@@ -449,9 +471,14 @@ export function HomePage() {
 
       <p className={styles.const}>Badge is on.</p>
 
-      <button className={styles.latchButton}>Latch the label</button>
+      <button
+        className={styles.latchButton}
+        onClick={() => setLatchedLabel((stored) => { const arrival = label.get(); if (arrival === undefined) return stored; return arrival === null ? null : String(arrival); })}
+      >
+        Latch the label
+      </button>
 
-      <p className={styles.latchedText} />
+      <p className={styles.latchedText}>{latchedLabel}</p>
     </div>
   );
 }
@@ -464,11 +491,9 @@ describe('the Variable Dial project (EXP-011 §2)', () => {
     expect(dialApp.files['src/pages/Home.tsx']).toBe(GOLDEN_HOME);
   });
 
-  it('defers exactly one node, and names why', () => {
+  it('defers no node: the Set-latched String translates as the latch (NPMAUDIT-EXPORTDEADCOUNTER)', () => {
     const deferrals = dialApp.notes.filter((n) => n.includes('deferred:') && n.includes('node '));
 
-    expect(deferrals).toHaveLength(1);
-    expect(deferrals[0]).toContain('node latched (String)');
-    expect(deferrals[0]).toContain('its Set commits a pending value');
+    expect(deferrals).toEqual([]);
   });
 });

@@ -114,8 +114,9 @@ describe('the authoring command', () => {
   it('is a fully substituted, quoted, project-scoped registration', () => {
     expect(authoringOf(frontDoor()).command).toBe(
       'claude mcp add --scope project nodegx-my-app -- node ' +
-        '/Applications/NodeGX.app/Contents/Resources/noodl-mcp/noodl-mcp.cjs ' +
-        '"/Users/me/Documents/My App" --allow-writes'
+        // P112-OWN026-MCPJSONABSPATH — the project is `.`: the command is run in the project folder and writes its
+        // `.mcp.json`, which moves and is copied with the folder.
+        '/Applications/NodeGX.app/Contents/Resources/noodl-mcp/noodl-mcp.cjs . --allow-writes'
     );
   });
 
@@ -312,7 +313,7 @@ describe('BST-005 the registration written into a project’s .mcp.json', () => 
     expect(registration).toEqual({
       type: 'stdio',
       command: 'node',
-      args: ['/Applications/NodeGX.app/Contents/Resources/noodl-mcp/noodl-mcp.cjs', DIR, '--allow-writes'],
+      args: ['/Applications/NodeGX.app/Contents/Resources/noodl-mcp/noodl-mcp.cjs', '.', '--allow-writes'],
       env: {}
     });
   });

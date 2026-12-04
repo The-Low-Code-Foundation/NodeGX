@@ -21789,5 +21789,29 @@
    },
    "settle"
   ]
+ },
+ {
+  "name": "Refresh twice, a frame apart, with Items not a list: Done for each press, and the diagnostic once",
+  "because": "CI1203-UNREACHED (2026-12-03): the day seeds 20789 and 20790 left the afterInputs drop-resume on the refresh branch alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+  "params": {
+   "items": 1,
+   "templateType": "",
+   "templateScript": ""
+  },
+  "wiredOutputs": [
+   "itemOutput-Label",
+   "itemOutputSignal-Added",
+   "itemOutputSignal-Leaving"
+  ],
+  "steps": [
+   {
+    "signal": "refresh"
+   },
+   "settle",
+   {
+    "signal": "refresh"
+   },
+   "settle"
+  ]
  }
 ]

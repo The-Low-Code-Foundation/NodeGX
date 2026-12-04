@@ -152,7 +152,7 @@ const operationItemSchema = z.union([
 
 /** What agents may send: a NodeV2 whose id we generate when omitted. */
 export type NodeInput = Omit<NodeV2, 'id'> & { id?: string };
-type OperationInput =
+export type OperationInput =
   | Exclude<UpdateOperation, { op: 'add_node' }>
   | { op: 'add_node'; node: NodeInput; index?: number };
 
@@ -181,15 +181,32 @@ export function ensureIds(nodes: NodeInput[]): NodeV2[] {
  * would flip `useLabel` on a checkbox a person deliberately left bare — an
  * existing rendering moving, which is the one consequence the ruling forbids.
  * A node with no id yet, or an id the component has never seen, is new.
+ *
+ * 🔴 GH25-SETDEFAULTS (P84 N3, GitHub #25) — skipping is not enough on a re-send. The `set` door then REPLACES
+ * the stored node with the client's copy, and a client building a graph one node at a time never saw the
+ * `useLabel: true` the server added when it created radio 1, so every re-send stripped it and only the newest
+ * node kept its default. So an existing node keeps a server-held creation default exactly when the client's
+ * copy omits that key entirely AND the stored value still equals the default. A client that sends the key, with
+ * any value, wins; a stored value that is not the default (a person unticked it) is never carried. A deliberate
+ * removal goes through `update_node`'s `unset_parameters`, or by sending the key with the value wanted.
  */
+type StoredNodes = ReadonlyMap<string, { type?: string; parameters?: Record<string, unknown> }>;
+
 function withCreationDefaults<T extends { id?: string; type?: string; parameters?: Record<string, unknown> }>(
   node: T,
-  existingIds?: ReadonlySet<string>
+  existing?: StoredNodes
 ): T {
-  if (node.id !== undefined && existingIds?.has(node.id)) return node;
   if (typeof node.type !== 'string') return node;
+  const stored = node.id !== undefined ? existing?.get(node.id) : undefined;
+  const isResend = node.id !== undefined && existing?.has(node.id) === true;
 
-  const writes = planCreationDefaults(node.type, node);
+  let writes = planCreationDefaults(node.type, node);
+  if (isResend) {
+    writes =
+      stored?.type === node.type
+        ? writes.filter((write) => stored.parameters?.[write.parameter] === write.value)
+        : [];
+  }
   if (writes.length === 0) return node;
 
   const parameters = { ...(node.parameters ?? {}) };
@@ -197,13 +214,13 @@ function withCreationDefaults<T extends { id?: string; type?: string; parameters
   return { ...node, parameters };
 }
 
-export function normalizeAuthoredNodes(nodes: NodeInput[], existingIds?: ReadonlySet<string>): NodeV2[] {
-  return ensureIds(nodes).map((n) => withCreationDefaults(foldNodeComment(n), existingIds));
+export function normalizeAuthoredNodes(nodes: NodeInput[], existing?: StoredNodes): NodeV2[] {
+  return ensureIds(nodes).map((n) => withCreationDefaults(foldNodeComment(n), existing));
 }
 
-/** The ids a component already holds — what makes "newly placed" answerable. */
-export function nodeIdsOf(files: ComponentFiles): ReadonlySet<string> {
-  return new Set((files.nodes.nodes ?? []).map((n) => n.id));
+/** The nodes a component already holds, by id — what makes "newly placed" (and "re-sent") answerable. */
+export function storedNodesOf(files: ComponentFiles): ReadonlyMap<string, NodeV2> {
+  return new Map((files.nodes.nodes ?? []).map((n) => [n.id, n]));
 }
 
 /**
@@ -428,13 +445,83 @@ function normalizeOperations(operations: OperationInput[]): UpdateOperation[] {
 }
 
 /**
+ * The `operations` door, shared: `update_component` and (P84 FLD-014) `stage_plan_operation` apply a batch to a
+ * baseline through this one function, so a staged update and a direct one cannot drift apart. Throws a ToolError
+ * when an operation fails; nothing is written either way — the caller validates and writes.
+ */
+export function applyOperationBatch(
+  store: ProjectStore,
+  baseline: ComponentFiles,
+  operations: OperationInput[]
+): { files: ComponentFiles; applied: string[] } {
+  const result = applyOperations(baseline, normalizeOperations(operations));
+  if (result.errors.length > 0) {
+    throw new ToolError('invalid-argument', 'Operation batch failed — nothing was written.', {
+      errors: result.errors,
+      appliedBeforeFailure: result.applied
+    });
+  }
+  const candidate = result.files;
+  const applied = result.applied;
+  // AWP-002 A20 — the operations door has to re-derive too.
+  //
+  // AWP-001 gave `assembleSetFiles` an unconditional recompute and the
+  // `operations` branch was not in its scope, so `add_node` left the
+  // baseline's `visualRoots` untouched: a parentless visual node added
+  // here was neither parented nor a root, and therefore could never
+  // draw. That is F43's exact failure mode surviving on the door the
+  // 2026-08-10 re-replay used twenty times — and `visualRootsPayload`
+  // then reported `visualRootsDerived: true` over the stale array,
+  // which is the reporting field saying the thing is fine.
+  //
+  // 🔴 P109 ISL-015 AC5 (s12): a batch has no `visual_roots` argument, but
+  // it can carry a `set_visual_roots` op, and passing `undefined` here
+  // overwrote it — answered `applied` and `unchanged`, nothing written,
+  // wherever derivation disagrees (a kit type the server does not know
+  // yet, a deliberate subset). The op's roots are explicit, as AWP-001
+  // rules for `visual_roots`; a later `remove_node` in the batch has
+  // already pruned them (`graph.ts`).
+  const setsRoots = operations.some((o) => o.op === 'set_visual_roots');
+  const opRoots = resolveVisualRoots(
+    candidate.nodes.nodes,
+    setsRoots ? candidate.nodes.visualRoots ?? [] : undefined,
+    projectVisualPredicate(store)
+  );
+  if (opRoots.visualRoots) candidate.nodes.visualRoots = opRoots.visualRoots;
+  else delete candidate.nodes.visualRoots;
+  // FIX-014 — an `add_node` without x/y used to land at the origin.
+  // Every baseline position the batch did not change is locked (a
+  // hand-arranged component is not this door's to tidy); only the
+  // nodes this batch added or explicitly repositioned participate.
+  candidate.nodes.nodes = layoutAuthoredNodes(candidate.nodes.nodes, projectVisualPredicate(store), {
+    connections: candidate.connections.connections ?? [],
+    lockedIds: positionsUnchangedFrom(candidate.nodes.nodes, baseline.nodes.nodes ?? [])
+  });
+  return { files: candidate, applied };
+}
+
+/** P84 FLD-014 — an `operations` list a tool takes without advertising its shape, checked against `update_component`'s. */
+export function parseOperationItems(raw: unknown): OperationInput[] {
+  const parsed = z.array(operationItemSchema).min(1).safeParse(raw);
+  if (!parsed.success) {
+    throw new ToolError(
+      'invalid-argument',
+      '`operations` takes the same items as update_component\'s `operations`: ' +
+        parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.') || '(list)'}: ${i.message}`).join('; ') +
+        '. Nothing was staged.'
+    );
+  }
+  return parsed.data as OperationInput[];
+}
+
+/**
  * Legacy projects may carry id-less components; the v2 exporter then emits
  * component.json without `id` and nodes/connections without `componentId`,
  * which fails the structural schema. Backfill missing ids on write so such
  * components are editable (Gate G1 finding) — the caller's payload is never
  * at fault here.
  */
-function backfillIds(files: ComponentFiles, derivedId: string): void {
+export function backfillIds(files: ComponentFiles, derivedId: string): void {
   // P109 ISL-019 — the derived id (`store.componentIdFor`), not a random one: a backfilled
   // component keeps the id it was given the first time, every time.
   if (!files.component.id) files.component.id = derivedId;
@@ -747,7 +834,7 @@ export function registerAuthorTools(
         let applied: string[] | undefined;
 
         if (args.set) {
-          const reconciled = reconcileHierarchy(normalizeAuthoredNodes(args.set.nodes, nodeIdsOf(baseline)));
+          const reconciled = reconcileHierarchy(normalizeAuthoredNodes(args.set.nodes, storedNodesOf(baseline)));
           if (reconciled.errors.length > 0) {
             throw new ToolError('invalid-argument', 'Node hierarchy is inconsistent.', { errors: reconciled.errors });
           }
@@ -758,49 +845,8 @@ export function registerAuthorTools(
             { now: store.now(), componentId: store.componentIdFor(stored.legacyName) }
           );
         } else {
-          const result = applyOperations(baseline, normalizeOperations(args.operations!));
-          if (result.errors.length > 0) {
-            throw new ToolError('invalid-argument', 'Operation batch failed — nothing was written.', {
-              errors: result.errors,
-              appliedBeforeFailure: result.applied
-            });
-          }
-          candidate = result.files;
-          applied = result.applied;
-          // AWP-002 A20 — the operations door has to re-derive too.
-          //
-          // AWP-001 gave `assembleSetFiles` an unconditional recompute and the
-          // `operations` branch was not in its scope, so `add_node` left the
-          // baseline's `visualRoots` untouched: a parentless visual node added
-          // here was neither parented nor a root, and therefore could never
-          // draw. That is F43's exact failure mode surviving on the door the
-          // 2026-08-10 re-replay used twenty times — and `visualRootsPayload`
-          // then reported `visualRootsDerived: true` over the stale array,
-          // which is the reporting field saying the thing is fine.
-          //
-          // 🔴 P109 ISL-015 AC5 (s12): a batch has no `visual_roots` argument, but
-          // it can carry a `set_visual_roots` op, and passing `undefined` here
-          // overwrote it — answered `applied` and `unchanged`, nothing written,
-          // wherever derivation disagrees (a kit type the server does not know
-          // yet, a deliberate subset). The op's roots are explicit, as AWP-001
-          // rules for `visual_roots`; a later `remove_node` in the batch has
-          // already pruned them (`graph.ts`).
-          const setsRoots = (args.operations ?? []).some((o) => o.op === 'set_visual_roots');
-          const opRoots = resolveVisualRoots(
-            candidate.nodes.nodes,
-            setsRoots ? candidate.nodes.visualRoots ?? [] : undefined,
-            projectVisualPredicate(store)
-          );
-          if (opRoots.visualRoots) candidate.nodes.visualRoots = opRoots.visualRoots;
-          else delete candidate.nodes.visualRoots;
-          // FIX-014 — an `add_node` without x/y used to land at the origin.
-          // Every baseline position the batch did not change is locked (a
-          // hand-arranged component is not this door's to tidy); only the
-          // nodes this batch added or explicitly repositioned participate.
-          candidate.nodes.nodes = layoutAuthoredNodes(candidate.nodes.nodes, projectVisualPredicate(store), {
-            connections: candidate.connections.connections ?? [],
-            lockedIds: positionsUnchangedFrom(candidate.nodes.nodes, baseline.nodes.nodes ?? [])
-          });
+          // P84 FLD-014 — the same door `stage_plan_operation` opens for an update (`applyOperationBatch`).
+          ({ files: candidate, applied } = applyOperationBatch(store, baseline, args.operations!));
         }
         candidate.component.modified = store.now();
         candidate.component.modifiedBy = 'noodl-mcp';

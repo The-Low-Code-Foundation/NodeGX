@@ -356,9 +356,10 @@ describe('FIX-008 D — the emitted registration command', () => {
     expect(command).toContain(authoringServerName(dir));
     expect(command).toContain('claude mcp add --scope project ');
     expect(command).toContain('--allow-writes');
-    // The default project location has a space in it, so this is not
-    // theoretical: unquoted, the command points the runtime at `/tmp/NodeGX`.
-    expect(command).toContain(`"${dir}"`);
+    // P112-OWN026-MCPJSONABSPATH — the project is `.` (the command is run in it, and the `.mcp.json` it writes moves
+    // with the folder), so the folder with its space is not an argument at all.
+    expect(command).toMatch(/ \. --allow-writes$/);
+    expect(command).not.toContain(dir);
   });
 
   it('🔴 puts -e AFTER the server name, the only order claude mcp add parses', () => {

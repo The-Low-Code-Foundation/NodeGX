@@ -19,7 +19,9 @@ import { CLIENT_PROFILES, isClientProfileName } from './clientProfile';
 import { ToolError } from './errors';
 import { runGraphCli } from './graphText';
 import { parseReproducibleFlag, type ReproducibleOutput } from './project/writeClock';
+import { projectDirFromArgument } from './project/projectArgument';
 import { createServer } from './server';
+import { serverOutOfDate } from './serverBundle';
 import { clientLabel } from './studio/companion';
 import { findStudioApp, launchStudioApp, STUDIO_DOWNLOAD_URL, STUDIO_URL_SCHEME } from './studio/studioApp';
 import { startStudioProxy } from './studio/studioProxy';
@@ -68,6 +70,10 @@ async function main(): Promise<void> {
     }
   }
   const positional = argv.filter((a, i) => !a.startsWith('--') && i !== reproducibleValueAt && i !== profileValueAt);
+  // P109-S36-STALEMCPDIST — a checkout's bundle older than its `src` says so, once, before anything runs on it
+  // (`get_project_info` repeats it). Silent and one `existsSync` in an install.
+  const outOfDate = serverOutOfDate();
+  if (outOfDate) process.stderr.write(`noodl-mcp: ${outOfDate}\n`);
   // P112 OWN-023 round 3 — `--graph`: the project as text, to stdout, and out. Before the orphan sweep on purpose:
   // a read that kills a running backend is not a read. stdout is free here because no protocol is spoken.
   const graphExit = runGraphCli(
@@ -123,8 +129,12 @@ async function main(): Promise<void> {
         ? undefined
         : (portFileEnv ?? path.join(os.homedir(), '.noodl', 'studio-proxy-port'));
     const studioProxy = await startStudioProxy({ portFile });
+    // P112-OWN026-MCPJSONABSPATH — a project's `.mcp.json` names it as `.`; resolved here, where the client's
+    // `CLAUDE_PROJECT_DIR` is known, so a moved or copied project serves the folder the agent is in.
+    const project = projectDirFromArgument(positional[0]);
+    if (project.note) process.stderr.write(`noodl-mcp: ${project.note}\n`);
     const { server, binding, disclosure } = createServer({
-      projectDir: positional[0],
+      projectDir: project.dir,
       allowWrites,
       deferTools,
       screenshotsToFiles,

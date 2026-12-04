@@ -62,6 +62,8 @@ interface WebSocketNodeInternal {
   config: WebSocketConnectionConfig;
   /** True when `autoConnect` should open the socket as soon as a url exists. */
   autoConnect: boolean;
+  /** P107-C158 — Auto Connect went from off to on since the last rebuild: a request to connect even a closed connection. */
+  autoConnectTurnedOn: boolean;
   hasScheduledRebuild: boolean;
 
   /**
@@ -164,6 +166,7 @@ const WebSocketNode: NodeDefinitionOptions = {
     const internal = internalOf(this);
     internal.connection = null;
     internal.autoConnect = true;
+    internal.autoConnectTurnedOn = false;
     internal.hasScheduledRebuild = false;
     internal.pendingConnect = null;
     internal.message = undefined;
@@ -229,7 +232,10 @@ const WebSocketNode: NodeDefinitionOptions = {
       default: true,
       tooltip: 'Connect as soon as a URL is available, without waiting for a Connect signal.',
       set(this: NodeInstance, value: boolean) {
-        internalOf(this).autoConnect = !!value;
+        const internal = internalOf(this);
+        const wasOn = internal.autoConnect;
+        internal.autoConnect = !!value;
+        internal.autoConnectTurnedOn = internal.autoConnect && (internal.autoConnectTurnedOn || !wasOn);
         (this as NodeInstance & { scheduleRebuild(): void }).scheduleRebuild();
       }
     },
@@ -797,7 +803,16 @@ const WebSocketNode: NodeDefinitionOptions = {
       // nothing when nothing identifying has actually changed is what keeps
       // that frame's work — a queued message, a connection in progress — from
       // being thrown away by a rebuild that had no reason to run.
+      const turnedOn = internal.autoConnectTurnedOn;
+      internal.autoConnectTurnedOn = false;
       if (existing && !identityChanged(existing.getConfig(), internal.config)) {
+        // P107-C158 — keeping the object must not throw Auto Connect away. An idle one was made
+        // by a Send that ran before this rebuild (its message is queued on it, and goes out on
+        // the open); a closed or failed one is reopened only when Auto Connect was just turned
+        // on, so a deliberate Disconnect is not undone by the same value written again.
+        const reopen =
+          existing.state === 'idle' || (turnedOn && (existing.state === 'closed' || existing.state === 'error'));
+        if (internal.autoConnect && internal.config.url && reopen) existing.connect();
         return;
       }
 

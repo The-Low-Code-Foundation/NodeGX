@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { app, ipcMain, BrowserWindow } = require('electron');
+const { app, ipcMain, BrowserWindow, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const yaml = require('js-yaml');
 
@@ -22,8 +22,18 @@ const RETRY_MAX_MS = 4 * 60 * 60 * 1000; // ceiling for the backoff
  * running platform cannot be installed, however new it is. `v0.1.2` is exactly
  * that — it predates signing and has no `latest-mac.yml` — so a version list
  * built from tags alone would offer an install that could only fail.
+ *
+ * On Linux nothing is installed (see `setupNotifyOnly`), but the feed still
+ * marks the releases that shipped a Linux build: every one since 0.2.x carries
+ * `latest-linux.yml` beside its AppImage, .deb and .rpm (`-arm64` for arm64,
+ * electron-builder's naming).
  */
-const FEED_FILE = process.platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml';
+function feedFileFor(platform, arch) {
+  if (platform === 'darwin') return 'latest-mac.yml';
+  if (platform === 'linux') return arch === 'arm64' ? 'latest-linux-arm64.yml' : 'latest-linux.yml';
+  return 'latest.yml';
+}
+const FEED_FILE = feedFileFor(process.platform, process.arch);
 
 /**
  * Everything the renderer knows about updating, in one object.
@@ -52,7 +62,15 @@ const state = {
   bytesPerSecond: 0,
   error: null,
   /** True once the user has asked for this version, so the UI stops offering it. */
-  dismissed: false
+  dismissed: false,
+  /**
+   * `in-app`: the app downloads and replaces itself. `manual`: it cannot (Linux),
+   * so the offer is a link to `releaseUrl` and the person updates through their
+   * package manager or downloads the new AppImage (GH30-LINUXNOTIFY).
+   */
+  installMethod: 'in-app',
+  /** The GitHub page of `targetVersion`'s release, when it is known. */
+  releaseUrl: null
 };
 
 function broadcast() {
@@ -170,6 +188,139 @@ function offerable() {
   return state.versions.filter((v) => state.includePrereleases || !v.prerelease);
 }
 
+/** The GitHub release page for a tag, or `null` when the repo is unknown (an unpackaged dev run). */
+function releasePageFor(tag) {
+  const repo = feedRepo();
+  if (!repo || !tag) return null;
+  return `https://github.com/${repo.owner}/${repo.repo}/releases/tag/${encodeURIComponent(tag)}`;
+}
+
+/**
+ * Linux: tell the person a new version exists, and never touch the binary
+ * (GH30-LINUXNOTIFY).
+ *
+ * electron-updater cannot replace an AppImage it did not launch, and a .deb or
+ * .rpm belongs to the package manager, so this used to return before any
+ * `update:*` handler existed. That answered "can we replace the binary?"
+ * correctly and "can we tell them there is a new one?" wrongly: a Linux user had
+ * no way to learn of a release, and Electron logged "No handler registered for
+ * 'update:get-state'" on every launch.
+ *
+ * The same seven channels, so the renderer's dialog works unchanged, but backed
+ * by the releases list `update:list-versions` already reads. electron-updater is
+ * never called: no feed is set, nothing is downloaded, nothing is run. "Download"
+ * opens the release's GitHub page in the browser; "install" does nothing.
+ */
+function setupNotifyOnly() {
+  setState({ installMethod: 'manual' });
+
+  let retryDelay = RETRY_MIN_MS;
+  let timer = null;
+
+  function scheduleCheck(delay) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      check().catch(() => {
+        /* check() reports and reschedules itself */
+      });
+    }, delay);
+  }
+
+  // electron-updater's github provider offers pre-releases to someone already
+  // on one; everyone else sees them only after ticking "Include pre-releases".
+  function wantsPrereleases() {
+    return state.includePrereleases || !!versionKey(state.currentVersion).pre;
+  }
+
+  /** Re-derive the offer from the list already fetched. No request. */
+  function evaluate() {
+    const newest = state.versions.find((v) => wantsPrereleases() || !v.prerelease);
+    if (newest && compareVersions(newest.version, state.currentVersion) < 0) {
+      setState({
+        status: 'available',
+        targetVersion: newest.version,
+        releaseNotes: newest.notes || null,
+        releaseName: newest.name || null,
+        releaseUrl: releasePageFor(newest.tag),
+        error: null
+      });
+    } else if (state.status === 'checking' || state.status === 'available') {
+      setState({ status: 'idle', targetVersion: null, releaseUrl: null });
+    }
+  }
+
+  async function check() {
+    try {
+      setState({ versions: await listVersions() });
+      retryDelay = RETRY_MIN_MS;
+      evaluate();
+      scheduleCheck(CHECK_INTERVAL_MS);
+    } catch (e) {
+      // A background check the person never asked for fails silently, as on
+      // macOS and Windows, and is retried with the same backoff.
+      if (state.status === 'checking') setState({ status: 'idle' });
+      scheduleCheck(retryDelay);
+      retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+    }
+  }
+
+  check().catch(() => undefined);
+
+  ipcMain.handle('update:get-state', () => state);
+
+  ipcMain.handle('update:check', async () => {
+    setState({ status: 'checking', error: null, dismissed: false });
+    await check();
+    return state;
+  });
+
+  ipcMain.handle('update:list-versions', async () => {
+    try {
+      setState({ versions: await listVersions() });
+    } catch (e) {
+      setState({ error: String((e && e.message) || e) });
+    }
+    return state.versions;
+  });
+
+  ipcMain.handle('update:set-include-prereleases', (_event, include) => {
+    setState({ includePrereleases: !!include });
+    evaluate();
+    return offerable();
+  });
+
+  // Opens a web page and nothing else. The status never becomes `downloading`.
+  ipcMain.handle('update:download', async (_event, version) => {
+    const wanted = version ? state.versions.find((v) => v.version === version) : null;
+    const tag = wanted ? wanted.tag : (state.versions.find((v) => v.version === state.targetVersion) || {}).tag;
+    const url = releasePageFor(tag);
+    if (url) {
+      try {
+        await shell.openExternal(url);
+      } catch (e) {
+        setState({ error: String((e && e.message) || e) });
+      }
+    }
+    return state;
+  });
+
+  // Nothing to install: the package manager or a new AppImage does that.
+  ipcMain.handle('update:install', () => false);
+
+  ipcMain.handle('update:dismiss', () => {
+    setState({ dismissed: true });
+    return state;
+  });
+
+  app.on('before-quit', () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  });
+}
+
 /**
  * Set once the updater is wired. Everything below is process-wide — the
  * `autoUpdater` singleton, the `ipcMain` handlers, the broadcast to every
@@ -186,11 +337,12 @@ function setupAutoUpdate(window) {
 
   if (process.env.autoUpdate === 'no') return;
 
-  // Linux has no in-app update path at all: electron-updater cannot replace an
-  // AppImage it did not launch, and a .deb is the package manager's business.
-  // The check is skipped rather than attempted-and-failed. A `latest-linux.yml`
-  // *is* published (electron-builder emits one regardless) and nothing reads it.
+  // Linux has no in-app *install* path: electron-updater cannot replace an
+  // AppImage it did not launch, and a .deb or .rpm is the package manager's
+  // business. It does have a *notify* path, which needs no binary replacement
+  // (GH30-LINUXNOTIFY).
   if (process.platform === 'linux') {
+    setupNotifyOnly();
     return;
   }
 
@@ -446,5 +598,5 @@ function setupAutoUpdate(window) {
 module.exports = {
   setupAutoUpdate,
   // Exported for tests, which must not start timers or touch the network.
-  __internal: { compareVersions, installableFrom, state, FEED_FILE }
+  __internal: { compareVersions, installableFrom, state, FEED_FILE, feedFileFor }
 };

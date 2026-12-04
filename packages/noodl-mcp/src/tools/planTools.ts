@@ -89,7 +89,16 @@ import type { WriteValidation } from '../validate';
 import { drawnPortCheck } from '../specPorts';
 import type { WriteValidationSummary } from './responses';
 import type { NodeInput } from './author';
-import { assembleCreateFiles, assembleSetFiles, nodeIdsOf, normalizeAuthoredNodes, projectVisualPredicate } from './author';
+import {
+  applyOperationBatch,
+  assembleCreateFiles,
+  backfillIds,
+  assembleSetFiles,
+  normalizeAuthoredNodes,
+  parseOperationItems,
+  storedNodesOf,
+  projectVisualPredicate
+} from './author';
 // LAS-012 §4 — the skeleton's own writer owns the predicate for "untouched".
 import { isUntouchedSkeletonPage } from './createProject';
 // AAQ-005: one authoring vocabulary — the same node/connection shapes
@@ -562,6 +571,15 @@ function stagingProgress(plan: ServerPlan): string {
   return `${staged} of ${total} operations staged`;
 }
 
+/** The full-graph doors' first step: ids filled in (DEF-025: new only against `baseline`) and the hierarchy reconciled. */
+function reconcileNodes(nodes: NodeInput[], baseline: ComponentFiles | undefined) {
+  const reconciled = reconcileHierarchy(normalizeAuthoredNodes(nodes, baseline ? storedNodesOf(baseline) : undefined));
+  if (reconciled.errors.length > 0) {
+    throw new ToolError('invalid-argument', 'Node hierarchy is inconsistent.', { errors: reconciled.errors });
+  }
+  return reconciled;
+}
+
 // ─── Registration ─────────────────────────────────────────────────────────────
 
 export function registerPlanTools(
@@ -761,9 +779,15 @@ export function registerPlanTools(
       // is free. Not a refusal: a plan without declared interfaces is legal, and
       // the primitive-only decision protects the two-node fix from ceremony.
       const advisories = planAdvisories(orderedPlan);
+      // P84 FLD-014 / GH #43 — `op-N` is the Nth operation SENT; the list below is sorted by kind, so an update sent
+      // first comes back after the creates. Ids are not renumbered (a client keying by index keeps working); each
+      // operation says where it was sent instead, and the note says so.
+      const submittedIndex = (opId: string) => Number(opId.slice('op-'.length)) - 1;
       return jsonResult({
         planId: id,
-        operations: ordered,
+        // The spelling every argument uses, beside the one responses use: either can be sent back as `plan_id`.
+        plan_id: id,
+        operations: ordered.map((op) => ({ ...op, submittedIndex: submittedIndex(op.id) })),
         ...(args.scroll ? { scroll: args.scroll } : {}),
         // LAS-012 §4 / F41. Reported, not silent: the kind an operation ends up
         // with is not the kind the caller asked for, and a plan that changed
@@ -788,7 +812,9 @@ export function registerPlanTools(
         note:
           'Nothing is written yet. Stage every operation with stage_plan_operation (in the order given — ' +
           'creates first, so updates can instantiate them; docs last, so you write them knowing what the ' +
-          'components ended up being), then apply_plan.'
+          'components ended up being), then apply_plan. That order is not the order you sent: each id is ' +
+          'op-N for the Nth operation you sent (`submittedIndex` is N-1), so stage by `id` or `target`, never by ' +
+          'position in this list.'
       });
     })
   );
@@ -797,17 +823,22 @@ export function registerPlanTools(
     'stage_plan_operation',
     {
       title: 'Stage plan operation',
+      // P84 FLD-014 / GH #43 — an update may be staged as update_component's `operations`, so changing one padding
+      // value no longer re-sends the page. A create cannot: there is no component to apply them to. The resident
+      // surface had 0 tokens free (AWP-006), so this was funded inside the description, and `operations` is declared
+      // as `z.any()` (15 characters on the wire) and checked against update_component's item schema in the handler.
       description:
-        'Attach one plan operation\'s content: the full graph for a create/update, or the whole file for a ' +
-        'doc. Component candidates are validated immediately against the project PLUS the plan\'s other ' +
-        'staged operations (so you may instantiate a component a sibling create provides). Staged in memory ' +
-        'only — nothing on disk until apply_plan. Restage to replace.',
+        'Attach one plan operation\'s content: a create\'s full graph (`nodes`); an update\'s full graph or ' +
+        'update_component\'s `operations`; a doc\'s whole file. Validated against the project PLUS the plan\'s ' +
+        'other staged operations (so you may instantiate a component a sibling create provides). Nothing on ' +
+        'disk until apply_plan. Restage to replace.',
       inputSchema: {
         plan_id: z.string(),
         operation_id: z.string().describe('The operation id from create_plan (e.g. "op-2")'),
         nodes: z.array(nodeSchema).min(1).optional().describe('Component operations only'),
         connections: z.array(connectionInputSchema).optional(),
         visual_roots: z.array(z.string()).optional(),
+        operations: z.any(),
         description: z.string().optional().describe('Summary stored on the component (creates only)'),
         content: z
           .string()
@@ -827,6 +858,7 @@ export function registerPlanTools(
         nodes?: NodeInput[];
         connections?: ConnectionV2[];
         visual_roots?: string[];
+        operations?: unknown;
         description?: string;
         content?: string;
         allow_unknown_types?: boolean;
@@ -856,10 +888,27 @@ export function registerPlanTools(
             remaining: unstagedIds(serverPlan)
           });
         }
-        if (!args.nodes || args.nodes.length === 0) {
+        // P84 FLD-014 / GH #43 — update_component's `operations`, for an update: the change, not the whole graph.
+        const sentOperations = args.operations !== undefined && args.operations !== null;
+        if (sentOperations && operation.kind === 'create') {
           throw new ToolError(
             'invalid-argument',
-            `Operation ${operation.id} is a ${operation.kind} of ${operation.target}: stage it with "nodes".`
+            `Operation ${operation.id} creates ${operation.target}, which does not exist yet, so there is no graph for ` +
+              '`operations` to change: stage a create with its full graph ("nodes", and "connections" if it has wires). ' +
+              '`operations` stages an update. Nothing was staged.'
+          );
+        }
+        if (sentOperations && args.nodes) {
+          throw new ToolError(
+            'invalid-argument',
+            `Operation ${operation.id}: send "nodes" (the full graph) or "operations" (the change), not both. Nothing was staged.`
+          );
+        }
+        if (!sentOperations && (!args.nodes || args.nodes.length === 0)) {
+          throw new ToolError(
+            'invalid-argument',
+            `Operation ${operation.id} is a ${operation.kind} of ${operation.target}: stage it with "nodes"` +
+              (operation.kind === 'create' ? '.' : ' (the full graph) or "operations" (update_component\'s, the change only).')
           );
         }
 
@@ -875,15 +924,16 @@ export function registerPlanTools(
           baseline = store.readComponent(operation.target).files;
         }
 
-        const reconciled = reconcileHierarchy(
-          normalizeAuthoredNodes(args.nodes, baseline ? nodeIdsOf(baseline) : undefined)
-        );
-        if (reconciled.errors.length > 0) {
-          throw new ToolError('invalid-argument', 'Node hierarchy is inconsistent.', { errors: reconciled.errors });
-        }
-
         let candidate: ComponentFiles;
-        if (operation.kind === 'create') {
+        let applied: string[] | undefined;
+        if (sentOperations) {
+          // The same function update_component's `operations` door runs, against the same baseline it would read.
+          ({ files: candidate, applied } = applyOperationBatch(store, baseline!, parseOperationItems(args.operations)));
+          candidate.component.modified = store.now();
+          candidate.component.modifiedBy = 'noodl-mcp';
+          backfillIds(candidate, store.componentIdFor(legacyName));
+        } else if (operation.kind === 'create') {
+          const reconciled = reconcileNodes(args.nodes!, undefined);
           candidate = assembleCreateFiles({
             path: operation.target,
             legacyName,
@@ -896,6 +946,7 @@ export function registerPlanTools(
             now: store.now()
           });
         } else {
+          const reconciled = reconcileNodes(args.nodes!, baseline);
           candidate = assembleSetFiles(
             baseline!,
             { nodes: reconciled.nodes, connections: args.connections, visualRoots: args.visual_roots },
@@ -935,6 +986,7 @@ export function registerPlanTools(
         return jsonResult({
           staged: operation.id,
           target: operation.target,
+          ...(applied ? { applied } : {}),
           warnings: validation.warnings,
           // AWP-006 — staging, not applying, is the right moment: a plan that
           // stages a Record node has already decided the app needs a backend,

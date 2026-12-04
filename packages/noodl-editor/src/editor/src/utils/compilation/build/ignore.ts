@@ -72,12 +72,24 @@ export interface DefaultIgnoreEntry {
 /**
  * Applied to every deploy whether or not the project has a `.noodlignore`.
  *
- * Conservative and named individually — no wildcard sweep of dotfiles, because
- * `.well-known/` and `.htaccess` are things people deliberately deploy to a
- * static host. Anything not on this list still ships; the user opts in to more
- * with their own file.
+ * Every hidden file and folder is left out, at any depth (P115-HST014-GITIGNOREDPUBLISHED), except
+ * `/.well-known/` at the site root, which the web defines as public (`security.txt`, `assetlinks.json`,
+ * `apple-app-site-association`). The named entries below still decide the reason a hidden file is reported
+ * with, because gitignore's last match wins and they come after the sweep. Anything not hidden and not on
+ * this list still ships; the user opts in to more with their own file, and re-includes a hidden file
+ * (`.htaccess`, say) with a `!` line.
  */
 export const DEFAULT_IGNORE_ENTRIES: readonly DefaultIgnoreEntry[] = [
+  // Hidden files (P115-HST014-GITIGNOREDPUBLISHED). Named defaults (P112-S13-AGENTFILES `.mcp.json`,
+  // P112-OWN036-DEPLOYPREVIEWS `.previews/`) could not know every private file a person keeps: Fixture C's
+  // `.accounts.json`, two passwords its `.gitignore` keeps "on this machine only", was published. A hidden file is
+  // where a person keeps what is theirs, and an app never needs one served. `.gitignore` itself is NOT read:
+  // it can name assets people expect to publish, and that half waits on a ruling.
+  { pattern: '.*', reason: 'a hidden file or folder: never published (except /.well-known/)' },
+  // The one hidden folder the web serves on purpose. Re-included only at the site root; the Cloudflare route
+  // (`nodegx-backend/cloudflare/deployCloudflare.ts`) makes the same exception.
+  { pattern: '!/.well-known/', reason: 'served by the web on purpose: security.txt, assetlinks.json' },
+
   // The ignore file itself.
   { pattern: '.noodlignore', reason: 'the deploy ignore file' },
 
@@ -403,7 +415,9 @@ export class IgnoreMatcher {
    */
   canPrune(relativePath: string): boolean {
     if (!this.match(relativePath, true).ignored) return false;
-    return !this.rules.some((r) => r.negated);
+    // A default negation (`!/.well-known/`) names one root folder and nothing a pruned directory could hold, so it
+    // does not switch pruning off; without this every deploy would walk `node_modules/` file by file.
+    return !this.rules.some((r) => r.negated && r.source !== 'default');
   }
 }
 

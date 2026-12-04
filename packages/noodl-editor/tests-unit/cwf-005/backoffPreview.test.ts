@@ -43,7 +43,9 @@ describe('CWF-005 backoff preview', () => {
     // of what someone reaching for a Retry step wanted.
     expect(backoffDelays({ maxAttempts: 1 })).toEqual([]);
     expect(backoffSummary({ maxAttempts: 1 })).toMatch(/No retry/);
-    expect(backoffSummary({ maxAttempts: 1 })).toMatch(/called once/);
+    // P132 BWF-008 (fed5b74d5) reworded this from "the function is called once" to "the step runs
+    // once": Call an API and Send an email retry too, so the sentence speaks of the step.
+    expect(backoffSummary({ maxAttempts: 1 })).toMatch(/the step runs once/);
   });
 
   it('shows jitter as a RANGE, because a single number would never match', () => {

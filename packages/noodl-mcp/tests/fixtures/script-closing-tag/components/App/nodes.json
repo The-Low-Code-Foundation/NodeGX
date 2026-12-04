@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "e7a1c0de-0000-4000-8000-000000000002",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "shell",
+      "type": "Group",
+      "parameters": { "flexDirection": "column" },
+      "children": ["heading", "greeting"]
+    },
+    { "id": "heading", "type": "Text", "parameters": { "text": "Plain text on the page" } },
+    { "id": "greeting", "type": "Text", "parameters": {} },
+    {
+      "id": "greet",
+      "type": "JavaScriptFunction",
+      "label": "greet",
+      "parameters": {
+        "functionScript": "// builds a file that carries its own <script> tag\nconst file = '<script>' + 'run()' + '</script>';\nOutputs.text = Scripts.page.hello(Inputs.name) + (file.length > 0 ? '' : '?');",
+        "uses": "kit/page.js",
+        "in-name": "Olive"
+      }
+    }
+  ],
+  "visualRoots": ["shell"]
+}

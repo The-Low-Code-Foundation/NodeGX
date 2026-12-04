@@ -832,6 +832,32 @@ describe('§E the hook under the harness — the connection, the listeners in or
     expect([d.sockets(), d.handle().connectionState]).toEqual([1, 'idle']);
   });
 
+  test('E14 P107-C158 — Auto Connect turned on over a kept connection connects it: after a Disconnect, the same URL reopens; an idle one a Send made connects and its message goes out on open; written on again over a Disconnect it stands', () => {
+    const d = mount({ url: 'ws://x/d', autoConnect: false });
+    d.handle().connect();
+    d.socket().fireOpen();
+    d.handle().disconnect();
+    d.current.options = { url: 'ws://x/d', autoConnect: true };
+    d.render();
+    expect([d.sockets(), d.socket().url, d.handle().connectionState]).toEqual([2, 'ws://x/d', 'connecting']);
+
+    const q = mount({ url: 'ws://x/q', autoConnect: false });
+    q.handle().send('early');
+    expect([q.sockets(), q.handle().queueSize]).toEqual([0, 1]);
+    q.current.options = { url: 'ws://x/q', autoConnect: true };
+    q.render();
+    expect([q.sockets(), q.handle().connectionState]).toEqual([1, 'connecting']);
+    q.socket().fireOpen();
+    expect([q.socket().sent, q.handle().queueSize]).toEqual([['early'], 0]);
+
+    const k = mount({ url: 'ws://x/k' });
+    k.socket().fireOpen();
+    k.handle().disconnect();
+    k.current.options = { url: 'ws://x/k', autoConnect: true, reconnectDelay: 5 };
+    k.render();
+    expect([k.sockets(), k.handle().connectionState]).toEqual([1, 'closed']);
+  });
+
   test('E10 unmount tears everything down: the socket closed "Node deleted", the reconnect timer cleared, the queue counted, a late event reaches nobody, no listener fires', () => {
     const m = mount({ url: 'ws://x/chat' });
     m.socket().fireOpen();

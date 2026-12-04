@@ -80,7 +80,7 @@ Use it to hold a local number — a counter, an index, a captured measurement �
 
 **Click counter with a latched Number and a Boolean flag**
 
-The canonical per-instance counter: a Number node's savedValue feeds an Expression (count + 1) whose result loops back into the Number's value input. Because saveValue (Set) is connected, the incremented value is only committed when the Button's onClick fires — the latch is what makes the feedback loop safe. The count renders directly in a Text (number casts to string on delivery). A Boolean node shows the latch-a-signal-into-a-level shape: its value is pinned to true in parameters, the same click fires its Set, and its savedValue permanently reveals the hint text — a level, unlike the momentary click signal.
+The canonical per-instance counter: a Number node's savedValue feeds an Expression (count + 1) whose result loops back into the Number's value input. The Number's Value box (Run On Value Change) is unticked (`runOnChange-value: false`), so the incremented value is only committed when the Button's onClick fires its Set — the latch is what makes the feedback loop safe. 🔴 Leave that box unset and the node reads it ticked: Set is additive, Value stores every arrival, the Expression feeds the Number its own count + 1, and the runtime stops the loop ("Cyclic loop detected"). The count renders directly in a Text (number casts to string on delivery). A Boolean node shows the latch-a-signal-into-a-level shape: its value is pinned to true in parameters with its Value box unticked too, the same click fires its Set, and its savedValue permanently reveals the hint text — a level, unlike the momentary click signal.
 
 ## Related nodes
 

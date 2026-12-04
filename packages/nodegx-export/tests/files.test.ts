@@ -144,8 +144,10 @@ describe('§A — the files module, the client and the util helper', () => {
       "export interface SignedFileUrl {\n  url: string;\n  kind: 'signed' | 'token' | 'public';\n  isShareable: boolean;\n  expiresAt?: string;\n  ttlSeconds?: number;\n}"
     );
     expect(api).toContain(
-      'export async function uploadFile(file: File, options: { private?: unknown } = {}): Promise<CloudFile> {\n' +
-        '  return uploadFileRequest(file, Boolean(options.private));\n}'
+      'export async function uploadFile(file: File, options: { private?: unknown; readers?: unknown } = {}): Promise<CloudFile> {\n' +
+        '  // Readers go as written, trimmed; a blank one sends nothing, so it never makes an upload private by itself.\n' +
+        "  const readers = typeof options.readers === 'string' ? options.readers.trim() : '';\n" +
+        '  return uploadFileRequest(file, Boolean(options.private), readers);\n}'
     );
     expect(api).toContain(
       'export async function signFileUrl(file: CloudFile): Promise<SignedFileUrl> {\n' +
@@ -165,6 +167,29 @@ describe('§A — the files module, the client and the util helper', () => {
     expect(mod.cloudFileName({ name: 'photo.png', url: '' })).toBe('photo.png');
   });
 
+  test('A2b uploadFile hands Readers to the request as the runtime’s adapter sends them — run, not read (P121-TWO001-EXPORTREADERS)', () => {
+    const calls: unknown[][] = [];
+    const js = ts.transpileModule(filesApi(app), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+    const mod: Record<string, unknown> = {};
+    new Function('exports', 'require', js)(mod, () => ({ uploadFileRequest: async (...args: unknown[]) => (calls.push(args), { name: 'x', url: 'u' }) }));
+    const uploadFile = mod.uploadFile as (file: unknown, options?: Record<string, unknown>) => Promise<unknown>;
+    const file = { name: 'photo.png' };
+    return Promise.all([
+      uploadFile(file, { readers: '  role:member, role:admin ' }),
+      uploadFile(file, { private: true, readers: '   ' }),
+      uploadFile(file, { readers: 42 }),
+      uploadFile(file)
+    ]).then(() => {
+      // As written, trimmed (ParseWireAdapter uploadHeaders); a blank or non-string Readers sends nothing.
+      expect(calls).toEqual([
+        [file, false, 'role:member, role:admin'],
+        [file, true, ''],
+        [file, false, ''],
+        [file, false, '']
+      ]);
+    });
+  });
+
   test('A3 stub: both throw — a fabricated stored file would be a success report for bytes nobody stored', () => {
     const built = emitApp(withoutBackend(), catalog);
     const api = filesApi(built);
@@ -177,10 +202,14 @@ describe('§A — the files module, the client and the util helper', () => {
     expect(home(built)).toContain(SIGN_CALL);
   });
 
-  test('A4 the client: POST /files/<name> with the bytes as the body and the private header; GET /files/<name>/sign', () => {
+  test('A4 the client: POST /files/<name> with the bytes as the body and the private and readers headers; GET /files/<name>/sign', () => {
     const upload = fnBody(client(app), 'export async function uploadFileRequest(');
+    expect(upload).toContain('isPrivate: boolean,\n  readers = \'\'\n');
+    // P121-TWO001-EXPORTREADERS: the two headers ParseWireAdapter's uploadHeaders sends, each only where set.
+    expect(upload).toContain("if (isPrivate) headers['X-NodeGX-File-Private'] = 'true';");
+    expect(upload).toContain("if (readers) headers['X-NodeGX-File-Readers'] = readers;");
     expect(upload).toContain('return request(`/files/${encodeURIComponent(file.name)}`, {');
-    expect(upload).toContain("method: 'POST',\n    file,\n    headers: isPrivate ? { 'X-NodeGX-File-Private': 'true' } : undefined");
+    expect(upload).toContain("method: 'POST',\n    file,\n    headers: Object.keys(headers).length > 0 ? headers : undefined");
     const sign = fnBody(client(app), 'export async function signFileUrlRequest(name: string)');
     expect(sign).toContain('return request(`/files/${encodeURIComponent(name)}/sign`);');
   });
@@ -302,6 +331,32 @@ describe('§B — the component', () => {
     const unset = cloneIr();
     unwire(unset, HOME, 'privateCheck:checked->upload:private');
     expect(home(emitApp(unset, catalog))).toContain('await uploadFile(photoPickerFile);');
+  });
+
+  test('B8b Readers authored reaches the call beside Private; blank sends no readers (P121-TWO001-EXPORTREADERS)', () => {
+    const authored = cloneIr();
+    setParam(nodeOf(authored, HOME, 'upload'), 'readers', lit('role:member'));
+    const built = emitApp(authored, catalog);
+    expect(home(built)).toContain("await uploadFile(photoPickerFile, { private: privateChecked, readers: 'role:member' });");
+    expect(typecheckEmittedApp(built)).toEqual([]);
+
+    const alone = cloneIr();
+    unwire(alone, HOME, 'privateCheck:checked->upload:private');
+    setParam(nodeOf(alone, HOME, 'upload'), 'readers', lit('role:member'));
+    expect(home(emitApp(alone, catalog))).toContain("await uploadFile(photoPickerFile, { readers: 'role:member' });");
+
+    const blank = cloneIr();
+    setParam(nodeOf(blank, HOME, 'upload'), 'readers', lit('  '));
+    expect(home(emitApp(blank, catalog))).toContain(UPLOAD_CALL);
+  });
+
+  test('B8c Readers wired from a text input reaches the call as the input’s value (P121-TWO001-EXPORTREADERS)', () => {
+    const ir = cloneIr();
+    wire(ir, HOME, 'usernameInput', 'onTextChanged', 'upload', 'readers');
+    const built = emitApp(ir, catalog);
+    expect(home(built)).toMatch(/await uploadFile\(photoPickerFile, \{ private: privateChecked, readers: \w+ \}\);/);
+    expect(reasonFor(ir, HOME, 'upload')).toBeUndefined();
+    expect(typecheckEmittedApp(built)).toEqual([]);
   });
 
   test('B9 an upload fired from the picker’s Done runs inside it, on the chain’s local — a File by type, no guard', () => {
@@ -481,6 +536,21 @@ describe('§C — refused by name', () => {
     wire(collection, HOME, 'usernameInput', 'onTextChanged', 'upload', 'collection');
     expect(reasonFor(collection, HOME, 'upload')).toBe(
       "its Collection (PocketBase) is set — the File Location group addresses Supabase and PocketBase, and the project's NodeGX backend stores files independently and never reads it"
+    );
+  });
+
+  test('C7b Readers fed two wires, or a logic truth value — refused by name, never dropped (P121-TWO001-EXPORTREADERS)', () => {
+    const two = cloneIr();
+    wire(two, HOME, 'usernameInput', 'onTextChanged', 'upload', 'readers');
+    wire(two, HOME, 'passwordInput', 'onTextChanged', 'upload', 'readers');
+    expect(reasonFor(two, HOME, 'upload')).toBe('two wires feed its Readers — last-writer-wins is not statically ordered');
+
+    const truth = cloneIr();
+    addNode(componentOf(truth, HOME), { id: 'notPrivate', type: 'Inverter' });
+    wire(truth, HOME, 'privateCheck', 'checked', 'notPrivate', 'value');
+    wire(truth, HOME, 'notPrivate', 'result', 'upload', 'readers');
+    expect(reasonFor(truth, HOME, 'upload')).toBe(
+      'its Readers is fed a logic truth value — Readers takes roles written role:<name>, and this slice does not take a truth value there'
     );
   });
 

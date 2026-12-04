@@ -27,7 +27,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { AgentConfigHost, AgentConfigReport, AgentServerRegistration } from '../editor-deps';
-import { authoringServerName, installAgentConfig } from '../editor-deps';
+import { authoringServerName, installAgentConfig, PROJECT_ARGUMENT } from '../editor-deps';
 import { USER_PROFILE_ENV } from '../userProfile';
 import { registrationRuntime } from '../scriptRuntime';
 
@@ -55,11 +55,17 @@ const { name: PKG_NAME, version: PKG_VERSION }: { name: string; version: string 
  *   through a REPL or an embedding host. Nothing is written rather than a
  *   registration pointing at nothing.
  */
-export function selfRegistration(projectDir: string, entry: string | undefined = process.argv[1]): AgentServerRegistration | null {
+export function selfRegistration(_projectDir: string, entry: string | undefined = process.argv[1]): AgentServerRegistration | null {
   if (!entry) return null;
+  // P112-OWN026-MCPJSONABSPATH — the project is `.`, never `_projectDir` (kept for the callers that name it):
+  // `.mcp.json` sits in the project and moves, copies and clones with it, and an absolute folder points the agent at
+  // the old place. The server resolves `.` when it starts (`projectDirFromArgument`: Claude Code's
+  // `CLAUDE_PROJECT_DIR`, else the working directory). The runtime and the script below stay absolute: they are this
+  // machine's install, the reason the file is git-ignored.
+  const project = PROJECT_ARGUMENT;
 
   if (entry.split(/[\\/]/).includes('_npx')) {
-    const npx = ['-y', `${PKG_NAME}@${PKG_VERSION}`, projectDir, '--allow-writes'];
+    const npx = ['-y', `${PKG_NAME}@${PKG_VERSION}`, project, '--allow-writes'];
     return process.platform === 'win32'
       ? { type: 'stdio', command: 'cmd', args: ['/c', 'npx', ...npx], env: {} }
       : { type: 'stdio', command: 'npx', args: npx, env: {} };
@@ -82,7 +88,7 @@ export function selfRegistration(projectDir: string, entry: string | undefined =
   return {
     type: 'stdio',
     command: runtime.command,
-    args: [path.resolve(entry), projectDir, '--allow-writes'],
+    args: [path.resolve(entry), project, '--allow-writes'],
     env: {
       ...(isElectron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
       ...(inherited ? { [USER_PROFILE_ENV]: inherited } : {})

@@ -5,6 +5,8 @@ import { createNodeFromReactComponent, type ReactNodeDefinition } from '../../re
 import { createTooltip } from '../../tooltips';
 import { outcomeOutputs } from '@noodl/runtime/src/outcome';
 
+const flexPorts = NodeSharedPortDefinitions.flexInputCss();
+
 const GroupNode: ReactNodeDefinition = {
   name: 'Group',
   docs: 'https://docs.noodl.net/nodes/basic-elements/group',
@@ -279,47 +281,11 @@ const GroupNode: ReactNodeDefinition = {
     }
   },
   inputCss: {
-    alignItems: {
-      index: 13,
-      group: 'Align and justify content',
-      displayName: 'Align Items',
-      description: 'Where children sit across the layout direction',
-      type: {
-        name: 'enum',
-        enums: [
-          { label: 'Start', value: 'flex-start' },
-          { label: 'End', value: 'flex-end' },
-          { label: 'Center', value: 'center' },
-          // Without this, a row of cards could not be made equal-height at all:
-          // each sized to its own content, so one with a shorter description sat
-          // 23px proud of its neighbours. The only workaround was hand-computing
-          // a fixed height, which then breaks on the next content change.
-          { label: 'Stretch', value: 'stretch' }
-        ],
-        alignComp: 'align-items'
-      },
-      default: 'flex-start'
-    },
-    justifyContent: {
-      index: 14,
-      group: 'Align and justify content',
-      displayName: 'Justify Content',
-      description: 'Where children sit along the layout direction when they do not fill it',
-      type: {
-        name: 'enum',
-        enums: [
-          { label: 'Start', value: 'flex-start' },
-          { label: 'End', value: 'flex-end' },
-          { label: 'Center', value: 'center' },
-          { label: 'Space Between', value: 'space-between' },
-          { label: 'Space Around', value: 'space-around' },
-          { label: 'Space Evenly', value: 'space-evenly' }
-        ],
-        alignComp: 'justify-content'
-      },
-      default: 'flex-start',
-      applyDefault: false
-    },
+    // GH34-RADIOGROUPFLEX — the four flex-container ports live in `node-shared-port-definitions.ts`
+    // (`flexInputCss`), shared with Radio Button Group. Placed here by name, in the order they always had,
+    // so Group's compiled definition is the one it had before (tests/gh34-radio-group-flex-ports.test.ts).
+    alignItems: flexPorts.alignItems,
+    justifyContent: flexPorts.justifyContent,
     flexWrap: {
       index: 15,
       displayName: 'Multi Line Wrap',
@@ -359,32 +325,8 @@ const GroupNode: ReactNodeDefinition = {
       }
       // default: 'flex-start'
     },
-    rowGap: {
-      index: 17,
-      displayName: 'Vertical Gap',
-      description: 'Space between children on the vertical axis',
-      group: 'Layout',
-      type: {
-        name: 'number',
-        units: ['px', '%', 'em'],
-        defaultUnit: 'px'
-      },
-      default: 0,
-      applyDefault: false
-    },
-    columnGap: {
-      index: 18,
-      displayName: 'Horizontal Gap',
-      description: 'Space between children on the horizontal axis',
-      group: 'Layout',
-      type: {
-        name: 'number',
-        units: ['px', '%', 'em'],
-        defaultUnit: 'px'
-      },
-      default: 0,
-      applyDefault: false
-    },
+    rowGap: flexPorts.rowGap,
+    columnGap: flexPorts.columnGap,
     backgroundColor: {
       index: 201,
       displayName: 'Background Color',

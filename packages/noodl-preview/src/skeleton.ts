@@ -10,6 +10,9 @@
  */
 export {
   isUntouchedSkeletonPage,
+  type LocalBackendService,
+  localBackendServices,
+  localBackendServicesWarning,
   LEGACY_SKELETON_PLACEHOLDER_MARKERS,
   SKELETON_PLACEHOLDER_MARKER,
   skeletonWarning,

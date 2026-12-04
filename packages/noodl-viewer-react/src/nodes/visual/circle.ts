@@ -17,6 +17,41 @@ import { createNodeFromReactComponent, type ReactNodeDefinition } from '../../re
  * `emit/component.ts`) defers a literal non-circle shape with a named marker rather than emitting
  * an arc nobody asked for — see the note beside `visualDeferReason`'s circle branch.
  */
+/**
+ * OVN1203-CIRCLESIZESILENT — what the Size port cannot draw. `Circle.tsx` puts Size on `<svg width height>` and into
+ * its path maths, so `"40px"` drew an empty 40 px box (`M NaN NaN …`) and `{value: 40, unit: "px"}` an empty
+ * 300×150 one, and nothing said why. The validator refuses both at the door (OVN1203-CIRCLESIZEOBJECT); this is the
+ * same rule for a value that arrives over a wire at run time. A number or a numeric string draws, as it always did.
+ */
+function sizeIsNotANumber(value: unknown, label: string): { code: string; message: string } | null {
+  if (typeof value === 'number') return null;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return null;
+
+  // The pixel count the value still says, to name as the fix: "40px", or {value: 40, unit: "px"}.
+  let pixels: number | undefined;
+  if (typeof value === 'string') {
+    const m = /^\s*(-?\d+(?:\.\d+)?)\s*px\s*$/i.exec(value);
+    if (m) pixels = Number(m[1]);
+  } else if (value && typeof value === 'object') {
+    const v = value as { value?: unknown; unit?: unknown };
+    if ((v.unit === undefined || v.unit === 'px') && Number.isFinite(Number(v.value)) && v.value !== '' && v.value !== null) {
+      pixels = Number(v.value);
+    }
+  }
+  let shown: string;
+  try {
+    shown = JSON.stringify(value) ?? String(value);
+  } catch (e) {
+    shown = String(value);
+  }
+  return {
+    code: 'circle/size-not-a-number',
+    message:
+      `"${label}" was sent ${shown}, which is not a number, so the shape would draw nothing. ${label} is a number ` +
+      `of pixels${pixels !== undefined ? `: send ${pixels}` : ', such as 40'}. The previous size is kept.`
+  };
+}
+
 const CircleNode: ReactNodeDefinition = {
   name: 'Circle',
   displayName: 'Shape',
@@ -112,7 +147,8 @@ const CircleNode: ReactNodeDefinition = {
         name: 'number'
       },
       index: 10,
-      allowVisualStates: true
+      allowVisualStates: true,
+      refuse: sizeIsNotANumber
     },
     fillEnabled: {
       group: 'Fill',

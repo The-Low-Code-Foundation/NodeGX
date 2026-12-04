@@ -1175,6 +1175,27 @@ function controlsOffScale(controls) {
   });
 }
 
+/**
+ * EXT-QUOTES-BLANKCAUSE — every error the page logged, in order, once each. The boot's errors land in the FIRST
+ * viewport's window (render-report.js's console watermark), so a blank second viewport must read them from there too.
+ */
+function pageConsoleErrors(viewports) {
+  const out = [];
+  for (const v of Object.values(viewports || {})) {
+    for (const e of (v && v.consoleErrors) || []) if (!out.includes(e)) out.push(e);
+  }
+  return out;
+}
+
+/** EXT-QUOTES-BLANKCAUSE — the sentence a blank-render finding leads with when the page logged errors. */
+function blankErrorsSentence(errors) {
+  const named = errors.slice(0, 2).map((e) => `"${String(e).split('\n')[0].slice(0, 160)}"`);
+  return (
+    `The page logged ${plural(errors.length, 'error', 'errors')} (${named.join('; ')}${errors.length > 2 ? '; …' : ''}), ` +
+    'and they are the likely cause: a page whose script fails before it draws draws nothing. Fix what they name first.'
+  );
+}
+
 function summarise(viewports, diagnosis, overridden = {}) {
   const findings = [];
   const add = (f) => findings.push(f);
@@ -1182,6 +1203,8 @@ function summarise(viewports, diagnosis, overridden = {}) {
   let controlsJudged = false;
   // P112-OWN019-LOOKBLIND — one finding for the report, not one per width: a colour pair is the same at every width.
   const contrastPairs = new Map();
+
+  const pageErrors = pageConsoleErrors(viewports);
 
   for (const [name, v] of Object.entries(viewports)) {
     if (!v || v.error) continue;
@@ -1191,17 +1214,27 @@ function summarise(viewports, diagnosis, overridden = {}) {
       // AWP-003 — what was determined, never a list of what might be wrong. The
       // walk has the project; without one there is nothing to say beyond the
       // measurement, and saying less is the point of the task.
+      // EXT-QUOTES-BLANKCAUSE — when the graph walk found nothing (or there was none) and the page logged errors,
+      // those errors are what was measured, so the finding names them. A determined graph cause is left as it is.
+      const undetermined = !diagnosis || diagnosis.cause === 'undetermined';
+      const blamesErrors = undetermined && pageErrors.length > 0;
       add({
         code: RenderFinding.BlankRender,
         severity: 'error',
         viewport: name,
         message:
           'The page rendered nothing at all — no text and no images. ' +
+          (blamesErrors ? blankErrorsSentence(pageErrors) + ' ' : '') +
           (diagnosis
             ? diagnosis.message
-            : 'No project was available to diagnose it against, so the cause was not determined.'),
+            : 'No project was available to diagnose it against, so the cause was not determined' +
+              (blamesErrors ? ' from the graph.' : '.')),
         ...(diagnosis && diagnosis.cause ? { cause: diagnosis.cause } : {}),
-        ...(diagnosis && diagnosis.evidence ? { evidence: diagnosis.evidence } : {})
+        ...(blamesErrors
+          ? { evidence: { ...((diagnosis && diagnosis.evidence) || {}), consoleErrors: pageErrors.slice(0, 5) } }
+          : diagnosis && diagnosis.evidence
+            ? { evidence: diagnosis.evidence }
+            : {})
       });
       continue;
     }
@@ -1791,6 +1824,8 @@ module.exports = {
   // numbers that come back mean.
   measureExpression,
   summarise,
+  pageConsoleErrors,
+  blankErrorsSentence,
   summaryLine,
   // Helpers the callers share.
   plural,

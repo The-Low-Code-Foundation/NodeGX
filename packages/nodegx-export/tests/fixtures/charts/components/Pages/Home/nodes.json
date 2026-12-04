@@ -14,7 +14,7 @@
       "type": "Group",
       "label": "Shell",
       "parent": "page",
-      "children": ["bars", "spark", "oldWayTrack", "readout"]
+      "children": ["bars", "spark", "line", "gauge", "oldWayTrack", "readout"]
     },
     {
       "id": "revenue",
@@ -47,6 +47,33 @@
         "valueKey": "revenue",
         "chartWidth": 240,
         "chartHeight": 48
+      }
+    },
+    {
+      "id": "line",
+      "type": "nodegx.charts.LineChart",
+      "label": "Revenue over the year",
+      "parent": "shell",
+      "parameters": {
+        "valueKey": "revenue",
+        "labelKey": "month",
+        "chartHeight": 120,
+        "showDots": true
+      }
+    },
+    {
+      "id": "gauge",
+      "type": "nodegx.charts.Gauge",
+      "label": "Picked month against target",
+      "parent": "shell",
+      "parameters": {
+        "minValue": 0,
+        "maxValue": 100,
+        "startAngle": -90,
+        "endAngle": 90,
+        "thickness": 12,
+        "label": "of target",
+        "chartWidth": 160
       }
     },
     {

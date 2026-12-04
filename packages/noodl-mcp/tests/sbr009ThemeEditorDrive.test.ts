@@ -19,7 +19,10 @@
  *
  * ⚠️ **No backend.** `DbCollection2` fires neither `fetched` nor `failure` with
  * no backend bound, so the record half of this screen does nothing here: the
- * boxes start empty and `applyTheme` never runs. That is not a limitation to
+ * boxes start empty and `applyTheme` never runs. (Measured 2026-12-03: the
+ * settings reader does run once, with no rows, so the site card's Home page
+ * slug reads its default "home"; no record is read either way, and the five
+ * theme boxes stay empty.) That is not a limitation to
  * work around — it is the **strongest possible control** for AC2's second half.
  * The site's own tokens cannot have been touched by a record that was never
  * read, so a `:root` that does not move while the preview does is attributable
@@ -66,6 +69,8 @@ interface Reading {
   outsidePainted: string | null;
   rule: string | null;
   boxes: string[];
+  /** Each box by the text of its `<label for>`, so a theme box can be told from the site card's two. */
+  fields: Record<string, string>;
   chips: string[];
   chipReachable: boolean;
 }
@@ -107,6 +112,11 @@ const READ = `(function () {
     outsidePainted: outside ? getComputedStyle(outside).color : null,
     rule: rule,
     boxes: [].slice.call(document.querySelectorAll('input')).map(function (i) { return i.value; }),
+    fields: [].slice.call(document.querySelectorAll('input')).reduce(function (acc, i) {
+      var l = i.id ? document.querySelector('label[for="' + i.id + '"]') : null;
+      if (l) acc[l.textContent.trim()] = i.value;
+      return acc;
+    }, {}),
     chips: buttons.map(function (b) { return b.textContent.trim(); }),
     chipReachable: reachable
   });
@@ -260,7 +270,14 @@ describe('SBR-009 AC2 — the preset restyles the preview and nothing else, driv
    * keeps the screen honest.
    */
   it('the screen does not pick a preset for you — the boxes are empty until a chip is clicked', () => {
-    expect(before.boxes.filter((v) => v !== '')).toEqual([]);
+    // The five theme boxes, read by their labels. Every input on the page was read here until 2026-10-22, when the
+    // site card's Home page slug began to read "home" before any click (P112-OWN026-SBR009HOME): with no backend the
+    // settings reader runs with no rows and gives its default slug. That is the site card, not a preset, so it is told
+    // apart rather than counted; the preset defect this arm guards fills the theme boxes.
+    const themeBoxes = THEME_EDITOR_FIELDS.map((f) => before.fields[f.label]);
+    expect(themeBoxes).toEqual(THEME_EDITOR_FIELDS.map(() => ''));
+    // and no other box is filled but the site card's slug, at the default the settings reader gives an empty row
+    expect(Object.entries(before.fields).filter(([l, v]) => v !== '' && !(l === 'Home page slug' && v === 'home'))).toEqual([]);
     expect(before.scopePrimary).not.toBe(SITE_THEME_PRESETS.night.colorPrimary);
     expect(before.scopePrimary).not.toBe(SITE_THEME_PRESETS.press.colorPrimary);
     expect(before.heroPainted).toBe(before.outsidePainted);

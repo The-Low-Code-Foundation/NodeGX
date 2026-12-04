@@ -152,6 +152,12 @@ export declare function summarise(
   overridden?: Record<string, unknown>
 ): { findings: RenderFindingResult[]; summary: string };
 
+/** EXT-QUOTES-BLANKCAUSE — every console error the page logged across the viewports, in order, once each. */
+export declare function pageConsoleErrors(viewports: Record<string, ViewportMeasurement>): string[];
+
+/** EXT-QUOTES-BLANKCAUSE — the sentence a blank-render finding leads with when the page logged errors. */
+export declare function blankErrorsSentence(errors: string[]): string;
+
 /** One sentence an agent can act on without reading the JSON. */
 export declare function summaryLine(
   viewports: Record<string, ViewportMeasurement>,

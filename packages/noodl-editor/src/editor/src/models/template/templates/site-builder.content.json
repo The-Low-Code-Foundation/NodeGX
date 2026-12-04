@@ -10553,7 +10553,7 @@
             "x": 410,
             "y": 760,
             "parameters": {
-              "runOnChange-in-token": true,
+              "runOnChange-in-token": false,
               "functionScript": "if (Inputs.token === undefined || Inputs.token === null) return;\nOutputs.token = Inputs.token;\nOutputs.go();"
             },
             "ports": [

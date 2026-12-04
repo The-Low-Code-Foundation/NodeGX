@@ -115,7 +115,8 @@
     },
     {
      "id": "condition",
-     "type": "Condition"
+     "type": "Condition",
+     "parameters": { "runOnChange-condition": false }
     },
     {
      "id": "boolean",

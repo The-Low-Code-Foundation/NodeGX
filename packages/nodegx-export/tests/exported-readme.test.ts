@@ -39,7 +39,7 @@ import { Catalog, loadCatalog } from '../src/catalog';
 import { emitApp } from '../src/emit/emitApp';
 import { README_PATH, renderReadme } from '../src/emit/readme';
 import { alphaNotice, exportCoverage } from '../src/ledger';
-import { ExportReportData, REPORT_PATH, nextSteps, renderSteps } from '../src/emit/report';
+import { ExportReportData, REPORT_PATH, leftOutCountOf, nextSteps, renderSteps } from '../src/emit/report';
 import { parseProject } from '../src/parse/parseProject';
 
 const catalog: Catalog = loadCatalog();
@@ -90,10 +90,23 @@ describe('the README reaches every exported app, which is the regression', () =>
 describe('the alpha notice (0.2.2) — the same sentence the editor shows, with the ledger\'s number', () => {
   test('every README carries it, as a blockquote above the run instructions', () => {
     for (const fixture of FIXTURES) {
-      const readme = readmeOf(fixture);
-      expect(readme).toContain(`> **${alphaNotice()}**`);
+      const app = exportOf(fixture);
+      const readme = app.files[README_PATH];
+      // NPMAUDIT-EXPORTDEADCOUNTER: the notice counts what this export left out, not what the picker can place.
+      expect(readme).toContain(`> **${alphaNotice(leftOutCountOf(app.report))}**`);
+      expect(readme).not.toMatch(/All \d+ nodes you can place export today/);
       expect(readme.indexOf('Code export is in alpha')).toBeLessThan(readme.indexOf('## Run it'));
     }
+  });
+
+  test('the count is what the report lists: none for a project with no refusal, the bullets for one with some', () => {
+    // variable-dial translates every node since NPMAUDIT-EXPORTDEADCOUNTER; puppy-test-3 keeps refusals.
+    expect(readmeOf('variable-dial')).toContain('This export left nothing out.');
+    const puppy = exportOf('puppy-test-3');
+    const listed = puppy.report.components.reduce((n, c) => n + (c.file !== null ? c.notes.length : 0), 0);
+    expect(listed).toBeGreaterThan(0);
+    expect(leftOutCountOf(puppy.report)).toBeGreaterThanOrEqual(listed);
+    expect(puppy.files[README_PATH]).toMatch(/This export left \d+ things? out — `EXPORT-REPORT\.md` lists each one\./);
   });
 
   test('the number in it is the picker reading the gate holds, rounded down', () => {

@@ -38,6 +38,30 @@ function walk(dir: string): string[] {
   return out;
 }
 
+/**
+ * OVN1203-KITDOCSPAGE — where an entry authored in this repo keeps its prose, by the generator's own rule
+ * (`generate-library-docs.js` `authoredReadme`). A node kit ships its README inside the folder copied into a person's
+ * project (`project/noodl_modules/<kit>/README.md`), because that is where it is read after install; this gate once
+ * looked only at `library/<type>/<slug>/README.md`, the same rule as the generator, so it could not see five kits
+ * (Charts, Game, Garden, Garden 3D, the Example Node Kit) going without a page.
+ */
+function authoredReadme(type: string, slug: string): string | undefined {
+  const entry = path.join(REPO, 'library', type, slug);
+  const top = path.join(entry, 'README.md');
+  if (fs.existsSync(top)) return top;
+  const modules = path.join(entry, 'project', 'noodl_modules');
+  const named = path.join(modules, slug, 'README.md');
+  if (fs.existsSync(named)) return named;
+  const nested = fs.existsSync(modules)
+    ? fs
+        .readdirSync(modules, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => path.join(modules, d.name, 'README.md'))
+        .filter((f) => fs.existsSync(f))
+    : [];
+  return nested.length === 1 ? nested[0] : undefined;
+}
+
 /** Everything outside fenced blocks and inline code spans — the text markdown will interpret. */
 function outsideCode(text: string): string {
   return text.split(/(```[\s\S]*?```|`[^`\n]*`)/g).filter((_p, i) => i % 2 === 0).join('');
@@ -50,22 +74,22 @@ describe('HLT-013 — the button is drawn only where a page exists', () => {
     expect(hasLibraryDocsPage('/library/modules/chartjs/')).toBe(true);
   });
 
-  it('does not draw it for the eight entries whose prose exists nowhere', () => {
+  it('does not draw it for the six entries whose prose exists nowhere', () => {
     // Measured, not chosen: no README here, none upstream at cf873c1e. A page written for any of
     // these regenerates the manifest and its button returns — this list is expected to shrink.
+    // OVN1203-KITDOCSPAGE: `example-node-kit` and `nodegx-charts` left it — their prose was always here, in the kit.
     const unwritten = [
       'modules/confetti',
-      'modules/example-node-kit',
       'modules/lucide-icons',
       'modules/mqtt',
-      'modules/nodegx-charts',
       'modules/qr-code',
       'modules/image-cropper',
       'modules/panning-and-zooming'
     ];
     for (const key of unwritten) {
+      const [type, slug] = key.split('/');
       const written =
-        fs.existsSync(path.join(REPO, 'library', key, 'README.md')) ||
+        authoredReadme(type, slug) !== undefined ||
         fs.existsSync(path.join(REPO, 'docs-site/imported-prose', key, 'README.md'));
       // If this fires, a page was written: delete the key from this list, it is good news.
       expect({ key, written }).toEqual({ key, written: false });
@@ -99,15 +123,27 @@ describe('HLT-013 — every key the editor trusts is a page the site will build'
     expect(onDisk).toEqual(keys);
   });
 
-  it('never leaves an entry authored in this repo without its page', () => {
+  it('never leaves an entry authored in this repo without its page — a README inside the kit counts', () => {
     for (const type of ['modules', 'prefabs']) {
       for (const slug of fs.readdirSync(path.join(REPO, 'library', type))) {
-        if (!fs.existsSync(path.join(REPO, 'library', type, slug, 'README.md'))) continue;
+        if (!authoredReadme(type, slug)) continue;
         expect({ key: `${type}/${slug}`, listed: LIBRARY_DOCS_PAGES.has(`${type}/${slug}`) }).toEqual({
           key: `${type}/${slug}`,
           listed: true
         });
       }
+    }
+  });
+});
+
+describe('OVN1203-KITDOCSPAGE — a node kit whose README sits inside its project has a page', () => {
+  it('the five kits that keep their README in project/noodl_modules/<kit>/ each have a page and a button', () => {
+    for (const slug of ['example-node-kit', 'game-kit', 'garden-3d-kit', 'garden-kit', 'nodegx-charts']) {
+      // Calibration: the shape this row is about, or the arm grades nothing.
+      expect({ slug, top: fs.existsSync(path.join(REPO, 'library/modules', slug, 'README.md')) }).toEqual({ slug, top: false });
+      expect(authoredReadme('modules', slug)).toBe(path.join(REPO, 'library/modules', slug, 'project/noodl_modules', slug, 'README.md'));
+      expect({ slug, page: fs.existsSync(path.join(LIBRARY_OUT, 'modules', slug, 'index.md')) }).toEqual({ slug, page: true });
+      expect(hasLibraryDocsPage(`/library/modules/${slug}/`)).toBe(true);
     }
   });
 });

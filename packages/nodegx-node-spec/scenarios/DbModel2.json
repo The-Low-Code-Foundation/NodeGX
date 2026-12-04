@@ -2336,5 +2336,54 @@
         }
       }
     }
+  },
+  {
+    "name": "From repeater outside any repeater, an Id of 0 and no Class: the frame's end binds nothing and says Fetched once (nothing to read from); the next frame says nothing again",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left the afterInputs drop-set on the bind-with-nothing-to-read branch alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "idSource": "foreach",
+      "modelId": 0
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "prop-n"
+    ],
+    "steps": [
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "From repeater with a Class, an Id written before the first frame's end: the bind finds no row, Fetched, and the read goes out for that Id; its answer is written onto the record",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20791 left the afterInputs drop-set on the read-after-bind branch (the call it records) alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "idSource": "foreach",
+      "collectionName": "_"
+    },
+    "wiredOutputs": [
+      "changed-title",
+      "changed-n"
+    ],
+    "steps": [
+      {
+        "set": "modelId",
+        "value": "r1"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "r1",
+                "other": "x"
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 ]

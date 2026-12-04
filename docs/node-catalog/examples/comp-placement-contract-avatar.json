@@ -200,6 +200,7 @@
           "type": "JavaScriptFunction",
           "label": "Name the person that was pressed",
           "parameters": {
+            "runOnChange-in-who": false,
             "functionScript": "Outputs.name = Inputs.who ? Inputs.who + ' — on the counter this week' : 'Press a face to see who it is';"
           },
           "x": 760,

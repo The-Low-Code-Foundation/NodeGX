@@ -958,6 +958,7 @@ export function emitComponent(
     if (action.kind === 'file-upload' || action.kind === 'file-sign') {
       collectExprUse(action.file);
       if (action.kind === 'file-upload' && action.isPrivate !== undefined) collectExprUse(action.isPrivate);
+      if (action.kind === 'file-upload' && action.readers !== undefined) collectExprUse(action.readers);
       action.then.forEach(collectActionUse);
       action.failThen.forEach(collectActionUse);
     }
@@ -2872,7 +2873,13 @@ export function emitComponent(
             a.failThen.some(inAction)
           );
         case 'file-upload':
-          return reads(a.file) || (a.isPrivate !== undefined && reads(a.isPrivate)) || a.then.some(inAction) || a.failThen.some(inAction);
+          return (
+            reads(a.file) ||
+            (a.isPrivate !== undefined && reads(a.isPrivate)) ||
+            (a.readers !== undefined && reads(a.readers)) ||
+            a.then.some(inAction) ||
+            a.failThen.some(inAction)
+          );
         case 'file-sign':
           return reads(a.file) || a.then.some(inAction) || a.failThen.some(inAction);
         // EXP-011 Tier 2.5. ⚠️ The `default: false` below would answer "reads nothing" for a
@@ -3059,6 +3066,33 @@ export function emitComponent(
       return [`if (${m.stateName} === null) {`, ...guard, `${at}} else ${elseLines[0]}`].join('\n');
     }
     return [`if (${m.stateName} === null) {`, ...guard, `${at}} else {`, ...elseLines.map((l) => `${inner}${l}`), `${at}}`].join('\n');
+  };
+  /**
+   * NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set, as `variablebase.setValueTo(latestValue)` stores it: `undefined`
+   * keeps the stored value, `null` stores the `Treat empty as` value, anything else is cast (a Number's `NaN` stores the
+   * empty value too). One expression — a functional update, so the kept value is the stored one — which keeps the press
+   * an arrow's expression body (`onClick={() => setCount(…)}`), never a statement this file would have to place.
+   * The updater's two names step aside for anything the value reads.
+   */
+  const latchWriteCode = (
+    setter: string,
+    value: string,
+    latch: NonNullable<Extract<HandlerAction, { kind: 'state-set' }>['latch']>
+  ): string => {
+    const free = (base: string): string => {
+      let name = base;
+      while (new RegExp(`\\b${name}\\b`).test(value)) name = `${name}_`;
+      return name;
+    };
+    const stored = free('stored');
+    const arrival = free('arrival');
+    const next = free('next');
+    const empty = tsLiteral(latch.empty);
+    const tail =
+      latch.cast === 'number'
+        ? `if (${arrival} === null) return ${empty}; const ${next} = Number(${arrival}); return Number.isNaN(${next}) ? ${empty} : ${next};`
+        : `return ${arrival} === null ? ${empty} : ${latch.cast === 'string' ? `String(${arrival})` : latch.cast === 'boolean' ? `Boolean(${arrival})` : `(${arrival} as string)`};`;
+    return `${setter}((${stored}) => { const ${arrival} = ${value}; if (${arrival} === undefined) return ${stored}; ${tail} })`;
   };
   const actionCode = (action: HandlerAction, indent = 0): string => {
     // EXP-011 §90. A call a later action of its list follows runs on its own: started here, not waited for.
@@ -3614,6 +3648,7 @@ export function emitComponent(
         if (action.op === 'toggle') return `${setter}((v) => !v)`;
         if (action.op === 'inc') return `${setter}((v) => v + 1)`;
         if (action.op === 'dec') return `${setter}((v) => v - 1)`;
+        if (action.latch !== undefined) return latchWriteCode(setter, exprCode(action.expr!, 'handler'), action.latch);
         return `${setter}(${exprCode(action.expr!, 'handler')})`;
       }
       // The first asynchronous action (RECORD-VERBS-TARGET §4a). The `done` chain follows the
@@ -3828,9 +3863,16 @@ export function emitComponent(
         const bindFile = !SIMPLE_REF.test(fileCode);
         const ref = bindFile ? fileLocal : fileCode;
         const guard = fileMaybeUndefined ? [`${inner}if (${ref} === undefined) throw new Error('No file specified');`] : [];
-        const privateArg =
-          action.kind === 'file-upload' && action.isPrivate !== undefined ? `, { private: ${exprCode(action.isPrivate, 'handler')} }` : '';
-        const call = action.kind === 'file-upload' ? `await uploadFile(${ref}${privateArg})` : `await signFileUrl(${ref})`;
+        // P121-TWO001-EXPORTREADERS: Private and Readers each only where set — an upload with neither sends no options.
+        const uploadOptions =
+          action.kind === 'file-upload'
+            ? [
+                ...(action.isPrivate !== undefined ? [`private: ${exprCode(action.isPrivate, 'handler')}`] : []),
+                ...(action.readers !== undefined ? [`readers: ${exprCode(action.readers, 'handler')}`] : [])
+              ]
+            : [];
+        const optionsArg = uploadOptions.length > 0 ? `, { ${uploadOptions.join(', ')} }` : '';
+        const call = action.kind === 'file-upload' ? `await uploadFile(${ref}${optionsArg})` : `await signFileUrl(${ref})`;
         return [
           'try {',
           ...(bindFile ? [`${inner}const ${fileLocal} = ${fileCode};`] : []),
@@ -5420,7 +5462,20 @@ export function emitComponent(
         defer(node.id, `the wire into "${port}"`, noSourceReason(source, sink.sink), source);
         continue;
       }
-      entries.push(`${sink.css}: ${expr}`);
+      /*
+       * CI1203-EXPRSTYLE. An Expression's own `result` (no fold) is its wrapper's return: the value, `null` from the load
+       * gate (a NaN or a throw before an input arrives) or `0` from the catch after one (`jsWrapperLines`). React types a
+       * colour to take neither, so the app's `tsc` stopped here. The colour takes the untyped Variable's `String(x ?? '')`,
+       * which React renders as it rendered the bare value: `null` and `''` both leave the property unset, and `0` prints
+       * "0" either way. Here only: a placed component's input takes the value as it is (EXP-021, the instance props).
+       */
+      const expressionResult =
+        sink.sink === 'string' &&
+        source.kind === 'computed' &&
+        source.expr.kind === 'jsfun-out' &&
+        source.expr.fold === undefined &&
+        jsFunByNode[source.expr.nodeId]?.kind === 'expression';
+      entries.push(`${sink.css}: ${expressionResult ? `String(${expr} ?? '')` : expr}`);
     }
     return entries.length === 0 ? [] : [`style={{ ${entries.join(', ')} }}`];
   };
@@ -6354,7 +6409,12 @@ export function emitComponent(
     // them (which the empty-value contract never delivers), and the emitted type has no key.
     const allowedFields = collection
       ? new Set(collection.keys.map((k) => k.key))
-      : new Set(['id', ...(ir.project.collections.find((c) => c.name === query!.collectionName)?.columns ?? []).map((c) => c.name)]);
+      : new Set([
+          'id',
+          ...(ir.project.collections.find((c) => c.name === query!.collectionName)?.columns ?? []).map((c) => c.name),
+          // NPMAUDIT-EXPORTQUERYFIELD. Undeclared columns the mapping is the evidence for, carried by the record type.
+          ...(query!.rowFields ?? []).map((f) => f.name)
+        ]);
     // EXP-011 §57. A query row's `id` is the record's own (always in `allowedFields`); a named array's rows have
     // one only when an inserter writes an `id` key typed string — otherwise the runtime mints a guid the app does not.
     const collectionIdReason =
@@ -8289,7 +8349,13 @@ export function emitComponent(
           ...a.failThen.flatMap(actionExprsOf)
         ];
       case 'file-upload':
-        return [a.file, ...(a.isPrivate !== undefined ? [a.isPrivate] : []), ...a.then.flatMap(actionExprsOf), ...a.failThen.flatMap(actionExprsOf)];
+        return [
+          a.file,
+          ...(a.isPrivate !== undefined ? [a.isPrivate] : []),
+          ...(a.readers !== undefined ? [a.readers] : []),
+          ...a.then.flatMap(actionExprsOf),
+          ...a.failThen.flatMap(actionExprsOf)
+        ];
       case 'file-sign':
         return [a.file, ...a.then.flatMap(actionExprsOf), ...a.failThen.flatMap(actionExprsOf)];
       case 'api-call':

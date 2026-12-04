@@ -758,8 +758,8 @@ describe('§C the node against the runtime’s own signinwith.ts in a NodeContex
     const logs = all.flatMap((r) => r.log);
     expect(all.some((r) => r.navigations.length > 0)).toBe(true);
     expect(logs).toContain('0:raise user/sign-in-with-failed: Sign In With: no provider was set.');
-    expect(logs).toContain('0:done [false,null,null]');
-    expect(logs).toContain('0:done [false,null,"Your password was removed."]');
+    expect(logs).toContain('0:done [false,"",null]');
+    expect(logs).toContain('0:done [false,"","Your password was removed."]');
     expect(logs.some((l) => l.startsWith('1:done'))).toBe(true);
     expect(logs).toContain('0:raise user/sign-in-with-failed: This sign-in code is not valid. It may have expired or already been used.');
     expect(logs).toContain('0:raise user/sign-in-with-failed: Sign-in could not be completed.');
@@ -776,8 +776,8 @@ describe('§C the node against the runtime’s own signinwith.ts in a NodeContex
       [source.replace('  if (s.internal.returnReported) return;\n', ''), PROVIDER_ERROR, session, [{ op: 'mount', slot: 0 }, { op: 'tick' }]],
       [
         source.replace(
-          "    s.internal.notice = state.notice;\n    s.internal.error = undefined;\n    s.rerender();\n    // Last, after the values it is about.\n    reportOutcome(s, 'done', wired);",
-          "    reportOutcome(s, 'done', wired);\n    s.internal.notice = state.notice;\n    s.internal.error = undefined;\n    s.rerender();"
+          "    s.internal.notice = state.notice;\n    // Blank text, not undefined: the runtime clears Error to \"\" on a sign-in that comes back succeeded (ac33256ac,\n    // P109-S24-SIGNINWITHERRORKEPT, ruled 2026-10-27), so a label showing the last failure empties.\n    s.internal.error = '';\n    s.rerender();\n    // Last, after the values it is about.\n    reportOutcome(s, 'done', wired);",
+          "    reportOutcome(s, 'done', wired);\n    s.internal.notice = state.notice;\n    s.internal.error = '';\n    s.rerender();"
         ),
         RETURNING,
         () => ({ status: 200, body: EXCHANGED_NOTICE }),

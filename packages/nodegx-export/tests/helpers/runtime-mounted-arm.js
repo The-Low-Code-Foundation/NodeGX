@@ -108,7 +108,12 @@ const MODULES = [
   def(require(path.join(LIB, 'nodes', 'std-library', 'agent', 'globalstoresetnode'))),
   // P134 session 14 (P134-S14-HTTPSTEP): the Request Desk's String Format and HTTP Request, the runtime's own.
   def(require(path.join(LIB, 'nodes', 'std-library', 'stringformat'))),
-  def(require(path.join(LIB, 'nodes', 'std-library', 'data', 'httpnode')))
+  def(require(path.join(LIB, 'nodes', 'std-library', 'data', 'httpnode'))),
+  // NPMAUDIT-EXPORTDEADCOUNTER (2026-12-03): the MCP's click counter, a Number and a Boolean latched by Set.
+  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'number'))),
+  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'boolean'))),
+  // NPMAUDIT-COUNTERLOOPS (2026-12-03): the MCP's remember-a-name example, a String latched by Set.
+  def(require(path.join(LIB, 'nodes', 'std-library', 'variables', 'string')))
 ];
 const { globalStoreManager } = require(path.join(LIB, 'nodes', 'std-library', 'agent', 'globalstore'));
 

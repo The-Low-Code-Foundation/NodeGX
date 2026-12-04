@@ -46,6 +46,7 @@ import { drawnPortsFor } from '../specPorts';
 import { automationsDriftOf } from '../backend/automationsDrift';
 import { componentHonestyOf, componentHonestyPayload, projectHonestyOf, projectHonestyPayload } from '../honesty';
 import { SURFACES_DOCTRINE_MD } from '../surfaces';
+import { serverOutOfDate } from '../serverBundle';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { kitDiagnostics } = require('@nodegx/kit-catalog');
@@ -274,7 +275,10 @@ export function registerReadTools(server: McpServer, binding: ProjectBinding, op
       const kits = kitsReport();
       const userPreferences = userProfileForPrompt();
       const guidance = guidanceTexts();
+      const outOfDate = serverOutOfDate();
       const payload: ProjectInfoResponse = {
+        // P109-S36-STALEMCPDIST — first, and absent unless this checkout's bundle is older than its source.
+        ...(outOfDate ? { serverOutOfDate: outOfDate } : {}),
         name: project?.name,
         // FIX-008 E — from the store the other tools use, not from the binding, so this is the
         // directory that was actually read rather than the one that was asked for.

@@ -1,13 +1,13 @@
 ---
 id: P112-OWN023-DEPLOYLOOPBACK
 title: "A static deploy of an app bound to a local backend points the public build at `http://127.0.0.1:<port>` (the visitor's own machine) and says nothing"
-status: open
-commit: (this session, the Beta sweep s5)
+status: fixed
+commit: 469b14e03 (NodeGX backend, warning), 097216d30 (editor asks), 6048abcfd (third-party Backend Services entries)
 severity: medium
 area: deploy / `@nodegx/preview` 0.2.4 `nodegx-deploy` (the project's `metadata.cloudservices.endpoint` is copied into the bundle as written; `projectExport.ts` `LOOPBACK` is used only for the preview's export options)
 kit: preview
 found: P112 OWN-023 round 2b, 2026-10-21, publishing arm B2 (the gala converted) to nodegx.io
-regression: packages/noodl-preview/tests/p112-own023-deploy-loopback.test.ts
+regression: packages/noodl-preview/tests/p112-own023-deploy-loopback.test.ts "a Backend Services entry on this computer"
 evidence: `nodegx-deploy <B2>/app <out> --base-url /gala/nodegx/` → `{"ok":true,…}`, stderr has no word about the backend; the bundle `index-96f37413597b855d.js` holds `"cloudservices":{"instanceId":"backend_mvi4i1s8eudt8","endpoint":"http://127.0.0.1:8585",…}`. B2's run: dev-docs/tasks/phase-112-your-own-nodegx/own-023/runs-r2b/B2
 ---
 
@@ -68,3 +68,24 @@ warning.
 **Still open:** the third-party half (a "live address" per Backend Services entry, written into `nodegx-config.json`,
 which `deploy-config.ts` already merges as `backendServices`; a per-type sentence; a reachability check after
 deploying). Studio has no third-party backends, so this is the editor's and agents' and is off the Beta walk.
+
+**Fixed, the third-party warning (overnight run, 2026-12-03, 6048abcfd).** Re-measured first: a project whose only
+backend was a Backend Services entry `{ type: 'supabase', url: 'http://127.0.0.1:54321' }` deployed with `ok: true`,
+`warnings: []`, nothing on stderr, and `127.0.0.1:54321` baked into `index-*.js` (`nodegx-config.json` was `{}`). Per
+the 2026-10-26 ruling (warn, "make sure you have a production one"), every route now says it:
+- **`nodegx-deploy`** (and so Studio's folder publish, `nodegx deploy`, `deploy_to_vm`): `localBackendServices` lists
+  each entry on this computer (`id`, `name`, `url`), its sentence is in `warnings` and on stderr. Said on `--full-stack`
+  too, which carries the NodeGX backend and never a Supabase.
+- **The editor's Deploy to folder** asks ("A backend this app uses runs on this computer", "Deploy anyway") after the
+  endpoint question.
+- One reading for both (`localBackendServices` in `deploy-skeleton.ts`); an entry at the project's own endpoint is that
+  backend, already spoken for, and left out.
+
+Graded: `tests/p112-own023-deploy-loopback.test.ts` 4/5 red on the unfixed bundle (the new arm), 5/5 after the rebuild;
+`tests-unit/p26-skelship/deploySkeleton.test.ts` 15/15.
+
+**Left, filed as its own row:** Richard's "cleverer" half, a production address per entry that the deployed app picks
+up, is a feature with a design question in it (where the address is typed, and the one-level `nodegx-config.json`
+merge that would drop an entry's schema): P112-OWN023-LIVEADDRESS. The CLI's static default is unchanged, for the
+reason above.
+

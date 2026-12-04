@@ -1,7 +1,8 @@
 ---
 id: P107-S77-LIBRARYDOCS
 title: The ask-a-local-model prefab landed without its library docs page — hlt-013's "never leaves an entry authored in this repo without its page" is red at HEAD, and the editor draws no "Read docs" for it
-status: open
+status: fixed
+commit: 2af363b07
 phase: P109
 task: ISL-010
 severity: medium
@@ -31,3 +32,11 @@ and noodl-mcp's, not the editor's tests-unit).
 drifted too). Then `npm run docs:library:check` and the hlt-013 test file go green. The lesson for the task files: a
 prefab or module with a README owes `docs:library` in the same commit — worth a line in the library-authoring checklist
 beside `scripts/library/build.js`.
+
+**2026-12-03, re-measured: already fixed at 2af363b07** ("chore(release 0.4.4): cloud node library and library docs
+regenerated", 2026-11-11), which ran `docs:library` after PR #54's `docs:library:check` went red on this entry and
+three-kit. At HEAD: `docs-site/docs/library/prefabs/ask-a-local-model/index.md` exists; `libraryDocsPages.ts` lists
+`prefabs/ask-a-local-model` (:47); `node scripts/generate-library-docs.js --check` reads clean (135 files, 74 entries);
+`nice -n 19 npx jest --runInBand tests-unit/hlt-013/libraryDocs.test.ts` in `packages/noodl-editor` passes 11/11,
+"never leaves an entry authored in this repo without its page" included. The gate already catches the gap for every
+entry, not just this one, and CI runs it (`.github/workflows/pr.yml` `npm run docs:library:check`), so nothing was added.

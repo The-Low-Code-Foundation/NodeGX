@@ -46,6 +46,7 @@
      "type": "JavaScriptFunction",
      "label": "Load Module",
      "parameters": {
+      "runOnChange-in-ApiKey": false,
       "functionScript": "// uniqueId is making sure that we only load a script once\r\n// TODO: This could depend on the scriptUrl\r\nconst uniqueId = '--tinymce-js--'\r\n\r\n// The script url that we want to import\r\nconst apiKey = Inputs.ApiKey || 'no-api-key';\r\nconst scriptUrl = `https://cdn.tiny.cloud/1/${apiKey}/tinymce/6/tinymce.min.js`;\r\n\r\n// ---\r\n// Advanced Code\r\nconst windowKey = '__' + uniqueId + '_onload';\r\nfunction injectScript(onload) {\r\n    if (document.querySelectorAll('#' + uniqueId).length === 0) {\r\n        window[windowKey] = [onload]\r\n\r\n        var script = document.createElement('script');\r\n        script.id = uniqueId;\r\n        script.setAttribute('src', scriptUrl);\r\n        script.onload = () => {\r\n            window[windowKey].forEach(cb => cb())\r\n            window[windowKey] = []\r\n        }\r\n        document.head.appendChild(script)\r\n    } else {\r\n        if (window[windowKey].length > 0) {\r\n            window[windowKey].push(onload)\r\n        } else {\r\n            onload()\r\n        }\r\n    }\r\n}\r\n\r\ninjectScript(() => {\r\n    Outputs.Loaded();\r\n});\r\n"
      }
     },

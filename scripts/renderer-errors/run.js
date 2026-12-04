@@ -379,6 +379,26 @@ async function drive(ws, cdp) {
   }
 
   await step('board, workbench and app preview');
+  // P112-S18-HLT010CI — a fresh profile meets the What's New modal on its first project open, once the content origin
+  // serves `whats-new/feed.json` with a post (it has since 2026-10-14; before, it 404ed and no modal opened). Its backdrop
+  // covers the preview chrome, so the scope chip's click below landed on the backdrop and the menu never opened: every CI
+  // run since read "no element matching [data-test="preview-scope-board"]". A person reads it and presses Next / Got it;
+  // so does the drive. With no post there is no modal, and nothing here fails.
+  // The dialog is portalled out of its .popup-layer-react-modal container, so its button is found by the dialog's own class.
+  let newsPresses = 0;
+  for (let i = 0; i < 6; i++) {
+    const tagged = await ev(`(() => {
+      document.querySelectorAll('[data-hlt010-news]').forEach((b) => b.removeAttribute('data-hlt010-news'));
+      const b = [...document.querySelectorAll('[class*="BaseDialog"] button')].find((x) => /^(Next|Got it)$/.test(x.textContent.trim()));
+      if (b) b.setAttribute('data-hlt010-news', '1');
+      return !!b;
+    })()`);
+    if (!tagged) break;
+    await click('[data-hlt010-news]');
+    newsPresses++;
+    await wait(800);
+  }
+  console.log(`note  the What's New modal: ${newsPresses ? `dismissed (${newsPresses} press${newsPresses > 1 ? 'es' : ''})` : 'not open'}`);
   // ═ the three preview scopes. App long enough for a thumbnail tick (20 s — HLT-002's path). ═
   const scope = async (which) => {
     await click('[data-test="preview-scope-chip"]');

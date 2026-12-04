@@ -3,8 +3,8 @@
  *
  * What this file decides without an engine: that `verbs.json` binds to the world the three files
  * describe, to the engine's step kinds and to the specced nodes, each by name, and is refused with
- * the name expected when it does not (AC3); that a cloud-only node is counted as outside, never
- * refused and never hidden; what a verb projects to — the workflow's steps, edges and arms, the
+ * the name expected when it does not (AC3); that a node specced nowhere would be counted as outside, never
+ * refused and never hidden (none is since NSP-022 specced the cloud-only nodes); what a verb projects to — the workflow's steps, edges and arms, the
  * functions the agent owes it; a claim per row that touches records; and the words a person reads.
  * The engine runs it in `nodegx-backend/tests/ont-006-verbs.test.ts`, on records, on both engines.
  */
@@ -92,10 +92,11 @@ describe('AC3 — a verb that names what does not exist is refused with the name
     const [expected] = expectedAt(withStep(ENROL, 0, { node: 'Create Person' }), 'verbs[0].steps[0].node');
     expect(expected).toMatch(/^one of the specced nodes: /);
     expect(expected).toContain('NewDbModelProperties');
-    expect(expected).not.toContain('noodl.cloud.request');
+    // NSP-022 specced the cloud-only nodes, so they are named with the rest (P107-S101-VERBSPECCED).
+    expect(expected).toContain('noodl.cloud.request');
   });
 
-  it('a step kind the engine does not have: the fifteen are named', () => {
+  it('a step kind the engine does not have: the twenty-two are named', () => {
     const [expected] = expectedAt(withStep(ENROL, 0, { kind: 'retry' }), 'verbs[0].steps[0].kind');
     expect(expected).toBe(`one of the engine's step kinds: ${VERB_STEP_KINDS.join(', ')}`);
   });
@@ -116,9 +117,10 @@ describe('AC3 — a verb that names what does not exist is refused with the name
     expect(expectedAt({ verbs: [app] }, 'verbs[0].steps[1].node')[0]).toMatch(/^a node that runs in the app: /);
   });
 
-  it('a cloud-only node is not refused: it is counted as outside, by verb and step', () => {
+  it('a cloud-only node is not refused, and since NSP-022 specced it nothing is outside', () => {
     const verdict = validateVerbs(withStep(ENROL, 1, { node: 'noodl.cloud.sendemail' }), WORLD);
-    expect(verdict).toEqual({ ok: true, problems: [], outside: [{ verb: 'enrol', step: 'mailing', node: 'noodl.cloud.sendemail' }] });
+    expect(verdict).toEqual({ ok: true, problems: [], outside: [] });
+    expect(Object.keys(VERB_NODES).filter((k) => !VERB_NODES[k].specced)).toEqual([]);
   });
 
   it('a noun, a relation, a system or a question the world does not have', () => {
@@ -270,7 +272,8 @@ describe('the words', () => {
     expect(words).toContain('   If they have no account there yet: it is recorded and the verb goes on, without enrol. You see: “Enrolled everywhere but the learning platform: they have no account there yet. Recorded; the next run tries again.”.');
     expect(words).toContain('   If it cannot be done: the verb stops there and says which step, and why.');
     expect(verbWords(ARCHIVE, WORLD)).toContain('2. Their memberships end — ends a membership: its until is set (Update Record).');
-    expect(verbWords(withStep(ENROL, 1, { node: 'noodl.cloud.sendemail' }).verbs[0], WORLD).at(-1)).toBe('Outside: 1 step binds to a node specced nowhere yet (mailing: Send Email).');
+    // Send Email is specced since NSP-022, so a verb bound to it carries no "Outside:" line.
+    expect(verbWords(withStep(ENROL, 1, { node: 'noodl.cloud.sendemail' }).verbs[0], WORLD).some((w) => w.startsWith('Outside:'))).toBe(false);
   });
 });
 

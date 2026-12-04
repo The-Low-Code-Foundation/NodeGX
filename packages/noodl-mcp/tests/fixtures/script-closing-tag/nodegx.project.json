@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/project-v2.json",
+  "name": "Script Closing Tag",
+  "id": "e7a1c0de-0000-4000-8000-000000000001",
+  "version": "5",
+  "nodegxVersion": "0.2.6",
+  "runtimeVersion": "react19",
+  "settings": {
+    "htmlTitle": "Script Closing Tag",
+    "navigationPathType": "path"
+  },
+  "structure": {
+    "componentsDir": "components"
+  }
+}

@@ -250,8 +250,14 @@ describe('§4d — the record interface is the schema and the graph together', (
     for (const component of ir.components) {
       component.nodes = component.nodes.filter((n) => n.type !== 'NewDbModelProperties' && n.type !== 'SetDbModelProperties');
     }
+    const interfaceOf = (api: string) => api.slice(api.indexOf('export interface Puppy {'), api.indexOf('}', api.indexOf('export interface Puppy {')) + 1);
+    const without = interfaceOf(puppiesApi(emitApp(structuredClone(ir), catalog)));
     setParam(nodeOf(ir, ADMIN, 'deleteRecord'), 'collectionName', lit('Puppy'));
-    expect(puppiesApi(emitApp(ir, catalog))).toContain('export interface Puppy {\n  id: string;\n}');
+    // NPMAUDIT-EXPORTQUERYFIELD: the Landing page's cards read photo, name, breed, age and description from the queried
+    // records, so those columns are in the interface now (they were dropped, and the cards rendered empty). The Delete
+    // adds none of its own: the interface is the same with it as without it.
+    expect(without).toBe('export interface Puppy {\n  id: string;\n  photo?: string;\n  name?: string;\n  breed?: string;\n  age?: string;\n  description?: string;\n}');
+    expect(interfaceOf(puppiesApi(emitApp(ir, catalog)))).toBe(without);
   });
 });
 

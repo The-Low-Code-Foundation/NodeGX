@@ -90,6 +90,11 @@ const ACTIONS: Record<string, string> = {
   'PUT admin/workflows/:name': 'workflow.file.update',
   'DELETE admin/workflows/:name': 'workflow.file.delete',
   'POST admin/workflows/reload': 'workflow.reload',
+  // P132 BWF-012 saved API calls (P115-S9-APICALLSAUDIT). A saved call says where every workflow that uses it
+  // sends data, and which secret it signs with (the NAME; a key value is refused in the call itself), so
+  // "who pointed the weather call at another host, and when?" is a question the trail must answer.
+  'PUT admin/api-calls/:id': 'apicall.save',
+  'DELETE admin/api-calls/:id': 'apicall.delete',
 
   // Configuration surfaces
   'PUT admin/email/config': 'email.config.update',

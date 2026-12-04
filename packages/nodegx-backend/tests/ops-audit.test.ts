@@ -126,6 +126,22 @@ describe('BAK-009 audit trail', () => {
     expect(found).toMatchObject({ action: 'admin.login', actorKind: 'admin', outcome: 'success' });
   });
 
+  // P115-S9-APICALLSAUDIT: a saved API call (P132 BWF-012) says where a workflow sends data and which secret
+  // it signs with — "who pointed it there, and when?" must be on the trail like every other privileged change.
+  it('records saving and deleting a saved API call, naming which call', async () => {
+    const put = await req('PUT', '/admin/api-calls/weather', { params: { url: 'https://api.example.test/forecast' } }, asAdmin());
+    expect([200, 201]).toContain(put.status);
+    const saved = (await entries('action=apicall.save'))[0];
+    expect(saved).toMatchObject({ action: 'apicall.save', actorKind: 'admin', outcome: 'success', method: 'PUT', route: 'admin/api-calls/:id' });
+    expect(saved.target).toMatchObject({ id: 'weather' });
+
+    const del = await req('DELETE', '/admin/api-calls/weather', undefined, asAdmin());
+    expect(del.status).toBeLessThan(300);
+    const deleted = (await entries('action=apicall.delete'))[0];
+    expect(deleted).toMatchObject({ action: 'apicall.delete', actorKind: 'admin', outcome: 'success', method: 'DELETE' });
+    expect(deleted.target).toMatchObject({ id: 'weather' });
+  });
+
   it('records a backup, including where it came from', async () => {
     const res = await req('POST', '/admin/backups', {}, asAdmin());
     expect([200, 201]).toContain(res.status);

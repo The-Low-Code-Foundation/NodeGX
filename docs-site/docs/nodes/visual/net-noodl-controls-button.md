@@ -240,7 +240,7 @@ Declared-port-groups: icon ports appear when an icon source is chosen, and each 
 
 **Validate an input before acting on a click**
 
-The idiomatic gate shape: a Button click does not act directly — it evaluates a Condition. The Condition's boolean comes from an Expression that checks the text input's current value, so the same click either proceeds (ontrue) or reveals an error message (isfalse drives the error Text's visibility as a level, not a pulse). Note the two kinds of flow: text/booleans are values, onClick/eval/ontrue are momentary signals.
+The idiomatic gate shape: a Button click does not act directly — it evaluates a Condition. The Condition's boolean comes from an Expression that checks the text input's current value, so the same click either proceeds (ontrue) or reveals an error message (isfalse drives the error Text's visibility as a level, not a pulse). The Condition's Run On Value Change box is unticked (`runOnChange-condition: false`), so only the click evaluates it: ticked (or unset), a valid entry would send the sign-up while it is being typed. Note the two kinds of flow: text/booleans are values, onClick/eval/ontrue are momentary signals.
 
 **Router page navigation from a button**
 

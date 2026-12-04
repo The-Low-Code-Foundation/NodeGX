@@ -147,6 +147,18 @@ project is a message on screen rather than a spawn failure in your terminal.
 
 Every tool accepts either form; responses carry both.
 
+## Argument names
+
+Responses are camelCase (`planId`, `visualRoots`). Arguments are mostly snake_case (`plan_id`, `visual_roots`), and
+the backend tools' are camelCase (`roleName`). Either spelling of a top-level argument is accepted: a key that differs
+from the declared one only in case and underscores is taken as that key, so a response field can be sent straight back
+(`planId` as `plan_id`, `visualRoots` as `visual_roots`, `role_name` as `roleName`). A call that sends both spellings
+is refused for the extra one. `create_plan` also answers `plan_id`, and each of its operations carries
+`submittedIndex`: the list comes back sorted by kind (creates, updates, docs), and `op-N` is always the Nth operation
+you sent. An update inside a plan can be staged as `update_component`'s `operations` instead of the full graph (a
+create still needs the full graph), and `update_node` takes `parameters` inside `set` as well as beside it.
+(P84 FLD-014, GitHub #43.)
+
 ## The honesty number
 
 The honesty number is the share of an app's nodes whose behaviour is specced and graded (known) against the nodes that hold code nobody has checked: Function, Script, Expression and Visual Function nodes, and kit nodes with no spec (script). It is known ÷ (known + script), counted by node instance; component instances are counted inside their component, and a shipped node still waiting for its spec is reported apart as unspecced. It is not a quality score: a Function written on purpose is still script. It says how much of the app can be explained without reading code, and the script list says which parts cannot.

@@ -52,9 +52,12 @@ describe('the settings section on a machine that has node', () => {
     // measured reason (see mcp-001). This fence is about the *runtime* half of the string — that
     // an audience with node keeps getting `node <path>` and never the Electron form — and that
     // half is unchanged. The scope is pinned on purpose in mcp-001, not weakened here.
+    //
+    // P112-OWN026-MCPJSONABSPATH (f201d6104) names the project as `.`, deliberately: a `--scope project`
+    // registration lives in the project's `.mcp.json`, which moves and clones with the folder.
     expect(authoringOf(runtime()).command).toBe(
       'claude mcp add --scope project nodegx-my-app -- node ' +
-        `${AUTHORING_ENTRY} "/Users/me/Documents/My App" --allow-writes`
+        `${AUTHORING_ENTRY} . --allow-writes`
     );
   });
 
@@ -81,7 +84,7 @@ describe('the settings section on a machine with no node at all', () => {
   it('runs the server with the Electron binary the install already contains', () => {
     expect(authoringOf(none).command).toBe(
       'claude mcp add --scope project nodegx-my-app -e ELECTRON_RUN_AS_NODE=1 -- ' +
-        `${ELECTRON} ${AUTHORING_ENTRY} "/Users/me/Documents/My App" --allow-writes`
+        `${ELECTRON} ${AUTHORING_ENTRY} . --allow-writes`
     );
   });
 

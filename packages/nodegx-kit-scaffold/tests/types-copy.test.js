@@ -172,7 +172,10 @@ describe('GAM-015 — the kits this repository ships carry the published types',
       'templates/digital-bricks-training/noodl_modules/dbt-lesson/types/node-kit.d.ts',
       'templates/pixel-game/noodl_modules/keyboard-shortcuts/types/node-kit.d.ts',
       'templates/rocket-school/noodl_modules/game-kit/types/node-kit.d.ts',
-      'templates/rocket-school/noodl_modules/keyboard-shortcuts/types/node-kit.d.ts'
+      'templates/rocket-school/noodl_modules/keyboard-shortcuts/types/node-kit.d.ts',
+      // afcd44cb3: Star Class carries the same two kits as Rocket School
+      'templates/star-class/noodl_modules/game-kit/types/node-kit.d.ts',
+      'templates/star-class/noodl_modules/keyboard-shortcuts/types/node-kit.d.ts'
     ]);
   });
 

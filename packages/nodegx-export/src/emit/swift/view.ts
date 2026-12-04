@@ -526,6 +526,8 @@ export function printView(plan: ComponentPlan, ctx: SwiftViewContext): PrintedVi
         if (a.op === 'toggle') return one(type === 'Bool' ? `${name}.toggle()` : `${name} = !JS.truthy(${name})`);
         if (a.op === 'inc') return one(type === 'Double' ? `${name} += 1` : `${name} = JS.number(${name}) + 1`);
         if (a.op === 'dec') return one(type === 'Double' ? `${name} -= 1` : `${name} = JS.number(${name}) - 1`);
+        // NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set casts and keeps the row on `undefined`; not carried here yet.
+        if (a.latch !== undefined) return lost(`a Set on the ${a.latch.cast} row ${a.name}, which stores what its Value last held, cast`);
         const v = expr(a.expr!, scope);
         if (v === undefined) return lost(`a state-set of ${a.name} from a ${a.expr?.kind} expression`);
         if (type === 'String') return one(`${name} = JS.show(${v})`);

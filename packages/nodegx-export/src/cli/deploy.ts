@@ -317,13 +317,20 @@ export function gradeDeploy(report: EngineReport, outDir: string, update?: Updat
   // `.env`), and a person who expected their whole folder to ship is the one who most needs to
   // read this — so the count is always stated and the paths are stated when there are few enough
   // to be read rather than scrolled past.
+  //
+  // P115-HST014-GITIGNOREDPUBLISHED: every hidden file and folder is left out now, and those are named one by one,
+  // never folded into "… and N more": a hidden file is where a person keeps what is theirs (`.accounts.json`), so
+  // the line that says it stayed behind must be one they can find. Only the other exclusions are capped.
   const excluded = report.excluded ?? [];
   if (excluded.length > 0) {
+    const isHidden = (file: Excluded) => file.path.split('/').some((segment) => segment.startsWith('.'));
+    const hidden = excluded.filter(isHidden);
+    const rest = excluded.filter((file) => !isHidden(file));
     lines.push(`  ${excluded.length} project file(s) deliberately not published:`);
-    for (const file of excluded.slice(0, 10)) {
+    for (const file of [...hidden, ...rest.slice(0, 10)]) {
       lines.push(`      ${file.path} — ${file.rule}${file.reason ? ` (${file.reason})` : ''}`);
     }
-    if (excluded.length > 10) lines.push(`      … and ${excluded.length - 10} more`);
+    if (rest.length > 10) lines.push(`      … and ${rest.length - 10} more`);
   }
 
   // A component with no root is normal — a logic-only helper — so this is a note and never a

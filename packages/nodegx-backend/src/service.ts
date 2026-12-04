@@ -571,7 +571,8 @@ export class BackendService {
       backendId: this.options.backendId,
       backendName: this.options.backendName,
       requireSecrets: this.options.requireSecrets,
-      filesBucket: this.options.filesBucket
+      filesBucket: this.options.filesBucket,
+      imageTransformer: this.options.imageTransformer
     });
     // PRD-005: the signed-URL secret is settled NOW — before the port opens — rather than on
     // the first signed URL, so a deploy told not to invent secrets refuses at start and not on

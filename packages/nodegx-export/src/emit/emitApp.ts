@@ -653,6 +653,10 @@ function apiModules(
       entry.fetchName = query.fetchName;
       entry.querySites.push({ componentPath: plan.path, nodeId: query.nodeId });
       if (query.params !== undefined) entry.queryParams = true;
+      // NPMAUDIT-EXPORTQUERYFIELD. The fields a repeater maps off this query's rows, where no schema declares them.
+      for (const field of query.rowFields ?? []) {
+        if (!entry.reads.has(field.name)) entry.reads.set(field.name, field.tsType);
+      }
     }
     // EXP-011 §43. A Record's read joins its class's module — one module per class, the query's rule.
     for (const read of plan.recordReads) {
@@ -1098,14 +1102,17 @@ export function fileRef(file: CloudFile | undefined): CloudFile | undefined {
       backend !== undefined
         ? `/**\n${uploads.map((s) => siteLine(s, 'Upload File')).join('\n')}\n` +
             ` * Stores a file on the project's NodeGX backend (src/api/client.ts) — private where asked,\n` +
-            ` * so that reading it back needs a signed link. A failed upload throws, which is what the\n` +
-            ` * graph's Failure path already handles.\n */\n` +
-            `export async function uploadFile(file: File, options: { private?: unknown } = {}): Promise<CloudFile> {\n` +
-            `  return uploadFileRequest(file, Boolean(options.private));\n}\n`
+            ` * so that reading it back needs a signed link. Readers names the roles that may read it as\n` +
+            ` * well as its uploader (role:member, separated by commas), and setting it makes the file\n` +
+            ` * private. A failed upload throws, which is what the graph's Failure path already handles.\n */\n` +
+            `export async function uploadFile(file: File, options: { private?: unknown; readers?: unknown } = {}): Promise<CloudFile> {\n` +
+            `  // Readers go as written, trimmed; a blank one sends nothing, so it never makes an upload private by itself.\n` +
+            `  const readers = typeof options.readers === 'string' ? options.readers.trim() : '';\n` +
+            `  return uploadFileRequest(file, Boolean(options.private), readers);\n}\n`
         : `/**\n${uploads.map((s) => siteLine(s, 'Upload File')).join('\n')}\n` +
             ` * stored a file on the project's NodeGX backend. Connect this to your own storage; until you\n` +
             ` * do it throws, which is what the graph's Failure path already handles.\n */\n` +
-            `export async function uploadFile(file: File, options: { private?: unknown } = {}): Promise<CloudFile> {\n` +
+            `export async function uploadFile(file: File, options: { private?: unknown; readers?: unknown } = {}): Promise<CloudFile> {\n` +
             `  throw new Error('uploadFile is not connected to a backend yet');\n}\n`
     );
   }
@@ -2123,17 +2130,22 @@ function currentUrlWithoutAuthParams(): string {
  * \`ParseWireAdapter.uploadFile\`: the bytes as the body (the backend sniffs the type itself
  * and ignores any declared one), the app id and the session token, and
  * \`X-NodeGX-File-Private: true\` where the node's Private is on — the header the backend reads
- * to restrict the stored file to its uploader. The 201 body is the stored file: its STORED
- * name, its url, and the size and type the backend recorded.
+ * to restrict the stored file to its uploader — and \`X-NodeGX-File-Readers\` where its Readers
+ * is set: the roles that may read the file too, which makes it private on its own. The 201 body
+ * is the stored file: its STORED name, its url, and the size and type the backend recorded.
  */
 export async function uploadFileRequest(
   file: File,
-  isPrivate: boolean
+  isPrivate: boolean,
+  readers = ''
 ): Promise<{ name: string; url: string; contentType?: string; size?: number }> {
+  const headers: Record<string, string> = {};
+  if (isPrivate) headers['X-NodeGX-File-Private'] = 'true';
+  if (readers) headers['X-NodeGX-File-Readers'] = readers;
   return request(\`/files/\${encodeURIComponent(file.name)}\`, {
     method: 'POST',
     file,
-    headers: isPrivate ? { 'X-NodeGX-File-Private': 'true' } : undefined
+    headers: Object.keys(headers).length > 0 ? headers : undefined
   });
 }
 

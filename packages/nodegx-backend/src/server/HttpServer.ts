@@ -897,7 +897,15 @@ export class HttpServer {
         method: 'GET',
         pattern: 'apps/:appId/verify_email',
         access: { kind: 'public' },
-        handler: (ctx) => email.verifyEmail(ctx.res, ctx.query)
+        handler: (ctx) => email.verifyEmail(ctx.req, ctx.res, ctx.query)
+      },
+      {
+        // BETA-VERIFYONGET: the confirm page's button. The GET above only
+        // shows it, so a mail scanner's fetch spends nothing.
+        method: 'POST',
+        pattern: 'apps/:appId/verify_email',
+        access: { kind: 'public' },
+        handler: (ctx) => email.confirmEmail(ctx.req, ctx.res)
       },
 
       // ---- OAuth / passwordless sign-in (BAK-004) --------------------------
@@ -1902,6 +1910,14 @@ export class HttpServer {
         trace.route = '(app)';
         trace.rateClass = 'app';
         this.servedApp.handle(req, res);
+        return;
+      }
+      // COMMUNITY-ADMINPATH: a person who types `/admin` for the dashboard (it is `/_admin`) is sent there. Only a
+      // browser opening the page: an API caller keeps the JSON 404 it can read.
+      if (this.dashboard && method === 'GET' && seg.length === 1 && seg[0] === 'admin' && /text\/html/.test(String(req.headers.accept || ''))) {
+        trace.route = '(admin → _admin)';
+        res.writeHead(302, { Location: '/_admin', 'Cache-Control': 'no-store' });
+        res.end();
         return;
       }
       throw new HttpError(404, `Not found: ${method} ${pathname}`);

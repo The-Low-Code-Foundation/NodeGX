@@ -338,7 +338,10 @@ export async function deployThroughApi(o: ApiDeployInput): Promise<ApiDeployResu
   // --- the Worker ----------------------------------------------------------------------------------------------
   const bindings: any[] = [
     { type: 'durable_object_namespace', name: 'BACKEND', class_name: DO_CLASS },
-    { type: 'assets', name: 'ASSETS' }
+    { type: 'assets', name: 'ASSETS' },
+    // COMMUNITY-CFTHUMB: `?thumb=` is made by Cloudflare's Images (a Worker cannot run sharp). wrangler sends
+    // `[images] binding = "IMAGES"` as this same entry (wrangler 4.169's metadata builder).
+    { type: 'images', name: 'IMAGES' }
   ];
   if (o.bucket) bindings.push({ type: 'r2_bucket', name: 'FILES', bucket_name: o.bucket });
   if (o.alert) {

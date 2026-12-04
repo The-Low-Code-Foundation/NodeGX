@@ -174,6 +174,18 @@ export type McpScope = 'user' | 'project';
 const SCOPE_UNBOUND: McpScope = 'user';
 const SCOPE_PER_PROJECT: McpScope = 'project';
 
+/**
+ * P112-OWN026-MCPJSONABSPATH — how a project's `.mcp.json` names its project: `.`, never the absolute folder.
+ *
+ * The file sits in the project and moves, copies and clones with it; an absolute folder pointed a moved project's
+ * agent at the old place, and a copy's agent at the original (the worse case: it edits a project the person is not
+ * looking at). The server resolves `.` when it starts — against `CLAUDE_PROJECT_DIR`, which Claude Code sets in a
+ * spawned server's environment to the project root, else its working directory (`noodl-mcp`'s
+ * `project/projectArgument.ts`). Every writer uses this: the editor's create/backfill registration and the
+ * per-project `claude mcp add` row here, and `noodl-mcp`'s `selfRegistration` and `open_project` command.
+ */
+export const PROJECT_ARGUMENT = '.';
+
 /** The longest slug we will put in a server name. Long enough to stay recognisable. */
 const MAX_SLUG_LENGTH = 40;
 
@@ -471,7 +483,7 @@ export function buildProjectRegistration(
     registration: {
       type: 'stdio',
       command: chosen.exec,
-      args: [authoring.entry, projectDir, '--allow-writes'],
+      args: [authoring.entry, PROJECT_ARGUMENT, '--allow-writes'],
       env: Object.fromEntries(chosen.env.map((pair) => splitEnvPair(pair)))
     }
   };
@@ -592,7 +604,7 @@ export function buildMcpCommands(
   } else {
     authoringRow.command = claudeMcpAdd(
       serverName,
-      [authoring.entry, project.dir, '--allow-writes'],
+      [authoring.entry, PROJECT_ARGUMENT, '--allow-writes'],
       chosen,
       SCOPE_PER_PROJECT
     );

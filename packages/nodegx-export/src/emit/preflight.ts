@@ -56,7 +56,7 @@
 import { Catalog } from '../catalog';
 import { ExportIR, RefusedNode } from '../ir/types';
 import { emitApp, EmittedApp } from './emitApp';
-import { BackendMode, backendMode, cascadeOf, describeNode, ExportCascade, pathwayVerdict, plainReason, refusedNodeLines, REPORT_PATH } from './report';
+import { BackendMode, backendMode, cascadeOf, describeNode, ExportCascade, leftOutCountOf, pathwayVerdict, plainReason, refusedNodeLines, REPORT_PATH } from './report';
 
 /** A component that will emit a file, but with refusals recorded against it. */
 export interface PreflightAttention {
@@ -196,7 +196,6 @@ export function summarizePreflight(app: EmittedApp): PreflightSummary {
      */
     .sort((a, b) => b.refusals - a.refusals || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
-  const componentRefusals = generated.reduce((total, c) => total + c.notes.length, 0);
   const noFile = data.components
     .filter((c) => c.file === null && c.skipped !== undefined)
     .map((c) => ({
@@ -220,7 +219,7 @@ export function summarizePreflight(app: EmittedApp): PreflightSummary {
     whole: generated.filter((c) => c.notes.length === 0).map((c) => c.path),
     attention,
     noFile,
-    refusals: componentRefusals + noFileDeferred + data.modules.length + data.project.length,
+    refusals: leftOutCountOf(data),
     noFileDeferred,
     backend: backendMode(data),
     backendEndpoint: data.backendEndpoint,

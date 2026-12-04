@@ -18,7 +18,7 @@ When the client needs to send as well as receive — chat with an agent, collabo
 | Available in | browser, cloud |
 | SSR compatibility | client-only — A WebSocket cannot be meaningfully opened during a server render and would leak a socket per request; the node connects in the browser after hydration. |
 | Provided by | `noodl-runtime` |
-| Behaviour spec | version 1 ([under the hood](#under-the-hood)) |
+| Behaviour spec | version 2 ([under the hood](#under-the-hood)) |
 
 ## Inputs
 
@@ -55,19 +55,21 @@ When the client needs to send as well as receive — chat with an agent, collabo
 **URL** (`url`)
 
 - no connection yet: stored as text (nothing as blank); at the end of the frame one connects to it when Auto Connect is on and it is not blank — Connection State connecting, the Status outputs sent (a URL not starting with ws:// or wss:// fails at once instead: Connection State error, Last Error, On Error); with Auto Connect off it waits for a Connect
-- the URL the connection was made with (its Protocols too): stored; nothing else, now or at the end of the frame — a closed or failed connection is not retried by setting its URL again
+- the URL the connection was made with (its Protocols too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on, and nothing else happens — a closed or failed connection is not retried by setting its URL again
 - a URL other than the connection's: stored; at the end of the frame that connection is dropped silently (its socket closed, its countdown and heartbeat stopped, no On Close; a Connect still waiting, or made before then against the old URL: Unchanged), the Status outputs sent, and a fresh one (Retry Count 0, Queue Size 0, Dropped 0) connects to this URL when it is not blank and Auto Connect is on or the old one was connecting, open or reconnecting — Connection State connecting (not starting with ws:// or wss://: error, Last Error, On Error); otherwise idle
 
 **Auto Connect** (`autoConnect`)
 
-- on or off, with a connection (open, closed or failed alike): held for the next URL or Protocols change, after which the new one connects when this is on; nothing now or at the end of the frame — off closes nothing, on reopens nothing
+- off, with a connection: held for the next URL or Protocols change, after which the new one waits for a Connect unless the old one was connecting, open or reconnecting; nothing now or at the end of the frame — off closes nothing
+- on, from off, with a connection: at the end of the frame one that is idle, closed or failed connects to the URL when it is not blank — Connection State connecting, the Status outputs sent, a queued message goes out on the open (a URL not starting with ws:// or wss://: error, Last Error, On Error); one connecting, open or reconnecting is left alone
+- on, already on, with a connection: at the end of the frame an idle one (a Send made it) connects when the URL is not blank; a closed or failed one stays as it is, so a Disconnect is not undone — turn Auto Connect off and on, or Connect, to reopen it
 - on, with no connection yet: at the end of the frame one connects when the URL is not blank — Connection State connecting, the Status outputs sent (a URL not starting with ws:// or wss://: error, Last Error, On Error); a blank URL: idle until one arrives
 - off, with no connection yet: nothing — it waits for a Connect
 
 **Protocols** (`protocols`)
 
 - no connection yet: split on commas and trimmed (blank or not text: none), offered at the handshake when a connection is made — at the end of the frame when Auto Connect is on and there is a URL, else at the next Connect
-- the list the connection was made with (its URL too): stored; nothing else, now or at the end of the frame
+- the list the connection was made with (its URL too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on and the URL is not blank, and nothing else happens
 - a list other than the connection's: stored; at the end of the frame that connection is dropped silently (no On Close; a Connect still waiting: Unchanged), the Status outputs sent, and a fresh one offering these connects when the URL is not blank and Auto Connect is on or the old one was connecting, open or reconnecting — Connection State connecting; otherwise idle
 
 **Auto Reconnect** (`autoReconnect`)
@@ -214,7 +216,7 @@ Exports to React. A project that uses it exports this node as React code.
 
 ## Under the hood
 
-This node's behaviour is written down as an executable spec in `@nodegx/node-spec`, version 1. The spec is the reference the conformance tests grade the runtime against. Every rule in it cites the line of the runtime it was read from. The full spec is at the bottom of this page.
+This node's behaviour is written down as an executable spec in `@nodegx/node-spec`, version 2. The spec is the reference the conformance tests grade the runtime against. Every rule in it cites the line of the runtime it was read from. The full spec is at the bottom of this page.
 
 ### What it depends on outside the node
 
@@ -242,6 +244,7 @@ This node's behaviour is written down as an executable spec in `@nodegx/node-spe
     "messageEncoding": "auto"
   },
   "autoConnect": true,
+  "autoConnectTurnedOn": false,
   "scheduled": false,
   "pendingConnect": false,
   "receivedRaw": "",
@@ -253,6 +256,10 @@ This node's behaviour is written down as an executable spec in `@nodegx/node-spe
 ### How actions report back
 
 Each time Connect, Disconnect or Send is triggered, the node reports exactly one of **Done**, **Unchanged** or **Failure**.
+
+### Version history
+
+- **Version 2**: Auto Connect now connects a connection it finds already made. A Send in the frame the URL arrives connects at the end of that frame and its message goes out on the open (before, the connection stayed idle and the message queued for ever, with no error). Turning Auto Connect on after a Disconnect or a failure connects to the same URL (before, nothing happened until the URL changed or a Connect came). Writing Auto Connect on when it is already on still leaves a Disconnect alone. Existing projects are not migrated: each before was a node that did not do what its Auto Connect port says, with no error to show it; no graph could rely on an idle connection holding its queue for ever, and a graph that wants to stay disconnected keeps Auto Connect on and is left alone, or turns it off.
 
 ## The full spec {#spec-source}
 
@@ -277,7 +284,9 @@ The spec's source, as the docs were generated. Helpers it imports live beside it
  * value that is `undefined` is skipped; a changed Heartbeat Interval restarts the heartbeat at once while open). URL,
  * Protocols and Auto Connect are not tuning: each schedules a REBUILD at the frame's end (one per frame, ws :781-789).
  *
- * THE REBUILD (ws :791-834). With a live connection whose URL and protocol list still match the inputs: nothing. With one that
+ * THE REBUILD (ws :791-834). With a live connection whose URL and protocol list still match the inputs it is kept, and with
+ * Auto Connect on and a URL it connects when it is idle (a Send made it before this rebuild ran), or when it is closed or
+ * failed and Auto Connect was turned on from off since the last rebuild (P107-C158); otherwise nothing. With one that
  * does not: it is DISPOSED (silently — its socket closed with 1000 "Node deleted", its timers stopped, conn :538-553), a Connect
  * still pending is `Unchanged`, every status output is sent (now the resting values: no connection), and a new connection
  * connects when there is a URL and either Auto Connect is on or the old one was connecting, open or reconnecting. With none:
@@ -402,6 +411,8 @@ type WsState = {
   config: Config;
   /** `_internal.autoConnect` — on at the making (ws :166) */
   autoConnect: boolean;
+  /** `_internal.autoConnectTurnedOn` — Auto Connect went from off to on since the last rebuild (P107-C158) */
+  autoConnectTurnedOn: boolean;
   /** `_internal.hasScheduledRebuild` */
   scheduled: boolean;
   /** a Connect invocation is waiting (`_internal.pendingConnect`) */
@@ -599,7 +610,15 @@ class Run {
   /** ws :791-834 */
   rebuild(): void {
     const existing = this.s.conn;
-    if (existing && !identityChanged(existing.cfg, this.s.config)) return;
+    const turnedOn = this.s.autoConnectTurnedOn;
+    this.s.autoConnectTurnedOn = false;
+    if (existing && !identityChanged(existing.cfg, this.s.config)) {
+      // P107-C158 — kept, and still connected when Auto Connect asks: an idle one (a Send made it), or a closed or failed one
+      // when Auto Connect was just turned on
+      const reopen = existing.state === 'idle' || (turnedOn && (existing.state === 'closed' || existing.state === 'error'));
+      if (this.s.autoConnect && this.s.config.url && reopen) this.connect(false);
+      return;
+    }
     if (existing) {
       const wasActive = existing.state === 'connecting' || existing.state === 'open' || existing.state === 'reconnecting';
       this.dispose();
@@ -1003,7 +1022,19 @@ const URLS = [...Array(12).fill('ws://srv/a'), ...Array(12).fill('wss://srv/b'),
 
 export const WebSocketNode = defineNode({
   type: 'net.noodl.WebSocket',
-  version: 1,
+  version: 2,
+  // NSP-010 — P107-C158: the frame-end rebuild kept a matching connection and threw Auto Connect away with it
+  changes: [
+    {
+      version: 2,
+      says:
+        'Auto Connect now connects a connection it finds already made. A Send in the frame the URL arrives connects at the end of that frame and its message goes out on the open (before, the connection stayed idle and the message queued for ever, with no error). Turning Auto Connect on after a Disconnect or a failure connects to the same URL (before, nothing happened until the URL changed or a Connect came). Writing Auto Connect on when it is already on still leaves a Disconnect alone',
+      row: 'P107-C158',
+      migration: {
+        none: 'Each before was a node that did not do what its Auto Connect port says, with no error to show it; no graph could rely on an idle connection holding its queue for ever, and a graph that wants to stay disconnected keeps Auto Connect on and is left alone, or turns it off'
+      }
+    }
+  ],
   source: 'packages/noodl-runtime/src/nodes/std-library/agent/websocket.ts; agent/websocket-connection.ts',
   needs: ['socket', 'clock', 'random'],
   worldPool: { sockets: SERVERS, advances: [0, 1, 1, 2, 3, 5, 10, 50, 100, 600, 1000, 5000, 30000] },
@@ -1011,6 +1042,7 @@ export const WebSocketNode = defineNode({
   state: {
     config: NODE_CONFIG,
     autoConnect: true,
+    autoConnectTurnedOn: false,
     scheduled: false,
     pendingConnect: false,
     message: undefined,
@@ -1197,7 +1229,7 @@ export const WebSocketNode = defineNode({
         );
       if (!identityChanged(s.conn.cfg, run.s.config))
         return said(
-          'the URL the connection was made with (its Protocols too): stored; nothing else, now or at the end of the frame — a closed or failed connection is not retried by setting its URL again',
+          'the URL the connection was made with (its Protocols too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on, and nothing else happens — a closed or failed connection is not retried by setting its URL again',
           run.patch()
         );
       return said(
@@ -1205,14 +1237,26 @@ export const WebSocketNode = defineNode({
         run.patch()
       );
     },
-    // ws :231-234 — the rebuild (ws :797-799) leaves a connection whose URL and Protocols still match alone, whatever this says
+    // ws :231-234 — the rebuild keeps a connection whose URL and Protocols still match; P107-C158: it still connects it when
+    // this asks — an idle one whenever this is on, a closed or failed one only when this went from off to on
     autoConnect: (s, v, _i, w) => {
       const run = new Run(s, w);
       run.s.autoConnect = !!v;
+      run.s.autoConnectTurnedOn = !!v && (s.autoConnectTurnedOn || !s.autoConnect);
       run.s.scheduled = true;
+      if (s.conn && !v)
+        return said(
+          'off, with a connection: held for the next URL or Protocols change, after which the new one waits for a Connect unless the old one was connecting, open or reconnecting; nothing now or at the end of the frame — off closes nothing',
+          run.patch()
+        );
+      if (s.conn && !s.autoConnect)
+        return said(
+          'on, from off, with a connection: at the end of the frame one that is idle, closed or failed connects to the URL when it is not blank — Connection State connecting, the Status outputs sent, a queued message goes out on the open (a URL not starting with ws:// or wss://: error, Last Error, On Error); one connecting, open or reconnecting is left alone',
+          run.patch()
+        );
       if (s.conn)
         return said(
-          'on or off, with a connection (open, closed or failed alike): held for the next URL or Protocols change, after which the new one connects when this is on; nothing now or at the end of the frame — off closes nothing, on reopens nothing',
+          'on, already on, with a connection: at the end of the frame an idle one (a Send made it) connects when the URL is not blank; a closed or failed one stays as it is, so a Disconnect is not undone — turn Auto Connect off and on, or Connect, to reopen it',
           run.patch()
         );
       if (v)
@@ -1233,7 +1277,10 @@ export const WebSocketNode = defineNode({
           run.patch()
         );
       if (!identityChanged(s.conn.cfg, run.s.config))
-        return said('the list the connection was made with (its URL too): stored; nothing else, now or at the end of the frame', run.patch());
+        return said(
+          'the list the connection was made with (its URL too): stored; nothing else now; at the end of the frame an idle connection (one a Send made) connects when Auto Connect is on and the URL is not blank, and nothing else happens',
+          run.patch()
+        );
       return said(
         "a list other than the connection's: stored; at the end of the frame that connection is dropped silently (no On Close; a Connect still waiting: Unchanged), the Status outputs sent, and a fresh one offering these connects when the URL is not blank and Auto Connect is on or the old one was connecting, open or reconnecting — Connection State connecting; otherwise idle",
         run.patch()

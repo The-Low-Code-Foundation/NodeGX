@@ -324,6 +324,18 @@ export function pathwayVerdict(cascade: ExportCascade): string | null {
   );
 }
 
+/**
+ * NPMAUDIT-EXPORTDEADCOUNTER. How many things this export left out, counted the way the CLI's closing line and the
+ * pre-flight count them: every note on a generated component, a component deferred whole, a kit module that could not
+ * contribute, and a project-level line. One count, so the README, the pre-flight and the terminal cannot disagree.
+ */
+export function leftOutCountOf(data: ExportReportData): number {
+  const generated = data.components.filter((c) => c.file !== null);
+  const componentRefusals = generated.reduce((total, c) => total + c.notes.length, 0);
+  const noFileDeferred = data.components.filter((c) => c.file === null && c.skipped?.kind === 'deferred').length;
+  return componentRefusals + noFileDeferred + data.modules.length + data.project.length;
+}
+
 /** The lines under a component that name the nodes the plan refused, roots and their cascades first. */
 export function refusedNodeLines(refusals: RefusedNode[] | undefined, indent = ''): string[] {
   if (refusals === undefined || refusals.length === 0) return [];

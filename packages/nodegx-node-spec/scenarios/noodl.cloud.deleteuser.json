@@ -19,5 +19,38 @@
     "params": {},
     "steps": [{ "signal": "remove" }, "settle", { "set": "userId", "value": "u1" }, { "signal": "remove" }, "settle", { "advance": 5 }, "settle"],
     "world": { "host": { "services": ["users"], "answers": [{ "answer": { "ok": { "outcome": "done", "sessionsRevoked": 1 } }, "after": 5 }] } }
+  },
+  {
+    "name": "Remove a user who is not there, Treat Unchanged As Failure set before the press: Sessions Revoked 0, then Failure",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20789 left the world.host drop-set on the unchanged-as-failure branch (Error and Sessions Revoked) alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "userId": 1
+    },
+    "steps": [
+      {
+        "set": "treatUnchangedAs",
+        "value": "failure"
+      },
+      {
+        "signal": "remove"
+      },
+      "settle"
+    ],
+    "world": {
+      "host": {
+        "services": [
+          "users"
+        ],
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "outcome": "unchanged"
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 ]

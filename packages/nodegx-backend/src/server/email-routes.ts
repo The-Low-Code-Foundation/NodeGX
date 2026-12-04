@@ -5,7 +5,8 @@
  *   GET  /apps/:appId/request_password_reset          ?token=&username=  (serves the reset FORM)
  *   POST /apps/:appId/request_password_reset          { username, token, new_password }
  *   POST /verificationEmailRequest                    { email }
- *   GET  /apps/:appId/verify_email                    ?username=&token=
+ *   GET  /apps/:appId/verify_email                    ?username=&token=  (serves the confirm BUTTON)
+ *   POST /apps/:appId/verify_email                    { username, token }  (the button: verifies)
  *
  * These shapes are not designed here — they are the ones `userservice.ts`
  * already emits (WF-004 wire map) and the two the client reads as an HTML
@@ -320,30 +321,97 @@ export class EmailRoutes {
     return result;
   }
 
-  /** GET /apps/:appId/verify_email?username=&token= */
-  async verifyEmail(res: http.ServerResponse, query: Record<string, string>): Promise<void> {
-    // Keyed by the username being verified, not the address: the link arrives
-    // in a browser that may be anywhere, and the thing worth rate-limiting is
-    // guessing at one account's token.
-    if (!this.limiter.checkPolicy('email:verify-consume', query.username || 'anon', EmailRoutes.CONSUME_POLICY).allowed) {
-      sendHTML(res, 429, page('Too many attempts', '<h2 class="err">Invalid Verification Link</h2><p>Too many attempts. Try again later.</p>'));
+  /**
+   * GET /apps/:appId/verify_email?username=&token= — the click in the inbox.
+   *
+   * BETA-VERIFYONGET: work and school mail (Defender Safe Links, Mimecast,
+   * Proofpoint) fetches every link in an arriving message before the person
+   * sees it. When this GET verified, the scanner spent the token and the
+   * person's own click said "invalid, expired, or already used". So a browser
+   * opening the link gets a page with one button, and spends nothing; the
+   * button's form POST ({@link confirmEmail}) verifies. Same shape as the magic
+   * link (HLT-015) and the password-reset form.
+   *
+   * The one GET that still verifies is the Verify Email node's
+   * (noodl-runtime `ParseAuthAdapter.verifyEmail`): it calls this URL from
+   * inside an app with the `X-Parse-Application-Id` header every runtime
+   * request carries, and reads "Successfully verified your email" out of the
+   * answer. Apps already exported make that call, so it keeps working. A mail
+   * scanner, or a browser following a link, cannot send a custom header.
+   */
+  async verifyEmail(req: http.IncomingMessage, res: http.ServerResponse, query: Record<string, string>): Promise<void> {
+    if (req.headers['x-parse-application-id']) {
+      await this.consumeVerification(res, String(query.username || ''), String(query.token || ''));
       return;
     }
+    if (!this.allowVerifyAttempt(res, query.username)) return;
     const username = String(query.username || '');
     const token = String(query.token || '');
+    const user = username ? await this.findUserBy('username', username) : null;
+    const row = user && token ? await this.tokens.peekRow(token, 'verify', user.objectId as string) : null;
+    // The token is in this page's URL: keep it out of caches and out of the
+    // Referer of anything the page might load.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (!row) {
+      this.sendVerifyInvalid(res);
+      return;
+    }
+    sendHTML(
+      res,
+      200,
+      page(
+        'Confirm your email',
+        '<h2>Confirm your email</h2>' +
+          // Relative, so it posts back to wherever this page was served from —
+          // behind a proxy prefix too. A plain form: no script, so it works in
+          // a mail client's in-app browser and under any CSP.
+          '<form method="POST" action="verify_email">' +
+          `<input type="hidden" name="username" value="${escapeHtml(username)}">` +
+          `<input type="hidden" name="token" value="${escapeHtml(token)}">` +
+          '<button type="submit" autofocus>Confirm my email</button>' +
+          '</form>'
+      )
+    );
+  }
+
+  /** POST /apps/:appId/verify_email { username, token } (form or JSON) — the press on the page above. */
+  async confirmEmail(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const body = await this.readBody(req);
+    res.setHeader('Cache-Control', 'no-store');
+    await this.consumeVerification(res, String(body.username || ''), String(body.token || ''));
+  }
+
+  private async consumeVerification(res: http.ServerResponse, username: string, token: string): Promise<void> {
+    if (!this.allowVerifyAttempt(res, username)) return;
     const user = username ? await this.findUserBy('username', username) : null;
     const userId = user && token ? await this.tokens.consume(token, 'verify', user.objectId as string) : null;
 
     if (!user || !userId) {
-      sendHTML(
-        res,
-        400,
-        page('Invalid link', '<h2 class="err">Invalid Verification Link</h2><p>This verification link is invalid, expired, or already used.</p>')
-      );
+      this.sendVerifyInvalid(res);
       return;
     }
 
     await this.facade.rawSave('_User', userId, { emailVerified: true });
     sendHTML(res, 200, page('Email verified', '<h2 class="ok">Successfully verified your email</h2>'));
+  }
+
+  /**
+   * Keyed by the username being verified, not the address: the link arrives
+   * in a browser that may be anywhere, and the thing worth rate-limiting is
+   * guessing at one account's token.
+   */
+  private allowVerifyAttempt(res: http.ServerResponse, username: string | undefined): boolean {
+    if (this.limiter.checkPolicy('email:verify-consume', username || 'anon', EmailRoutes.CONSUME_POLICY).allowed) return true;
+    sendHTML(res, 429, page('Too many attempts', '<h2 class="err">Invalid Verification Link</h2><p>Too many attempts. Try again later.</p>'));
+    return false;
+  }
+
+  private sendVerifyInvalid(res: http.ServerResponse): void {
+    sendHTML(
+      res,
+      400,
+      page('Invalid link', '<h2 class="err">Invalid Verification Link</h2><p>This verification link is invalid, expired, or already used.</p>')
+    );
   }
 }

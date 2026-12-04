@@ -762,5 +762,34 @@
         ]
       }
     }
+  },
+  {
+    "name": "From repeater with a Class, an Id then Do in the next frame, the backend answering nothing: Error, Id, then Failure; a frame after it says nothing again",
+    "because": "CI1203-UNREACHED (2026-12-03): the day seed 20790 left the afterInputs drop-set and swap-branch on the delete-sent branch alive — no hand scenario told it apart, only some days' generated sequences did. Pinned here so the kill does not depend on the day",
+    "params": {
+      "idSource": "foreach",
+      "collectionName": "_"
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "r"
+      },
+      {
+        "signal": "store"
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {}
+          }
+        ]
+      }
+    }
   }
 ]

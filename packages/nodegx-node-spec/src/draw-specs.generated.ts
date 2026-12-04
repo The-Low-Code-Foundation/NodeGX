@@ -1094,6 +1094,11 @@ export const DRAW_SPECS: Readonly<Record<string, DrawSpec>> = {
   },
   "Radio Button Group": {
     "inputs": {
+      "alignItems": {
+        "default": "stretch",
+        "layout": "cross-align",
+        "portability": "layout-shared"
+      },
       "alignX": {
         "layout": "align-x",
         "portability": "layout-shared"
@@ -1105,6 +1110,11 @@ export const DRAW_SPECS: Readonly<Record<string, DrawSpec>> = {
       "boxSizing": {
         "default": "border-box",
         "portability": "web-only"
+      },
+      "columnGap": {
+        "default": 0,
+        "layout": "gap-column",
+        "portability": "layout-shared"
       },
       "cssClassName": {
         "default": "",
@@ -1121,6 +1131,11 @@ export const DRAW_SPECS: Readonly<Record<string, DrawSpec>> = {
       "height": {
         "default": 100,
         "layout": "height",
+        "portability": "layout-shared"
+      },
+      "justifyContent": {
+        "default": "flex-start",
+        "layout": "main-align",
         "portability": "layout-shared"
       },
       "marginBottom": {
@@ -1192,6 +1207,11 @@ export const DRAW_SPECS: Readonly<Record<string, DrawSpec>> = {
         "default": "relative",
         "layout": "place",
         "portability": "layout-expressible"
+      },
+      "rowGap": {
+        "default": 0,
+        "layout": "gap-row",
+        "portability": "layout-shared"
       },
       "scrollIntoView": {
         "portability": "logic"

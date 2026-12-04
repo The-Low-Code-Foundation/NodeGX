@@ -2610,8 +2610,20 @@ export type HandlerAction =
    * A state var write (CONTROLLED-STATE-TARGET §3.3). `op` is a functional update
    * (`setX(v => !v)`) — immune to closure staleness, which is why Switch's `flip` and
    * Counter's arithmetic use it, never `expr`.
+   *
+   * NPMAUDIT-EXPORTDEADCOUNTER. `latch` is a value Variable's Set (`saveValue`) with its Value box unticked: the press
+   * stores what Value last held through `variablebase.setValueTo` — `undefined` keeps the stored value, `null` stores the
+   * `Treat empty as` value, anything else goes through the type's `cast` (a Number's `NaN` stores the empty value too).
+   * `expr` is what Value last held, read at the press: the value the runtime parked in `latestValue`.
    */
-  | { kind: 'state-set'; name: string; expr?: ValueExpr; op?: 'toggle' | 'inc' | 'dec'; field?: FieldWrite }
+  | {
+      kind: 'state-set';
+      name: string;
+      expr?: ValueExpr;
+      op?: 'toggle' | 'inc' | 'dec';
+      field?: FieldWrite;
+      latch?: { cast: 'string' | 'number' | 'boolean' | 'none'; empty: string | number | boolean | null };
+    }
   /**
    * P18-S128-FIELDSET (EXP-011 §97). A text field's Focus or Blur: `focus()` / `blur()` on the exported `<input>` through a
    * ref, as the runtime's focus tracker calls them on the viewer's own (`_focus`, `_blur`). A field that is not on the page
@@ -2849,8 +2861,9 @@ export type HandlerAction =
     }
   /**
    * `Upload File`'s `Upload` (EXP-011 §45) — the Cloud Function shape with the file as the one
-   * argument: `uploadFile(file, { private })` from `src/api/files.ts`, which is the client's
-   * `POST /files/<name>` with the bytes as the body and `X-NodeGX-File-Private` where asked.
+   * argument: `uploadFile(file, { private, readers })` from `src/api/files.ts`, which is the client's
+   * `POST /files/<name>` with the bytes as the body, `X-NodeGX-File-Private` where asked and
+   * `X-NodeGX-File-Readers` where Readers is set (P121-TWO001-EXPORTREADERS).
    * `No file specified` is thrown inside the try where the file is unset — the node's own
    * sentence, reported as Failure before any request (uploadfile.ts).
    */
@@ -2862,6 +2875,12 @@ export type HandlerAction =
       file: ValueExpr;
       /** `Private` — absent where unset or authored false; a literal `true` or the wired expression otherwise. */
       isPrivate?: ValueExpr;
+      /**
+       * `Readers` (P121-TWO001-EXPORTREADERS) — absent where unset or authored blank; the authored
+       * string or the wired expression otherwise. Roles that may read the file as well as its
+       * uploader (`role:member`), and setting it makes the file private on the backend.
+       */
+      readers?: ValueExpr;
       materialize?: string;
       errorState: string;
       then: HandlerAction[];
@@ -3923,6 +3942,13 @@ export interface QueryPlan {
    * wired filter values' boxes are ticked, so a new value asks too (the effect, mount included).
    */
   fetchWired?: { mount: boolean; onValues: boolean };
+  /**
+   * NPMAUDIT-EXPORTQUERYFIELD. The fields a repeater this query feeds hands its template — the graph's own evidence of
+   * the record's columns, where the project declares no schema for the collection (`metadata.dbCollections`). The api
+   * module's interface carries each (typed as the template's input, `unknown` where that is untyped), and the repeater
+   * keeps the mapping. A declared schema stays the authority: a column it lacks is still dropped, by name.
+   */
+  rowFields?: Array<{ name: string; tsType: string }>;
 }
 
 /**
@@ -9055,6 +9081,13 @@ function planComponent(
   type ValueVariableRec =
     | { constant: string | number | boolean | null }
     | { stateVar: StateVarPlan; sync: SyncEffectPlan; wireKey: string; ctx: ResolveCtx }
+    /**
+     * NPMAUDIT-EXPORTDEADCOUNTER. **Latch** — Set wired and Value unticked: Value parks what arrives in `latestValue`
+     * and only Set stores it. A row nothing but the press writes; `set` is the write the press makes (`compileSink`'s
+     * `saveValue` arm hands it over), and `wireKey`/`ctx` are its Value feed, landed by the verdict sweep as the mirror's
+     * are. `null` when Value is an authored parameter rather than a wire.
+     */
+    | { latchVar: StateVarPlan; set: Extract<HandlerAction, { kind: 'state-set' }>; wireKey: string | null; ctx: ResolveCtx | null }
     | { defer: string };
 
   const valueVariableMemo = new Map<string, ValueVariableRec>();
@@ -9083,11 +9116,81 @@ function planComponent(
       // *Absent means ticked* (run-on-value-change.ts): only a deliberate `false` unticks.
       const runsOnChange = literalParam(node, 'runOnChange-value') !== false;
 
-      if (setWired) {
+      if (setWired && runsOnChange) {
+        // NDA-017: Set is additive. Value still writes every arrival through and Set stores the last one again — two
+        // writers of one value, which the latch below (Set alone) and the mirror (Value alone) each translate and
+        // together are not (a Value wired from the node's own savedValue loops in the runtime: "Cyclic loop detected").
         return {
           defer:
-            'its Set commits a pending value — the node parks arrivals in `latestValue` and stores them only when Set fires, applying its cast and abstaining on undefined (variablebase.setValueTo), and a state write carries an expression with room for neither'
+            'its Set is wired while Value still stores every arrival (Run On Value Change is ticked on Value), so two writers store one value — untick Value to make Set the only one, which the export translates'
         };
+      }
+
+      /**
+       * NPMAUDIT-EXPORTDEADCOUNTER — the latch. `var-click-counter`, the MCP's canonical counter, is this shape, and it
+       * exported as a page whose button did nothing. The press is `variablebase.setValueTo(latestValue)`: what Value last
+       * held, read at the press, through the cast (`state-set`'s `latch`); a row only the press writes, seeded with the
+       * start value the node reports until then.
+       *
+       * ⚠️ One divergence, a narrow one: `latestValue` keeps the last value that *arrived*, so a source that goes back to
+       * `undefined` leaves the runtime holding its previous value, where the press here reads `undefined` and stores
+       * nothing. A source that cannot be `undefined` (a constant, a stored value, an Expression's answer) never meets it.
+       */
+      if (setWired) {
+        const allocLatch = (nullable: boolean): StateVarPlan =>
+          allocStateVar(
+            node.authoredLabel,
+            spec.fallbackName,
+            nullable ? `${spec.tsType} | null` : spec.tsType,
+            spec.start,
+            node.id,
+            'variable',
+            `From the ${node.type} node${node.authoredLabel ? ` "${node.authoredLabel}"` : ''} — Set stores what Value last held, Value reads it.`
+          );
+        if (valueWire === undefined) {
+          const authored = literalParam(node, 'value');
+          if (authored === undefined) {
+            return {
+              defer:
+                'its Set has nothing to store — Value is neither wired nor authored, so every press keeps the start value (variablebase.setValueTo abstains on undefined), and a row no press changes is not what the Set is for'
+            };
+          }
+          // The press stores the authored value cast — known here, so the write is the literal itself, unless the cast
+          // is the empty value (a Number that does not parse), which the press then makes as the runtime does.
+          const cast = castLiteral(spec, authored, empty);
+          const latchVar = allocLatch(cast === null);
+          const set: Extract<HandlerAction, { kind: 'state-set' }> =
+            cast === null
+              ? { kind: 'state-set', name: latchVar.name, expr: { kind: 'literal', value: authored }, latch: { cast: spec.cast, empty } }
+              : { kind: 'state-set', name: latchVar.name, expr: { kind: 'literal', value: cast } };
+          return { latchVar, set, wireKey: null, ctx: null };
+        }
+        /**
+         * 🔴 The row is minted, and the node remembered as reading it, BEFORE its Value is resolved. The counter's Value
+         * is `count + 1` over its own savedValue: resolving the Expression resolves its input, which is this node again.
+         * Remembered first, that read is the row (what the last press stored), which is exactly what the runtime's
+         * Expression reads; resolved first, it recursed into "JS-node chains are not translated" and the whole counter
+         * fell with it.
+         */
+        const latchVar = allocLatch(empty === null);
+        const pending: Extract<HandlerAction, { kind: 'state-set' }> = { kind: 'state-set', name: latchVar.name };
+        valueVariableMemo.set(node.id, { latchVar, set: pending, wireKey: valueWire.key, ctx: null });
+        const ctx = newCtx();
+        const resolved = resolveExpr(nodeById.get(valueWire.fromId), valueWire.fromProperty, ctx);
+        if (resolved === null) return { defer: ctx.defer ?? 'the Value wire has no statically known source' };
+        if (isBooleanExpr(resolved)) {
+          return { defer: 'its Value is fed a logic truth value — only truthiness sinks take one in this slice' };
+        }
+        if (resolved.kind === 'undefined') {
+          return { defer: 'its Value arrival is statically undefined, which abstains — every press stores nothing' };
+        }
+        const set: Extract<HandlerAction, { kind: 'state-set' }> = {
+          kind: 'state-set',
+          name: latchVar.name,
+          expr: resolved,
+          latch: { cast: spec.cast, empty }
+        };
+        return { latchVar, set, wireKey: valueWire.key, ctx };
       }
 
       if (valueWire === undefined) {
@@ -10502,6 +10605,8 @@ function planComponent(
         }
         return { kind: 'literal', value: rec.constant };
       }
+      // NPMAUDIT-EXPORTDEADCOUNTER. The latch's row: what the last press stored.
+      if ('latchVar' in rec) return { kind: 'state-get', name: rec.latchVar.name };
       return { kind: 'state-get', name: rec.stateVar.name };
     }
     // A stateful control's value output reads its local state anywhere in the component
@@ -11887,6 +11992,8 @@ function planComponent(
     (type === 'NavigationClosePopup' && (toProperty === 'close' || toProperty.startsWith('closeAction-'))) ||
     (jsNodeKindOf(type) !== null && toProperty === 'run') ||
     (isLatchType(type) && (LATCH_TRIGGERS[type] ?? []).includes(toProperty)) ||
+    // NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set (`compileSink` answers the latch's write or the node's reason).
+    (VALUE_VARIABLES[type] !== undefined && toProperty === 'saveValue') ||
     ((type === 'net.noodl.controls.checkbox' || type === 'Checkbox') && (toProperty === 'check' || toProperty === 'uncheck')) ||
     // P18-S128-FIELDSET. A text field's four actions: Clear, Set, Focus, Blur.
     (isTextInputType(type) && (toProperty === 'clear' || toProperty === 'set' || toProperty === 'focus' || toProperty === 'blur')) ||
@@ -12542,9 +12649,12 @@ function planComponent(
       const fields = def.outputs.map(
         (o) => `${/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(o.name) ? o.name : JSON.stringify(o.name)}?: ${o.tsType}`
       );
+      // A run whose outputs are all signals still writes them into its record (`run.outputs` carries each signal's
+      // function), so its row is `Record<string, unknown>`, not `Record<string, never>`, which no spread of them fits
+      // (TS2345, the marketplace's tab bar, CI1203-UNREACHED).
       const tsType =
         def.kind !== 'expression'
-          ? `${fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, never>'} | undefined`
+          ? `${fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, unknown>'} | undefined`
           : 'any';
       const stateVar = allocStateVar(
         `${def.fnName}Out`,
@@ -14195,6 +14305,7 @@ function planComponent(
    * any File Location input set or wired (they address Supabase and PocketBase, and are inert
    * on the NodeGX wire this export targets — an author who filled one in is not building for
    * this backend); a `File` fed by anything but an Open File Picker's `File`; no `File` at all.
+   * `Private` and `Readers` reach the request, authored or wired (P121-TWO001-EXPORTREADERS).
    */
   const compileFileUpload = (node: NodeIR): CompiledSink => {
     const backendId = literalParam(node, 'backendId');
@@ -14234,6 +14345,21 @@ function planComponent(
     } else if (literalParam(node, 'private') === true) {
       isPrivate = { kind: 'literal', value: true };
     }
+    // P121-TWO001-EXPORTREADERS: Readers, authored or wired. Dropping it would upload public a
+    // photo the author marked members-only, so it reaches the request or the node is refused.
+    let readers: ValueExpr | undefined;
+    const readersWires = component.connections.filter((c) => c.toId === node.id && c.toProperty === 'readers');
+    if (readersWires.length > 1) return { defer: 'two wires feed its Readers — last-writer-wins is not statically ordered' };
+    if (readersWires.length === 1) {
+      const expr = resolveExpr(nodeById.get(readersWires[0].fromId), readersWires[0].fromProperty, ctx);
+      if (expr === null) return { defer: ctx.defer ?? 'its Readers has no statically known source' };
+      if (isBooleanExpr(expr)) return { defer: 'its Readers is fed a logic truth value — Readers takes roles written role:<name>, and this slice does not take a truth value there' };
+      readers = expr;
+      consumes.push(readersWires[0].key);
+    } else {
+      const literal = literalParam(node, 'readers');
+      if (typeof literal === 'string' && literal.trim() !== '') readers = { kind: 'literal', value: literal };
+    }
 
     fileChainScope.set(node.id, 'done');
     const done = doneChainOf(node, 'done');
@@ -14252,6 +14378,7 @@ function planComponent(
         nodeId: node.id,
         file,
         ...(isPrivate !== undefined ? { isPrivate } : {}),
+        ...(readers !== undefined ? { readers } : {}),
         ...(materialize !== undefined ? { materialize } : {}),
         errorState: fileErrorStateOf(node).name,
         then: done.then,
@@ -16667,6 +16794,13 @@ function planComponent(
   };
 
   const compileSink = (node: NodeIR, port: string): CompiledSink => {
+    // NPMAUDIT-EXPORTDEADCOUNTER. A value Variable's Set: the latch's write (`valueVariableOf`), or the node's own reason.
+    if (VALUE_VARIABLES[node.type] !== undefined && port === 'saveValue') {
+      const rec = valueVariableOf(node);
+      if ('defer' in rec) return { defer: rec.defer };
+      if (!('latchVar' in rec)) return { defer: 'its Set is wired, and the node was read as one Set does not write' };
+      return { action: rec.set, consumes: [] };
+    }
     if (RECORD_VERBS[node.type] !== undefined && port === 'store') return compileRecordOp(node);
     // EXP-011 §62. The relation pair's Do — the record verbs' shape with a Pointer on the wire.
     if (RELATION_VERBS[node.type] !== undefined && port === 'store') return compileRelationOp(node);
@@ -17677,6 +17811,7 @@ function planComponent(
           return (
             exprValidIn(action.file, context, invokedScope) &&
             (action.isPrivate === undefined || exprValidIn(action.isPrivate, context, invokedScope)) &&
+            (action.readers === undefined || exprValidIn(action.readers, context, invokedScope)) &&
             actionsValidIn(action.then, context, invokedScope) &&
             actionsValidIn(action.failThen, context, invokedScope)
           );
@@ -18837,7 +18972,9 @@ function planComponent(
           if ('defer' in e) return e;
           // P18-S128-FIELDSET. A Set is not written into a focused field, and writes the Value as text: what a later read of
           // the field sees is not one expression, so a read after it is refused by name (a Clear always writes '').
-          snap.set(action.name, action.field?.port === 'set' ? 'op' : e);
+          // NPMAUDIT-EXPORTDEADCOUNTER. A latch's press stores the value cast, or keeps the row on `undefined`: not one
+          // expression either.
+          snap.set(action.name, action.field?.port === 'set' || action.latch !== undefined ? 'op' : e);
           return { ...action, expr: e };
         }
         snap.set(action.name, 'op');
@@ -19040,12 +19177,15 @@ function planComponent(
         const isPrivateRaw = action.kind === 'file-upload' && action.isPrivate !== undefined ? snapExpr(action.isPrivate, snap) : undefined;
         if (isPrivateRaw !== undefined && 'defer' in isPrivateRaw) return isPrivateRaw;
         const isPrivate = isPrivateRaw as ValueExpr | undefined;
+        const readersRaw = action.kind === 'file-upload' && action.readers !== undefined ? snapExpr(action.readers, snap) : undefined;
+        if (readersRaw !== undefined && 'defer' in readersRaw) return readersRaw;
+        const readers = readersRaw as ValueExpr | undefined;
         const then = snapActionList(action.then, snap);
         if (!Array.isArray(then)) return then;
         const failThen = snapActionList(action.failThen, snap);
         if (!Array.isArray(failThen)) return failThen;
         return action.kind === 'file-upload'
-          ? { ...action, file, ...(isPrivate !== undefined ? { isPrivate } : {}), then, failThen }
+          ? { ...action, file, ...(isPrivate !== undefined ? { isPrivate } : {}), ...(readers !== undefined ? { readers } : {}), then, failThen }
           : { ...action, file, then, failThen };
       }
       // EXP-011 §43. The Id is read before the await, so an earlier Set Variable must reach it.
@@ -19730,6 +19870,10 @@ function planComponent(
       if (outputsSink) {
         if (!failedOutputsNodes.has(toNode.id)) failedOutputsNodes.set(toNode.id, compiled.defer);
       } else {
+        // NPMAUDIT-EXPORTDEADCOUNTER. A value Variable refused at its Set is the node's own verdict, said as the node's.
+        if (VALUE_VARIABLES[toNode.type] !== undefined && connection.toProperty === 'saveValue' && dispositions[toNode.id]?.kind !== 'deferred') {
+          notes.push(`node ${toNode.id} (${toNode.type}) deferred: ${compiled.defer}`);
+        }
         dispositions[toNode.id] = { kind: 'deferred', to: 'EXP-003', reason: compiled.defer };
       }
       notes.push(wireNote(connection, `${compiled.defer}`));
@@ -21709,6 +21853,29 @@ function planComponent(
     }
   }
 
+  /**
+   * NPMAUDIT-EXPORTDEADCOUNTER. A latch's Value feed lands before the JS-node verdict, because it is read at the press:
+   * the Expression that computes it (the counter's `count + 1`) is collapsed into the press, not into a render binding,
+   * and the verdict below would otherwise find its result feeding `Number.value` with nothing bound there. A latch whose
+   * Set never attached (no translatable trigger) writes nothing, so its feed is left for the sweeps to report.
+   */
+  if (plan.file) {
+    for (const node of component.nodes) {
+      // The press's attachment already collapsed the node into the element that fires it; a deferral is final.
+      if (VALUE_VARIABLES[node.type] === undefined || dispositions[node.id]?.kind === 'deferred') continue;
+      const rec = valueVariableOf(node);
+      if (!('latchVar' in rec) || rec.wireKey === null || rec.ctx === null) continue;
+      const attached = component.connections.some(
+        (c) => c.toId === node.id && c.toProperty === 'saveValue' && consumed.has(c.key)
+      );
+      if (!attached) continue;
+      consumed.add(rec.wireKey);
+      for (const k of rec.ctx.consumes) consumed.add(k);
+      for (const sub of rec.ctx.subscriberIds) boundSubscribers.add(sub);
+      for (const l of rec.ctx.logicNodeIds) dispositions[l] = { kind: 'collapsed', into: `src/${plan.file.dir}/${plan.file.fileBase}.tsx` };
+    }
+  }
+
   // The JS-node verdict — strict-mixed, the Component Outputs/Object precedent (EXP-003 §3.6):
   // collapsed only when the gate passes and every consumed value output landed (a pass-4e bind,
   // or a handler chain whose sink attached); otherwise deferred with the first unlanded read's
@@ -21829,7 +21996,7 @@ function planComponent(
       for (const c of component.connections) {
         if (consumed.has(c.key)) continue;
         // Its own Value feed is not an unlanded wire — the sweep below consumes it.
-        if ('stateVar' in rec && c.key === rec.wireKey) continue;
+        if (('stateVar' in rec || 'latchVar' in rec) && c.key === rec.wireKey) continue;
         if (c.toId === node.id && c.toProperty === 'value') {
           verdict = 'its Value is fed by a source with no static translation in this slice';
           break;
@@ -21871,6 +22038,7 @@ function planComponent(
         dispositions[l] = { kind: 'collapsed', into: `src/${plan.file!.dir}/${plan.file!.fileBase}.tsx` };
       }
     }
+
     dispositions[node.id] = { kind: 'collapsed', into: `src/${plan.file!.dir}/${plan.file!.fileBase}.tsx` };
   }
 
@@ -22096,6 +22264,7 @@ function planComponent(
           case 'file-sign':
             walkExpr(action.file);
             if (action.kind === 'file-upload' && action.isPrivate !== undefined) walkExpr(action.isPrivate);
+            if (action.kind === 'file-upload' && action.readers !== undefined) walkExpr(action.readers);
             walkActions(action.then);
             walkActions(action.failThen);
             break;
@@ -22315,11 +22484,32 @@ function planComponent(
     // was using it.) Named here rather than earlier because a wire that *did* translate never
     // reaches this pass, so this cannot mask a working one.
     const kitEndpoint = undeclaredKitPortOf(connection, nodeById, kits);
-    notes.push(
-      kitEndpoint !== null
-        ? wireNote(connection, `${kitEndpoint}`)
-        : `wire ${connection.key} has no deterministic translation in step 5 (deferred to EXP-003)`
-    );
+    if (kitEndpoint !== null) {
+      notes.push(wireNote(connection, `${kitEndpoint}`));
+      continue;
+    }
+    notes.push(`wire ${connection.key} has no deterministic translation in step 5 (deferred to EXP-003)`);
+    /**
+     * NPMAUDIT-EXPORTDEADCOUNTER. The marker too. This pass filed its note and nothing else, so a wire no rule took left
+     * the element at its rendered end with no `TODO(export)`: the click counter's Text and button sat in the file looking
+     * finished while the report listed six such wires. The row is the note's twin (the note's wording is unchanged); its
+     * reason names the node at the other end when that node is the refusal, which is what a reader at the element can act
+     * on.
+     */
+    const ends = [connection.fromId, connection.toId].map((id) => ({ id, node: nodeById.get(id), d: dispositions[id] }));
+    const refused = ends.find((e) => e.d?.kind === 'deferred');
+    droppedWires.push({
+      key: connection.key,
+      fromId: connection.fromId,
+      fromProperty: connection.fromProperty,
+      toId: connection.toId,
+      toProperty: connection.toProperty,
+      ...(connection.label !== undefined ? { label: connection.label } : {}),
+      reason:
+        refused !== undefined && refused.d?.kind === 'deferred'
+          ? `${refused.node?.type ?? 'the node'} ${refused.id} is not exported (${refused.d.reason})`
+          : 'no rule in this export translates it (deferred to EXP-003)'
+    });
   }
 
   // EXP-011 §67. A Variable's authored Value is the runtime's per-mount write (variablenode2.ts: the `value`
@@ -23151,6 +23341,31 @@ function planComponent(
       if (plan.bindings[nodeId] !== undefined) delete plan.bindings[nodeId][port];
     }
   }
+  /**
+   * NPMAUDIT-EXPORTQUERYFIELD. A query feeding a repeater, over a collection the project declares no schema for: the
+   * fields the repeater maps are columns (the runtime hands each card `record.get(field)`), so they are recorded on the
+   * query for its record type and the repeater keeps them. `repeater-query-records`, the MCP's canonical list page, is
+   * this shape: every card was handed nothing, because the type of a record nobody declared held only its `id`.
+   */
+  for (const repeater of Object.values(plan.repeaters)) {
+    if (repeater.itemsQueryId === null || repeater.templatePath === null || repeater.mapping === null) continue;
+    const query = plan.queries.find((q) => q.nodeId === repeater.itemsQueryId);
+    if (query === undefined || ir.project.collections.some((c) => c.name === query.collectionName)) continue;
+    const template = plannedByLegacy.get(repeater.templatePath);
+    if (template === undefined) continue;
+    const rowPropNames = new Set(template.rowProps.map((r) => r.prop));
+    const mapped =
+      repeater.mapping === 'template-inputs'
+        ? template.props.filter((p) => !rowPropNames.has(p.name)).map((p) => ({ input: p.name, field: p.name }))
+        : repeater.mapping.filter((entry) => !rowPropNames.has(entry.input));
+    const fields = [...mapped, ...template.rowProps.filter((r) => r.repeaterItem === undefined).map((r) => ({ input: r.prop, field: r.field }))];
+    for (const { input, field } of fields) {
+      if (field === 'id' || (query.rowFields ?? []).some((f) => f.name === field)) continue;
+      const prop = template.props.find((p) => p.name === input);
+      (query.rowFields ??= []).push({ name: field, tsType: prop === undefined || prop.tsType === 'any' ? 'unknown' : prop.tsType });
+    }
+  }
+
   sweepRefusedScripts();
   sweepUnreportedDeferrals();
   collectRefusals();

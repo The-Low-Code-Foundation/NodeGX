@@ -1,7 +1,9 @@
 ---
 id: P116-S13-REL002B
 title: The members' area with no backend bound says "Nobody has set this up yet" instead of "This members' area is not connected yet" — REL-002b's fail-closed drive is red
-status: open
+status: fixed
+commit: 1f1533f3a
+regression: packages/nodegx-backend/tests/rel002b-fail-closed.test.ts "says what is wrong, in a sentence"
 severity: medium
 area: templates / members' area (TPL-001) first-run states — `packages/noodl-mcp/tests/tpl001Components.ts`; graded by `packages/nodegx-backend/tests/rel002b-fail-closed.test.ts:500`
 found: P116 s13, 2026-10-09 (a whole nodegx-backend run, taken for bug P116-ONT-003-pairs)
@@ -20,3 +22,15 @@ Not P116's: the spec never deletes (no `DELETE`, no `rawDelete`), and the failin
 backend answers. P116 s13 changed only `AdapterFacade.rawDelete`'s plan. Not measured: which commit since P82 turned
 it red, or whether the template's state choice or the drive's "unbound" set-up moved. Re-run the spec alone before
 building on this.
+
+2026-12-03 fixed at 1f1533f3a — the TEMPLATE was wrong, not the drive. Re-measured alone first: 1 failed / 37 passed, the
+same "Nobody has set this up yet". Cause: P107-C33's fix (5286345e8, 2026-10-06, three days before this row) made a
+query in a project with no backend FAIL with "This project has no backend configured", where it used to hear nothing
+(the JSON.parse throw the template's `waitingCard` comment names). Query Records publishes an empty list on a FIRST
+failure (REL-011b, deliberate), and the landing page's `read` Function re-ran on `items` changing, so that empty list
+read as "answered, no association": `needsSetup` true, `unanswered` false. Fix in `tpl001Components.ts`: `read` takes
+`runOnChange-in-rows: false`, so it runs on `fetched` (a success) only — the claim its own `unanswered = false`
+comment always made. Regenerated with `npm run template:members` (one parameter in `Pages/Landing/nodes.json`).
+After: rel002b-fail-closed 38/38 (the CONTROL that the card goes once a backend answers included);
+tpl001-members-drive + tpl001-empty-states 78/78; noodl-mcp tpl001Template/def038/templateAppearance/headingOrder
+185/186, the one red the untracked templates/nightbook.

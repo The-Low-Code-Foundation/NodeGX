@@ -76,8 +76,17 @@ export const RadioButtonGroup = defineNode({
   type: 'Radio Button Group',
   // v2 (NSP-023 step 5, 2026-10-06): the selection is the node's Value — v1 copied the component's selection and its effect (row C76)
   // v3 (NSP-019 R38): a wired Width in a row, or a wired Height in a column, that is a percent shows as its warning (wired-grow.ts)
-  version: 3,
-  changes: [growChange(3)],
+  // v4 (GH34-RADIOGROUPFLEX): Align Items, Justify Content and the two gaps, shared with Group — new ports, nothing an app had moves
+  version: 4,
+  changes: [
+    growChange(3),
+    {
+      version: 4,
+      says: 'The group has Align Items, Justify Content, Vertical Gap and Horizontal Gap, as Group does: a row of radios can be centred and spaced without CSS. A group that sets none of them renders as before (Align Items shows Stretch and applies nothing)',
+      row: 'GH34-RADIOGROUPFLEX',
+      migration: { none: 'new ports, each at a default that writes no style, so an app that sets none of them renders and behaves exactly as it did' }
+    }
+  ],
   diagnostics: wiredGrowDiagnostic,
   source: 'packages/noodl-viewer-react/src/nodes/controls/radiobuttongroup.ts',
   needs: ['person'],
@@ -102,13 +111,18 @@ export const RadioButtonGroup = defineNode({
 
     // ---- look and layout (R10): stored, written to the style, read by no output; each with its class (visual-params.json) ----
 
+  // GH34-RADIOGROUPFLEX — the flex-container ports shared with Group (node-shared-port-definitions.ts `addFlexInputs`): written to the
+  // style of the <div> that holds the buttons. Align Items shows `stretch` and applies nothing, CSS's own default for a flex container.
+  alignItems: { type: "enum", enums: ["flex-start", "flex-end", "center", "stretch"], default: "stretch", coerce: 'none', displayName: "Align Items", group: "Align and justify content", description: "Where children sit across the layout direction", portability: "layout-shared", layout: 'cross-align' },
   alignX: { type: "enum", enums: ["left", "center", "right"], coerce: 'none', displayName: "Align X", group: "Alignment", description: "Horizontal alignment of this element within the space its parent gives it", portability: "layout-shared", layout: 'align-x' },
   alignY: { type: "enum", enums: ["top", "center", "bottom"], coerce: 'none', displayName: "Align Y", group: "Alignment", description: "Vertical alignment of this element within the space its parent gives it", portability: "layout-shared", layout: 'align-y' },
   boxSizing: { type: "enum", enums: ["border-box", "content-box"], default: "border-box", coerce: 'none', displayName: "Box Sizing", group: "Margin and padding", description: "Whether Width and Height include this element's padding and border, or only its content", portability: "web-only" },
+  columnGap: { when: (p) => p.flexDirection === 'row', type: "number", default: 0, coerce: 'none', displayName: "Horizontal Gap", group: "Layout", description: "Space between children on the horizontal axis", portability: "layout-shared", layout: 'gap-column' },
   cssClassName: { type: "string", default: "", coerce: 'none', displayName: "CSS Class", group: "Advanced HTML", description: "Extra CSS class names to put on this element, for styling from a stylesheet you supply", portability: "web-only" },
   dataAttributes: { type: "stringlist", coerce: 'none', editOnly: true, displayName: "Data Attributes", group: "Data Attributes", description: "data-* names (data-testid) for tests and scripts to find this element by; each gets a value input", portability: "web-only" },
   flexDirection: { type: "enum", enums: ["column", "row"], default: "column", coerce: 'none', displayName: "Layout", group: "Layout", description: "Stacks the radio buttons inside this group vertically or lays them out in a row", portability: "layout-shared", layout: 'axis' },
   height: { when: (p) => p.sizeMode === 'explicit' || p.sizeMode === 'contentWidth', type: "dimension", default: 100, coerce: 'none', displayName: "Height", group: "Dimensions", description: "Height of the element; how the value is read depends on Size Mode", portability: "layout-shared", layout: 'height' },
+  justifyContent: { type: "enum", enums: ["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"], default: "flex-start", coerce: 'none', displayName: "Justify Content", group: "Align and justify content", description: "Where children sit along the layout direction when they do not fill it", portability: "layout-shared", layout: 'main-align' },
   marginBottom: { type: "number", coerce: 'none', displayName: "Margin Bottom", group: "Margin and padding", description: "Space outside the element's bottom edge, between it and its neighbours", portability: "layout-expressible", layout: 'margin-bottom' },
   marginLeft: { type: "number", coerce: 'none', displayName: "Margin Left", group: "Margin and padding", description: "Space outside the element's left edge, between it and its neighbours", portability: "layout-expressible", layout: 'margin-left' },
   marginRight: { type: "number", coerce: 'none', displayName: "Margin Right", group: "Margin and padding", description: "Space outside the element's right edge, between it and its neighbours", portability: "layout-expressible", layout: 'margin-right' },
@@ -124,6 +138,7 @@ export const RadioButtonGroup = defineNode({
   paddingRight: { type: "number", default: 0, coerce: 'none', displayName: "Pad Right", group: "Margin and padding", description: "Space inside the element's right edge, between it and its content", portability: "layout-shared", layout: 'padding-right' },
   paddingTop: { type: "number", default: 0, coerce: 'none', displayName: "Pad Top", group: "Margin and padding", description: "Space inside the element's top edge, between it and its content", portability: "layout-shared", layout: 'padding-top' },
   position: { type: "enum", enums: ["relative", "absolute", "sticky", "fixed"], default: "relative", coerce: 'none', displayName: "Position", group: "Layout", description: "How the element is placed: In Layout follows its siblings, Absolute ignores them, Sticky pins to the parent edge on overflow, Fixed stays put and takes no space", portability: "layout-expressible", layout: 'place' },
+  rowGap: { when: (p) => p.flexDirection === 'column', type: "number", default: 0, coerce: 'none', displayName: "Vertical Gap", group: "Layout", description: "Space between children on the vertical axis", portability: "layout-shared", layout: 'gap-row' },
   sizeMode: { type: "enum", enums: ["explicit", "contentWidth", "contentHeight", "contentSize"], default: "contentSize", coerce: 'none', editOnly: true, displayName: "Size Mode", group: "Dimensions", description: "Whether Width and Height are used as given, or the element sizes itself to fit its contents", portability: "layout-shared", layout: 'size-mode' },
   styleCss: { type: "string", default: "/* background-color: red; */", coerce: 'none', editOnly: true, displayName: "CSS Style", group: "Advanced HTML", description: "Raw CSS declarations applied to this element, overriding the styling ports above", portability: "web-only" },
   transformOriginX: { type: "number", default: "50", coerce: 'none', displayName: "Transform Origin X", group: "Placement", description: "Horizontal point the element rotates and scales around, as a fraction of its width", portability: "layout-shared", layout: 'origin-x' },

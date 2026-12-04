@@ -65,6 +65,15 @@ function resolveEntry(outDir: string): string {
     const html = fs.readFileSync(indexHtml, 'utf8');
     const match = /<script[^>]+src="([^"]*\/)?(index-[^"/]+\.js)"/.exec(html);
     if (match) return match[2];
+    // P112-OWN036-BASEURLSLASH — a page whose export is named through a base URL missing its slash
+    // (`/lab/xindex-….js`) is not a deploy that wrote nothing: say what the page points at.
+    const glued = /<script[^>]+src="([^"]*index-[^"/]+\.js)"/.exec(html);
+    if (glued) {
+      throw new Error(
+        `${outDir}/index.html points at ${glued[1]}, which is not a file in this folder. A base URL missing its ` +
+          'trailing slash does this: deploy again with the base URL ending in "/".'
+      );
+    }
     throw new Error(`${outDir}/index.html names no index-*.js — the deploy wrote no export.`);
   }
 

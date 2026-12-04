@@ -29,7 +29,7 @@ import {
   previewProjectFileExclusions,
   ProjectCopyReport
 } from '../../src/editor/src/utils/compilation/build/copy';
-import { buildIgnoreMatcher } from '../../src/editor/src/utils/compilation/build/ignore';
+import { buildIgnoreMatcher, IgnoreMatcher, parseIgnoreFile } from '../../src/editor/src/utils/compilation/build/ignore';
 
 // ─── Fixture helpers ──────────────────────────────────────────────────────────
 
@@ -633,8 +633,10 @@ describe('DEP-008 — conformance with git check-ignore', () => {
     expect(Object.keys(verdicts).length).toBeGreaterThan(10);
 
     // No defaults here: the corpus is compared against a bare `.gitignore`, so
-    // the matcher must hold only the same patterns git was given.
-    const matcher = buildIgnoreMatcher({ isV2Project: false, ignoreFileContent: PATTERNS.join('\n') + '\n' });
+    // the matcher must hold only the same patterns git was given. (P115-HST014: it used to be built WITH the
+    // defaults, which agreed only while no default touched the corpus; the hidden-file default `.*` now excludes
+    // `.gitlab/config` and `.environment`, which git keeps.)
+    const matcher = new IgnoreMatcher(parseIgnoreFile(PATTERNS.join('\n') + '\n'));
 
     const disagreements: string[] = [];
     for (const pathname of PATHS) {

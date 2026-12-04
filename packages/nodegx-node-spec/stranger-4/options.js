@@ -71,4 +71,14 @@ function optionsOf(items) {
   return out;
 }
 
-module.exports = { optionsOf, text };
+/**
+ * Not the stranger's line: Dropdown v11 (P121-TWO005-DROPDOWNSTALE) — whether the list as the node reads it has an item whose
+ * Value is exactly this one (text is the old stored list; a word is an option valued by itself; anything else offers nothing).
+ */
+function offersValue(items, value) {
+  if (!items) return false;
+  const rows = typeof items === 'string' ? readStored(items) : Array.isArray(items) ? items : [];
+  return rows.some((item) => item !== null && item !== undefined && (typeof item !== 'object' ? text(item) === value : item.Value === value));
+}
+
+module.exports = { optionsOf, offersValue, text };

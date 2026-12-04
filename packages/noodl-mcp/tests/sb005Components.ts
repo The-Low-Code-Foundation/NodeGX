@@ -1973,6 +1973,15 @@ export const SETUP_NODES = [
     // Rule 1.
     ports: [{ name: 'out-go', plug: 'output', type: 'signal' }],
     parameters: {
+      // 🔴 P18-S119-TOKENCLAIM — unticked, and it must stay so. NDA-017 §2: `Run`
+      // is additive, a ticked box re-runs the Function on every arrival whether
+      // or not Run is wired, and an ABSENT key is pinned `true` by
+      // `pinRunOnValueChangeDefaults` (DEF-007) when the template is generated.
+      // Ticked, every keystroke in the token field called `claimSite` with the
+      // token typed so far, before Sign Up had made the account. Sign Up's Done
+      // is the one trigger. Graded on the shipped template by
+      // `noodl-runtime/test/corpus/p18-s119-tokenclaim-setup-claims-once.test.ts`.
+      'runOnChange-in-token': false,
       // Rule 2's guard. The token is typed long before the account is created,
       // but an empty token must not be sent as a claim attempt — the backend
       // refuses it identically, and a request nobody meant to make is still a

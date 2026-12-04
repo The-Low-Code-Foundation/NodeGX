@@ -96,6 +96,7 @@
  */
 
 import { functionScriptPortNames } from '@nodegx/project-contract/function-ports';
+import { httpRequestPorts } from '@noodl/runtime/src/nodes/std-library/data/http-ports';
 
 /** A port as the node library, `getPorts()` and `setDynamicPorts()` all speak it. */
 export interface GeneratedPort {
@@ -141,6 +142,9 @@ export const RECORD_READ_TYPES: readonly string[] = ['DbModel2'];
 /** Query Records — `qp-*` and the dynamic `Do`. */
 export const QUERY_TYPES: readonly string[] = ['DbCollection2'];
 
+/** The HTTP Request — `path-*`, `header-*`, `query-*`, `body-*`, `auth-*`, `mapping-path-*` / `out-*` (P115-HST004-BUNDLEDROPS). */
+export const HTTP_TYPES: readonly string[] = ['net.noodl.HTTP'];
+
 /** Every node type this module has a derivation for. */
 export function typeHasCloudDynamicPorts(typename: string | undefined): boolean {
   if (!typename) return false;
@@ -148,7 +152,8 @@ export function typeHasCloudDynamicPorts(typename: string | undefined): boolean 
     SCRIPT_PORT_TYPES.includes(typename) ||
     RECORD_WRITE_TYPES.includes(typename) ||
     RECORD_READ_TYPES.includes(typename) ||
-    QUERY_TYPES.includes(typename)
+    QUERY_TYPES.includes(typename) ||
+    HTTP_TYPES.includes(typename)
   );
 }
 
@@ -425,6 +430,22 @@ export function queryPortsForNode(node: PortNodeLike): GeneratedPort[] {
   return ports;
 }
 
+// ── HTTP Request: every port its parameters make ─────────────────────────────
+
+/**
+ * P115-HST004-BUNDLEDROPS — the HTTP Request's ports, from the list its runtime module sends a viewer
+ * (`noodl-runtime/.../data/http-ports.ts`, which `httpnode.ts`'s `setup()` reads), so there is one list, not two.
+ *
+ * Without it a cloud function's HTTP Request had only its static ports: the headless bundler called a wire into
+ * `body-email_address` or `auth-authToken` broken and dropped it, and the deployed function sent its POST with no body
+ * field and no Authorization header, then answered success (HST-004 §7, measured: 8 of 10 wires shipped). The editor's
+ * own Deploy reads the same health with no cloud runtime client either (read, not driven). The browser side already
+ * has these ports from its viewer, which is why this family runs in cloud components only.
+ */
+export function httpPortsForNode(node: PortNodeLike): GeneratedPort[] {
+  return httpRequestPorts(node.parameters || {}).map((port) => ({ ...port }) as GeneratedPort);
+}
+
 // ── The one entry point ──────────────────────────────────────────────────────
 
 /**
@@ -442,5 +463,6 @@ export function cloudDynamicPortsForNode(
     return recordPortsForNode(node, typename, connections);
   }
   if (QUERY_TYPES.includes(typename)) return queryPortsForNode(node);
+  if (HTTP_TYPES.includes(typename)) return httpPortsForNode(node);
   return [];
 }

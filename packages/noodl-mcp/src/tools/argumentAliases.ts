@@ -14,6 +14,8 @@
  * it becomes.
  */
 
+import { ToolError } from '../errors';
+
 type Args = Record<string, unknown>;
 
 const isRecord = (v: unknown): v is Args => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -89,15 +91,91 @@ function drivePage(args: Args): Args {
   return changed ? { ...args, steps } : args;
 }
 
+/**
+ * P84 FLD-014 / GH #43 — `update_node` carries `parameters` beside `set`; a client reaching for `set.parameters` (where
+ * `label`, `x`, `y` live) means the same thing. Moved out beside `set` before the strict `set` schema sees it. A key named
+ * in BOTH is refused by name: which value wins is not something this layer can know.
+ */
+function updateNodeParametersInsideSet(args: Args): Args {
+  if (!Array.isArray(args.operations)) return args;
+  let changed = false;
+  const operations = args.operations.map((item, index) => {
+    if (!isRecord(item) || item.op !== 'update_node' || !isRecord(item.set) || !('parameters' in item.set)) return item;
+    const { parameters: inner, ...set } = item.set;
+    if (!isRecord(inner)) return item; // not an object: left for the schema to refuse in its own words
+    const outer = isRecord(item.parameters) ? item.parameters : {};
+    const both = Object.keys(inner).filter((key) => key in outer);
+    if (both.length > 0) {
+      throw new ToolError(
+        'invalid-argument',
+        `operations[${index}] (update_node "${String(item.id)}") names ${both.map((k) => `"${k}"`).join(', ')} both in ` +
+          '`set.parameters` and in `parameters` beside `set`, so which value is meant is not clear. Send each parameter ' +
+          'once, in either place. Nothing was done.',
+        { operation: index, inBoth: both }
+      );
+    }
+    changed = true;
+    const { set: _set, ...rest } = item;
+    return { ...rest, ...(Object.keys(set).length > 0 ? { set } : {}), parameters: { ...outer, ...inner } };
+  });
+  return changed ? { ...args, operations } : args;
+}
+
+/** P84 FLD-014 — `set.visualRoots`, the spelling every response uses, is `set.visual_roots`. */
+function setVisualRoots(args: Args): Args {
+  if (!isRecord(args.set)) return args;
+  const set = rename(args.set, 'visual_roots', ['visualRoots']);
+  return set === args.set ? args : { ...args, set };
+}
+
 const ALIASES: Record<string, (args: Args) => Args> = {
   get_node_type: getNodeType,
   drive_page: drivePage,
-  search_project: (args) => rename(args, 'text', ['query'])
+  search_project: (args) => rename(args, 'text', ['query']),
+  update_component: (args) => updateNodeParametersInsideSet(setVisualRoots(args)),
+  stage_plan_operation: updateNodeParametersInsideSet
 };
 
-/** The arguments as the tool spells them. Anything not in the table comes back as it was sent. */
-export function normalizeArguments(tool: string, args: unknown): unknown {
+/**
+ * P84 FLD-014 — the aliases below the top level, enumerated so a spec can walk every one (an alias table with one
+ * untested entry is an alias table with one bug). `path` is where the alias sits, `alias` → `canonical`.
+ */
+export const NESTED_ALIASES: ReadonlyArray<{ tool: string; path: string; alias: string; canonical: string }> = [
+  { tool: 'update_component', path: 'set', alias: 'visualRoots', canonical: 'visual_roots' },
+  { tool: 'update_component', path: 'operations[].update_node.set', alias: 'parameters', canonical: 'operations[].parameters' },
+  { tool: 'stage_plan_operation', path: 'operations[].update_node.set', alias: 'parameters', canonical: 'operations[].parameters' }
+];
+
+const fold = (key: string) => key.toLowerCase().replace(/[_-]/g, '');
+
+/**
+ * P84 FLD-014 / GH #43 — one argument, two dialects. Responses are camelCase (`planId`, `visualRoots`); most inputs
+ * are snake_case (`plan_id`, `visual_roots`), and the backend's are camelCase (`roleName`). A client that sends a
+ * response field back, or writes the other dialect, sent a key that differs from the declared one only in case and
+ * underscores: there is exactly one thing it can mean. Renamed when exactly one declared key folds to it and that key
+ * is absent, so a call that sends both spellings is still refused for the extra key. Top level only, and never shown
+ * in a schema: the advertised surface is unchanged (the resident budget in `toolDisclosure.test.ts` has no room).
+ */
+export function foldDialects(args: Args, declared: readonly string[]): Args {
+  let out = args;
+  for (const key of Object.keys(args)) {
+    if (declared.includes(key)) continue;
+    const matches = declared.filter((d) => fold(d) === fold(key));
+    if (matches.length !== 1 || matches[0] in out) continue;
+    const { [key]: value, ...rest } = out;
+    out = { ...rest, [matches[0]]: value };
+  }
+  return out;
+}
+
+/**
+ * The arguments as the tool spells them. Anything not in the table, and not a dialect spelling of a `declared` key,
+ * comes back as it was sent. May throw a `ToolError` for a call whose meaning is genuinely unclear (FLD-014's
+ * `set.parameters` beside a `parameters` naming the same key).
+ */
+export function normalizeArguments(tool: string, args: unknown, declared?: readonly string[]): unknown {
+  if (!isRecord(args)) return args;
+  const folded = declared ? foldDialects(args, declared) : args;
   const fix = ALIASES[tool];
-  if (!fix || !isRecord(args)) return args;
-  return fix(args);
+  return fix ? fix(folded) : folded;
 }

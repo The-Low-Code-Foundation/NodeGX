@@ -17,6 +17,58 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## npm 0.2.17 · 2026-11-30
+
+**Thumbnails on Cloudflare are as small as they should be.**
+
+This release is `@nodegx/backend` 0.1.6, `@nodegx/mcp` 0.2.14, and `create-nodegx`, `create-nodegx-vibe` and
+`create-nodegx-cline` at 0.2.17. The editor and Studio are unchanged from 0.4.6. If your app is on Cloudflare, deploy
+it again to get the fix.
+
+### Fixed
+
+- **Thumbnails are a tenth of the size.** On a real Cloudflare account, 0.2.16's thumbnails came out in a lossless
+  format, so the large one could weigh more than the photo itself. They are now ordinary compressed WebP. For a
+  340 KB photo: 2 KB small, 10 KB medium, 36 KB large, where 0.2.16 made 7 KB, 73 KB and 492 KB. Thumbnails made by
+  0.2.16 are not reused: each is made again, the new way, the first time someone opens it.
+- **A first deploy to Cloudflare finishes.** Right after it puts a new app online, Cloudflare can take a moment to
+  know the new address everywhere. The deploy sometimes stopped on its last step with a page of HTML. It now waits
+  for the address, for up to a minute.
+
+### New
+
+- **Claude knows five more traps when it makes a 3D game**: walls between rooms that flicker, a lit room too bright
+  to see in, a speed check that passes only on a computer without a graphics card, a character who walks mirrored,
+  and Blender breaking a downloaded character. New folders get it.
+
+## npm 0.2.16 · 2026-11-30
+
+**Photos show on Cloudflare: small thumbnails, made once.**
+
+This release is `@nodegx/backend` 0.1.5, `@nodegx/mcp` 0.2.13, and `create-nodegx`, `create-nodegx-vibe` and
+`create-nodegx-cline` at 0.2.16. The editor and Studio are unchanged from 0.4.6. Deploy your app again to get the fix.
+
+### Fixed
+
+- **Photos show on an app on Cloudflare.** The marketplace shows each photo as a small thumbnail. On Cloudflare every
+  thumbnail failed, so every photo was a broken image. Cloudflare's own image service now makes them.
+- **Thumbnails are small.** They are WebP, the smallest format every current browser shows: a 64 px thumbnail is
+  a few hundred bytes. That matters on a slow connection, or one you pay for by the gigabyte.
+- **A Mac can deploy an app with a lot of cloud functions.** On a Mac, the deploy stopped at its first step with a
+  JSON error when an app's cloud functions came to more than 64 KB, as the marketplace's do.
+
+### Good to know
+
+- **Each thumbnail is made once.** It is kept in your app's bucket. A thousand people opening the same product page
+  use one thumbnail, made the first time anyone opened it.
+- **Cloudflare makes 5,000 new thumbnails a month for free.** Each photo uses up to three: small, medium and large.
+  Past that, on the Free plan, Cloudflare makes no more until the next month, and charges nothing. Your app then shows
+  the original photo instead of a thumbnail, so nothing looks broken. Thumbnails come back within a day of the new
+  month.
+- **New folders get the fixed server.** A folder made with `npm create nodegx` (or `-vibe`, `-cline`) 0.2.16 runs
+  `@nodegx/mcp` 0.2.13, whose deploy has both fixes. A folder made before keeps the version it was made with.
+- **The kit's skills are unchanged from 0.2.15.**
+
 ## 0.4.6 · 2026-11-28
 
 **A small release so you can delete a prefab you cloned.**
@@ -34,6 +86,67 @@ unchanged from 0.4.5.
 
 - **A module you installed still has no Remove button.** To take one out, close the project and delete the module's
   folder in `noodl_modules/`. Then open the project again. The Library page of the guide says how.
+
+## `@nodegx/backend` 0.1.4 · 2026-11-27
+
+**Cloud functions with code in them now deploy to Cloudflare.**
+
+This release is `@nodegx/backend` 0.1.4 only. The editor, Studio, `@nodegx/mcp` and the `create-nodegx` kits are
+unchanged from npm 0.2.15.
+
+### Fixed
+
+- **A cloud function with a Function or Expression node deploys to Cloudflare.** In 0.1.3 the deploy stopped at its
+  last step with "its code does not compile: Code generation from strings disallowed". The code was fine. Cloudflare
+  doesn't let a Worker compile code, but the backend checked each function's code by compiling it. It now checks the
+  code against what the deploy prepared for the Worker.
+- **Changed code still needs a new deploy.** A function whose code changed since the last deploy is refused. The
+  refusal says to deploy the whole app again.
+
+## `@nodegx/backend` 0.1.3 · 2026-11-27
+
+**The Cloudflare deploy now tells you where to set your app's secrets, and links a guide at every step.**
+
+This release is `@nodegx/backend` 0.1.3 only. The editor, Studio, `@nodegx/mcp` and the `create-nodegx` kits are
+unchanged from npm 0.2.15.
+
+### New
+
+- **A guide to the Cloudflare deploy.** "Cloudflare, step by step" in the NodeGX docs has a section for every step the
+  deploy prints. Each step's line links its section, and when a step stops, the link to that section is under the
+  reason.
+
+### Fixed
+
+- **The deploy says which secrets your backend on Cloudflare is missing.** A secret a cloud function reads with a
+  Secret node, such as an API key, stays on the computer it was set on. After its last step the deploy lists the
+  secrets your functions read and names the ones the backend on Cloudflare doesn't have. It gives the page to set
+  them on, the backend's own dashboard at `<your app's address>/_admin`, under Settings → Secrets.
+- **`/admin` in a browser opens the dashboard.** The dashboard is at `/_admin`. Opening `/admin` showed an error in
+  JSON. It now goes to the dashboard.
+
+## npm 0.2.15 · 2026-11-23
+
+**A fix so you can put an app on Cloudflare from Windows.**
+
+This release is `@nodegx/backend` 0.1.2, `@nodegx/mcp` 0.2.12, and `create-nodegx`, `create-nodegx-vibe` and
+`create-nodegx-cline` at 0.2.15. The editor and Studio are unchanged from 0.4.5.
+
+### Fixed
+
+- **The Cloudflare deploy works on Windows.** Before, it could not start Cloudflare's `wrangler` tool there. It stopped
+  at step 5 with "The bucket … could not be made", gave no reason, and suggested R2 was not enabled on your account.
+  `npx @nodegx/backend sign-in` and `whoami` failed the same way. They now start wrangler through Node. The deploy
+  inside `@nodegx/mcp` gets the same fix.
+- **If wrangler cannot start, the deploy says so.** It names the command it tried, and tells you how to point it at a
+  wrangler you installed yourself (`NODEGX_WRANGLER`). The R2 hint now appears only when Cloudflare actually refused
+  the bucket.
+
+### Good to know
+
+- **New folders get the fixed server.** A folder made with `npm create nodegx` (or `-vibe`, `-cline`) 0.2.15 runs
+  `@nodegx/mcp` 0.2.12. A folder made before keeps the version it was made with.
+- **The kit's skills are unchanged from 0.2.14.**
 
 ## 0.4.5 · 2026-11-14
 

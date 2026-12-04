@@ -88,13 +88,15 @@ export const PROJECT_LOAD_SITES: readonly ProjectLoadSite[] = [
     note: 'The reference path. `applyPatches(content)` on the line before `fromJSON`.'
   },
   {
-    file: 'packages/noodl-preview/src/loader.ts',
-    entryPoint: 'Headless preview / SSR render',
+    file: 'packages/noodl-preview/src/projectExport.ts',
+    entryPoint: 'Headless preview / SSR render (and the in-page preview, which shares it)',
     disposition: 'does-not-apply',
     note:
       'Renders a project from disk without the migration, so it can render a graph the editor ' +
       'would have rewritten. This is the path phase 77 D5 measured: 37 nodes rewritten on load ' +
-      'in a fresh project, and the site root rendering no page at all.'
+      'in a fresh project, and the site root rendering no page at all. The call moved here from ' +
+      '`loader.ts` in 0aa8954f1 (OWN-004) so the in-page preview could share it; still no ' +
+      '`applyPatches` before it.'
   },
   {
     file: 'packages/noodl-editor/src/editor/src/models/projectmodel.ts',
@@ -194,12 +196,14 @@ export const GRAPH_READER_SITES: readonly GraphReaderSite[] = [
       'reaches `parseProject`, not the loaded model, so both doors were on the wrong side until now.'
   },
   {
-    file: 'packages/noodl-preview/src/loader.ts',
+    file: 'packages/noodl-preview/src/readProject.ts',
     disposition: 'does-not-apply',
     note:
       '🔴 Still open. Renders a project from disk without the migration — the path phase 77 D5 ' +
       'measured: 37 nodes rewritten on load in a fresh project, and the site root rendering no ' +
-      'page at all. Also in `PROJECT_LOAD_SITES`, which is how it was ever found.'
+      'page at all. The read moved here from `loader.ts` in 9e40fc5ab (OWN-019 TWOLOADERS) so ' +
+      '`validate_project` could run the same read; its `fromJSON` is `projectExport.ts`, in ' +
+      '`PROJECT_LOAD_SITES`, which is how it was ever found.'
   },
   {
     file: 'packages/noodl-mcp/src/cloud/bundleEntry.js',
@@ -214,13 +218,24 @@ export const GRAPH_READER_SITES: readonly GraphReaderSite[] = [
       'read-only, because loading one otherwise schedules an autosave over the author\'s files.'
   },
   {
-    file: 'packages/noodl-mcp/src/project/ProjectStore.ts',
+    file: 'packages/nodegx-project-contract/format/store.ts',
     disposition: 'does-not-apply',
     note:
-      '🔴 Still open, and the reason HLS-003 did not simply make the exporter agree and stop. It ' +
-      'reads and writes the project files directly. Applying the migration on read would be wrong ' +
-      'in a way the exporter\'s settle is not: this store writes back, so a settle here would ' +
-      "repair the user's project as a side effect of an agent looking at it."
+      '🔴 Still open, and the reason HLS-003 did not simply make the exporter agree and stop. The ' +
+      "MCP server's `ProjectStore` reads and writes the project files through this store " +
+      '(`V2ProjectStore`, since 6e88589d0, OWN-001/OWN-006), and so does the in-page preview. ' +
+      'Applying the migration on read would be wrong in a way the exporter\'s settle is not: this ' +
+      "store writes back, so a settle here would repair the user's project as a side effect of an " +
+      'agent looking at it. (On write the MCP pins the boxes it authors, ISL-018 — that is the ' +
+      '`authors` half, not a read.)'
+  },
+  {
+    file: 'packages/noodl-mcp/src/tools/scriptTools.ts',
+    disposition: 'does-not-interpret',
+    note:
+      'ISL-005. `functionUses` lists each Function\'s `uses` (the script files it names) for the ' +
+      'script-file door. It reads a node\'s type and that one parameter, which the migration never ' +
+      'rewrites, and no `runOnChange-<input>` value.'
   },
   {
     file: 'packages/noodl-mcp/src/validate.ts',

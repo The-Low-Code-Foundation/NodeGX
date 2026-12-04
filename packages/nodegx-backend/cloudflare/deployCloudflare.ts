@@ -36,7 +36,10 @@ import { readViewerBuild } from '../../noodl-preview/src/viewerBuild';
 import { applyAutomations } from './applyAutomations';
 import { applyProject, type AdminCall } from './applyProject';
 import { ApiDeployError, chooseRoute, deployThroughApi, type ApiDeployResult } from './deployApi';
+import { guideLink, secretNamesRead, secretsReport, type GuideSection, type SecretsListing } from './guide';
 import { domainProblem, emailProblem, workerNameFrom, workerNameProblem, wranglerConfig } from './wranglerConfig';
+import { realHost, spawnFailure, wranglerCommandFor } from './wranglerSpawn';
+import { projectEnvSecretNames } from '../src/config/projectEnvFile';
 
 /** Where this file is: `packages/nodegx-backend/cloudflare` (the launcher sets it; the bundle's own dir is `.build`). */
 const HERE = process.env.NODEGX_CLOUDFLARE_SRC || __dirname;
@@ -84,6 +87,15 @@ interface DeploymentRecord {
 class DeployError extends Error {}
 
 const say = (line = '') => process.stdout.write(line + '\n');
+
+/** COMMUNITY-CFSECRETS: the guide's section for what the deploy is doing now, linked again when it stops there. */
+let stage: GuideSection | null = null;
+
+/** A numbered step's heading, with the guide's section for it. */
+function step(title: string, section: GuideSection): void {
+  stage = section;
+  say(`${title}   (help: ${guideLink(section)})`);
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Arguments
@@ -297,7 +309,7 @@ function buildSite(project: Project, name: string, siteDir: string, o: DeployOpt
     for (const f of NOT_FOR_THE_HOST) fs.rmSync(path.join(out, f), { force: true });
     // A hidden file is never part of an app, and is where a person keeps what is theirs (`.accounts.json`, `.env`,
     // `.mcp.json`): `nodegx deploy` reads `.noodlignore` but not `.gitignore`, so a gitignored one was published.
-    const hidden = filesUnder(out).filter((f) => path.relative(out, f).split(path.sep).some((part) => part.startsWith('.')));
+    const hidden = filesUnder(out).filter((f) => leftOutAsHidden(path.relative(out, f).split(path.sep).join('/')));
     for (const f of hidden) fs.rmSync(f, { force: true });
     if (hidden.length) notes.push(`left out (hidden files are never published): ${hidden.map((f) => path.relative(out, f)).join(', ')}`);
     fs.rmSync(siteDir, { recursive: true, force: true });
@@ -377,6 +389,16 @@ export async function buildWorker(
 // ---------------------------------------------------------------------------------------------------------------------
 // 4. What would be uploaded, searched
 
+/**
+ * Whether a site file (`/`-separated, relative to the site) is left out as hidden: any segment starting with `.`,
+ * except the root `.well-known/` folder, which the web serves on purpose (security.txt, assetlinks.json,
+ * apple-app-site-association). The same rule as the shared deploy defaults (`noodl-editor/…/build/ignore.ts`
+ * `.*` and `!/.well-known/`, P115-HST014-GITIGNOREDPUBLISHED), so both deploy routes publish the same files.
+ */
+export function leftOutAsHidden(relativePath: string): boolean {
+  return relativePath.split('/').some((part, i) => part.startsWith('.') && !(i === 0 && part === '.well-known'));
+}
+
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
@@ -402,25 +424,18 @@ export function leaks(files: string[], secrets: Array<{ what: string; value: str
 // ---------------------------------------------------------------------------------------------------------------------
 // 5. wrangler
 
-/** The wrangler the deploy runs: `NODEGX_WRANGLER`, one installed beside the project or this file, else `npx wrangler@4`. */
+/** The wrangler the deploy runs: `NODEGX_WRANGLER`, one installed beside the project or this file, else `npx wrangler@4` (through node on Windows: COMMUNITY-CFWINNPX). */
 export function wranglerCommand(): string[] {
-  if (process.env.NODEGX_WRANGLER) return [process.execPath, process.env.NODEGX_WRANGLER];
-  for (const from of [process.cwd(), HERE]) {
-    try {
-      return [process.execPath, require.resolve('wrangler/bin/wrangler.js', { paths: [from] })];
-    } catch {
-      /* next */
-    }
-  }
-  return ['npx', '--yes', 'wrangler@4'];
+  return wranglerCommandFor(realHost([process.cwd(), HERE]));
 }
 
-function wrangler(args: string[], cwd: string, opts: { quiet?: boolean } = {}): { status: number; out: string } {
+function wrangler(args: string[], cwd: string, opts: { quiet?: boolean } = {}): { status: number; out: string; started: boolean } {
   const [cmd, ...pre] = wranglerCommand();
   const run = spawnSync(cmd, [...pre, ...args], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-  const out = `${run.stdout || ''}${run.stderr || ''}`;
+  const unstarted = spawnFailure([cmd, ...pre], run.error);
+  const out = unstarted ?? `${run.stdout || ''}${run.stderr || ''}`;
   if (!opts.quiet) process.stdout.write(out.split('\n').map((l) => (l ? `  │ ${l}` : l)).join('\n') + '\n');
-  return { status: run.status ?? 1, out };
+  return { status: run.status ?? 1, out, started: !unstarted };
 }
 
 async function waitFor(url: string, seconds: number): Promise<void> {
@@ -442,21 +457,41 @@ async function waitFor(url: string, seconds: number): Promise<void> {
 // ---------------------------------------------------------------------------------------------------------------------
 // 6. The project onto the running backend
 
-function adminCaller(base: string, token: string): AdminCall {
+/**
+ * COMMUNITY-CFFIRST404: right after a first deploy, Cloudflare's edge can still answer some requests for the new
+ * `workers.dev` address with its own HTML 404 page (measured 2026-11-30: the roles went in, and the cloud-functions PUT
+ * a moment later got the HTML page, so the deploy stopped at step 6; the same PUT a few minutes later went through).
+ * The Worker answers every route, a missing one included, in JSON, so an HTML 404 is never the backend's answer: wait
+ * and ask again, for up to about a minute, and only then hand it on.
+ */
+export function adminCaller(
+  base: string,
+  token: string,
+  opts: { fetch?: typeof fetch; wait?: (ms: number) => Promise<void>; tries?: number } = {}
+): AdminCall {
+  const doFetch = opts.fetch ?? fetch;
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const tries = opts.tries ?? 12;
   return async (method, p, body) => {
-    const res = await fetch(base + p, {
-      method,
-      headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    const text = await res.text();
-    let json: unknown = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      /* not JSON */
+    for (let attempt = 1; ; attempt++) {
+      const res = await doFetch(base + p, {
+        method,
+        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      const text = await res.text();
+      let json: unknown = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        /* not JSON */
+      }
+      if (res.status === 404 && json === null && attempt < tries) {
+        await wait(5000);
+        continue;
+      }
+      return { status: res.status, json, text };
     }
-    return { status: res.status, json, text };
   };
 }
 
@@ -516,6 +551,23 @@ async function applyEverything(
   else if (!result.functions.length) say('  Cloud functions: none in this project.');
   else say(`  Cloud functions: unchanged (${result.functions.map((f) => f.name).join(', ')}).`);
   if (failed.length) throw new DeployError(`Cloud functions that did not deploy:\n${failed.map((f) => `  ${f.name}: ${f.reason}`).join('\n')}`);
+
+  // COMMUNITY-CFSECRETS: the secrets stay on the computer they were set on, so say which this backend lacks.
+  stage = 'secrets';
+  const read = secretNamesRead(((functions.parts.bundle as { components?: unknown[] } | null)?.components ?? []) as Parameters<typeof secretNamesRead>[0]);
+  let listing: SecretsListing | null = null;
+  if (read.length) {
+    const r = await call('GET', '/admin/secrets').catch(() => null);
+    if (r && r.status === 200 && r.json && typeof r.json === 'object') listing = r.json as SecretsListing;
+  }
+  const lines = secretsReport({
+    read,
+    listing,
+    inEnvFile: projectEnvSecretNames(project.dir),
+    dashboard: `${base}/_admin`,
+    credentialFile: path.join(where.dir, 'deployment.json')
+  });
+  for (const l of lines) say(`  ${l}`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -558,6 +610,7 @@ async function testAlert(base: string, record: DeploymentRecord, dir: string, lo
 // ---------------------------------------------------------------------------------------------------------------------
 
 export async function deploy(o: DeployOptions): Promise<number> {
+  stage = null;
   const project = readProject(o.project);
   const root = deploymentsRoot();
   const name = o.name || (o.out ? readRecord(o.out)?.name : undefined) || workerNameFrom(project.name);
@@ -590,8 +643,9 @@ export async function deploy(o: DeployOptions): Promise<number> {
     if (bad) throw new DeployError(bad);
   }
   say(`NodeGX → Cloudflare: "${project.name}" as the Worker ${name}${o.local ? ' (locally, on workerd)' : ''}${firstDeploy ? ', first deploy' : ''}.`);
+  say(`The guide to every step below: ${guideLink()}`);
 
-  say('1. Cloud functions');
+  step('1. Cloud functions', 'functions');
   const functions = cloudFunctions(project.dir);
   if (functions.parts.failures.length) {
     throw new DeployError(`Cloud functions that cannot be bundled:\n${functions.parts.failures.map((f) => `  ${f.name}: ${f.reason}`).join('\n')}`);
@@ -601,11 +655,11 @@ export async function deploy(o: DeployOptions): Promise<number> {
   if (refusals.length) throw new DeployError(refusals.map(refusalSentence).join('\n'));
   say(`  ${functions.parts.shipped.length} function(s), ${print.length} code text(s) printed.`);
 
-  say('2. The site');
+  step('2. The site', 'site');
   const siteDir = path.join(dir, 'site');
   for (const n of buildSite(project, name, siteDir, o)) say(`  ${n}`);
 
-  say('3. The Worker');
+  step('3. The Worker', 'worker');
   const distDir = path.join(dir, 'dist');
   fs.rmSync(distDir, { recursive: true, force: true });
   const how = await buildWorker(distDir, { appId: name, appName: project.name, policy: project.policyText, automations: project.automationsText }, printCodeModule(print));
@@ -616,7 +670,7 @@ export async function deploy(o: DeployOptions): Promise<number> {
   const mb = uploaded.reduce((n, f) => n + fs.statSync(f).size, 0) / 1e6;
   say(`  ${uploaded.length} files to upload, ${mb.toFixed(2)} MB; files in ${record.bucket ? `the bucket ${record.bucket}` : 'NO bucket (uploads are lost on a restart)'}.`);
 
-  say('4. Nothing private in what is uploaded');
+  step('4. Nothing private in what is uploaded', 'private');
   const found = leaks(uploaded, [{ what: 'the admin credential', value: record.adminToken }, ...project.envValues.map((v, i) => ({ what: `.env value ${i + 1}`, value: v }))]);
   if (found.length) throw new DeployError(`Refused: ${found.join('; ')}.`);
   say(`  0 of ${uploaded.length} files hold the admin credential or a .env value.`);
@@ -628,7 +682,7 @@ export async function deploy(o: DeployOptions): Promise<number> {
   }
 
   if (o.local) {
-    say('5. wrangler dev');
+    step('5. wrangler dev', 'upload');
     const port = o.port || 8787;
     fs.writeFileSync(path.join(dir, '.dev.vars'), `NODEGX_ADMIN_TOKEN=${record.adminToken}\n`, { mode: 0o600 });
     const [cmd, ...pre] = wranglerCommand();
@@ -640,9 +694,12 @@ export async function deploy(o: DeployOptions): Promise<number> {
     const log = fs.createWriteStream(path.join(dir, 'wrangler-dev.log'));
     child.stdout.pipe(log);
     child.stderr.pipe(log);
+    // spawn reports a launcher it could not start as an 'error' event; unheard, it kills the process (COMMUNITY-CFWINNPX).
+    const unstarted = new Promise<never>((_, reject) => child.on('error', (e) => reject(new DeployError(spawnFailure([cmd, ...pre], e) ?? String(e)))));
+    unstarted.catch(() => undefined);
     const base = `http://127.0.0.1:${port}`;
-    await waitFor(`${base}/health`, 90);
-    say(`6. The project onto the backend at ${base}`);
+    await Promise.race([waitFor(`${base}/health`, 90), unstarted]);
+    step(`6. The project onto the backend at ${base}`, 'project');
     await applyEverything(base, record.adminToken, project, functions, firstDeploy || !!o.makeRoles, { dir, record, local: true });
     record.deploys.push({ at: new Date().toISOString(), url: base, local: true });
     writeRecord(dir, record);
@@ -652,11 +709,12 @@ export async function deploy(o: DeployOptions): Promise<number> {
     return 0;
   }
 
+  stage = 'signIn';
   const route = await chooseRoute(o);
   let url: string;
   let domainAnswer: ApiDeployResult['domain'] = null;
   if (route.via === 'api') {
-    say('5. Up to Cloudflare, through its API, with your NodeGX sign-in');
+    step('5. Up to Cloudflare, through its API, with your NodeGX sign-in', 'upload');
     const ours = !!before?.deploys.some((d) => !d.local);
     const up = await deployThroughApi({
       token: route.token,
@@ -682,14 +740,14 @@ export async function deploy(o: DeployOptions): Promise<number> {
     url = up.url;
     domainAnswer = up.domain;
   } else {
-    say(`5. wrangler deploy (${route.why})`);
+    step(`5. wrangler deploy (${route.why})`, 'upload');
     url = wranglerDeploy(dir, record, firstDeploy, mint);
     record.url = url;
     record.deploys.push({ at: new Date().toISOString(), url, local: false, via: 'wrangler' });
     writeRecord(dir, record);
   }
   await waitFor(`${url}/health`, 60);
-  say(`6. The project onto the backend at ${url}`);
+  step(`6. The project onto the backend at ${url}`, 'project');
   await applyEverything(url, record.adminToken, project, functions, firstDeploy || !!o.makeRoles, { dir, record, local: false });
   say(`\nOnline: ${url}`);
   if (record.domain && route.via === 'wrangler') {
@@ -705,6 +763,7 @@ export async function deploy(o: DeployOptions): Promise<number> {
   }
   await testAlert(url, record, dir);
   say(`The backend's dashboard: ${url}/_admin — its admin credential is in ${path.join(dir, 'deployment.json')} (never uploaded).`);
+  say(`What the dashboard is for, and how to sign in to it: ${guideLink('dashboard')}`);
   return 0;
 }
 
@@ -713,7 +772,8 @@ function wranglerDeploy(dir: string, record: DeploymentRecord, firstDeploy: bool
   if (record.bucket && firstDeploy) {
     const made = wrangler(['r2', 'bucket', 'create', record.bucket], dir, { quiet: true });
     if (made.status !== 0 && !/already exists|already own/i.test(made.out)) {
-      throw new DeployError(`The bucket ${record.bucket} could not be made:\n${made.out.trim()}\n(R2 must be enabled on the account; --no-bucket deploys without one.)`);
+      if (!made.started) throw new DeployError(made.out);
+      throw new DeployError(`The bucket ${record.bucket} could not be made:\n${made.out.trim() || `(wrangler exited ${made.status} and said nothing)`}\n(R2 must be enabled on the account; --no-bucket deploys without one.)`);
     }
     say(`  bucket ${record.bucket}: ${made.status === 0 ? 'made' : 'already there'}`);
   }
@@ -724,12 +784,13 @@ function wranglerDeploy(dir: string, record: DeploymentRecord, firstDeploy: bool
     fs.writeFileSync(secretsFile, JSON.stringify({ NODEGX_ADMIN_TOKEN: record.adminToken }), { mode: 0o600 });
     deployArgs.push('--secrets-file', secretsFile);
   }
-  let done: { status: number; out: string };
+  let done: { status: number; out: string; started: boolean };
   try {
     done = wrangler(deployArgs, dir);
   } finally {
     if (secretsFile) fs.rmSync(path.dirname(secretsFile), { recursive: true, force: true });
   }
+  if (!done.started) throw new DeployError(`${done.out} Nothing on the backend was changed.`);
   if (done.status !== 0) throw new DeployError('wrangler deploy failed (above). Nothing on the backend was changed.');
   const url = /https:\/\/[a-z0-9.-]+\.workers\.dev/.exec(done.out)?.[0] ?? record.url;
   if (!url) throw new DeployError('wrangler deployed, but did not say the address: deploy again to finish.');
@@ -742,6 +803,7 @@ export async function main(argv: string[]): Promise<number> {
   } catch (e) {
     if (e instanceof DeployError || e instanceof ApiDeployError || (e as Error)?.name === 'ApplyError') {
       process.stderr.write(`\n${(e as Error).message}\n`);
+      process.stderr.write(`\nHelp with this step: ${guideLink(stage ?? undefined)}\n`);
       return 1;
     }
     throw e;

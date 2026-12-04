@@ -753,7 +753,13 @@ describe('SB-007 — the NDA-017 migration cannot silence a mount-triggered node
     // arrives at MOUNT, so an unstated box would fire `Picked` on all three chips
     // before anybody pressed one — the same shape as `presets` above, one level
     // down. Counted here rather than exempted, because it belongs in this census.
-    expect(silenced(project)).toHaveLength(37);
+    //
+    // ⚠️ **37 → 38 with P18-S119-TOKENCLAIM, and it is D41's shape a fifth time.**
+    // `/Pages/Setup hold.in-token` is fed by the Setup token field and its script
+    // ends in `Outputs.go()` into `claimSite`; DEF-007's pin ticked it, so every
+    // keystroke claimed the site with the token typed so far, before Sign Up had
+    // made the account. Stated `false`: Sign Up's Done is the one trigger.
+    expect(silenced(project)).toHaveLength(38);
 
     // ⚠️ Was `1 of 65` before DEF-007 §3.2. The one row it reached — `/Pages/PageEditor
     // hold.in-pageId` — left this population by being stated `true`: it is no longer silenced, so
@@ -999,7 +1005,9 @@ describe('SB-007 — the NDA-017 migration cannot silence a mount-triggered node
     // census above, moving the other way. A pair of counts moving three each in
     // opposite directions is the whole of the change; either alone would have
     // looked like a population that had drifted.
-    expect(runsOnValue(project)).toHaveLength(62);
+    // ⚠️ 62 → 61, the SAME row as the `+1` in the silenced census above:
+    // `/Pages/Setup hold.in-token` (P18-S119-TOKENCLAIM), stated `false`.
+    expect(runsOnValue(project)).toHaveLength(61);
     // …and `reached` follows it down, 28 → 27: `presets.in-name` was one of the
     // `cleared` rows ("writes Theme, which does not feed it"), so silencing it
     // takes it out of this pass as well. One statement, three numbers, all three

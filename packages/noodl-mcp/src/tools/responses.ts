@@ -82,6 +82,12 @@ export interface DeletionRefusalDetails {
 // ─── Read ─────────────────────────────────────────────────────────────────────
 
 export interface ProjectInfoResponse {
+  /**
+   * P109-S36-STALEMCPDIST — present only when this server runs from a checkout's `dist/noodl-mcp.cjs` and a file it was
+   * built from changed after the build: the sentence names the file and the command (`serverBundle.ts`). An install
+   * never has it.
+   */
+  serverOutOfDate?: string;
   name?: string;
   /**
    * FIX-008 E — **the directory these tools actually read and write.**

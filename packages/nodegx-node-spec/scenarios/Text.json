@@ -101440,5 +101440,37 @@
     "steps": [
       "settle"
     ]
+  },
+  {
+    "name": "Draggable, Hold To Drag always: a card grabbed beside the Text while it holds cancels the hold — Hold Time later nothing lifts; a new press holds again, and Hold Time later the Text lifts",
+    "because": "CI1203-UNREACHED (2026-12-03): person.grab's cancel-the-hold branch (pointerMove, phase holding) swapped with its three neighbours (the card carried, the zone tracked, nothing) survived on every day seed 20788-20792; without a wait after the grab, the hold that should have ended never shows",
+    "params": {
+      "draggable": true,
+      "holdToDrag": "always"
+    },
+    "steps": [
+      "settle",
+      {
+        "act": "press"
+      },
+      {
+        "act": "grab",
+        "value": {
+          "dragValue": 7,
+          "dragKind": " task "
+        }
+      },
+      {
+        "advance": 600
+      },
+      "settle",
+      {
+        "act": "press"
+      },
+      {
+        "advance": 600
+      },
+      "settle"
+    ]
   }
 ]
