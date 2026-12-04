@@ -232,6 +232,12 @@ jobs:
       # failed here on every run while passing on any machine that had built the backend once.
       - name: Build the backend service
         run: npm --prefix packages/nodegx-backend run build
+      # `@nodegx/node-spec` and `@nodegx/core` resolve to their `dist/` (gitignored), and this job had never built
+      # them: on PR #62 (2026-12-03) the backend's suites failed to load "@nodegx/node-spec" (the editor's
+      # drawnPortLookup imports it) and the export's React arm could not resolve "@nodegx/core" (60 + 29 suites).
+      # The 11-30 run stopped before reaching either package, so the gap was invisible until then.
+      - name: Build the node specs and the exported apps' core
+        run: npm --prefix packages/nodegx-node-spec run build && npm --prefix packages/nodegx-core run build
       # Six jest suites (~1,050 specs) that ran only on developer machines until
       # RUN-004's close-out: the runtime (incl. the local-SQLite persistence
       # integrity test), nodegx-backend, the viewer's SSR/hydration specs, the
