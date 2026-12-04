@@ -223,7 +223,23 @@ rules on the split). The ruling needed is in [phase 137 §7](../tasks/phase-137-
 
 ## 9. Test runs
 
-*(filled from the runs on this branch; see the commit that adds this section)*
+All on this branch's worktree, 2026-12-04, `packages/nodegx-backend`, `nice -n 19 npx jest --runInBand --ci --json`,
+the 347 test files split in two because a Chrome-driving spec hangs under the session's sandbox:
+
+| run | files | tests | time | result |
+|---|---|---|---|---|
+| the 296 files that drive no Chrome | 284 passed, 12 skipped (env-gated: mutant and live-key suites) | 3,337 passed, 0 failed, 226 skipped | 398 s | JSON `success: true`; the process exited 1 only on *"Jest did not exit one second after the test run"* (an open handle, not a failure) |
+| 50 of the 51 Chrome-driving files | 50 passed | 570 passed, 0 failed, 12 skipped | 1,781 s | `success: true`, exit 0 |
+| `ac2-page-editor-drag-drive.test.ts` | not run | | | an editor page-drag drive, not the backend; ~30 min alone, stopped to keep the box to one heavy job |
+| `tests/bos-001-client.test.ts` (BOS-001's first slice, `@nodegx/client` against a locked `BackendService`) | 1 | 13 passed | 2.2 s | exit 0 |
+
+The BOS-001 spec was checked against two mutants of the client, each restored byte-identical afterwards: the session
+header never sent (7 of 13 red) and a 429 not retried (1 of 13 red). Two of its first assertions were wrong and
+corrected to the backend's real behaviour, not forced: a collection inherits `creatorOwns: true` from the defaults,
+which hides every other player's row, so a public board is `update: "creator"` with `creatorOwns: false`
+(`src/security/model.ts`, `CREATOR_ATOM`); and a Response node with no parameter ports wired answers `{ result: {} }`.
+A policy file without `files` refuses to start (`files must be an object`, `src/security/model.ts:954`): the strict
+validator, working as documented.
 
 ## Appendix A. Real use, from the sweep of `~/vscode_projects` (2026-12-04)
 

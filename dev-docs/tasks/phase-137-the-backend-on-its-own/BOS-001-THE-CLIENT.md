@@ -78,4 +78,7 @@ Built 2026-12-04 from the export's generated client, with the hand-written clien
 | `packages/nodegx-backend/tests/bos-001-client.test.ts` | the grade: a locked backend (enforcement on), a `Score` leaderboard with a unique `player` index, a function and a key scoped to it; 9 tests against it and 4 on a stub (429, retries, Cloudflare's plan limit, an address that cannot be reached) |
 
 Not in the slice: files, realtime, email code, OAuth, `count`, the browser and Worker arms (AC1), the export
-comparison (AC5), the package (§5), the skill (AC7). The run is recorded in the audit's §9.
+comparison (AC5), the package (§5), the skill (AC7). The run is recorded in the audit's §9: 13/13 in 2.2 s; red on
+two client mutants (no session header: 7 red; 429 not retried: 1 red). What the run taught the spec: a public board is
+`update: "creator"` with `creatorOwns: false` (the defaults' `creatorOwns: true` hides other players' rows), and the
+policy file needs its `files` block or the backend refuses to start. Both belong in the skill (AC7).
