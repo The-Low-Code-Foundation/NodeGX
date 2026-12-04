@@ -52,7 +52,7 @@ A component's `project/` is a project that holds the component, as a library pre
 | `title`, `summary` | for the shelf card | 2–120 and 10–400 characters (the shelf's own limits) |
 | `category` | `starter`, `data-app`, `dashboard`, `site`, `form`, `integration`, `game` | the shelf's categories |
 | `origin` | `{ project, path }`: the project it came from and the folder inside it | the project's folder name, never a client's or a person's name; use a neutral label ("a quoting tool") when the folder is named after one |
-| `licence` | `MIT`, `CC0-1.0`, `Apache-2.0`, `BSD-3-Clause`, `GPL-3.0-only`, `GPL-3.0-or-later` | the contributor attests they may give it under that licence |
+| `licence` | `MIT` or `CC0-1.0`, nothing else (Richard's ruling, 2026-12-04) | the contributor attests they may give it under that licence |
 | `readiness` | `prototype`, `used-once`, `production` | `_library`'s words: how far it has been used. A prototype is not promoted |
 | `stripped` | what was removed or replaced, one sentence each | at least one; the harvest fills the first lines |
 | `seed` | `{ data: "invented" \| "none", inventedNames: [...] }` | every person-shaped name in the data must be listed here |
@@ -110,8 +110,8 @@ So a person reads the diff of every landing. The gate makes that reading short; 
 
 ## 7. Open
 
-- **The licence** of what lands here is Richard's ruling (`dev-docs/reviews/backend-first-canon-2026-12-03.md` §4):
-  `@nodegx/backend` and `@nodegx/mcp` are GPL-3.0-only, `packages/nodegx-backend` is MIT, and templates on the
-  editor's shelf have been attested CC0-1.0 or MIT.
+- **The licence** was ruled on 2026-12-04: a contribution is MIT or CC0-1.0, the gate refuses anything else, the
+  same choice the editor's **Share as template** attests. NodeGX's own packages are a separate question
+  (`dev-docs/reviews/backend-first-canon-2026-12-03.md`, "Rulings of 2026-12-04").
 - **Who may promote.** Today promoting a template is a command in nodegx-community, run by a person; a component
   reaches users when someone runs the library workflow.

@@ -35,7 +35,8 @@ export const CATEGORIES = ['starter', 'data-app', 'dashboard', 'site', 'form', '
 /** `_library`'s maturity words: how far the thing has been used, not how good it is. */
 export const READINESS = ['prototype', 'used-once', 'production'];
 /** Licences a contribution may carry so that NodeGX can redistribute it; the contributor attests. */
-export const LICENCES = ['MIT', 'CC0-1.0', 'Apache-2.0', 'BSD-3-Clause', 'GPL-3.0-only', 'GPL-3.0-or-later'];
+/** Richard's ruling, 2026-12-04 (lic-contrib): a contribution is MIT or CC0, nothing else, so anyone can build on it. */
+export const LICENCES = ['MIT', 'CC0-1.0'];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SEMVER = /^\d+\.\d+\.\d+([-+].+)?$/;
@@ -254,6 +255,9 @@ function selfTest() {
     const has = (frag) => [...bad].some((s) => s.includes(frag));
     for (const frag of ['slug:', 'licence:', 'readiness:', 'stripped:', 'seed.data:', '"## Provenance"', '"## What was stripped"'])
       expect(`the gate refuses a manifest/README missing ${frag}`, has(frag));
+
+    const gpl = rules(writeEntry(tmp, 'gpl-entry', { manifest: { licence: 'GPL-3.0-only' } }));
+    expect('the gate refuses a licence other than MIT or CC0-1.0 (GPL-3.0-only)', [...gpl].some((r) => r.includes('licence:')));
 
     const host = rules(
       writeEntry(tmp, 'allowed-host', {
