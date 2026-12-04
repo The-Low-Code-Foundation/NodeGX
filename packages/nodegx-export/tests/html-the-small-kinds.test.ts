@@ -83,8 +83,11 @@ describe('§A Animate To Value, on the Glow Desk', () => {
 
   it('A3. once a frame has run, the HTML export is at Level low’s target and has said "arrived" (Duration 0, the node’s rule)', () => {
     expect(fromHtml.some((r) => r[FADE] === '0' && r[ARRIVED] === 'arrived')).toBe(true);
-    // The React arm reads before a frame has run: its Fade stays at the target the tween began from (the harness's).
-    expect(fromReact.slice(2).every((r) => r[FADE] === '1' && r[ARRIVED] === '')).toBe(true);
+    // The React arm reads with no frame guaranteed: on a fast machine none has run, so its Fade stays at the target the
+    // tween began from; on CI's slower runner frames can run between steps (PR #62, cline-dev run 47305941058). So React's
+    // Fade is held to what a frame can make of it: a value the HTML export also reached on this desk, never another.
+    const htmlFades = new Set(fromHtml.map((r) => r[FADE]));
+    expect(fromReact.slice(2).filter((r) => !htmlFades.has(r[FADE]))).toEqual([]);
   });
 
   it('A4. printed over the engine React’s hook runs, made once and stopped when the part goes', () => {
