@@ -17,6 +17,51 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## 0.4.7 · 2026-12-04
+
+**Fixes from a long bug hunt, and a briefing that keeps your backend in NodeGX.**
+
+This release is the NodeGX editor 0.4.7 with npm 0.2.18: `@nodegx/mcp` 0.2.15, `@nodegx/backend` 0.1.7,
+`@nodegx/export` 0.2.7, `@nodegx/preview` 0.2.10, `@nodegx/node-spec` 0.2.3, and `create-nodegx`, `create-nodegx-vibe`
+and `create-nodegx-cline` at 0.2.18. Studio is unchanged from 0.2.1. Update the editor and the MCP server together.
+
+### Changed
+
+- **Your AI coder is told what NodeGX is for.** It keeps your app's backend and back office in NodeGX: the data, who
+  can do what, the keys, the workflows and the screens where a person checks things. Code written once, like a game's
+  3D world, can be plain code beside it.
+- **A cloud function's run record no longer keeps a model's prompt or its answer.** What a person typed to an AI
+  stays out of the record.
+
+### Fixed
+
+- **An app whose backend your AI coder already started opens without an error.** The editor uses that backend
+  instead of starting a second one. Delete and Stop say which program owns it.
+- **A project you move, rename or clone still finds its NodeGX server.** Its `.mcp.json` names the project's own
+  folder, wherever that is now.
+- **A cloud function's HTTP Request sends what you wired into it**: the body, headers, query, path and sign-in.
+- **WebSocket's Auto Connect connects**, in the editor and in an exported app.
+- **The link in a "verify your email" message opens a Confirm button.** A mail scanner that opens links no longer
+  uses it up before the person clicks.
+- **Deploying:** hidden files stay behind (except `/.well-known/`) and each one is named. `--base-url /my-app` works
+  without a trailing slash. An app that uses a backend on your own computer, such as a local Supabase, says so and
+  asks for the address of a real one.
+- **A members' area with no backend says "not connected yet"** again.
+- **Saving or deleting a saved API call is on the audit trail.**
+- **A project's `AGENTS.md` no longer contains your username or where NodeGX is installed**, so it is safe to commit.
+- **`render_report` draws a project whose code contains `</script>`.** A blank render that logged errors names them.
+- **A sentence in a pill wraps on a phone.**
+- **A Circle sent "40px" keeps its size** and says to send 40.
+- **Bar Chart and Sparkline are named images for a screen reader.**
+- **The Charts, Game, Garden, Garden 3D and Example kits have a docs page** and a Read docs button.
+- **An exported app:** sign-in clears an old error; the counter counts; cards fed by a query get their titles; an
+  uploaded members-only photo stays private; an Expression wired into a colour typechecks.
+
+### Good to know
+
+- **The Linux editor is built on Ubuntu 24.04.** On Ubuntu 26.04 the editor's own backend can stop when asked for a
+  thumbnail. We are working on it.
+
 ## npm 0.2.17 · 2026-11-30
 
 **Thumbnails on Cloudflare are as small as they should be.**
