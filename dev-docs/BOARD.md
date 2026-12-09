@@ -141,6 +141,13 @@ n8n … our ethos is … that they'd have the option of visually editing if they
 "editing workflows"), so lane 9's next work. Nine tasks, BWF-001 (what he met, fixed) first; rulings R1–R4 in the
 [P132 README](tasks/phase-132-a-backend-workflow-you-can-build-by-hand/README.md); about 10–13 sessions.
 
+**Where people get stuck, scoped and ruled by Richard 2026-12-09 (P137, lane 9, prefix `STK`):** a light module in
+the backend that answers *"where do people get stuck in my app?"* for NodeGX and any other front end on the NodeGX
+backend. It works for anonymous visitors, says WHO only with their consent, and has no session replay. All ten rulings
+were taken as recommended. **Starts with S1 only, after the D9 backend audit's first findings (R9):** the server's own
+signals (function calls, refusals with their reasons, sign-in failures, errors), one funnel screen and an MCP tool.
+No browser code. 4–6 sessions, judged on a real app before S2 opens. [P137 README](tasks/phase-137-where-people-get-stuck/README.md).
+
 **The app in plain files, opened by Richard 2026-11-03 (P134, lane 4 reopened for this phase only):** a NodeGX app
 exported as HTML, CSS and JavaScript with no framework, npm or build step, and one NodeGX part placed in a page whose
 rest is plain code (*"it's about retaining control more than saving tokens, and contingency planning"*). Ruled the same
