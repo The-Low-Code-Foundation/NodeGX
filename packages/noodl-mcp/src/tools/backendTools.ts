@@ -18,7 +18,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { BackendClient, listBackends, requireBackend } from '../backend/client';
+import { BackendClient, boundBackendId, listBackends, requireBackend as requireBackendBy } from '../backend/client';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
@@ -52,7 +52,9 @@ const scopeList = z
   .array(z.string())
   .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
 
-export function registerBackendReadTools(server: McpServer): void {
+export function registerBackendReadTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   server.registerTool(
     'list_backends',
     {
@@ -695,6 +697,8 @@ export function registerBackendReadTools(server: McpServer): void {
 }
 
 export function registerBackendWriteTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   /** P127 BKO-001: the backend's whole rules config, from which a project's file is made or patched. */
   async function permissionsConfig(client: BackendClient): Promise<Record<string, unknown>> {
     const { json } = await client.request('GET', '/admin/permissions');
@@ -1156,7 +1160,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         // P112-OWN023-KEYNEEDSAGENT: the backend reads the line itself, so the person needs no agent to switch the
         // feature on. Only a backend that answers and says it reads no project's file (an older one) still needs
         // the second call.
-        const reads = await backendReadsProjectEnv(backendId);
+        const reads = await backendReadsProjectEnv(backendId ?? boundBackendId(binding));
         return jsonResult({
           set: false,
           waitingForPerson: true,
@@ -2426,7 +2430,7 @@ async function secretsListing(client: BackendClient): Promise<SecretsListing | n
 async function backendReadsProjectEnv(backendId: string | undefined): Promise<boolean | undefined> {
   let client: BackendClient;
   try {
-    client = await requireBackend(backendId);
+    client = await requireBackendBy(backendId);
   } catch {
     return undefined;
   }

@@ -32,7 +32,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { requireBackend } from '../backend/client';
+import { boundBackendId, requireBackend } from '../backend/client';
 import { ensureProjectId } from '../backend/projectIdentity';
 import {
   censusBackends,
@@ -267,7 +267,8 @@ export function registerProvisionTools(server: McpServer, binding: ProjectBindin
     },
     guarded(async (args: { backendId?: string; force?: boolean }) => {
       const store = binding.require();
-      const client = await requireBackend(args.backendId);
+      // P123-GH-MCPBACKENDID: no backendId means this project's own backend first.
+      const client = await requireBackend(args.backendId, boundBackendId(binding));
       const result = await deployProjectCloudFunctions(store.projectDir, client, { force: args.force });
 
       return jsonResult({

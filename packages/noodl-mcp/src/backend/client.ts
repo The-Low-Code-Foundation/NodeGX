@@ -142,11 +142,25 @@ export class BackendClient {
 }
 
 /**
- * Resolve the target backend for a tool call: an explicit `backendId`, or the
- * single reachable backend when there's exactly one. Fails with an actionable
- * message listing candidates otherwise.
+ * Resolve the target backend for a tool call: an explicit `backendId`; else the
+ * backend the bound project names (`boundId`, its `metadata.cloudservices.instanceId`)
+ * when that one is running; else the single reachable backend when there's
+ * exactly one. Fails with an actionable message listing candidates otherwise.
+ *
+ * P123-GH-MCPBACKENDID: before `boundId`, a server bound to a project that names
+ * its own backend asked "which backend?" as soon as a second one was running.
  */
-export async function requireBackend(backendId?: string): Promise<BackendClient> {
+/** The backend id the bound project names, or undefined (no project bound, or none named). */
+export function boundBackendId(binding?: { peek(): { readCloudServices(): { instanceId?: string } } | null }): string | undefined {
+  try {
+    const id = binding?.peek()?.readCloudServices().instanceId;
+    return typeof id === 'string' && id ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function requireBackend(backendId?: string, boundId?: string): Promise<BackendClient> {
   const all = listBackends();
   if (all.length === 0) {
     throw new ToolError(
@@ -166,7 +180,14 @@ export async function requireBackend(backendId?: string): Promise<BackendClient>
     return new BackendClient(match);
   }
 
-  // No id given: pick the sole reachable backend.
+  // No id given: the project's own backend, when it is running.
+  const own = boundId ? all.find((b) => b.id === boundId) : undefined;
+  if (own) {
+    const client = new BackendClient(own);
+    if (await client.isReachable()) return client;
+  }
+
+  // Else the sole reachable backend.
   const reachable: BackendDescriptor[] = [];
   for (const b of all) {
     if (await new BackendClient(b).isReachable()) reachable.push(b);
@@ -185,6 +206,7 @@ export async function requireBackend(backendId?: string): Promise<BackendClient>
     'no-backend',
     `Multiple backends are running (${reachable
       .map((b) => b.id)
-      .join(', ')}); pass backendId to choose one.`
+      .join(', ')}); pass backendId to choose one.` +
+      (boundId ? ` This project names ${boundId}, which ${own ? 'is not running' : 'is not configured on this machine'}.` : '')
   );
 }
