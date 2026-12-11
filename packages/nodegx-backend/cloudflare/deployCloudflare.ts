@@ -188,6 +188,58 @@ function readProject(dir: string): Project {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// What the project holds (P138 BOS-003)
+
+/** What the deploy needs to know before it builds: does the project have cloud functions, and pages? */
+export interface ProjectParts {
+  cloudFunctions: string[];
+  pages: string[];
+  /** False when the project's format does not say (a legacy `project.json`): then every step runs, as before. */
+  known: boolean;
+}
+
+/**
+ * P138 BOS-003 — read from the project's component registry (`components/_registry.json`), never from a model: the
+ * point is to know whether the bundler (the editor's model, in a child process) and the site build are needed at all.
+ * A component is a cloud function when the registry types it `cloud` or files it under `__cloud__/`; a page when it is
+ * typed `page`. A project with no registry is known only when it says it is backend-only (`metadata.backendOnly`, as
+ * `create_project` `backendOnly` writes it, R5) or has neither a registry, a components folder nor a legacy `project.json`.
+ */
+export function projectParts(dir: string): ProjectParts {
+  const registryFile = path.join(dir, 'components', '_registry.json');
+  if (fs.existsSync(registryFile)) {
+    let registry: { components?: Record<string, { type?: string; path?: string }> };
+    try {
+      registry = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+    } catch {
+      return { cloudFunctions: [], pages: [], known: false };
+    }
+    const cloudFunctions: string[] = [];
+    const pages: string[] = [];
+    for (const [key, entry] of Object.entries(registry.components ?? {})) {
+      const at = (entry?.path ?? key).replace(/^\/+/, '');
+      if (entry?.type === 'cloud' || /^#?__cloud__\//.test(at)) cloudFunctions.push(at.replace(/^#?__cloud__\//, ''));
+      else if (entry?.type === 'page') pages.push(at);
+    }
+    return { cloudFunctions, pages, known: true };
+  }
+  const file = JSON.parse(fs.readFileSync(path.join(dir, 'nodegx.project.json'), 'utf8'));
+  const empty = file?.metadata?.backendOnly === true || (!fs.existsSync(path.join(dir, 'components')) && !fs.existsSync(path.join(dir, 'project.json')));
+  return { cloudFunctions: [], pages: [], known: empty };
+}
+
+/** The one page a backend-only Worker serves at `/`: what it is, and where its back office is. Nothing machine-local. */
+export function backendOnlySite(projectName: string): string {
+  const esc = projectName.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    `<title>${esc}</title></head><body style="font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem">` +
+    `<h1>${esc}</h1><p>This is a NodeGX backend. Its back office is at <a href="/_admin">/_admin</a>.</p>` +
+    '<p>Apps reach it with <code>@nodegx/client</code>.</p></body></html>\n'
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The deployment's folder and record
 
 function deploymentsRoot(): string {
@@ -645,19 +697,42 @@ export async function deploy(o: DeployOptions): Promise<number> {
   say(`NodeGX → Cloudflare: "${project.name}" as the Worker ${name}${o.local ? ' (locally, on workerd)' : ''}${firstDeploy ? ', first deploy' : ''}.`);
   say(`The guide to every step below: ${guideLink()}`);
 
+  // P138 BOS-003: read what the project holds first, so a step with nothing to build is not run at all.
+  const parts = projectParts(project.dir);
+
   step('1. Cloud functions', 'functions');
-  const functions = cloudFunctions(project.dir);
-  if (functions.parts.failures.length) {
-    throw new DeployError(`Cloud functions that cannot be bundled:\n${functions.parts.failures.map((f) => `  ${f.name}: ${f.reason}`).join('\n')}`);
+  let print: ReturnType<typeof collectCode>['print'] = [];
+  // Skipped, the push in step 6 still runs with an empty bundle under the name the bundler would have given it, so a
+  // backend still serving the functions of an earlier deploy (the project lost its last one) has them taken away.
+  let functions: ReturnType<typeof cloudFunctions> = {
+    bundleName: cloudBundleNameFrom(project.name, project.dir),
+    projectId: typeof project.file.id === 'string' ? project.file.id : undefined,
+    parts: { bundle: null, shipped: [], failures: [] }
+  };
+  if (parts.known && parts.cloudFunctions.length === 0) {
+    say('  skipped: the project has no cloud function (nothing under __cloud__/), so the bundler did not run.');
+  } else {
+    functions = cloudFunctions(project.dir);
+    if (functions.parts.failures.length) {
+      throw new DeployError(`Cloud functions that cannot be bundled:\n${functions.parts.failures.map((f) => `  ${f.name}: ${f.reason}`).join('\n')}`);
+    }
+    const components = ((functions.parts.bundle as { components?: unknown[] } | null)?.components ?? []) as Parameters<typeof collectCode>[0];
+    const collected = collectCode(components);
+    if (collected.refusals.length) throw new DeployError(collected.refusals.map(refusalSentence).join('\n'));
+    print = collected.print;
+    say(`  ${functions.parts.shipped.length} function(s), ${print.length} code text(s) printed.`);
   }
-  const components = ((functions.parts.bundle as { components?: unknown[] } | null)?.components ?? []) as Parameters<typeof collectCode>[0];
-  const { print, refusals } = collectCode(components);
-  if (refusals.length) throw new DeployError(refusals.map(refusalSentence).join('\n'));
-  say(`  ${functions.parts.shipped.length} function(s), ${print.length} code text(s) printed.`);
 
   step('2. The site', 'site');
   const siteDir = path.join(dir, 'site');
-  for (const n of buildSite(project, name, siteDir, o)) say(`  ${n}`);
+  if (parts.known && parts.pages.length === 0) {
+    fs.rmSync(siteDir, { recursive: true, force: true });
+    fs.mkdirSync(siteDir, { recursive: true });
+    fs.writeFileSync(path.join(siteDir, 'index.html'), backendOnlySite(project.name));
+    say('  skipped: the project has no page, so no site was built. The Worker answers its API, and its back office at /_admin.');
+  } else {
+    for (const n of buildSite(project, name, siteDir, o)) say(`  ${n}`);
+  }
 
   step('3. The Worker', 'worker');
   const distDir = path.join(dir, 'dist');
