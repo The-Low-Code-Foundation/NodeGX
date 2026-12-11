@@ -203,6 +203,8 @@ const BACKEND_TOOLS = [
   'list_backends',
   'get_backend_permissions',
   'list_backend_roles',
+  // P140 SBO-006: who sees which back-office pages.
+  'get_backoffice_access',
   'list_backend_api_keys',
   'list_backend_triggers',
   'get_backend_trigger',
@@ -236,6 +238,8 @@ const BACKEND_TOOLS = [
   'create_backend_role',
   'delete_backend_role',
   'assign_role_user',
+  // P140 SBO-006: a role's back-office pages, one call ("give Marie access to orders only").
+  'set_backoffice_access',
   'set_backend_email_config',
   'send_backend_test_email',
   'set_backend_email_template',
@@ -647,6 +651,8 @@ export const WRITE_ONLY_TOOLS: ReadonlySet<string> = new Set<string>([
   'create_backend_role',
   'delete_backend_role',
   'assign_role_user',
+  // P140 SBO-006: a role's back-office pages, one call ("give Marie access to orders only").
+  'set_backoffice_access',
   'set_backend_email_config',
   'send_backend_test_email',
   'set_backend_email_template',
