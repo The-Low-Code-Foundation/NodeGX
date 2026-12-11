@@ -190,6 +190,8 @@ export function JourneysView(_props: ViewProps) {
 
   if (!data) return <Page title="Where people get stuck" subtitle="Loading…" />;
   const f = data.funnel;
+  // The cap's line is the notice at the top: not again under the funnel.
+  const caveats = data.counting.stoppedAt !== null ? data.caveats.filter((c) => !c.startsWith('Counting stopped')) : data.caveats;
   const reasons = step ? data.refusals.filter((r) => r.fn === step) : data.refusals;
 
   return (
@@ -258,7 +260,7 @@ export function JourneysView(_props: ViewProps) {
               </tr>
             )}
           />
-          {data.caveats.map((c) => (
+          {caveats.map((c) => (
             <Sub>{c}</Sub>
           ))}
         </div>
@@ -285,7 +287,7 @@ export function JourneysView(_props: ViewProps) {
               </tr>
             )}
           />
-          {data.caveats.map((c) => (
+          {caveats.map((c) => (
             <Sub>{c}</Sub>
           ))}
         </div>
