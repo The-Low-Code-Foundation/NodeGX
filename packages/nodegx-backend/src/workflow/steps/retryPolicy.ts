@@ -78,7 +78,7 @@ export async function invokeWithRetryPolicy(
   ref: string,
   ctx: StepExecContext
 ): Promise<Record<string, unknown>> {
-  return runWithRetryPolicy(ctx, (attempt) => invokeCloudFunction(getRunner, ref, { ...ctx.input, attempt }, ctx.startedByApp));
+  return runWithRetryPolicy(ctx, (attempt) => invokeCloudFunction(getRunner, ref, { ...ctx.input, attempt }, ctx.startedByApp, ctx.caller));
 }
 
 /**

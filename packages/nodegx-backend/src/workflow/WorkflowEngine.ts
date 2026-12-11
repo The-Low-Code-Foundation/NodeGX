@@ -42,7 +42,8 @@ import type {
   WorkflowStep,
   WorkflowRunResult,
   RunStatus,
-  StepOutcomeStatus
+  StepOutcomeStatus,
+  RunCaller
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
 import { jsonSafe, RUN_SNAPSHOT_VERSION } from './continuation';
@@ -98,6 +99,8 @@ export interface RunOptions {
    * there. `def` and `payload` must be the snapshot's (`WorkflowSubsystem.resume` passes them).
    */
   resume?: RunResume;
+  /** P138 BOS-002: the person who called this run (`POST /functions/<id>`), handed to every step. */
+  caller?: RunCaller;
 }
 
 /** A step's error message ended as a sentence, so another can follow it. */
@@ -143,6 +146,17 @@ export function validateWorkflowDefinition(def: WorkflowDefinition): string[] {
   if (typeof def.id !== 'string' || !def.id) errors.push('id must be a non-empty string');
   if (!Array.isArray(def.steps) || def.steps.length === 0) errors.push('steps must be a non-empty array');
   if (typeof def.concurrency !== 'number' || def.concurrency < 1) errors.push('concurrency must be a number >= 1');
+  if (def.callable !== undefined && typeof def.callable !== 'boolean') {
+    errors.push('callable must be true or false');
+  }
+  // P138 BOS-002: who a called run acts as is the security file's to say, not the workflow's: an author (or an agent)
+  // who can write a workflow must not be able to make a door that writes past the tables' rules.
+  if (def.callable === true && def.ignorePrivacyRules === true) {
+    errors.push(
+      `a callable workflow acts as the person who calls it, so "ignorePrivacyRules": true does not apply to it. To let a call act as the app, ` +
+        `set "runAs": "system" on functions.${def.id} in nodegx.security.json; or leave ignorePrivacyRules out`
+    );
+  }
   if (def.ignorePrivacyRules !== undefined && typeof def.ignorePrivacyRules !== 'boolean') {
     errors.push('ignorePrivacyRules must be true or false');
   }
@@ -521,6 +535,13 @@ export class WorkflowEngine {
     };
 
     const startedByApp = opts.resume ? opts.resume.snapshot.startedByApp : (opts.startedByApp ?? runStartedByApp(opts.trigger.type));
+    // P138 × P139 (merged 2026-12-11): a called run that suspends on a `propose` step resumes as the same caller. Without
+    // this the resumed run has no caller, and a record step falls back to the workflow's `ignorePrivacyRules` (true by
+    // default): a person's call would finish as the app, past every rule. The snapshot keeps who called, never their
+    // session token (a proposal row is not a credential store), so a resumed record step that needs the person's
+    // session acts as nobody and is refused by the rules: it fails closed. Whether the decision should mint the caller a
+    // fresh session is ruling PR9 (phase-139 README).
+    const caller: RunCaller | undefined = opts.resume ? opts.resume.snapshot.caller : opts.caller;
 
     // P139 PIL-001: the run's continuation, as a `propose` step stores it. Taken at the moment the step runs, so it
     // holds every outcome before that step and not the step itself (whose outcome will be the decision).
@@ -544,6 +565,7 @@ export class WorkflowEngine {
           ...(opts.trigger.triggerId ? { triggerId: opts.trigger.triggerId } : {})
         },
         startedByApp,
+        ...(caller ? { caller: { userId: caller.userId, roles: [...caller.roles], ...(caller.email ? { email: caller.email } : {}), asApp: caller.asApp } } : {}),
         ...(opts.test ? { test: true } : {})
       });
 
@@ -678,7 +700,8 @@ export class WorkflowEngine {
               depth: opts.parent?.depth ?? 0,
               ...(opts.test ? { test: true } : {}),
               snapshot: () => snapshotAt(step.id)
-            }
+            },
+            ...(caller ? { caller } : {})
           };
           const result = await this.runStepGuarded(ctx, timeoutMs, signal);
           const output = result.output;

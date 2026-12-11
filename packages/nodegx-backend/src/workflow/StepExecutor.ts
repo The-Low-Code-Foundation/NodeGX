@@ -21,7 +21,7 @@
 
 import { invokeWithRetryPolicy, retryPolicyActive } from './steps/retryPolicy';
 import type { WorkflowRunner } from './WorkflowRunner';
-import type { WorkflowDefinition, WorkflowStep } from './types';
+import type { WorkflowDefinition, WorkflowStep, RunCaller } from './types';
 import type { RunSnapshot } from './continuation';
 
 /** Everything a step executor is handed for one step. */
@@ -102,6 +102,12 @@ export interface StepExecContext {
      */
     snapshot?: () => RunSnapshot;
   };
+  /**
+   * P138 BOS-002: the person who called the run through `POST /functions/<id>`. Present, it decides who a record step
+   * and a function step act as (the caller, or the app when the function's rule says `runAs: "system"`), in place of
+   * the workflow's `ignorePrivacyRules`. Handed on to a piece the run starts.
+   */
+  caller?: RunCaller;
 }
 
 /**
@@ -221,7 +227,7 @@ export class FunctionStepExecutor implements StepExecutor {
     if (retryPolicyActive(ctx.step.params as Record<string, unknown> | undefined)) {
       return invokeWithRetryPolicy(this.getRunner, name, ctx);
     }
-    return invokeCloudFunction(this.getRunner, name, ctx.input, ctx.startedByApp);
+    return invokeCloudFunction(this.getRunner, name, ctx.input, ctx.startedByApp, ctx.caller);
   }
 }
 
@@ -240,7 +246,8 @@ export async function invokeCloudFunction(
   getRunner: () => WorkflowRunner | null,
   name: string,
   input: Record<string, unknown>,
-  startedByApp?: boolean
+  startedByApp?: boolean,
+  caller?: RunCaller
 ): Promise<Record<string, unknown>> {
   const runner = getRunner();
   if (!runner) throw new StepExecutionError('Workflow runner is not ready', 503);
@@ -248,10 +255,12 @@ export async function invokeCloudFunction(
     throw new StepExecutionError(`Step target function "${name}" not found on this backend`, 404);
   }
 
+  // P138 BOS-002: a function step in a called run sees the caller signed in, as their own call to it would.
+  const asCaller = caller && !caller.asApp && caller.sessionToken;
   const response = await runner.invokeFunction(name, {
     body: JSON.stringify(input),
-    headers: {},
-    ...(startedByApp ? { startedByApp: true } : {})
+    headers: asCaller ? { 'x-parse-session-token': caller.sessionToken } : {},
+    ...(startedByApp || caller?.asApp ? { startedByApp: true } : {})
   });
 
   let parsed: unknown = {};

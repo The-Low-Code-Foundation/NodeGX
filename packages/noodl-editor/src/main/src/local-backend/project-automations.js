@@ -40,6 +40,7 @@ function projectWorkflow(w) {
     timeoutMs: w.timeoutMs,
     stepTimeoutMs: w.stepTimeoutMs,
     ignorePrivacyRules: w.ignorePrivacyRules,
+    callable: w.callable, // P138 BOS-002
     steps: w.steps
   });
 }

@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><title>browser arm</title></head><body>
+<pre id="out">running…</pre>
+<script type="module">
+import { createClient, NodegxError, memorySession } from './client.js';
+const base = new URLSearchParams(location.search).get('backend') || 'http://127.0.0.1:8817';
+const lines = []; let failed = 0;
+const say = (ok, what, said) => { if (!ok) failed++; lines.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${said ? ': ' + said : ''}`); };
+// A header the backend's CORS allow-list lacks fails the preflight: the browser throws a TypeError, never a NodegxError.
+async function preflight(what, p) {
+  try { await p; say(true, `${what} (answered)`); }
+  catch (e) { e instanceof NodegxError ? say(true, `${what} (preflight passed; backend said ${e.status})`) : say(false, what, `${e.name}: ${e.message}`); }
+}
+async function check(what, fn) { try { say(true, what, String(await fn() ?? '')); } catch (e) { say(false, what, `${e.name}: ${e.message}`); } }
+const run = Date.now().toString(36);
+const cara = createClient({ url: base, appId: 'tide-table-local' });
+// A second client in one page shares the stored session unless given its own (localStorage is per origin).
+const visitor = createClient({ url: base, session: memorySession() });
+await check('sign up across origins', async () => (await cara.auth.signUp({ username: `cara-${run}`, password: 'cara-pass-1234' })).username);
+await check('the callable workflow, from a page', async () => JSON.stringify(await cara.functions.call('submit-score', { points: 21 })));
+await check('find, as a visitor', async () => (await visitor.records('Score').find({ limit: 5 })).length + ' rows');
+await check('count', async () => await visitor.records('Score').count({}));
+const [row] = await cara.records('Score').find({ where: { player: cara.auth.user.id } });
+await preflight('update with ifMatch (X-NodeGX-If)', cara.records('Score').update(row.id, { points: 22 }, { ifMatch: { points: 21 } }));
+await preflight('upsert (X-NodeGX-Upsert)', cara.records('Save').upsert('slot', { slot: 9, state: { at: 'browser' } }));
+let stored = null;
+await preflight('private file with readers (X-NodeGX-File-Private, X-NodeGX-File-Readers)', cara.files.upload(`b-${run}.txt`, new Blob(['from a page']), { private: true, readers: ['role:crew'] }));
+await check('private file upload', async () => (stored = await cara.files.upload(`p-${run}.txt`, new Blob(['from a page']), { private: true })).name);
+await check('signed address, fetched from the page', async () => { const s = await cara.files.url(stored.name); return await (await fetch(s.url.startsWith('http') ? s.url : base + s.url)).text(); });
+await check('a visitor is refused in the backend\'s words', async () => { try { await visitor.functions.call('submit-score', { points: 1 }); return 'NOT refused'; } catch (e) { if (!(e instanceof NodegxError)) throw e; return `${e.status} ${e.message}`; } });
+await check('relate (AddRelation body)', async () => { try { await cara.records('Score').relate(row.id, 'fans', '_User', cara.auth.user.id); return 'related'; } catch (e) { if (!(e instanceof NodegxError)) throw e; return `answered ${e.status}`; } });
+await check('log out', async () => { await cara.auth.logOut(); return String(cara.auth.user); });
+lines.push(`\n${lines.length - failed}/${lines.length} from ${location.origin} against ${base}`);
+document.getElementById('out').textContent = lines.join('\n');
+document.title = failed ? 'FAILED' : 'PASSED';
+</script></body></html>

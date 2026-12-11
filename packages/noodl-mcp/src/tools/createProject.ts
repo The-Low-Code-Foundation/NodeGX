@@ -73,7 +73,7 @@ import { installProjectOverlay } from '../kitOverlay';
 import { writeAgentConfig } from '../project/agentConfig';
 import type { ProjectBinding } from '../project/ProjectBinding';
 import { stableComponentId } from '../project/writeClock';
-import { installStarterAssets } from '../starterAssetFiles';
+import { installStarterAssets, type StarterAssetsOutcome } from '../starterAssetFiles';
 import type { ToolDisclosure } from './disclosure';
 import { guarded, jsonResult } from './util';
 
@@ -340,6 +340,103 @@ export function writeProjectSkeleton(projectDir: string, name: string): Skeleton
   return { files, rootNodeId: routerId };
 }
 
+/**
+ * P138 BOS-003 — a project that is a backend and its back office, with no page and no router (R5: the agent asks
+ * "pages, or a backend for your own code?" and chooses). `metadata.backendOnly` is how the project says so: the
+ * project schema closes its top level, and `metadata` is the open part every reader already passes through.
+ *
+ * The registry is written, empty, so the deploy reads "no cloud function, no page" from the project itself
+ * (`deployCloudflare.ts` `projectParts`) and a graph function added later is seen the same way. The rules are the
+ * backend's defaults, locked (`devOpen: false`): what `provision_backend`'s `--enforce-rules` mints, written into the
+ * project so a deployed copy starts from the same ones. Collections are the ones the scoping named, kept where
+ * `provision_backend` reads them (`metadata.dbCollections`).
+ */
+export function writeBackendOnlySkeleton(
+  projectDir: string,
+  name: string,
+  collections: ReadonlyArray<{ name: string; fields?: ReadonlyArray<{ name: string; type?: string }> }> = []
+): { files: string[] } {
+  const now = new Date().toISOString();
+  const files: string[] = [];
+  const put = (rel: string, data: unknown) => {
+    const abs = path.join(projectDir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    writeJsonAtomic(abs, data);
+    files.push(rel);
+  };
+  const dbCollections = collections
+    .filter((c) => c.name.trim() && !c.name.startsWith('_'))
+    .map((c) => ({
+      name: c.name.trim(),
+      columns: (c.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type?.trim() || 'String' }))
+    }));
+  const project: ProjectV2File = {
+    $schema: SCHEMA_IDS.PROJECT,
+    name,
+    id: newId(),
+    version: RUN_ON_VALUE_CHANGE_FORMAT_VERSION,
+    nodegxVersion: PKG_VERSION,
+    runtimeVersion: 'react19',
+    created: now,
+    modified: now,
+    settings: { htmlTitle: name },
+    structure: { componentsDir: 'components', assetsDir: 'assets' },
+    metadata: { backendOnly: true, dbCollections }
+  };
+  assertValid(SCHEMA_IDS.PROJECT, project, 'nodegx.project.json');
+  const registry: RegistryV2File = {
+    $schema: SCHEMA_IDS.REGISTRY,
+    version: 1,
+    lastUpdated: now,
+    components: {},
+    stats: { totalComponents: 0, totalNodes: 0, totalConnections: 0 }
+  };
+  assertValid(SCHEMA_IDS.REGISTRY, registry, 'components/_registry.json');
+  put('nodegx.project.json', project);
+  put('components/_registry.json', registry);
+  put('nodegx.security.json', {
+    version: 1,
+    devOpen: false,
+    defaults: {
+      permissions: { find: 'authenticated', get: 'authenticated', create: 'authenticated', update: 'authenticated', delete: 'authenticated' },
+      creatorOwns: true
+    },
+    collections: {},
+    functions: {},
+    files: { upload: 'authenticated', read: 'public', delete: 'nobody' },
+    signup: 'public'
+  });
+  put('nodegx.automations.json', { version: 1, workflows: [], triggers: [] });
+  return { files };
+}
+
+/** Whether the project in this folder says it is backend-only (BOS-003). Never throws. */
+export function isBackendOnlyProject(projectDir: string): boolean {
+  try {
+    const file = JSON.parse(fs.readFileSync(path.join(projectDir, 'nodegx.project.json'), 'utf8'));
+    return file?.metadata?.backendOnly === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * BOS-003 — said in the bind result of a backend-only project, ahead of the briefing: the briefing is about pages, and
+ * it is pinned character for character (`tests/instructions.test.ts`), so this travels in the free channel instead.
+ */
+export const BACKEND_ONLY_GUIDANCE =
+  'THIS PROJECT IS BACKEND-ONLY (metadata.backendOnly in nodegx.project.json): it has no page and no router, so do not ' +
+  'plan pages, place visual nodes or call render_report. It is a backend and its back office. Start with ' +
+  'provision_backend (the collections are already declared). The back office is the backend\'s own dashboard, at ' +
+  '/_admin on the backend\'s address (locally and once deployed); if the person would rather have one made for them, ' +
+  'offer it (the nodegx-your-own-backend-editor skill). The person\'s own code (a site, a game, a script) reaches the ' +
+  "backend with the @nodegx/client package: createClient({ url }), then auth, records(name), files and " +
+  "functions.call(name, params). Logic that must run on the server is a backend workflow marked callable " +
+  '(create_backend_workflow with callable: true): the app calls it with functions.call(\'<id>\', params) as the ' +
+  'signed-in person, under functions.<id> in nodegx.security.json. The rules there are locked: open a table to the ' +
+  'people who need it with set_collection_permissions. To put it online: deploy cloudflare builds no site for it and ' +
+  'runs no bundler unless a cloud function is added.';
+
 function assertValid(schemaId: (typeof SCHEMA_IDS)[keyof typeof SCHEMA_IDS], data: unknown, what: string): void {
   const result = SchemaValidator.instance.validate(schemaId, data);
   if (!result.valid) {
@@ -414,6 +511,10 @@ const scopeSchema = {
     .optional()
     .describe('Raised and unresolved. Rendered as "> TODO:" lines rather than guessed at.'),
   agreed: z.boolean().optional().describe('Whether the user signed off on the whole scope.'),
+  backendOnly: z
+    .boolean()
+    .optional()
+    .describe('Ask: pages, or a backend for your own code? true = no pages, just the backend and its /_admin back office.'),
   transcript: z
     .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string() }))
     .optional()
@@ -422,6 +523,8 @@ const scopeSchema = {
 
 type CreateProjectArgs = {
   directory: string;
+  /** P138 BOS-003 — no page, no router: the backend and its back office (`writeBackendOnlySkeleton`). */
+  backendOnly?: boolean;
   name: string;
   request: string;
   transcript?: ScopeTranscriptEntry[];
@@ -434,7 +537,10 @@ export interface CreateProjectResponse {
   projectDir: string;
   files: string[];
   docs: string[];
-  rootNodeId: string;
+  /** Absent for a backend-only project (BOS-003): it has no Router to mount. */
+  rootNodeId?: string;
+  /** P138 BOS-003 — present, true, when the project has no pages. */
+  backendOnly?: true;
   plan: AuthoringPlan;
   note: string;
   /**
@@ -644,7 +750,7 @@ export function completeBind(bind: CreateProjectBinding, projectDir: string): Bi
       ' When the person should decide one part before you build on it (the look of a sample button, a hero, each' +
       ' 3D model), end that turn with show_mini_editor instead: just that part, live, with the settings you choose' +
       ' for them and an Approve.',
-    guidance: bindGuidance(projectDir, bind.deferTools)
+    guidance: (isBackendOnlyProject(projectDir) ? BACKEND_ONLY_GUIDANCE + '\n\n' : '') + bindGuidance(projectDir, bind.deferTools)
   };
 }
 
@@ -679,10 +785,29 @@ export function registerCreateProjectTools(server: McpServer, bind?: CreateProje
         throw new ToolError('invalid-argument', 'A request is required — what did the user actually ask for?');
       }
 
+      const backendOnly = args.backendOnly === true;
+      let backend = args.backend;
+      if (backendOnly) {
+        if (args.pages?.length) {
+          throw new ToolError(
+            'invalid-argument',
+            'A backend-only project has no pages: drop pages, or drop backendOnly to make an app with pages.'
+          );
+        }
+        const kind = typeof backend === 'object' && backend ? backend.kind : undefined;
+        if (kind === 'none' || kind === 'external') {
+          throw new ToolError('invalid-argument', `A backend-only project is a NodeGX backend: backend.kind "${kind}" contradicts backendOnly.`);
+        }
+        backend =
+          typeof backend === 'object' && backend
+            ? { ...backend, kind: 'nodegx' }
+            : { kind: 'nodegx', description: backend?.trim() || 'A NodeGX backend and its back office, with no pages: the person\'s own code reaches it with @nodegx/client.' };
+      }
+
       const scope: ProjectScope = mergeScope(emptyScope(args.request.trim()), {
         summary: args.summary,
         audience: args.audience,
-        backend: args.backend,
+        backend,
         objects: args.objects,
         pages: args.pages,
         outOfScope: args.outOfScope,
@@ -692,14 +817,18 @@ export function registerCreateProjectTools(server: McpServer, bind?: CreateProje
         agreed: args.agreed
       });
 
-      const skeleton = writeProjectSkeleton(target, name);
+      const skeleton: { files: string[]; rootNodeId?: string } = backendOnly
+        ? writeBackendOnlySkeleton(target, name, scope.backend?.collections ?? [])
+        : writeProjectSkeleton(target, name);
       // P112-OWN018-NOSTARTERASSETS — the typeface, icons and imagery every project the editor makes starts with.
-      const starter = installStarterAssets(target);
+      // BOS-003: not for a project with no page to show them on.
+      const starter: StarterAssetsOutcome = backendOnly ? { written: [], skipped: [] } : installStarterAssets(target);
+      const existingComponents = backendOnly ? new Set<string>() : SKELETON_COMPONENTS;
 
-      const plan = planFromScope(scope, { existingComponents: SKELETON_COMPONENTS });
+      const plan = planFromScope(scope, { existingComponents });
       // The plan is handed to a human to review, so it is validated here rather
       // than at the point someone tries to run it and finds out it never could.
-      const planErrors = validatePlan(plan, { existingComponents: SKELETON_COMPONENTS });
+      const planErrors = validatePlan(plan, { existingComponents });
       if (plan.operations.length > 0 && planErrors.length > 0) {
         throw new ToolError('invalid-argument', `The scope does not produce an executable plan: ${planErrors.join(' · ')}`);
       }
@@ -739,12 +868,17 @@ export function registerCreateProjectTools(server: McpServer, bind?: CreateProje
         projectDir: target,
         files: skeleton.files,
         docs: documents.map((d) => d.path),
-        rootNodeId: skeleton.rootNodeId,
+        ...(skeleton.rootNodeId ? { rootNodeId: skeleton.rootNodeId } : {}),
+        ...(backendOnly ? { backendOnly: true as const } : {}),
         plan,
         // NPMAUDIT-MCPREADME — "start a server against this directory" was said beside `bound: true`; where this
         // server bound itself, the build happens here, and `bound.note` says the rest.
         note:
-          `Project created with an empty App + Home skeleton and ${plan.operations.length} planned operation(s) ` +
+          (backendOnly
+            ? `Backend-only project created: no page and no router; its rules (nodegx.security.json, locked), automations ` +
+              `file and ${scope.backend?.collections?.length ?? 0} declared collection(s) are written. `
+            : '') +
+          `Project created with ${backendOnly ? 'no components' : 'an empty App + Home skeleton'} and ${plan.operations.length} planned operation(s) ` +
           `that have NOT been run. The plan is also recorded in ${DOC_INITIAL_SCOPE}. To build it, ` +
           (bound?.bound
             ? 'use create_plan / stage_plan_operation / apply_plan from this conversation'

@@ -23,7 +23,7 @@
  */
 
 import type { RunTriggerContext } from './WorkflowRunner';
-import type { StepOutcomeStatus, WorkflowDefinition } from './types';
+import type { StepOutcomeStatus, WorkflowDefinition, RunCaller } from './types';
 
 /** Bumped when the snapshot's shape changes; a resume refuses a version it does not know, loudly. */
 export const RUN_SNAPSHOT_VERSION = 1;
@@ -57,6 +57,11 @@ export interface RunSnapshot {
   /** How the run was started: the resumed run is started the same way (same trigger type, same "is it the app"). */
   trigger: { type: RunTriggerContext['type']; source?: string; triggerId?: string };
   startedByApp: boolean;
+  /**
+   * P138 BOS-002: the person who called the run, so the resumed run acts as them (`WorkflowEngine`). Never their
+   * session token: a proposal row is not a credential store.
+   */
+  caller?: Omit<RunCaller, 'sessionToken'>;
   test?: boolean;
 }
 

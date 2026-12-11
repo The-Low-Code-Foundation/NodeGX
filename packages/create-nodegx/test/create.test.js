@@ -85,6 +85,7 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
     path.join('.claude', 'skills', 'nodegx-first-project', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'traps.md'),
+    path.join('.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-practice-round', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-your-own-backend-editor', 'SKILL.md'),
@@ -92,6 +93,8 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   ]);
   // Every other agent is pointed at the same file from the agent notes.
   assert.match(AGENT_NOTE, /`nodegx-your-own-editor` \(`\.claude\/skills\/nodegx-your-own-editor\/SKILL\.md`\)/);
+  // P138: a backend for code the person writes has its own skill, named in the note.
+  assert.match(AGENT_NOTE, /`nodegx-plain-code-beside`\n\(`\.claude\/skills\/nodegx-plain-code-beside\/SKILL\.md`\)/);
   // P18 EXP-023: the note says how the person leaves, and that the preflight comes first.
   assert.match(AGENT_NOTE, /`npx @nodegx\/export export <the app's folder> --dry-run` says first what/);
   // P134 (R4): the plain-files way out is named beside React, with a static server to run it.
@@ -220,6 +223,7 @@ test("P112 OWN-007: a person's own skill file is never replaced", () => {
     path.join('.claude', 'skills', 'nodegx-first-project', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'traps.md'),
+    path.join('.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-practice-round', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-your-own-backend-editor', 'SKILL.md')

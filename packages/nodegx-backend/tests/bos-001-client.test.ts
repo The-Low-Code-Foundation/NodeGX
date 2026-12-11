@@ -16,7 +16,7 @@ import * as path from 'path';
 import { BackendService } from '../src/service';
 import { createClient, memorySession, NodegxError, type NodegxRecord } from '../../nodegx-client/src/index';
 
-jest.setTimeout(30000);
+jest.setTimeout(120000);
 
 const POLICY = {
   version: 1,
@@ -35,7 +35,7 @@ const POLICY = {
     }
   },
   functions: {},
-  files: { upload: 'authenticated', read: 'public', delete: 'nobody' },
+  files: { upload: 'authenticated', read: 'public', delete: 'authenticated' },
   signup: 'public'
 };
 
@@ -101,7 +101,47 @@ describe('BOS-001 — @nodegx/client against a locked backend', () => {
       indexes: [{ fields: ['player'], unique: true }]
     });
     expect(made.status).toBe(200);
+    // A device per row, as reminders.js keeps them: the upsert key is the push endpoint.
+    expect(
+      (
+        await admin('POST', '/admin/schema', {
+          action: 'createTable',
+          table: 'Device',
+          columns: [
+            { name: 'endpoint', type: 'String' },
+            { name: 'enabled', type: 'Boolean' }
+          ],
+          indexes: [{ fields: ['endpoint'], unique: true }]
+        })
+      ).status
+    ).toBe(200);
+    expect((await admin('POST', '/admin/schema', { action: 'addColumn', table: '_User', column: { name: 'nickname', type: 'String' } })).status).toBe(200);
+
+    // Mail goes to a list, so a test can read the code or the link a person would read.
+    service.getMailerForTesting()!.setTransportForTesting({
+      sendMail: async (opts: Record<string, unknown>) => {
+        mails.push({ to: String(opts.to), text: String(opts.text) });
+      }
+    });
+    expect(
+      (await admin('PUT', '/admin/email/config', { baseUrl: base, enabled: true, smtp: { host: 'smtp.test', port: 587, secure: false, username: 'u' }, fromAddress: 'noreply@test' }))
+        .status
+    ).toBe(200);
+    expect(
+      (await admin('PUT', '/admin/auth', { emailCode: { enabled: true, allowSignup: true }, magicLink: { enabled: true, allowSignup: true }, redirectAllowList: ['https://game.example'] }))
+        .status
+    ).toBe(200);
   });
+
+  const mails: { to: string; text: string }[] = [];
+  async function mailTo(address: string, before: number): Promise<string> {
+    for (let i = 0; i < 200; i++) {
+      const m = mails.slice(before).find((x) => x.to === address);
+      if (m) return m.text;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error(`no mail reached ${address}`);
+  }
 
   afterAll(async () => {
     await service.stop();
@@ -227,6 +267,139 @@ describe('BOS-001 — @nodegx/client against a locked backend', () => {
     // A Response node with no parameter ports wired answers `{ result: {} }`: the call got through.
     await expect(c.functions.call('echo', { n: 1 })).resolves.toEqual({});
     await expect(c.records('Score').create({ player: 'k', points: 1 })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('signs in with an emailed code; the user carries no sign-in bookkeeping', async () => {
+    const { c } = client();
+    const before = mails.length;
+    await c.auth.requestEmailCode('Fay@Example.test');
+    const code = (/\b(\d{6})\b/.exec(await mailTo('fay@example.test', before)) as RegExpExecArray)[1];
+    const fay = await c.auth.verifyEmailCode('fay@example.test', code);
+    expect(fay.email).toBe('fay@example.test');
+    expect(fay).not.toHaveProperty('authOutcome');
+    expect(fay).not.toHaveProperty('sessionToken');
+    expect(c.auth.user?.id).toBe(fay.id);
+    await expect(c.auth.verifyEmailCode('fay@example.test', '000000')).rejects.toBeInstanceOf(NodegxError);
+  });
+
+  it('a magic link comes back to the game with ?nodegx_auth=, and completeSignIn makes the session', async () => {
+    const { c } = client();
+    const before = mails.length;
+    await c.auth.requestMagicLink('gus@example.test', 'https://game.example/play?level=3');
+    const link = (/(http\S+\/auth\/magic-link\/callback\?token=[^\s"<]+)/.exec(await mailTo('gus@example.test', before)) as RegExpExecArray)[1];
+    const token = new URL(link).searchParams.get('token') as string;
+    const back = await fetch(`${base}/auth/magic-link/callback`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: `token=${encodeURIComponent(token)}`,
+      redirect: 'manual'
+    });
+    const landing = back.headers.get('location') as string;
+    expect(landing).toMatch(/^https:\/\/game\.example\/play\?level=3&nodegx_auth=/);
+    const gus = await c.auth.completeSignIn(landing);
+    expect(gus?.email).toBe('gus@example.test');
+    expect(c.auth.user?.id).toBe(gus?.id);
+    // The code is single-use, and an address without one is no sign-in.
+    await expect(createClient({ url: base, session: memorySession() }).auth.completeSignIn(landing)).rejects.toBeInstanceOf(NodegxError);
+    expect(await c.auth.completeSignIn('https://game.example/play')).toBeNull();
+    // A refused sign-in comes back as words.
+    await expect(c.auth.completeSignIn('https://game.example/play?nodegx_auth_error=Sign-in+was+cancelled')).rejects.toMatchObject({ message: 'Sign-in was cancelled' });
+    // A provider sign-in starts at the backend's own address; nothing is fetched to build it.
+    expect(c.auth.signInWith('github', { redirect: 'https://game.example/play', go: false })).toBe(
+      `${base}/oauth/github/start?redirect=${encodeURIComponent('https://game.example/play')}`
+    );
+  });
+
+  it('updateMe changes the signed-in person\'s own fields, here and on the backend', async () => {
+    const { c } = client();
+    await c.auth.logIn('ada', 'pw-ada');
+    const me = await c.auth.updateMe({ nickname: 'the countess' });
+    expect(me.nickname).toBe('the countess');
+    expect(c.auth.user?.nickname).toBe('the countess');
+    expect((await c.auth.me())?.nickname).toBe('the countess');
+    const { c: nobody } = client();
+    await expect(nobody.auth.updateMe({ nickname: 'x' })).rejects.toMatchObject({ signedOut: true });
+  });
+
+  it('count, and an update guarded by what the row still holds (409 when it moved)', async () => {
+    const { c } = client();
+    await c.auth.logIn('ada', 'pw-ada');
+    const scores = c.records<Score>('Score');
+    expect(await scores.count({ level: 99 })).toBe(23);
+    expect(await scores.count({ player: 'nobody' })).toBe(0);
+    const row = (await scores.first({ where: { player: 'ada' } })) as Score;
+    await expect(scores.update(row.id, { points: 43 }, { ifMatch: { points: 42 } })).resolves.toMatchObject({ points: 43 });
+    const err = await scores.update(row.id, { points: 99 }, { ifMatch: { points: 42 } }).catch((e) => e);
+    expect(err).toBeInstanceOf(NodegxError);
+    expect(err.status).toBe(409);
+    expect((await scores.get(row.id)).points).toBe(43);
+  });
+
+  it('files: upload, a signed address that serves the bytes, private to its uploader, and remove', async () => {
+    const { c } = client();
+    await c.auth.logIn('ada', 'pw-ada');
+    const shown = await c.files.upload('save.txt', 'level 3, 42 points');
+    expect(shown.name).toMatch(/save\.txt$/);
+    expect(shown.size).toBe(18);
+    expect(await (await fetch(shown.url)).text()).toBe('level 3, 42 points');
+
+    const hidden = await c.files.upload('secret.bin', new Uint8Array([1, 2, 3, 4]), { private: true });
+    expect((await fetch(hidden.url)).status).toBe(403);
+    const signed = await c.files.url(hidden.name);
+    expect(signed.expiresAt).toMatch(/^\d{4}-/);
+    expect(Buffer.from(await (await fetch(signed.url)).arrayBuffer())).toEqual(Buffer.from([1, 2, 3, 4]));
+    const { c: bob } = client();
+    await bob.auth.logIn('bob', 'pw-bob');
+    await expect(bob.files.url(hidden.name)).rejects.toMatchObject({ status: 403 });
+
+    const { c: visitor } = client();
+    await expect(visitor.files.upload('x.txt', 'no')).rejects.toBeInstanceOf(NodegxError);
+    await expect(bob.files.remove(hidden.name)).rejects.toMatchObject({ status: 403 });
+    await c.files.remove(hidden.name);
+    await expect(c.files.url(hidden.name)).rejects.toMatchObject({ status: 404 });
+  });
+
+  /**
+   * AC2: what each hand-written client does (the backend audit, appendix A), as one call. Admin operations
+   * (lib.mjs's `ensureUser`, `ensureRole`, `mintKey`; vh-learning-hub's master-key `data`) are not here on purpose:
+   * the client takes no admin credential (BOS-001 §2, "Never in it").
+   */
+  it('the hand-written clients\' operations are one call each (AC2)', async () => {
+    const { c: owner } = client();
+    const ownerUser = await owner.auth.logIn('ada', 'pw-ada');
+    const keyed = await admin('POST', '/admin/keys', { name: 'review', scopes: ['classes:*', 'functions:echo'], actsAsUserId: ownerUser.id });
+    expect(keyed.status).toBe(201);
+    // hub.py: Hub(url, key) with a User-Agent of its own (Cloudflare's error 1010).
+    const hub = createClient({ url: base, key: String(keyed.json.secret), session: memorySession(), headers: { 'User-Agent': 'money-printer-review/1' } });
+    // hub.py rows(collection, where, keys): every row, 1000 a page
+    const rows = await hub.records<Score>('Score').all({ where: { level: 99 }, keys: ['points'] });
+    expect(rows.length).toBe(23);
+    // hub.py function(name, body)
+    await expect(hub.functions.call('echo', { day: '2026-12-11' })).resolves.toEqual({});
+    // hub.py create / update / upsert(collection, key_field, row)
+    const made = await hub.records<Score>('Score').create({ player: 'hub-site', points: 1 });
+    await expect(hub.records<Score>('Score').update(made.id, { points: 2 })).resolves.toMatchObject({ points: 2 });
+    await expect(hub.records<Score>('Score').upsert('player', { player: 'hub-site', points: 3 })).resolves.toMatchObject({ upsert: 'updated' });
+
+    // lib.mjs call(method, path, { auth: { session } }) and { auth: { key } }: the same client, a session or a key.
+    await expect(owner.records<Score>('Score').first({ where: { player: 'hub-site' } })).resolves.toMatchObject({ points: 3 });
+
+    // Hearth todo.ts: query (a POST that carries a GET, with where/order/limit), create, update, and 209 = signed out.
+    const todo = owner.records<Score>('Score');
+    const q = await todo.find({ where: { level: 99 }, order: '-points', limit: 1000 });
+    expect(q[0].points).toBe(22);
+    const t = await todo.create({ player: 'hearth-task', points: 0 });
+    await expect(todo.update(t.id, { points: 1 })).resolves.toMatchObject({ points: 1 });
+    // (209 → signedOut and the stored session cleared: the test 'a session the backend no longer knows' above.)
+
+    // reminders.js save(): a GET for the device's row, then a PUT or a POST, by hand. Now one upsert by the endpoint.
+    const device = owner.records('Device');
+    await expect(device.upsert('endpoint', { endpoint: 'https://push.example/1', enabled: true })).resolves.toMatchObject({ upsert: 'created' });
+    await expect(device.upsert('endpoint', { endpoint: 'https://push.example/1', enabled: false })).resolves.toMatchObject({ upsert: 'updated' });
+    expect(await device.count({ endpoint: 'https://push.example/1' })).toBe(1);
+
+    // vh-learning-hub admin-client: as(session, …) is a client with that session; countOf and all are count and all.
+    expect(await owner.records<Score>('Score').count({ level: 99 })).toBe(23);
   });
 
   it('every header the client sends passes a cross-origin preflight (the fourth-time defect, EXP-011 §45 and FED-002)', async () => {

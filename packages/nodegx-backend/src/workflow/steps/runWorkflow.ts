@@ -24,6 +24,8 @@ export interface PieceRunRequest {
   parent: { executionId: string; workflowId: string; stepId: string; depth: number };
   test?: boolean;
   startedByApp?: boolean;
+  /** P138 BOS-002: the person a called run is for; the piece acts as them too. */
+  caller?: import('../types').RunCaller;
   /** Called with the piece's run id as soon as its record is open (so a cancel can reach it). */
   onStarted?: (executionId: string) => void;
 }
@@ -68,6 +70,7 @@ export class RunWorkflowStepExecutor implements StepExecutor {
         parent: { executionId: ctx.run?.executionId ?? '', workflowId: ctx.workflow.id, stepId: ctx.step.id, depth },
         ...(ctx.run?.test ? { test: true } : {}),
         ...(ctx.startedByApp ? { startedByApp: true } : {}),
+        ...(ctx.caller ? { caller: ctx.caller } : {}),
         onStarted: (eid) => {
           child = eid;
           if (ctx.signal.aborted) runner.cancel(eid);

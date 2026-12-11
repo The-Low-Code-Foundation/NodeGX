@@ -1564,6 +1564,14 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       .describe(
         "Record steps act as the app, past the tables' rules (omitted = true); false = as a visitor, so the rules decide"
       ),
+    // P138 BOS-002
+    callable: z
+      .boolean()
+      .optional()
+      .describe(
+        'Plain code may call it: POST /functions/<id> (@nodegx/client functions.call), as the signed-in caller under ' +
+          "functions.<id> in nodegx.security.json; answers its return. Server logic plain code calls: prefer it to a graph function"
+      ),
     steps: z.array(workflowStep).describe('The step DAG (must be acyclic; every edge target must exist)')
   };
 
