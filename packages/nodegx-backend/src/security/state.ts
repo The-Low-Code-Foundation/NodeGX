@@ -55,6 +55,8 @@ import {
   proposedFunctionsBlock
 } from './model';
 import { writeDataJSON } from '../config/dataDirStore';
+import { ACCESS_PREFIX as CONNECTOR_ACCESS_PREFIX, keyScopesFor } from '../connector/model';
+import type { ResolvedAccess } from '../connector/ConnectorStore';
 
 export class SecurityStartupError extends Error {
   code: string;
@@ -177,6 +179,17 @@ const ALL = Object.freeze({ by: {}, otherwise: 'all' as const });
  */
 export const CREDENTIAL_HEADERS: readonly string[] = ['authorization', 'x-parse-master-key', 'x-nodegx-api-key', 'x-parse-session-token'];
 
+/**
+ * P141: a credential this backend issued that has stopped working (a connector access token past its hour, rotated
+ * away or ended). The same 401 as any refused credential, but not a guess, so it spends nothing from BAK-005's
+ * failure budget: see `ConnectorStore.resolveAccess`.
+ */
+export class StaleCredential extends HttpError {
+  constructor() {
+    super(401, 'Unauthorized.');
+  }
+}
+
 export function carriesCredential(headers: Record<string, string | string[] | undefined>): boolean {
   return CREDENTIAL_HEADERS.some((h) => headers[h] !== undefined && headers[h] !== '');
 }
@@ -235,6 +248,8 @@ export class SecurityState {
   private readonly deps: SecurityDeps;
   /** ISL-040: every session minted and read on this backend goes through this one. */
   readonly sessions: Sessions;
+  /** P141: how a connector access token becomes a connection (set by the service once the store exists). */
+  private connectorResolver: ((token: string) => Promise<ResolvedAccess | 'stale' | null>) | null = null;
 
   constructor(deps: SecurityDeps) {
     this.deps = deps;
@@ -440,6 +455,11 @@ export class SecurityState {
   // Principal resolution (evaluation-order step 1)
   // ==========================================================================
 
+  /** P141: the connector store's reader of access tokens. Without one, every connector token is refused. */
+  setConnectorResolver(resolve: (token: string) => Promise<ResolvedAccess | 'stale' | null>): void {
+    this.connectorResolver = resolve;
+  }
+
   async resolvePrincipal(req: http.IncomingMessage): Promise<Principal> {
     const h = req.headers;
 
@@ -478,6 +498,33 @@ export class SecurityState {
     if (bearer) {
       const admin = this.matchAdminCredential(bearer);
       if (admin) return admin;
+    }
+
+    // P141 — a token an MCP client got by signing a person in (the backend as its own authorization server). Its
+    // prefix is its own, so this is a dispatch on shape and never a second lookup of a key. It resolves to the
+    // principal a key bound to that person is, scoped to what they allowed: every rule, row ACL and function rule that
+    // narrows a bound key narrows it, through the same code. The dispatcher holds it to `/mcp` (`connection`).
+    if (bearer && bearer.startsWith(CONNECTOR_ACCESS_PREFIX)) {
+      const access = this.connectorResolver ? await this.connectorResolver(bearer) : null;
+      if (access === 'stale') throw new StaleCredential();
+      if (!access) throw new HttpError(401, 'Unauthorized.');
+      const name = `connector:${access.connectionId}`;
+      let actsAs: ActingUser | null;
+      try {
+        actsAs = await this.actingUserFor(access.userId, name);
+      } catch {
+        // A person removed or disabled since they allowed it: the connection stops, in the one sentence every
+        // failed credential gets (no oracle for which).
+        throw new HttpError(401, 'Unauthorized.');
+      }
+      if (!actsAs) throw new HttpError(401, 'Unauthorized.');
+      return {
+        kind: 'apiKey',
+        name,
+        scopes: keyScopesFor(access.scopes),
+        actsAs,
+        connection: { id: access.connectionId, clientId: access.clientId, clientName: access.clientName, resource: access.resource }
+      };
     }
 
     // 2. API key — in its own header, or as the Bearer token above.

@@ -70,6 +70,7 @@ import { isTemplateId, renderTemplate } from './email/templates';
 import { AuthConfigState } from './auth/AuthConfigState';
 import { DEFAULT_SESSION_IDLE_DAYS } from './auth/model';
 import { ensureIdentityTable } from './auth/identities';
+import { ensureConnectorTables } from './connector/ConnectorStore';
 import { clearDiscoveryCache } from './auth/oidc';
 import { attachDataDirStore } from './config/dataDirStore';
 
@@ -1158,6 +1159,9 @@ export class BackendService {
     // back unbound — which fails OPEN, into the exact "the key sees everybody's
     // rows" behaviour the binding exists to stop.
     sm.addColumn('_ApiKey', { name: 'actsAsUserId', type: 'String' });
+    // P141: the connector's rows (MCP clients signing a person in): registrations, codes, connections, token pairs.
+    // System collections like `_ApiKey`, so they are off /classes by construction and live in the record store.
+    ensureConnectorTables(sm);
     // BAK-002: password-reset / verify-email tokens — hashed at rest, single-use.
     // BAK-004 adds two columns for magic links: `email`, because a signup link
     // is issued before any user exists (so `userId` is empty and the address is

@@ -35,7 +35,7 @@ import type { IStorageFacade } from '@noodl/backend-contract';
 import type { AclOption } from '../persistence/AdapterFacade';
 import type { ExecutionHistory } from '../execution/ExecutionStore';
 import { scanDeployedFunctions } from '../workflow/functionDeclarations';
-import { carriesCredential } from '../security/state';
+import { carriesCredential, StaleCredential } from '../security/state';
 import type { IdempotencyStore } from '../execution/IdempotencyStore';
 import { buildRunPayload } from '../workflow/runPayload';
 import type { WorkflowRunner } from '../workflow/WorkflowRunner';
@@ -111,6 +111,9 @@ import {
 import { REQUEST_ID_HEADER, resolveRequestId } from '../ops/request-id';
 import { SERVICE_VERSION, applyAdminSecurityHeaders, applyCors, serverHeader } from '../ops/headers';
 import { McpRoutes } from './mcp/McpRoutes';
+import { ConnectorRoutes } from '../connector/ConnectorRoutes';
+import { ConnectorStore } from '../connector/ConnectorStore';
+import { DEFAULT_REFRESH_DAYS } from '../connector/model';
 import { sessionForActingKey } from './actingSession';
 import { metrics, recordRateLimited, recordRequest, registerProcessGauges } from '../ops/metrics';
 import { HttpError, parseURL, readJSONBody, readRawBody, sendError, sendJSON } from './http-util';
@@ -479,6 +482,9 @@ export class HttpServer {
   private readonly email: EmailRoutes;
   private readonly adminEmail: AdminEmailRoutes;
   private readonly oauth: OAuthRoutes;
+  /** P141: the backend as its own authorization server for `/mcp`. */
+  readonly connector: ConnectorRoutes;
+  readonly connectorStore: ConnectorStore;
   private readonly adminAuth: AdminAuthRoutes;
   /** BAK-005's dashboard, or null when `--no-admin` removed it entirely. */
   private readonly dashboard: AdminDashboardRoutes | null;
@@ -540,6 +546,23 @@ export class HttpServer {
       limiter: this.rateLimiter,
       clientAddress: (req) => clientIp(req, this.ops.config.rateLimit.trustedProxies),
       audit: deps.audit
+    });
+    // P141: a connection lasts as long as a sign-in left unused does (the Sign-in page's idle days).
+    this.connectorStore = new ConnectorStore(
+      deps.facade,
+      () => (deps.auth.config.sessions?.idleDays || DEFAULT_REFRESH_DAYS) * 24 * 60 * 60 * 1000
+    );
+    deps.security.setConnectorResolver((token) => this.connectorStore.resolveAccess(token));
+    this.connector = new ConnectorRoutes({
+      facade: deps.facade,
+      store: this.connectorStore,
+      sessions: deps.security.sessions,
+      auth: deps.auth,
+      emailConfig: deps.emailConfig,
+      limiter: this.rateLimiter,
+      clientAddress: (req) => clientIp(req, this.ops.config.rateLimit.trustedProxies),
+      backendName: deps.options.backendName,
+      metadata: deps.options.connectorClientMetadata
     });
     this.adminAuth = new AdminAuthRoutes({
       auth: deps.auth,
@@ -812,6 +835,21 @@ export class HttpServer {
       { method: 'POST', pattern: 'mcp', access: { kind: 'mcp' }, handler: (ctx) => mcp.handle(ctx) },
       { method: 'GET', pattern: 'mcp', access: { kind: 'mcp' }, handler: (ctx) => mcp.noStream(ctx) },
 
+      // ---- Signing in to /mcp from an MCP client (P141) ----------------------
+      // The backend as its own OAuth 2.1 authorization server for its MCP door. Public by design: discovery,
+      // registration and the token endpoint are how a client that holds nothing yet gets something. Each is rate
+      // limited inside. See connector/ConnectorRoutes.ts.
+      { method: 'GET', pattern: '.well-known/oauth-protected-resource', access: { kind: 'public' }, handler: (ctx) => this.connector.protectedResource(ctx) },
+      { method: 'GET', pattern: '.well-known/oauth-protected-resource/mcp', access: { kind: 'public' }, handler: (ctx) => this.connector.protectedResource(ctx) },
+      { method: 'GET', pattern: '.well-known/oauth-authorization-server', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizationServer(ctx) },
+      { method: 'POST', pattern: 'connector/register', access: { kind: 'public' }, handler: (ctx) => this.connector.register(ctx) },
+      { method: 'GET', pattern: 'connector/authorize', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizePage(ctx) },
+      { method: 'POST', pattern: 'connector/authorize', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizeDecision(ctx) },
+      { method: 'POST', pattern: 'connector/session', access: { kind: 'public' }, handler: (ctx) => this.connector.keepSession(ctx) },
+      { method: 'POST', pattern: 'connector/sign-out', access: { kind: 'public' }, handler: (ctx) => this.connector.signOut(ctx) },
+      { method: 'POST', pattern: 'connector/token', access: { kind: 'public' }, handler: (ctx) => this.connector.token(ctx) },
+      { method: 'POST', pattern: 'connector/revoke', access: { kind: 'public' }, handler: (ctx) => this.connector.revoke(ctx) },
+
       // ---- Files (BAK-006) --------------------------------------------------
       {
         method: 'POST',
@@ -990,6 +1028,26 @@ export class HttpServer {
         handler: async (ctx) => {
           const user = await users.requireUser(ctx.req);
           await this.oauth.unlinkIdentity(ctx, user.objectId as string, ctx.params.id);
+        }
+      },
+
+      // P141: the apps a person has connected to their account (Claude, a custom connector), and ending one.
+      {
+        method: 'GET',
+        pattern: 'users/me/connections',
+        access: { kind: 'session' },
+        handler: async (ctx) => {
+          const user = await users.requireUser(ctx.req);
+          await this.connector.ownList(ctx, user.objectId as string);
+        }
+      },
+      {
+        method: 'DELETE',
+        pattern: 'users/me/connections/:id',
+        access: { kind: 'session' },
+        handler: async (ctx) => {
+          const user = await users.requireUser(ctx.req);
+          await this.connector.ownRevoke(ctx, user.objectId as string);
         }
       },
 
@@ -1226,6 +1284,9 @@ export class HttpServer {
       { method: 'PUT', pattern: 'admin/views/:collection/:name', access: { kind: 'admin' }, handler: (ctx) => this.adminViews.save(ctx) },
       { method: 'DELETE', pattern: 'admin/views/:collection/:name', access: { kind: 'admin' }, handler: (ctx) => this.adminViews.remove(ctx) },
       { method: 'GET', pattern: 'admin/keys', access: { kind: 'admin' }, handler: (ctx) => adminSec.listKeys(ctx) },
+      // P141: every app a person connected by signing in (`?userId=` narrows to one person), and ending one.
+      { method: 'GET', pattern: 'admin/connections', access: { kind: 'admin' }, handler: (ctx) => this.connector.adminList(ctx) },
+      { method: 'POST', pattern: 'admin/connections/:id/revoke', access: { kind: 'admin' }, handler: (ctx) => this.connector.adminRevoke(ctx) },
       { method: 'POST', pattern: 'admin/keys', access: { kind: 'admin' }, handler: (ctx) => adminSec.createKey(ctx) },
       { method: 'PUT', pattern: 'admin/keys/:id', access: { kind: 'admin' }, handler: (ctx) => adminSec.updateKey(ctx) },
       {
@@ -1609,6 +1670,10 @@ export class HttpServer {
         withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace)).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
           if (err instanceof RuleRefusal) this.noteRefusal(trace, err);
+          // P141: every 401 on the MCP door says where to sign in (RFC 9728 §5.1, the MCP spec's MUST).
+          if (err instanceof HttpError && err.status === 401 && trace.route === 'mcp' && !res.headersSent) {
+            res.setHeader('WWW-Authenticate', this.connector.challenge(req));
+          }
           sendError(res, err);
         });
       });
@@ -1970,7 +2035,8 @@ export class HttpServer {
       try {
         principal = await this.security.resolvePrincipal(req);
       } catch (e) {
-        this.authLimiter.recordFailure(authBucket);
+        // P141: an expired connector token is not a guess (StaleCredential); everything else is counted.
+        if (!(e instanceof StaleCredential)) this.authLimiter.recordFailure(authBucket);
         // A rejected credential IS an audited event — it is the one an operator
         // reads when asking "is somebody trying?" — and it is recorded whatever
         // route was being reached for.
@@ -2113,6 +2179,11 @@ export class HttpServer {
 
     // Steps 2–3: dev-open fast-path, then the route gate.
     const gated = this.checkAccess(route.access, principal, params, body, query);
+    // P141: a connector token is audience-bound. One issued for another address of this backend (a `baseUrl` set
+    // since, another host name) is refused like an unknown one, and the client signs in again.
+    if (principal.kind === 'apiKey' && principal.connection && principal.connection.resource !== this.connector.resource(req)) {
+      throw new HttpError(401, 'Unauthorized.');
+    }
     // P116 ONT-004: what a path rule narrows this caller to, per collection.
     const narrowings = new Map<string, AclOption['only']>();
     if (gated?.narrow) narrowings.set(gated.collection, { collection: gated.collection, where: gated.narrow });
@@ -2221,12 +2292,21 @@ export class HttpServer {
         );
       }
       if (principal.kind !== 'apiKey') {
+        // P141: the 401 carries `WWW-Authenticate` (added where errors are sent), which is how an MCP client finds
+        // the backend's sign-in; the sentence is for a person reading a raw response.
         throw new HttpError(
           401,
-          'This endpoint needs a NodeGX API key, in X-NodeGX-Api-Key or as a Bearer token.'
+          'This endpoint needs you to sign in: an MCP client (Claude on the web, on a phone, a custom connector) does ' +
+            'it for you from the WWW-Authenticate header. Or send a NodeGX API key, in X-NodeGX-Api-Key or as a Bearer token.'
         );
       }
       return;
+    }
+
+    // P141: a token a person allowed an MCP client is for `/mcp` and nothing else (RFC 8707 audience). Refused here,
+    // after the MCP gate and before every other one, in the sentence any unknown credential gets.
+    if (principal.kind === 'apiKey' && principal.connection) {
+      throw new HttpError(401, 'Unauthorized.');
     }
 
     // Step 2b: dev-open relaxes the remaining gates — only ever active on

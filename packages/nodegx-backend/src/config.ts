@@ -18,6 +18,7 @@ import type { DataDirStore } from './config/dataDirStore';
 import type { BucketBinding } from './storage/BindingDriver';
 import type { HostImageTransformer } from './storage/transform';
 import type { RecordEngine } from './persistence/createAdapter';
+import type { ClientMetadataFetcher } from './connector/clientMetadata';
 
 /** Fully-resolved options a BackendService runs with. */
 export interface BackendServiceOptions {
@@ -155,6 +156,12 @@ export interface BackendServiceOptions {
    * `BackendService.fireDueSchedules()`. On Cloudflare, the object's alarm. Not a CLI flag.
    */
   scheduleWake: ScheduleWake | null;
+  /**
+   * P141 — what fetches a Client ID Metadata Document (an MCP client whose `client_id` is an https URL). Absent = the
+   * real fetch, fenced against private addresses (`connector/clientMetadata.ts`). A test hands in one that serves a
+   * document without the network. Not a CLI flag.
+   */
+  connectorClientMetadata?: ClientMetadataFetcher;
 }
 
 /** P115 HST-016: told the earliest instant any schedule of this backend is due, or null for none. */
