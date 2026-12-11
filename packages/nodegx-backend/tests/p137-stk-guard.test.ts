@@ -67,6 +67,20 @@ describe('the small-group guard', () => {
     expect(JSON.stringify(out)).not.toMatch(/Kofi|Ada|Say what/);
   });
 
+  it('S2: a hidden page row keeps NO label at all, and every hidden one merges into one row', () => {
+    // A page path, a button's name, a form, an error message can each name the one person who met it.
+    const out = serve('clicks', [
+      { page: '/basket', target: 'checkout', count: 40, visits: 30 },
+      { page: '/u/:id/admin-for-kofi', target: 'Delete Kofi', count: 2, visits: 1 },
+      { page: '/basket', target: 'Remove Ada’s item', count: 1, visits: 1 }
+    ]);
+    expect(out).toEqual([
+      { page: '/basket', target: 'checkout', count: 40 },
+      { count: null, fewerThan: 5, other: true, groups: 2 }
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/Kofi|Ada|admin-for/);
+  });
+
   it('counts the group by distinct visits, not calls: one visit refused ten times stays hidden', () => {
     const store = new AnalyticsStore();
     store.open(tmp());
