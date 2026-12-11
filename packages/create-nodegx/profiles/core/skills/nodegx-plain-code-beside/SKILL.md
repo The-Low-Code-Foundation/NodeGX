@@ -101,6 +101,10 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 When a call is refused, the client throws a `NodegxError` with the backend's own words, its `status`, and `signedOut`
 when the session has ended. Show the person's user that message rather than a guess.
 
+To start it again another day (the backend stops with the agent's session): `npx @nodegx/preview <the project's
+folder>`. For a project with no pages it starts the backend and prints its address and `/_admin`. The person's own
+page is served however they like beside it.
+
 ## 5. Putting it online
 
 `npx @nodegx/backend deploy cloudflare <the project's folder>` (the `nodegx-putting-it-online` skill has the steps).

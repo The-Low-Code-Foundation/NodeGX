@@ -8,6 +8,9 @@
  * @module noodl-preview/cli
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
+
 import type { FSWatcher } from 'chokidar';
 
 // Must be first: binds @noodl/platform and populates NodeLibrary before any
@@ -133,6 +136,53 @@ async function rebuild(server: PreviewServer, dir: string, format: ProjectFormat
   }
 }
 
+/** A project made with `create_project backendOnly`: `metadata.backendOnly` in its `nodegx.project.json`. */
+function isBackendOnly(dir: string): boolean {
+  try {
+    const file = JSON.parse(fs.readFileSync(path.join(dir, 'nodegx.project.json'), 'utf8')) as { metadata?: { backendOnly?: unknown } };
+    return file.metadata?.backendOnly === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Starts a backend-only project's backend and stays up beside it; `--open` opens its back office. */
+async function runBackendOnly(dir: string, open: boolean, startBackend: boolean): Promise<void> {
+  const named = namedBackend(dir);
+  log('  this app has no pages: it is a backend for code of your own');
+  if (!named) {
+    log("  ! it has no local backend yet. Ask your agent to call provision_backend, then run this again.");
+    process.exitCode = 1;
+    return;
+  }
+  const backend: OwnBackend | null = startBackend ? await keepOwnBackend(dir, log) : null;
+  const first = backend?.first.state;
+  if (first === 'failed' || first === 'missing' || first === 'no-service') {
+    process.exitCode = 1;
+    backend?.stop();
+    return;
+  }
+  const office = `${named.endpoint}/_admin`;
+  log(`  → backend:     ${named.endpoint}   (your own page talks to it here, with @nodegx/client)`);
+  log(`  → back office: ${office}   (sign in with your own account)`);
+  log('  Ctrl-C to stop');
+  if (open) {
+    const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require('child_process').spawn(opener, [office], { detached: true, stdio: 'ignore' }).unref();
+  }
+  // Stay up while the backend this preview started runs: the backend dies with the preview (OWN-019).
+  const keepAlive = setInterval(() => undefined, 60_000);
+  const shutdown = () => {
+    log('\nstopping…');
+    clearInterval(keepAlive);
+    backend?.stop();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -155,11 +205,20 @@ async function main(): Promise<void> {
   let dir: string;
   let format: ProjectFormat;
   try {
-    assertDeployAssets();
     ({ dir, format } = resolveTarget(args.target));
+    // OVN1211-BACKENDONLYSTART (n1-kit-stranger, 2026-12-11): a project made with `backendOnly` has no page, so there
+    // is nothing to render, and "✗ No renderable root node" told a person their app was broken. The same command is
+    // how they start it again: it starts the backend and says where it and the back office are (no viewer runtime).
+    if (format !== 'v2' || !isBackendOnly(dir)) assertDeployAssets();
   } catch (err) {
     process.stderr.write(`noodl-preview: ${err instanceof Error ? err.message : String(err)}\n`);
     process.exitCode = 2;
+    return;
+  }
+
+  if (format === 'v2' && isBackendOnly(dir)) {
+    log(`noodl-preview — ${dir} (${format})`);
+    await runBackendOnly(dir, args.open, args.backend);
     return;
   }
 
