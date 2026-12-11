@@ -24,6 +24,7 @@
   "scripts": {
     "test": "node --test",
     "stamp": "node scripts/stamp.js",
+    "precut:packages": "node scripts/named-packages.js",
     "prepublishOnly": "node ../../scripts/kit-learnings/harvest.mjs --gate"
   },
   "publishConfig": {

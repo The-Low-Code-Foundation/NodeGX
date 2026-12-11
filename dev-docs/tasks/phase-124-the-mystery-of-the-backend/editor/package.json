@@ -33,7 +33,7 @@
     "test": "node test/run-all.mjs"
   },
   "dependencies": {
-    "@nodegx/backend-kit": "^0.1.0",
+    "@nodegx/backend-kit": "^0.2.0",
     "@nodegx/canvas-look": "^0.1.0"
   },
   "devDependencies": {
