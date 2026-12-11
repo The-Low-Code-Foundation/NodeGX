@@ -31,7 +31,11 @@ await hub.functions.call('collect', { visits: 12 });
 | `request(method, path, body)` | one request on the wire, for what is not covered yet |
 
 The session is kept in `localStorage` in a browser and in memory elsewhere; pass `session: { get, set }` to keep it
-somewhere else (a desktop app's keychain, say).
+somewhere else (a desktop app's keychain, say). Two clients for one backend in one page share the stored session: give
+the second `session: memorySession()` to keep it apart.
+
+`files.upload` returns the stored file, whose `name` carries a prefix the backend adds: keep it, and pass it to
+`files.url` and `files.remove`. `readers` names roles (`'role:crew'`), never a person's id.
 
 ## The rules stay in the backend
 

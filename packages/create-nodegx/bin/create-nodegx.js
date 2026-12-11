@@ -129,6 +129,10 @@ const AGENT_NOTE = [
   "If it shows or changes the app's backend (its tables, rules, people, triggers or runs), the guide is",
   '`nodegx-your-own-backend-editor` (`.claude/skills/nodegx-your-own-backend-editor/SKILL.md`).',
   '',
+  // P138 BOS-003/BOS-001 (R5): a backend for code the person writes is a project with no pages, and the client is a package.
+  'If I want a backend for code I write myself (a site, a game, a script), read `nodegx-plain-code-beside`',
+  '(`.claude/skills/nodegx-plain-code-beside/SKILL.md`) first: a NodeGX project with no pages, and `@nodegx/client`.',
+  '',
   // P18 EXP-023 (Richard, 2026-10-21): the off-ramp is on npm, and the note says how to leave.
   'If I want to leave NodeGX with the source: `npx @nodegx/export export <the app\'s folder> --dry-run` says first what',
   'will and will not translate, and without `--dry-run <an empty folder>` writes a React + Vite app there.',
