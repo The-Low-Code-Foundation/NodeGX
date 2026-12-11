@@ -19,6 +19,14 @@
  * even if the workflow was edited since: a person approved what THAT version proposed, and a renamed step would
  * otherwise strand or misroute the run.
  *
+ * ## P142: the same snapshot is every run's checkpoint
+ *
+ * Phase 142 takes this snapshot before every step a top-level run executes (`RunCheckpointStore`), so a run the
+ * process dies under is finished by the next one, and a long `wait` ends the run `waiting` with the instant to wake.
+ * It added only OPTIONAL fields (`stepsSkipped`, `returnConflict`, `stopAfter`, `waiting`, `restarts`), so a proposal
+ * written before it still resumes and the version is still 1. For a checkpoint, `stepId` is the step about to run:
+ * the one that may have been in flight when the process died.
+ *
  * @module nodegx-backend/workflow/continuation
  */
 
@@ -63,6 +71,36 @@ export interface RunSnapshot {
    */
   caller?: Omit<RunCaller, 'sessionToken'>;
   test?: boolean;
+  /** P142: steps recorded skipped so far (a continued run's record counts on from here). */
+  stepsSkipped?: number;
+  /** P142: `return` steps that ran after the first (CWF-002's conflict list). */
+  returnConflict?: string[];
+  /** P142: a test run's *Test up to this step* (BWF-002), so a resumed test run still stops there. */
+  stopAfter?: string;
+  /** P142 DUR-002: how many restarts this run has come through so far. */
+  restarts?: number;
+  /**
+   * P142 DUR-003: the run ended `waiting` on a long `wait` / `wait-until` (`stepId`). When woken, that step's output
+   * is `output` with `waitedMs` filled in, and it takes the `select` routes. `logStepId` is the step's row in the
+   * execution record, left open while the run waits and closed when it wakes.
+   */
+  waiting?: {
+    stepId: string;
+    since: number;
+    until: number;
+    output: Record<string, unknown>;
+    select?: string[];
+    logStepId?: string;
+  };
+}
+
+/**
+ * P142: how a checkpointed run is carried on. `restart`: the process died while it ran; its checkpoint's `stepId` may
+ * have been in flight. `wake`: it ended `waiting` on a long wait, and the time has come.
+ */
+export interface RunContinue {
+  checkpoint: RunSnapshot;
+  cause: 'restart' | 'wake';
 }
 
 /**

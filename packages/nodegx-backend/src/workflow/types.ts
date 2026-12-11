@@ -257,6 +257,12 @@ export interface WorkflowRunResult {
   waitingOn?: { proposalId: string; stepId: string };
   /** P139 PIL-002: this run finishes the run that ended `waiting` on a proposal. */
   resumedFrom?: { executionId: string; proposalId: string };
+  /** P142 DUR-003: the run ended `waiting` on a long wait, and is woken at this instant (ISO 8601). */
+  waitingUntil?: string;
+  /** P142 DUR-002: how many restarts the run came through, carried on each time from its last step. */
+  restarts?: number;
+  /** P142 DUR-004: where the run stands, in plain words ("waiting until …", "resumed after a restart"). */
+  said?: string;
   error?: string;
 }
 

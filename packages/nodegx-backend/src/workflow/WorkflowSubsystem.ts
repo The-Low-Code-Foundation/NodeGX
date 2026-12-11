@@ -32,7 +32,24 @@ import type { PieceRunner } from './steps/runWorkflow';
 import { buildRunPayload } from './runPayload';
 import type { RunCaller, WorkflowDefinition, WorkflowRunResult } from './types';
 import type { ProposalStore } from '../proposals/ProposalStore';
+import { checkSnapshot } from './continuation';
 import type { RunResume } from './continuation';
+import type { RunCheckpoints, StoredCheckpoint } from './RunCheckpointStore';
+
+/** P142: how often the host is woken while a checkpointed run is running, to carry on one its process lost. */
+export const RUN_WATCHDOG_MS = 60 * 1000;
+/** A Node timer cannot be set further ahead than this (≈24.8 days); a longer wait is re-armed when it fires. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/** P142: what `start()` found. */
+export interface RecoverReport {
+  /** Records left `running` with no checkpoint: marked interrupted, as before. */
+  interrupted: number;
+  /** Runs with a `running` checkpoint: carried on from their last step. */
+  resumed: number;
+  /** Runs waiting on a long wait: handed back to the clock. */
+  waiting: number;
+}
 
 export interface WorkflowSubsystemDeps {
   dataDir: string;
@@ -44,6 +61,8 @@ export interface WorkflowSubsystemDeps {
   executor?: StepExecutor;
   /** P139 PIL-001: where `propose` steps keep their proposals (the record store; absent = the step fails, saying so). */
   getProposals?: () => ProposalStore | null;
+  /** P142 DUR-001: where runs keep their checkpoints (the record store). Absent: runs are in memory, as in v1. */
+  checkpoints?: RunCheckpoints;
 }
 
 export interface RunByIdResult {
@@ -56,8 +75,21 @@ export class WorkflowSubsystem {
   /** P132 BWF-012: saved API calls. Loaded first: the workflow registry checks a written workflow's uses against it. */
   readonly apiCalls: ApiCallRegistry;
   readonly engine: WorkflowEngine;
+  private readonly checkpoints: RunCheckpoints | null;
+  private readonly executions: ExecutionHistory;
+  /** P142 DUR-003: runs waiting on a long wait, by execution id → when to wake them (epoch ms). */
+  private readonly waiting = new Map<string, number>();
+  /** P142: runs this subsystem has handed to the engine to carry on and that have not ended (queued for a slot too). */
+  private readonly carrying = new Set<string>();
+  private readonly inFlight = new Set<Promise<unknown>>();
+  /** P142: the host's clock (a Durable Object's alarm), when it keeps one; otherwise a timer here. */
+  private hostWake: ((at: Date | null) => void) | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private stopped = false;
 
   constructor(deps: WorkflowSubsystemDeps) {
+    this.checkpoints = deps.checkpoints ?? null;
+    this.executions = deps.executions;
     this.apiCalls = new ApiCallRegistry(deps.dataDir);
     const getApiCall = (id: string) => this.apiCalls.get(id);
     this.registry = new WorkflowRegistry(deps.dataDir, getApiCall);
@@ -67,7 +99,17 @@ export class WorkflowSubsystem {
       executions: deps.executions,
       executor: deps.executor || new CompositeStepExecutor({ getRunner: deps.getRunner, getApiCall, getPieceRunner: () => this.pieces, getProposals: deps.getProposals }),
       backendId: deps.backendId,
-      backendName: deps.backendName
+      backendName: deps.backendName,
+      ...(deps.checkpoints
+        ? {
+            checkpoints: deps.checkpoints,
+            onWaiting: (executionId: string, until: number) => {
+              this.waiting.set(executionId, until);
+              this.arm();
+            },
+            onRunsChanged: () => this.arm()
+          }
+        : {})
     });
   }
 
@@ -162,9 +204,158 @@ export class WorkflowSubsystem {
     });
   }
 
-  /** Recover interrupted runs. Call once at startup. Returns the count. */
-  start(): number {
-    return this.engine.recoverInterrupted();
+  /**
+   * At a start (P142 DUR-002): a run whose checkpoint says `running` was going when the last process died, and is
+   * carried on from its last step; a run `waiting` on a long wait goes back to the clock (woken at once if its time
+   * has passed); a record left `running` with no checkpoint is marked interrupted, as in v1. The runs are carried on
+   * just after this returns, so the host has finished starting first (the Worker's loopback, the HTTP server).
+   */
+  async start(): Promise<RecoverReport> {
+    if (!this.checkpoints) return { interrupted: this.engine.recoverInterrupted(), resumed: 0, waiting: 0 };
+    let rows: StoredCheckpoint[] = [];
+    try {
+      rows = await this.checkpoints.list();
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] the runs' checkpoints could not be read: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const interrupted = this.engine.recoverInterrupted(new Set(rows.map((r) => r.executionId)));
+    const toCarry: StoredCheckpoint[] = [];
+    for (const r of rows) {
+      if (r.state === 'waiting') this.waiting.set(r.executionId, r.wakeAt ?? Date.now());
+      else toCarry.push(r);
+    }
+    if (toCarry.length) {
+      setTimeout(() => {
+        if (this.stopped) return;
+        for (const r of toCarry) this.track(this.carryOn(r, 'restart'));
+      }, 0);
+    }
+    this.arm();
+    return { interrupted, resumed: toCarry.length, waiting: rows.length - toCarry.length };
+  }
+
+  /** The service is stopping: no timer fires into it afterwards. */
+  stop(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /**
+   * P142 DUR-003: the host keeps the clock (a Durable Object's one alarm, HST-016's `ScheduleClock` under the name
+   * `runs`). Called once, before `start()`; the host calls `fireDue()` when it wakes.
+   */
+  useHostClock(wake: (at: Date | null) => void): void {
+    this.hostWake = wake;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /** The instant this subsystem next needs waking, told to the host's clock or set on a timer here. */
+  private arm(): void {
+    if (this.stopped) return;
+    let next: number | null = null;
+    for (const at of this.waiting.values()) if (next === null || at < next) next = at;
+    // On a host that can be evicted, a running run keeps a wake a minute ahead: if the host is evicted mid-run, it is
+    // woken to carry the run on. Node is not evicted, so it keeps no watchdog.
+    if (this.hostWake && this.engine.activeRunCount() > 0) {
+      const dog = Date.now() + RUN_WATCHDOG_MS;
+      if (next === null || dog < next) next = dog;
+    }
+    if (this.hostWake) {
+      this.hostWake(next === null ? null : new Date(next));
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (next === null) return;
+    const delay = Math.min(Math.max(0, next - Date.now()), MAX_TIMER_MS);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.fireDue();
+    }, delay);
+    if (typeof this.timer.unref === 'function') this.timer.unref();
+  }
+
+  private track(p: Promise<unknown>): void {
+    const settled = p.catch((e) => {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] a run could not be carried on: ${e instanceof Error ? e.message : String(e)}`);
+    });
+    this.inFlight.add(settled);
+    void settled.then(() => this.inFlight.delete(settled));
+  }
+
+  /**
+   * Wake what is due: every run whose wait is over, and (on a host with its own clock) every `running` checkpoint no
+   * run in this process holds, which a process that was evicted left. Resolves when the runs it started have
+   * settled, so a host (the Durable Object's alarm) stays up for them.
+   */
+  async fireDue(): Promise<void> {
+    if (this.stopped) return;
+    const now = Date.now();
+    for (const [id, until] of [...this.waiting]) {
+      if (until > now) continue;
+      this.waiting.delete(id);
+      this.track(this.wake(id));
+    }
+    if (this.hostWake && this.checkpoints) {
+      try {
+        for (const r of await this.checkpoints.list()) {
+          if (r.state !== 'running' || this.engine.isActive(r.executionId) || this.carrying.has(r.executionId)) continue;
+          this.track(this.carryOn(r, 'restart'));
+        }
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn(`[nodegx-backend] the runs' checkpoints could not be read: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    await Promise.all([...this.inFlight]);
+    this.arm();
+  }
+
+  private async wake(executionId: string): Promise<WorkflowRunResult | null> {
+    const cp = await this.checkpoints?.get(executionId);
+    if (!cp || cp.state !== 'waiting') return null; // cancelled, or already woken
+    return this.carryOn(cp, 'wake');
+  }
+
+  /** Carry a checkpointed run on, in its own record, with the definition, payload and caller it started with. */
+  private async carryOn(cp: StoredCheckpoint, cause: 'restart' | 'wake'): Promise<WorkflowRunResult | null> {
+    if (this.carrying.has(cp.executionId)) return null;
+    let snap;
+    try {
+      snap = checkSnapshot(cp.snapshot);
+    } catch (e) {
+      // A checkpoint this backend cannot read: the run is given up loudly, never carried on half-understood.
+      this.executions.markInterrupted(cp.executionId, `Interrupted by a restart, and its checkpoint could not be read: ${e instanceof Error ? e.message : String(e)}`);
+      await this.checkpoints?.remove(cp.executionId);
+      return null;
+    }
+    this.carrying.add(cp.executionId);
+    try {
+      return await this.engine.run(snap.definition, {
+        trigger: {
+          type: snap.trigger.type,
+          ...(snap.trigger.source ? { source: snap.trigger.source } : {}),
+          ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {})
+        },
+        payload: snap.payload,
+        continueRun: { checkpoint: snap, cause },
+        startedByApp: snap.startedByApp,
+        ...(snap.caller ? { caller: snap.caller } : {}),
+        ...(snap.test ? { test: true } : {}),
+        ...(snap.stopAfter ? { stopAfter: snap.stopAfter } : {})
+      });
+    } finally {
+      this.carrying.delete(cp.executionId);
+    }
+  }
+
+  /** P142: the runs waiting on a long wait, soonest first (the dashboard and the tests read it). */
+  waitingRuns(): Array<{ executionId: string; until: string }> {
+    return [...this.waiting.entries()].sort((a, b) => a[1] - b[1]).map(([executionId, until]) => ({ executionId, until: new Date(until).toISOString() }));
   }
 
   /** Run a workflow by id with a payload. `found:false` if no such workflow. */
@@ -183,6 +374,21 @@ export class WorkflowSubsystem {
   /** Cancel a run by execution id. */
   cancel(executionId: string): boolean {
     return this.engine.cancel(executionId);
+  }
+
+  /**
+   * P142 DUR-003: cancel a run, running or waiting on a long wait. A waiting run's checkpoint goes (so it never wakes)
+   * and its record says cancelled. False when there is no such run.
+   */
+  async cancelRun(executionId: string): Promise<boolean> {
+    if (this.engine.cancel(executionId)) return true;
+    const cp = this.checkpoints ? await this.checkpoints.get(executionId) : null;
+    if (!cp || cp.state !== 'waiting' || this.carrying.has(executionId)) return false;
+    this.waiting.delete(executionId);
+    await this.checkpoints!.remove(executionId);
+    this.executions.markCancelled(executionId, 'Workflow run was cancelled while it waited.', cp.snapshot.waiting?.logStepId);
+    this.arm();
+    return true;
   }
 
   /**

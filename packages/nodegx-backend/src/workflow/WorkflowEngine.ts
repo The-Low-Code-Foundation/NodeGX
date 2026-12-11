@@ -13,14 +13,19 @@
  *     the signal so cancellation does not wait for it.
  *   - TIMEOUTS: per-step (own or the workflow default) and per-workflow (aborts
  *     the run). A timeout is a LOUD failure recorded on the step / run.
- *   - DURABILITY: runs are in-memory; the workflow-level record is persisted as
- *     `running` for the run's duration. `recoverInterrupted()` marks any record
- *     still `running` at startup as failed+interrupted — resumable-or-failed-
- *     loudly, never silently half-run. Checkpoint/resume is v2 (fields noted in
- *     the semantics doc). The one exception is P139's `propose` step: the run
- *     ENDS there (`waiting`), its continuation stored in the proposal row
- *     (`continuation.ts`), and a person's decision finishes it in a new run
- *     (`RunOptions.resume`), so a wait for a person survives a restart.
+ *   - DURABILITY (P142): with a checkpoint store (`deps.checkpoints`), a
+ *     top-level run writes its continuation (P139's `RunSnapshot`) before each
+ *     step it executes, and deletes it when it ends. A process that dies mid-run
+ *     leaves the checkpoint, and the next one carries the run on in its own
+ *     record (`RunOptions.continueRun`, cause `restart`): a step that may have
+ *     been in flight runs again when it changes nothing outside the run, and is
+ *     failed "interrupted by a restart" when it does (ruling DR1). A long wait
+ *     ends the run `waiting` with a checkpoint and an instant to wake (cause
+ *     `wake`). Without a store, or for a piece's run, a run is in memory as in
+ *     v1: `recoverInterrupted()` marks a record still `running` at startup as
+ *     failed+interrupted, never silently half-run. P139's `propose` step ends
+ *     the run in its proposal row and a decision finishes it in a NEW run
+ *     (`RunOptions.resume`), unchanged.
  *   - CONCURRENCY: per-workflow cap; runs beyond it queue FIFO.
  *
  * Every run emits ONE workflow-level execution record plus per-step events
@@ -47,7 +52,9 @@ import type {
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
 import { jsonSafe, RUN_SNAPSHOT_VERSION } from './continuation';
-import type { RunResume, RunSnapshot } from './continuation';
+import type { RunContinue, RunResume, RunSnapshot } from './continuation';
+import type { RunCheckpoints } from './RunCheckpointStore';
+import { runSaid } from './runSaid';
 
 /** Distinguishes "the run was aborted" from "a step failed" in the race below. */
 class RunAbortedError extends Error {
@@ -69,7 +76,47 @@ export interface WorkflowEngineDeps {
   executor: StepExecutor;
   backendId: string;
   backendName: string;
+  /** P142 DUR-001: where top-level runs keep their checkpoints. Absent: runs are in memory (v1). */
+  checkpoints?: RunCheckpoints;
+  /** P142 DUR-003: a run ended `waiting` on a long wait, to be woken at `until` (epoch ms). */
+  onWaiting?: (executionId: string, until: number) => void;
+  /** P142 DUR-002: a checkpointed run started or ended in this process. */
+  onRunsChanged?: () => void;
 }
+
+/**
+ * P142 DR1: the step kinds that change something outside the run, so must not run twice. A step of one of these that
+ * may have been in flight when the process died is failed "interrupted by a restart", never run again. Every other
+ * kind only reads and reshapes, and runs again unnoticed. `http-request` changes nothing when it GETs (its default)
+ * or HEADs with its own URL; a saved call (`call`) is counted as a change, since its method is not on the step.
+ */
+const OUTSIDE_EFFECT_KINDS = new Set([
+  'call-function',
+  'for-each',
+  'run-workflow',
+  'create-record',
+  'update-record',
+  'delete-record',
+  'send-email',
+  'propose'
+]);
+
+export function changesTheOutside(step: WorkflowStep): boolean {
+  if (OUTSIDE_EFFECT_KINDS.has(step.kind)) return true;
+  if (step.kind === 'http-request') {
+    const p = (step.params || {}) as Record<string, unknown>;
+    if (p.call !== undefined) return true;
+    const method = p.method === undefined ? 'GET' : p.method;
+    return !(typeof method === 'string' && /^(GET|HEAD)$/i.test(method));
+  }
+  return false;
+}
+
+/** P142: what an interrupted step's row says, and the failure a step with outside effects is given instead of a rerun. */
+export const INTERRUPTED_RAN_AGAIN = 'Interrupted by a restart while this step ran; it changes nothing outside the run, so it ran again.';
+export const interruptedNotRepeated = (stepId: string): string =>
+  `Step "${stepId}" was running when the backend restarted, so it may or may not have happened. It changes something ` +
+  'outside the run, so it was not run again.';
 
 export interface RunOptions {
   trigger: RunTriggerContext;
@@ -101,6 +148,11 @@ export interface RunOptions {
   resume?: RunResume;
   /** P138 BOS-002: the person who called this run (`POST /functions/<id>`), handed to every step. */
   caller?: RunCaller;
+  /**
+   * P142 DUR-002/003: carry on a checkpointed run in its own record, after a restart or when its wait is over. `def`
+   * and `payload` must be the checkpoint's (`WorkflowSubsystem.continueRun` passes them).
+   */
+  continueRun?: RunContinue;
 }
 
 /** A step's error message ended as a sentence, so another can follow it. */
@@ -368,7 +420,7 @@ export class WorkflowEngine {
    * restart does not resume — it is recorded interrupted, never silently
    * half-run. Returns the number of records recovered.
    */
-  recoverInterrupted(): number {
+  recoverInterrupted(except: ReadonlySet<string> = new Set()): number {
     const running = this.deps.executions.list({ status: 'running', limit: 10000 }) as Array<{
       id: string;
       metadata?: Record<string, unknown>;
@@ -378,7 +430,9 @@ export class WorkflowEngine {
       const md = rec.metadata || {};
       // Only touch this backend's records (one process per backend, but be exact).
       if (md.backendId && md.backendId !== this.deps.backendId) continue;
-      this.deps.executions.markInterrupted(rec.id, 'Interrupted by service restart (in-flight run did not resume — WF-001 v1 durability).');
+      // P142: a run with a checkpoint is carried on, not given up.
+      if (except.has(rec.id)) continue;
+      this.deps.executions.markInterrupted(rec.id, 'Interrupted by service restart (this run kept no checkpoint, so it could not carry on).');
       n++;
     }
     return n;
@@ -451,7 +505,41 @@ export class WorkflowEngine {
     }
 
     const logger = this.deps.executions.createLogger();
-    const executionId =
+    const cont = opts.continueRun;
+    // P142 DUR-001: a top-level run on an engine with a checkpoint store keeps one. A piece's run does not: its caller
+    // waits for it in memory, and after a restart the caller's own step runs the piece again (or fails, DR1).
+    let durable = !!this.deps.checkpoints && !opts.parent;
+    let checkpointed = !!cont;
+    let restarts = cont?.checkpoint.restarts ?? 0;
+    // P142 DR1: the step the dead process had started (a row for it in the record), when it had started one.
+    let interruptedAt: string | undefined;
+    let executionId = '';
+    if (cont && logger) {
+      const prior = cont.checkpoint.executionId;
+      const ignore = new Set<string>();
+      if (cont.cause === 'restart') {
+        restarts++;
+        const stepsById = new Map(def.steps.map((s) => [s.id, s]));
+        const rows = this.deps.executions.get(prior)?.steps || [];
+        if (rows.some((r) => r.nodeId === cont.checkpoint.stepId)) interruptedAt = cont.checkpoint.stepId;
+        for (const row of rows) {
+          if (row.status !== 'running') continue;
+          const st = stepsById.get(row.nodeId);
+          const again = !st || !changesTheOutside(st);
+          this.deps.executions.closeStep(prior, row.id, false, undefined, again ? INTERRUPTED_RAN_AGAIN : interruptedNotRepeated(row.nodeId));
+          if (again) ignore.add(row.id);
+        }
+      }
+      if (logger.continueExecution(prior, ignore)) {
+        executionId = prior;
+        this.deps.executions.stampMetadata(executionId, {
+          engineStatus: 'running',
+          waitingUntil: null,
+          ...(restarts ? { restarts } : {})
+        });
+      }
+    }
+    if (!executionId) executionId =
       logger?.startExecution({
         workflowId: def.id,
         workflowName: def.name || def.id,
@@ -469,6 +557,8 @@ export class WorkflowEngine {
           ...(opts.stopAfter ? { stopAfter: opts.stopAfter } : {}),
           // P139 PIL-002: the run this one finishes, and the proposal whose decision started it
           ...(opts.resume ? { resumedFrom: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } : {}),
+          // P142: carried on, but its own record was gone (retention pruned it while it waited)
+          ...(cont ? { resumedFrom: cont.checkpoint.executionId, ...(restarts ? { restarts } : {}) } : {}),
           // P132 BWF-013: a piece's run names the run and step that started it (an editor's *Open that run* goes back)
           ...(opts.parent
             ? { parentExecutionId: opts.parent.executionId, parentWorkflowId: opts.parent.workflowId, parentStepId: opts.parent.stepId, pieceDepth: opts.parent.depth }
@@ -477,6 +567,9 @@ export class WorkflowEngine {
       }) || '';
 
     if (executionId) this.active.set(executionId, controller);
+    // P142: the host keeps a watchdog wake while a checkpointed run is running (a Durable Object evicted mid-run).
+    const announced = durable;
+    if (announced) this.deps.onRunsChanged?.();
 
     // FED-004 — the same announcement `WorkflowRunner.run` makes, so a caller
     // learns the in-flight run's id whichever target kind it fired at.
@@ -559,6 +652,11 @@ export class WorkflowEngine {
         ...(lastOutput !== undefined ? { lastOutput } : {}),
         ...(returned ? { returned } : {}),
         stepsRun,
+        // P142: what a checkpointed run needs on top of P139's continuation (all optional: version 1 still)
+        ...(stepsSkipped ? { stepsSkipped } : {}),
+        ...(returnConflict.length ? { returnConflict: [...returnConflict] } : {}),
+        ...(opts.stopAfter ? { stopAfter: opts.stopAfter } : {}),
+        ...(restarts ? { restarts } : {}),
         trigger: {
           type: opts.trigger.type,
           ...(opts.trigger.source ? { source: opts.trigger.source } : {}),
@@ -596,9 +694,40 @@ export class WorkflowEngine {
       }
     }
 
+    // P142 DUR-002/003: a checkpointed run carries on from its checkpoint: every outcome restored (those steps do not
+    // run again and are not logged again: their rows are in this same record). Woken from a long wait, the wait step's
+    // outcome is what it would have been had it slept (`waitedMs`), and its row, left open while it waited, is closed.
+    let waiting: NonNullable<RunSnapshot['waiting']> | undefined;
+    if (cont) {
+      const snap = cont.checkpoint;
+      for (const [id, outcome] of snap.outcomes) outcomes.set(id, outcome);
+      for (const [to, from] of snap.reachedBy) reachedBy.set(to, from);
+      for (const [to, all] of snap.reachedByAll) reachedByAll.set(to, [...all]);
+      lastOutput = snap.lastOutput;
+      if (snap.returned) returned = snap.returned;
+      if (snap.returnConflict) returnConflict.push(...snap.returnConflict);
+      stepsRun = snap.stepsRun;
+      stepsSkipped = snap.stepsSkipped ?? 0;
+      const woken = cont.cause === 'wake' ? snap.waiting : undefined;
+      if (woken && byId.has(woken.stepId)) {
+        const output = { ...woken.output, waitedMs: Math.max(0, Date.now() - woken.since) };
+        if (woken.logStepId) this.deps.executions.closeStep(executionId, woken.logStepId, true, output);
+        outcomes.set(woken.stepId, { status: 'success', output });
+        lastOutput = output;
+        stepsRun++;
+        const wokenStep = byId.get(woken.stepId)!;
+        for (const t of wokenStep.next || []) take(t, wokenStep.id);
+        for (const routeName of woken.select || []) {
+          for (const t of wokenStep.routes?.[routeName] || []) take(t, wokenStep.id);
+        }
+        if (woken.stepId === opts.stopAfter) stoppedAfter = woken.stepId;
+      }
+    }
+
     try {
       for (const step of order) {
         if (signal.aborted) break; // cancelled / timed-out → stop scheduling
+        if (stoppedAfter) break; // P142: woken on the step a test run stops after
         // P139 PIL-002: on a resumed run, the steps that already have an outcome ran in the run that suspended.
         if (outcomes.has(step.id)) continue;
 
@@ -674,15 +803,35 @@ export class WorkflowEngine {
         // record already holds one row above.
         const scope: Record<string, unknown> = { ...input, upstream: upstreamByStepId };
 
-        const stepId = logger?.startNode({
-          nodeId: step.id,
-          nodeType: this.nodeType(step),
-          nodeName: step.name,
-          inputData: input
-        });
+        // P142 DUR-001: the checkpoint, before the step (so after the one before it), naming this step as the one about
+        // to run. A failed write does not stop the run: it carries on in memory, and its record says it cannot resume.
+        if (durable) {
+          try {
+            await this.deps.checkpoints!.save({ executionId, workflowId: def.id, state: 'running', snapshot: snapshotAt(step.id) });
+            checkpointed = true;
+          } catch (e) {
+            durable = false;
+            this.deps.executions.stampMetadata(executionId, {
+              checkpointError: `This run cannot carry on after a restart: its checkpoint could not be written (${e instanceof Error ? e.message : String(e)}).`
+            });
+          }
+        }
+
+        // P142 DR1: the dead process had started this step, and it changes something outside the run: it is not run
+        // again. Its row was closed saying so; the failure below takes its `onError` route or ends the run.
+        const notRepeated = step.id === interruptedAt && changesTheOutside(step);
+        const stepId = notRepeated
+          ? undefined
+          : logger?.startNode({
+              nodeId: step.id,
+              nodeType: this.nodeType(step),
+              nodeName: step.name,
+              inputData: input
+            });
 
         const timeoutMs = step.timeoutMs && step.timeoutMs > 0 ? step.timeoutMs : def.stepTimeoutMs || 0;
         try {
+          if (notRepeated) throw new StepExecutionError(interruptedNotRepeated(step.id));
           if (paramError !== undefined) throw paramError;
           const ctx: StepExecContext = {
             workflow: def,
@@ -699,11 +848,40 @@ export class WorkflowEngine {
               workflowId: def.id,
               depth: opts.parent?.depth ?? 0,
               ...(opts.test ? { test: true } : {}),
-              snapshot: () => snapshotAt(step.id)
+              snapshot: () => snapshotAt(step.id),
+              ...(durable ? { maySuspend: true } : {})
             },
             ...(caller ? { caller } : {})
           };
           const result = await this.runStepGuarded(ctx, timeoutMs, signal);
+          // P142 DUR-003: a long wait ends the run here, `waiting`, its row left open until it wakes. The checkpoint
+          // must be kept, or nothing would wake the run: a failed write is this step failing.
+          if (result.waitUntil !== undefined) {
+            if (!durable) throw new StepExecutionError(`Step "${step.id}" cannot wait this long here: this run keeps no checkpoint.`);
+            const w: NonNullable<RunSnapshot['waiting']> = {
+              stepId: step.id,
+              since: Date.now(),
+              until: result.waitUntil,
+              output: result.output,
+              ...(result.select?.length ? { select: result.select } : {}),
+              ...(stepId ? { logStepId: stepId } : {})
+            };
+            try {
+              await this.deps.checkpoints!.save({
+                executionId,
+                workflowId: def.id,
+                state: 'waiting',
+                wakeAt: w.until,
+                snapshot: { ...snapshotAt(step.id), waiting: w }
+              });
+            } catch (e) {
+              throw new StepExecutionError(
+                `Step "${step.id}" could not keep the run to wake it at ${new Date(w.until).toISOString()}: ${e instanceof Error ? e.message : String(e)}`
+              );
+            }
+            waiting = w;
+            break;
+          }
           const output = result.output;
           if (stepId) logger?.completeNode(stepId, true, output);
           outcomes.set(step.id, { status: 'success', output });
@@ -783,8 +961,9 @@ export class WorkflowEngine {
         }
       }
 
-      // Any step not yet given an outcome (because we halted / aborted) is skipped.
-      for (const step of def.steps) {
+      // Any step not yet given an outcome (because we halted / aborted) is skipped. P142: not when the run waits to be
+      // woken: those steps are still to come, in this same record.
+      for (const step of waiting ? [] : def.steps) {
         if (!outcomes.has(step.id)) {
           logger?.skipNode({ nodeId: step.id, nodeType: this.nodeType(step), nodeName: step.name });
           stepsSkipped++;
@@ -807,7 +986,7 @@ export class WorkflowEngine {
         ? 'cancelled'
         : unroutedError || timedOut
           ? 'error'
-          : suspended
+          : suspended || waiting
             ? 'waiting'
             : 'success';
       const errorMessage = cancelled
@@ -818,6 +997,12 @@ export class WorkflowEngine {
             ? `Step "${failedStep?.name ?? failedStep?.id}" failed: ${sentence(failedStep?.message ?? '')} It has no error ` +
               'route, so the workflow halted.'
             : undefined;
+
+      // P142: the checkpoint goes BEFORE the record is closed, so a crash between the two leaves a record `running`
+      // with no checkpoint (marked interrupted at the next start: loud), never a finished run with a checkpoint that a
+      // restart would carry on a second time. A run waiting on a long wait keeps its checkpoint: it is how it wakes.
+      if (checkpointed && !waiting) await this.dropCheckpoint(executionId);
+      checkpointed = false;
 
       if (logger) {
         // completeExecution maps engine status onto the store's {success|error}.
@@ -838,9 +1023,20 @@ export class WorkflowEngine {
           ...(returnConflict.length ? { returnConflict: [returned!.from, ...returnConflict] } : {}),
           ...(stoppedAfter ? { stoppedAfter } : {}),
           ...(suspended ? { waitingOn: suspended } : {}),
-          ...(opts.resume ? { resumedFrom: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } : {})
+          ...(opts.resume ? { resumedFrom: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } : {}),
+          // P142: the run waits to be woken (the runs list says "waiting until …"), and the restarts it came through
+          waitingUntil: waiting ? new Date(waiting.until).toISOString() : null,
+          ...(waiting ? { waitingStep: waiting.stepId } : {}),
+          ...(restarts ? { restarts } : {})
         });
       }
+      if (waiting && executionId) this.deps.onWaiting?.(executionId, waiting.until);
+      // P142 DUR-004: where the run stands, in words (the run result, so the MCP and a caller read it too).
+      const said = runSaid({
+        engineStatus: status,
+        ...(waiting ? { waitingUntil: new Date(waiting.until).toISOString() } : {}),
+        restarts
+      });
 
       return {
         executionId,
@@ -859,12 +1055,35 @@ export class WorkflowEngine {
         ...(stoppedAfter ? { stoppedAfter } : {}),
         ...(suspended ? { waitingOn: suspended } : {}),
         ...(opts.resume ? { resumedFrom: { executionId: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } } : {}),
+        ...(waiting ? { waitingUntil: new Date(waiting.until).toISOString() } : {}),
+        ...(restarts ? { restarts } : {}),
+        ...(said ? { said } : {}),
         error: errorMessage
       };
     } finally {
       if (workflowTimer) clearTimeout(workflowTimer);
+      // A run that threw out of the engine itself does not leave a checkpoint to be carried on again and again. Before
+      // the run stops counting as active, so a watchdog never sees its checkpoint as an orphan's.
+      if (checkpointed && !waiting) await this.dropCheckpoint(executionId);
       if (executionId) this.active.delete(executionId);
+      if (announced) this.deps.onRunsChanged?.();
     }
+  }
+
+  /** P142: the run has ended; its checkpoint goes. A failed delete is logged, never the run's failure. */
+  private async dropCheckpoint(executionId: string): Promise<void> {
+    if (!this.deps.checkpoints || !executionId) return;
+    try {
+      await this.deps.checkpoints.remove(executionId);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] the checkpoint of run ${executionId} could not be deleted: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** P142: whether a run is executing in this process now (a checkpoint `running` for it is not an orphan). */
+  isActive(executionId: string): boolean {
+    return this.active.has(executionId);
   }
 
   /**

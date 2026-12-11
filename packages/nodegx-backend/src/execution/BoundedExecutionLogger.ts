@@ -136,6 +136,22 @@ export class BoundedExecutionLogger extends CloudLogger {
     return executionId;
   }
 
+  /**
+   * P142 DUR-002: a resumed or woken run continues its own record. The run budget starts again for this part of the
+   * run: what earlier parts stored is not re-measured (a restart is rare, and over-counting would omit values a person
+   * needs to see why the run stopped).
+   */
+  continueExecution(executionId: string, ignoreStepIds?: ReadonlySet<string>): boolean {
+    this.bounds = this.getBounds();
+    this.updateConfig({ maxDataSize: this.bounds.maxValueBytes });
+    this.runBytes = 0;
+    this.valuesTruncated = 0;
+    this.valuesOmitted = 0;
+    this.budgetReached = false;
+    this.announcedTruncation = false;
+    return super.continueExecution(executionId, ignoreStepIds);
+  }
+
   startNode(params: StartNodeParams): string {
     const inputData = this.take(params.inputData, 'inputData', this.getCurrentExecutionId());
     return super.startNode({ ...params, inputData });

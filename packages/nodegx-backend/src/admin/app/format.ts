@@ -253,8 +253,23 @@ export function runStatusWord(record: unknown): string {
   if (m.engineStatus === 'cancelled' || m.cancelled === true) return 'cancelled';
   if (m.timedOut === true) return 'timed out';
   // P139: a run that reached a Propose step ended there, closed `success` in the store; it is waiting for a person.
-  if (m.engineStatus === 'waiting') return 'waiting for a person';
+  // P142 DUR-004: a run on a long wait is waiting too, until a time the reader sees in their own zone.
+  if (m.engineStatus === 'waiting') {
+    return typeof m.waitingUntil === 'string' && m.waitingUntil ? `waiting until ${when(m.waitingUntil)}` : 'waiting for a person';
+  }
   return rec.status || '';
+}
+
+/**
+ * P142 DUR-004: "resumed after a restart" (or "after 3 restarts") when the run was carried on from its checkpoint by a
+ * new process; empty otherwise. Beside the status, not in it: a run that came through a restart and succeeded is a
+ * success, and its chip stays the success one.
+ */
+export function runRestartNote(record: unknown): string {
+  const m = (((record || {}) as Record<string, any>).metadata || {}) as Record<string, unknown>;
+  const n = typeof m.restarts === 'number' && m.restarts > 0 ? Math.floor(m.restarts) : 0;
+  if (!n) return '';
+  return n === 1 ? 'resumed after a restart' : `resumed after ${n} restarts`;
 }
 
 /** `StepStatus` is one longer: `skipped` is a branch the run did not take, not a fault. */

@@ -38,6 +38,8 @@ export interface LastRun {
   startedAt: number;
   durationMs?: number;
   engineStatus?: string;
+  /** P142 DUR-004: the server's words for where the run stands ("waiting until …", "resumed after a restart"). */
+  said?: string;
 }
 
 // ------------------------------------------------------------- the model --
@@ -85,6 +87,8 @@ export function startingRows(names: string[]): KvRow[] {
 export function lastRunWord(last: LastRun | undefined): string {
   if (!last) return '';
   if (last.engineStatus === 'cancelled') return 'cancelled';
+  // P142: a run that waits (on a long wait, or for a person) says so, not the store's `success`.
+  if (last.engineStatus === 'waiting') return (last.said || 'waiting').split('; ')[0];
   return last.status;
 }
 

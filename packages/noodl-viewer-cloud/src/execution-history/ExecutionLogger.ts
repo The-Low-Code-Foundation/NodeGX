@@ -283,6 +283,40 @@ export class ExecutionLogger {
   }
 
   /**
+   * P142 DUR-002 — carry on logging an execution that already has a record. A workflow run resumed after a restart,
+   * or woken after a long wait, continues ITS OWN record (the id its caller was given) rather than starting another:
+   * the status goes back to `running`, the steps already logged stay, new steps are numbered after them, and a step
+   * that failed in an earlier part of the run still makes the run `error` (FED-007), unless it is one of
+   * `ignoreStepIds`: a row closed only because the process died under it, whose step then ran again.
+   *
+   * @returns false when there is no such record (retention pruned it); the caller then starts a new one.
+   */
+  continueExecution(executionId: string, ignoreStepIds: ReadonlySet<string> = new Set()): boolean {
+    if (!this.config.enabled || !executionId) {
+      return false;
+    }
+    const existing = this.store.getExecution(executionId);
+    if (!existing) return false;
+
+    this.resetState();
+    this.currentExecutionId = executionId;
+    this.executionStartTime = existing.startedAt;
+    const steps = this.store.getStepsForExecution(executionId);
+    this.stepIndex = steps.reduce((n, s) => Math.max(n, s.stepIndex + 1), 0);
+    const failed = steps.find((s) => s.status === 'error' && !ignoreStepIds.has(s.id));
+    if (failed) this.firstStepFailure = { nodeId: failed.nodeId, nodeName: failed.nodeName, message: failed.errorMessage };
+
+    // `null` clears the column: the run is open again until it completes.
+    this.store.updateExecution(executionId, {
+      status: 'running',
+      completedAt: null as unknown as number,
+      durationMs: null as unknown as number,
+      errorMessage: null as unknown as string
+    });
+    return true;
+  }
+
+  /**
    * Get the current execution ID
    */
   getCurrentExecutionId(): string | null {
