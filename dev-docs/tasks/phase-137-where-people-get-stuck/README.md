@@ -444,3 +444,98 @@ checkout's development viewer, saying its source would be "readable by anyone", 
 | **R16** | **Saved funnels are not in backups** (they live in `analytics.sqlite`, which R4 keeps out). | Accept. A funnel is two to twelve function names and quick to redraw. If that changes, move funnel definitions into a settings JSON the backup carries. |
 | **R17** | **The deployed backend's own `/mcp` endpoint** (scoped keys) doesn't have the tool yet. Only noodl-mcp (Claude Desktop, Studio) has it. | A small follow-up after S1 is judged: one read tool on `toolSurface.ts`, behind a read scope. |
 | **R18** | `analytics.json` has a `serverSignals` switch (default on, R7), with **no button for it yet**. | Add the switch to the Journeys page in S2, beside the browser script's own switch, so both are in one place. |
+
+### S2, session 1 (2026-12-11, branch `w2-stuck-s2` from `backend-first`, not merged)
+
+**S2's "done when" holds on both targets, in real Chrome.** `s2/drive-senders.mjs` runs the conformance journey (23
+visits: 6 browse, 5 hesitate, 7 refused, 5 buy) in headless Chrome, with real mouse events and typing and a fresh tab
+per visit, from two senders that are not NodeGX:
+
+| sender | Node backend | Cloudflare (workerd `--local`) |
+|---|---|---|
+| plain HTML, one `<script src="<backend>/analytics.js">` tag, a real page load per page | CHECK PASSED | CHECK PASSED |
+| Vite React shop (React Router, client-side navigation), `import where from '@nodegx/where-contract/browser/nodegx-where.js'` | CHECK PASSED | CHECK PASSED |
+
+"CHECK PASSED" means the readout is exactly what `conformance/expected-daily.json` says: the linked funnel
+`/basket → /delivery → placeOrder → /thanks` reached by 23 → 17 → 12 → 5 visits, most stopping at placeOrder (7 of 12,
+"Say where it goes.", 14 calls); 7 visits refused twice and 5 blocked twice ("trying again and failing"); the rage click
+on /thanks; the JS error (from a React click handler too); the blocked submits naming `phone`; the pages, with
+`/product/:id` never the real id. Journeys on the Worker: `s2/journeys-linked-funnel-workerd.jpg`.
+
+- **§3.8, on what was written:** `s2/scan-collector.mjs` reads every cell of the collector's three tables (Node's
+  `analytics.sqlite`, and a copy of each Worker's Durable Object database) for what the visitor typed, the arrival
+  link's query and fragment, the product's id, an address, a user agent: nothing, on all four runs. Its control (told
+  to forbid `placeOrder`) fails, so the absence means something. The jest arm scans every column too.
+- **The cap on a real Worker:** `s2/drive-cap.mjs` (local Workers only) sent 20,020 batches. All were answered 204, and
+  counting stopped at exactly 20,000 rows written (the Worker's share, R5), 69 dropped. Journeys shows "Counting
+  stopped at 22:00 UTC today…".
+- **GPC and opt-out send nothing:** jsdom (inline tag and `start()`), and end to end on the shipped marketplace (no
+  beacon, no `X-Nodegx-Visit` on the app's own call, no row with a visit). `storage: 'none'` counts but links nothing.
+- **How the React app was run:** copied to the scratchpad (never a workspace), `npm pack` of the contract,
+  `npm install ../where-contract.tgz && npx vite build` with Node 22, served by the drive from its own origin. Its
+  lockfile is kept in `conformance/react-shop/` as a fixture. The package README gives the commands.
+
+**What the real browser found that jsdom could not** (`dev-docs/bugs/p137-stk-s2-fieldclick-…`, fixed): a person
+clicks each field before typing, and the script took the delivery form's `data-step` for a control. Every field click
+was a "click on delivery" (34 too many), and three fields in a second made a rage click. Now a click into a text field
+is typing, and a form's own `data-step` names the form, not a control. Each guard has a test that goes red without it.
+
+**What was built:**
+
+| part | where |
+|---|---|
+| `@nodegx/where-contract` (new, MIT, no dependencies): the one event list, limits, `validateBatch` (strict, rebuilds the batch from named fields), `normalisePath`, funnel steps (`/page/*`, `click:Name`, a function) and `stepsReached` | `packages/nodegx-where-contract/src/index.ts` |
+| the browser script (UMD, no framework, 19 KB source, 9.8 KB minified, 4.1 KB gzipped): page views, clicks, rage clicks, submits (names, never values), JS errors; the visit id in the real `sessionStorage`; `storage: 'none'`; GPC and `optOut()` do nothing at all; `sendBeacon` as `text/plain` (no preflight), `fetch` keepalive as the fallback | `packages/nodegx-where-contract/browser/nodegx-where.js` (+ `src/whereScript.ts`, generated) |
+| the conformance journey, its expected rows, the plain-HTML and React shops, a jsdom page harness | `packages/nodegx-where-contract/conformance/` |
+| `POST analytics/events`: always 204 (garbage, too big, another app, a server event, off, rate-limited, over the cap), off by default (R7), the app id must be this backend's, one row per batch under the cap | `src/analytics/routes.ts`, `AnalyticsSubsystem.ts`, `AnalyticsStore.ts`; `src/server/HttpServer.ts` |
+| `GET analytics.js`: the script with this backend's app id baked in (it starts itself), or a no-op while the switch is off | the same |
+| `POST admin/analytics/settings`: the two switches (R18), audited as `analytics.settings.update` | the same; `src/ops/audit-actions.ts` |
+| the `analytics` rate class (300/min, burst 100, per address, in memory), shown on the Server page | `src/ops/model.ts`, `rate-limit.ts`; `src/admin/app/views/server.tsx` |
+| linked funnels: per day per visit, ordered by `at − dt`, rolled into `_nodegx_daily`, rebuilt from the rolled raw rows when a funnel is saved or changed; repeat-failed (a form, a function) counted in visits | `src/analytics/rollup.ts`, `AnalyticsStore.ts`, `reads.ts` |
+| the guard for every browser row: a hidden page, click, form or error row keeps NO label and they merge into one | `src/analytics/guard.ts` |
+| Journeys: the linked funnel (reached it, went no further, "most people stop here"), on the pages, the two switches and the tag to paste, the cap's notice; the funnel editor takes pages seen, functions, or a typed step | `src/admin/app/views/journeys.tsx` |
+
+**Routes added (3):** `POST analytics/events` (access `ingest`, class `analytics`), `GET analytics.js` (public),
+`POST admin/analytics/settings` (admin). The tally in `tests/ops-rate-limit.test.ts` on this branch: admin 121,
+analytics 1, auth 20, data 25, files 4, functions 1, hooks 1, public 14, realtime 2. Recount it at the merge. The
+Worker routes both new public paths on its own (`routeFamilies` reads the route table).
+
+**Tests:** `@nodegx/where-contract` 62 (contract 41, script 21). Backend: `p137-stk-s2-browser` 16 (the jsdom plain
+arm on the shipped marketplace over HTTP, conformance, §3.8, GPC, opt-out, no-storage, the ingest route, the cap), guard
++1, Journeys view +4. All p137 suites, ops-rate-limit and storage-views pass (89), the whole admin app passes (236), and
+noodl-mcp's backendTools and p137StuckTool pass (35, 1 skipped). `npm run typecheck` is clean, and so is the contract's
+`tsc`. Two pins changed, each with its reason: the route tally, and the Server page's rate classes (7 → 8). The MCP test
+now expects the `analytics` policy.
+
+**Mutants** (applied from a saved copy, one test file each). All went red: the validator accepting an unknown field (batch
+or event); the script keeping the query; ignoring GPC (in the contract and end to end); ignoring opt-out; keeping a
+visit id with `storage: 'none'`; merging quick blocked attempts; counting a field click; a form's `data-step` as a
+control; ingest answering 200; ingest not checking the app; the per-visit order by write order, or by receipt time
+instead of `at − dt`; funnel steps counted out of order (the contract test); the guard keeping labels on a hidden
+browser row. One survived, and it is equivalent: storing the raw body instead of the rebuilt batch, because the
+validator is strict (an unknown field is refused), so the two hold the same fields.
+
+**§7 re-measured:** §2 row 8 holds: `X-Nodegx-Visit` is in the allowed headers, and CORS `*` let both cross-origin
+shops call `placeOrder` with it, in real Chrome, on both targets. Row 4: the Worker's share is 20,000 rows, measured
+above. Row 7: the backend logs addresses elsewhere, and the collector stores none (scanned). §7.2 (`NoodlApp_Navigated`) and §7.3
+(`sessionStorageArea`) belong to S3's adapter. The script itself uses the real `sessionStorage`, and a test proves it.
+Fresh objectIds on Node are UUIDs, so the id rule caught all 300 sampled.
+
+**Merge notes** (also in the shared notes folder): the new workspace needs `npm install` at the merge (its lock entries
+are in, and `lockfile:check` passes). A worktree needs `node_modules/@nodegx/where-contract` linked. The backend's jest
+maps `@nodegx/where-contract` to source. `dist/` in this worktree is local, not the primary checkout's.
+
+### New rulings S2 raised (with my recommendation)
+
+| # | the question | recommended |
+|---|---|---|
+| **R19** | R11, re-asked now that the script sends a visit id: a call that carries none (an app that doesn't add `where.headers()`, a script call) still counts as **a visit of its own**. | **Keep it** (as built). Otherwise a plain app that skips the one line disappears from every count. A linked funnel counts only visits with an id, and says so under the table. |
+| **R20** | **When is `@nodegx/where-contract` published to npm** (R3)? Its `main` is TypeScript today, so it needs a small build (CJS, ESM, types). | **At the end of S3**, so the NodeGX adapter, the exports and the two senders here ship from one version. Until then the backend serves the script, and nothing needs npm. |
+| **R21** | §3.3 said **"about 3 KB minified"**. The script is 9.8 KB minified, 4.1 KB gzipped (19 KB with its comments). | **Accept the size, and serve a minified copy** at `/analytics.js` (made at build time; the package keeps the commented source). 4 KB on the wire is still smaller than any analytics library. |
+| **R22** | The **id rule is a heuristic**. It catches digits, UUIDs, hex, long mixed tokens and anything with `@` (all 300 fresh objectIds). It misses a 10-letter Parse-style id with no digit, and a slug that is a name (`/u/abena-owusu`). | **Add a `paths` option** (`['/u/:id', '/product/:id']`, and `data-paths` on the tag), whose patterns always win over the heuristic. In S3 the NodeGX adapter passes the router's own page parameters. Say in the docs that `pageName(url)` is the escape hatch. |
+| **R23** | **When is a funnel "linked"?** As built: once its first step was reached by at least 5 visits that carried an id. Below that, Journeys shows S1's calls view. | **Accept.** Under 5 visits the guard would hide the reach anyway. |
+| **R24** | A JS error's **file and line** are kept in the raw rows only (30 days). The daily totals group by page and message. | **Accept.** A file name can carry a build hash, which would split the totals for nothing. |
+| **R25** | **Saving or changing a funnel re-reads up to 30 days of raw rows.** On a Worker at the cap that is up to 600,000 rows read, about 12% of a free day's 5M. | **Accept.** Saving a funnel is rare. If a builder edits often, cap the rebuild at 7 days and say so in the editor. |
+| **R26** | The **`analytics` rate class**: 300 batches a minute per address, burst 100. A rate-limited batch is still answered 204, and counted as `rateLimited`. | **Accept.** A school or office behind one address (30 people, one batch every 10 s each) stays well inside it. |
+| **R27** | **Switching the script on is one switch** on Journeys. R7 said "until the builder switches it on **and picks a country profile**", and the profiles are S5. | **The switch alone until S5.** S5 puts the profile choice beside it, and makes it a step of switching on. |
+| **R28** | §3.8 says IP addresses are **never stored, anywhere**. The collector stores none. But the backend's request log line (§2 row 7) carries `ip` for `POST analytics/events`, as it does for every route, and on Cloudflare the Worker's logs may be kept. | **Drop `ip` from the access log line for `analytics/events` and `analytics.js`.** The rate limiter keeps using it in memory. It is a two-line change, which I didn't make without your word, because it changes a log every operator reads. |
