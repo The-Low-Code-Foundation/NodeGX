@@ -25,7 +25,7 @@ import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automation
 import { bodyNames, piecesRunBy, runnersOf } from '../../../nodegx-backend/src/workflow/pieces';
 import type { WorkflowDefinition } from '../../../nodegx-backend/src/workflow/types';
 import { patchAutomations, patchFileRules, patchRules, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
-import { resolveFunctionName } from '../backend/functionTarget';
+import { checkStepFunctionRefs, FUNCTION_STEP_KINDS, resolveFunctionName } from '../backend/functionTarget';
 import { writeProposal } from '../backend/workflowProposals';
 import { ToolError } from '../errors';
 import type { ProjectBinding } from '../project/ProjectBinding';
@@ -1624,15 +1624,47 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     );
   }
 
+  /** The function names this backend serves, as a trigger's target or a step's `ref` must spell them. */
+  async function servedFunctions(client: BackendClient): Promise<string[]> {
+    const { json } = await client.request('GET', '/admin/permissions/functions');
+    return ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
+  }
+
+  /**
+   * P136-WFSTEPREF: a workflow's function steps read against what the backend serves, by the trigger's rule
+   * (`checkStepFunctionRefs`). A short name becomes the served one; a name two functions end with is refused; a name
+   * nothing serves is kept, with a warning the answer carries.
+   */
+  async function resolveStepFunctionRefs<S extends { id?: unknown; kind?: unknown; ref?: unknown }>(
+    client: BackendClient,
+    steps: S[]
+  ): Promise<{ steps: S[]; notes: string[]; warnings: string[] }> {
+    if (!steps.some((s) => FUNCTION_STEP_KINDS.includes(String(s.kind)) && typeof s.ref === 'string')) return { steps, notes: [], warnings: [] };
+    const checked = checkStepFunctionRefs(steps, await servedFunctions(client));
+    if (checked.ambiguous.length) {
+      throw new ToolError('invalid-argument', `Nothing was written. ${checked.ambiguous.join(' ')}`, { ambiguous: checked.ambiguous });
+    }
+    return { steps: checked.steps, notes: checked.notes, warnings: checked.warnings };
+  }
+
+  /** What `resolveStepFunctionRefs` said, merged into a workflow tool's answer beside the backend's own warnings. */
+  function withStepRefs(answer: Record<string, unknown>, refs?: { notes: string[]; warnings: string[] }): Record<string, unknown> {
+    if (!refs || (!refs.notes.length && !refs.warnings.length)) return answer;
+    const own = Array.isArray(answer.warnings) ? (answer.warnings as unknown[]) : [];
+    return {
+      ...answer,
+      ...(refs.notes.length ? { stepRefsResolved: refs.notes } : {}),
+      ...(refs.warnings.length ? { warnings: [...own, ...refs.warnings] } : {})
+    };
+  }
+
   /** P127-BKO006-TRIGGERNAME: a function target read against what the backend serves (`resolveFunctionName`). */
   async function resolveFunctionTarget(
     client: BackendClient,
     target: { kind: 'function' | 'workflow'; name: string }
   ): Promise<{ target: { kind: 'function' | 'workflow'; name: string }; note?: string; warning?: string }> {
     if (target.kind !== 'function') return { target };
-    const { json } = await client.request('GET', '/admin/permissions/functions');
-    const served = ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
-    const found = resolveFunctionName(target.name, served);
+    const found = resolveFunctionName(target.name, await servedFunctions(client));
     if (found.kind === 'ambiguous') throw new ToolError('invalid-argument', found.message, { asked: target.name, matches: found.matches });
     if (found.kind === 'resolved') return { target: { ...target, name: found.name }, note: found.note };
     if (found.kind === 'unknown') return { target, warning: found.warning };
@@ -1702,8 +1734,10 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     /** POST for a create, PUT for an update. */
     method: 'POST' | 'PUT';
     routePath: string;
+    /** P136-WFSTEPREF: what reading the steps' function names said. */
+    stepRefs?: { notes: string[]; warnings: string[] };
   }) {
-    const { client, body, propose, note, method, routePath } = args;
+    const { client, body, propose, note, method, routePath, stepRefs } = args;
     if (!propose) {
       // P127 BKO-001: written straight to the project's backend, it is kept in nodegx.automations.json too.
       let id = args.workflowId || (body.id as string | undefined);
@@ -1723,7 +1757,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           else await client.request('DELETE', `/admin/workflow-defs/${encodeURIComponent(id!)}`);
         }
       });
-      return jsonResult({ ...(answer as object), project });
+      return jsonResult(withStepRefs({ ...(answer as object), project }, stepRefs));
     }
 
     const workflowId = args.workflowId || (body.id as string | undefined);
@@ -1759,7 +1793,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       workflow: candidate
     });
 
-    return jsonResult({
+    return jsonResult(withStepRefs({
       proposed: true,
       proposalId,
       backendId: client.descriptor.id,
@@ -1771,7 +1805,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       note:
         'Nothing was written to the backend. This is waiting in the editor: Workflows panel → Proposals → ' +
         'Review, where it renders as a diff on the canvas. It is written only if the user accepts it.'
-    });
+    }, stepRefs));
   }
 
   const proposeField = {
@@ -1816,6 +1850,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
+      if (body.steps) body.steps = stepRefs.steps;
       return writeOrPropose({
         client,
         workflowId: body.id,
@@ -1823,7 +1859,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'POST',
-        routePath: '/admin/workflow-defs'
+        routePath: '/admin/workflow-defs',
+        stepRefs
       });
     })
   );
@@ -1919,8 +1956,9 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, id, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
       const existing = await currentWorkflow(client, id);
-      const withPositions = { ...body, steps: carryOverStepUi(body.steps || [], existing) };
+      const withPositions = { ...body, steps: carryOverStepUi(stepRefs.steps, existing) };
       return writeOrPropose({
         client,
         workflowId: id,
@@ -1928,7 +1966,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'PUT',
-        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`
+        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`,
+        stepRefs
       });
     })
   );
