@@ -282,7 +282,9 @@ function createStaticHandler(root, { deployConfig } = {}) {
 
     const file = path.join(root, pathname);
     const outside = file !== root && !file.startsWith(root + path.sep);
-    const hidden = pathname.split('/').some((part) => part.startsWith('.'));
+    // A hidden file is never served, except the site's root `.well-known/` folder, which the web reads on purpose
+    // (security.txt, assetlinks.json); the deploys publish it by the same rule (`ignore.ts` `!/.well-known/`).
+    const hidden = pathname.split('/').some((part, i) => part.startsWith('.') && !(i === 1 && part === '.well-known'));
     if (outside || hidden) {
       res.writeHead(404);
       res.end('Not found');

@@ -166,9 +166,11 @@ export function describeHistoryAccess(label: string, target: () => Target): void
       }
       const renamed = await admin('POST', '/admin/schema', { action: 'renameTable', table: 'Task', newName: 'workflow_executions' });
       expect(renamed.status).toBe(400);
-      const role = await admin('PUT', '/admin/backoffice/roles/staff', { collections: { workflow_executions: { fields: ['*'] } } });
-      expect(role.status).toBe(400);
-      expect(JSON.stringify(role.json)).toContain('workflow_executions');
+      // The same grant on Task is accepted (the signal), so the refusal is about the name and nothing else.
+      const task = await admin('PUT', '/admin/backoffice/roles/staff', { collections: { Task: { fields: ['title'] } } });
+      expect([task.status, task.json && task.json.error]).toEqual([200, undefined]);
+      const role = await admin('PUT', '/admin/backoffice/roles/staff', { collections: { workflow_executions: { fields: ['status'] } } });
+      expect([role.status, JSON.stringify(role.json)]).toEqual([400, expect.stringContaining("the backend's own collections (workflow_executions)")]);
     });
   });
 }

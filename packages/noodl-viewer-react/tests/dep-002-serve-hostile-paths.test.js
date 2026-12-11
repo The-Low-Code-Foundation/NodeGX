@@ -23,6 +23,12 @@ function layout() {
   fs.writeFileSync(path.join(root, 'index.html'), '<html>app</html>');
   fs.writeFileSync(path.join(root, 'inside.txt'), 'inside');
   fs.writeFileSync(path.join(root, '.env'), SECRET);
+  // P141 follow-up: the site's root `.well-known/` is served; a hidden file inside it, or one below the root, is not.
+  fs.mkdirSync(path.join(root, '.well-known'));
+  fs.writeFileSync(path.join(root, '.well-known', 'security.txt'), 'Contact: mailto:security@example.test\n');
+  fs.writeFileSync(path.join(root, '.well-known', '.secret'), SECRET);
+  fs.mkdirSync(path.join(root, 'sub', '.well-known'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'sub', '.well-known', 'x.txt'), SECRET);
   return root;
 }
 
@@ -76,6 +82,19 @@ describe('serve.js refuses hostile paths and keeps serving', () => {
     expect(res.status).toBe(404);
     expect(res.body).not.toContain(SECRET);
   });
+
+  it('the site\'s root /.well-known/ is served (security.txt), as the deploys publish it', async () => {
+    expect(await request(port, '/.well-known/security.txt')).toEqual({ status: 200, body: 'Contact: mailto:security@example.test\n' });
+  });
+
+  it.each(['/.well-known/.secret', '/sub/.well-known/x.txt', '/.well-known/../.env'])(
+    '%s stays hidden: only the root .well-known folder itself is the site\'s',
+    async (rawPath) => {
+      const res = await request(port, rawPath);
+      expect(res.status).not.toBe(200);
+      expect(res.body).not.toContain(SECRET);
+    }
+  );
 
   it('P26-SERVENUL: a NUL byte is a 400, and the server still answers afterwards', async () => {
     expect((await request(port, '/a%00b')).status).toBe(400);

@@ -743,9 +743,14 @@ export class HttpServer {
   /**
    * DEP-002: the first path segment of every route — names `--serve-app` never answers with the app.
    * Read off the live table, so a new route family is reserved the day it is added.
+   *
+   * P141 follow-up: under `.well-known` a family is the route's whole path (`.well-known/oauth-authorization-server`),
+   * as on a Worker (`cloudflare/routing.ts` `routeFamilies`): the rest of that folder is the site's own files.
    */
   get appFamilies(): Set<string> {
-    if (!this.appFamilySet) this.appFamilySet = new Set(this.routes.map((r) => r.pattern.split('/')[0]));
+    if (!this.appFamilySet) {
+      this.appFamilySet = new Set(this.routes.map((r) => (r.pattern.split('/')[0] === '.well-known' ? r.pattern : r.pattern.split('/')[0])));
+    }
     return this.appFamilySet;
   }
 

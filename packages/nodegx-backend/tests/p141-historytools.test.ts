@@ -17,7 +17,7 @@ import { BackendService } from '../src/service';
 import { checkClp, defaultSecurityConfig, HISTORY_TABLES, isSystemCollection, type Principal } from '../src/security/model';
 import { buildToolSurface } from '../src/server/mcp/toolSurface';
 import { routeFamilies, routeOf } from '../cloudflare/routing';
-import { createdTables } from '../cloudflare/nodeSqlite';
+import { createdTables, DatabaseSync as ShimDatabase, setStorage } from '../cloudflare/nodeSqlite';
 import { describeHistoryAccess, HISTORY_NAMES, HISTORY_POLICY } from './helpers/p141-history';
 import type { Target } from './helpers/p140-staff';
 
@@ -54,6 +54,23 @@ describe('the gate: the history\'s tables are system collections', () => {
     const created = sources.flatMap((f) => createdTables(fs.readFileSync(f, 'utf8')));
     expect(created).toEqual(expect.arrayContaining(['workflow_executions', 'execution_steps', 'operational_records']));
     expect(created.filter((name) => !name.startsWith('_') && !HISTORY_TABLES.includes(name))).toEqual([]);
+  });
+
+  it('on a Worker, a table the history creates later is reserved when the shim runs its DDL (no list to edit)', () => {
+    // The Durable Object's `sql`, played by a real SQLite: the shim (`node:sqlite` on a Worker) runs the history's DDL
+    // through it, and reserves the table as it goes.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    const run = (q: string, ...b: unknown[]) => {
+      const rows = /^\s*(SELECT|PRAGMA)/i.test(q) ? db.prepare(q).all(...b) : (db.exec(q), []);
+      return { toArray: () => rows, rowsRead: 0, rowsWritten: 0 };
+    };
+    setStorage({ sql: { exec: run } as never, transactionSync: (fn) => fn() });
+    expect(isSystemCollection('history_added_later')).toBe(false);
+    new ShimDatabase('executions.sqlite').exec('CREATE TABLE IF NOT EXISTS history_added_later (id TEXT PRIMARY KEY)');
+    expect(isSystemCollection('history_added_later')).toBe(true);
+    expect(isSystemCollection('Task')).toBe(false);
   });
 
   it('buildToolSurface, handed the history\'s names in its table list (as a Worker\'s listTables does), offers none', () => {
@@ -122,4 +139,42 @@ describe('over HTTP on Node', () => {
   });
 
   describeHistoryAccess('Node', () => target);
+});
+
+describe('/.well-known/* on Node with --serve-app (DEP-002): the site\'s files, and the backend\'s sign-in documents', () => {
+  let dataDir = '';
+  let appDir = '';
+  let service: BackendService;
+  let base = '';
+  const SECURITY_TXT = 'Contact: mailto:security@example.test\n';
+
+  beforeAll(async () => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegx-p141-wk-'));
+    appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegx-p141-wk-app-'));
+    fs.writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>APP</title>');
+    fs.writeFileSync(path.join(appDir, '.env'), 'NOT-FOR-THE-WEB');
+    fs.mkdirSync(path.join(appDir, '.well-known'));
+    fs.writeFileSync(path.join(appDir, '.well-known', 'security.txt'), SECURITY_TXT);
+    service = new BackendService({ dataDir, port: 0, backendId: 'p141wk', backendName: 'P141 wk', serveApp: appDir });
+    base = (await service.start()).listen.url;
+  });
+
+  afterAll(async () => {
+    await service.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(appDir, { recursive: true, force: true });
+  });
+
+  it('the app\'s security.txt is its own file', async () => {
+    const r = await fetch(`${base}/.well-known/security.txt`);
+    expect([r.status, await r.text()]).toEqual([200, SECURITY_TXT]);
+  });
+
+  it('the sign-in documents are the backend\'s, and a hidden file is still not served', async () => {
+    const as = await fetch(`${base}/.well-known/oauth-authorization-server`);
+    expect([as.status, ((await as.json()) as { issuer?: string }).issuer]).toEqual([200, base]);
+    const env = await fetch(`${base}/.env`);
+    expect(env.status).toBe(404);
+    expect(await env.text()).not.toContain('NOT-FOR-THE-WEB');
+  });
 });
