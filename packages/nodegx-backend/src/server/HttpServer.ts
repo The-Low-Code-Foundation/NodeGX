@@ -2920,10 +2920,15 @@ export class HttpServer {
           body: JSON.stringify({ result: null, waiting: { proposalId: result.waitingOn.proposalId, executionId: result.executionId } })
         };
       }
-      const said = result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
+      // OVN1211-VALIDATEPREFIX (n1-kit-stranger, 2026-12-11): a member who left the date out read `Step "check"
+      // rejected the data: Choose a date.; … (the rule could not be evaluated: …)`. When the failed step has words
+      // for the person (a validate step's own rule messages), the answer is those: the first as `error`, all of them
+      // as `messages`. The run record keeps the whole account (`executionId`).
+      const forPerson = result.failedStep?.forPerson;
+      const said = forPerson?.[0] || result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
       return {
         statusCode: result.timedOut ? 504 : 400,
-        body: JSON.stringify({ error: said, executionId: result.executionId })
+        body: JSON.stringify({ error: said, ...(forPerson ? { messages: forPerson } : {}), executionId: result.executionId })
       };
     } finally {
       if (acting) await acting.release();
