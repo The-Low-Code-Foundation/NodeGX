@@ -319,15 +319,24 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // the MCP tool read) and `GET`/`POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id`. Read when a
     // person opens the page or asks the agent; a funnel is saved one at a time. Left in the `admin` budget. Counted —
     // 106 → 110.
-    // Both merged 2026-12-11 (backend-merge): 106 + 8 + 4 → 118.
+    // P141 moved `public` by 10, `admin` by 2 and `data` by 2. `public`: the protected-resource document (two paths),
+    // the authorization-server document, and `connector/register`, `authorize` (GET and POST), `session`, `sign-out`,
+    // `token` and `revoke`. Reviewed and left OUT of `auth` on purpose: Claude reaches a backend from Anthropic's shared
+    // addresses, so every Claude user of one backend spends one address's bucket, and `auth`'s 60/min would throttle
+    // their token refreshes together; each handler adds its own per-address budget sized for that
+    // (ConnectorRoutes.REGISTER_POLICY …), and the codes and tokens are 256-bit, nothing to guess. `admin`:
+    // `GET admin/connections` and `POST admin/connections/:id/revoke`. `data`: `GET users/me/connections` and `DELETE
+    // users/me/connections/:id`, a person's own, beside `users/me/identities`. Counted — public 3 → 13, admin 106 → 108,
+    // data 20 → 22.
+    // All three merged 2026-12-11 (backend-merge): admin 106 + 8 (P140) + 4 (P137) + 2 (P141) → 120.
     expect(counts).toEqual({
-      admin: 118,
+      admin: 120,
       auth: 20,
-      data: 20,
+      data: 22,
       files: 4,
       functions: 1,
       hooks: 1,
-      public: 3,
+      public: 13,
       realtime: 2
     });
 

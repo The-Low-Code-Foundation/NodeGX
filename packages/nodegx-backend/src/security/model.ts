@@ -45,10 +45,25 @@ export type Principal =
    * Named server-to-server credential; power comes only from its scopes —
    * unless it also carries `actsAs`, which can only ever take power away.
    */
-  | { kind: 'apiKey'; name: string; scopes: string[]; actsAs?: ActingUser }
+  | { kind: 'apiKey'; name: string; scopes: string[]; actsAs?: ActingUser; connection?: ConnectorConnection }
   /** Session-token caller. `roles` are resolved names (no 'role:' prefix). */
   | { kind: 'user'; userId: string; roles: string[] }
   | { kind: 'anonymous' };
+
+/**
+ * P141 — a principal that came from signing in to `/mcp` with an MCP client (Claude on the web, on a phone, a custom
+ * connector), not from a pasted key. It is shaped as a key bound to the person who signed in (`actsAs` always set, its
+ * `scopes` what they allowed), so every narrowing a bound key gets, it gets. This marks it, so the dispatcher can hold
+ * it to `/mcp` alone (its audience) and the audit trail can name the app.
+ */
+export interface ConnectorConnection {
+  /** The `_McpConnection` row: what the backend manager lists and revokes. */
+  id: string;
+  clientId: string;
+  clientName: string;
+  /** The resource the token was issued for; checked against this door's own on every request. */
+  resource: string;
+}
 
 /**
  * FED-005 §3.3 — the user an API key acts as, resolved at authentication time.

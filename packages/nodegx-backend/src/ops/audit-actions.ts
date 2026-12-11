@@ -56,6 +56,8 @@ const ACTIONS: Record<string, string> = {
   // script suddenly can (or cannot) write.
   'PUT admin/keys/:id': 'apikey.update',
   'DELETE admin/keys/:id': 'apikey.revoke',
+  // P141. An admin ended an app a person had connected by signing in (Claude on the web, a custom connector).
+  'POST admin/connections/:id/revoke': 'connector.revoke',
   // CWF-009. The entry records the NAME and never the value — the trail is a
   // queryable table, and a credential in one would defeat the point of a store
   // that refuses to read a value back at all. "Who provisioned STRIPE_KEY, and

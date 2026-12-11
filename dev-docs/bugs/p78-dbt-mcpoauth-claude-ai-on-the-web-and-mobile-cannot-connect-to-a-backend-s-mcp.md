@@ -1,7 +1,8 @@
 ---
 id: P78-DBT-MCPOAUTH
 title: Claude on the web and on a phone cannot connect to a backend's MCP door, because it takes only an API key
-status: open
+status: scheduled
+phase: P141
 severity: high
 area: backend / MCP (FED-005)
 found: P78 Digital Bricks Training template, sprint 55 (TASK-L191), 2026-10-01; re-confirmed on production 2026-10-01
@@ -39,3 +40,9 @@ not a task.
 
 P109 has handed it back: no phase or task, `status: open`, until that phase is scoped. Read P96 FED-005 (the door) and
 DBT's TASK-L172 (the design to port) first.
+
+**2026-12-11, P141 (branch `s4-mcp-oauth`, not merged).** The backend is now its own authorization server for
+`/mcp`: discovery, CIMD and registration, a sign-in and consent page, PKCE, `resource`, rotating refresh, revocation,
+`WWW-Authenticate`. The official MCP SDK client signs in and calls tools as the person, graded on Node and on workerd
+(`packages/nodegx-backend/tests/p141-mcp-sign-in.test.ts`). Still owed before this is `fixed`: the merge, and one live
+connection from claude.ai to a public https backend (`dev-docs/tasks/phase-141-mcp-sign-in/README.md` R3).

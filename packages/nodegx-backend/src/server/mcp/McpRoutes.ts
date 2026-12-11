@@ -350,7 +350,11 @@ export class McpRoutes {
       },
       detail: {
         durationMs: Date.now() - startedAt,
-        actsAsUserId: ctx.principal.kind === 'apiKey' ? ctx.principal.actsAs?.userId ?? null : null
+        actsAsUserId: ctx.principal.kind === 'apiKey' ? ctx.principal.actsAs?.userId ?? null : null,
+        // P141: a person who signed in from an MCP client; the trail names the app they allowed.
+        ...(ctx.principal.kind === 'apiKey' && ctx.principal.connection
+          ? { connector: { connectionId: ctx.principal.connection.id, clientName: ctx.principal.connection.clientName } }
+          : {})
       },
       outcome,
       status: 200,

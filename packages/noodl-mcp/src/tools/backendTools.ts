@@ -133,13 +133,17 @@ export function registerBackendReadTools(server: McpServer): void {
       title: 'List backend API keys',
       description:
         'List API keys on a running backend (name, scopes, revoked, timestamps). Secrets are never returned — ' +
-        'they are shown once at creation and are unrecoverable by design.',
+        'they are shown once at creation and are unrecoverable by design. Also lists `connections`: apps people ' +
+        'connected to /mcp by signing in (app, person, scopes, last used).',
       inputSchema: { backendId: z.string().optional().describe('Which backend (omit if exactly one is running)') }
     },
     guarded(async ({ backendId }) => {
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/keys');
-      return jsonResult(json);
+      // P141: a backend older than sign-in on /mcp answers 404 here; it simply has no connections to list.
+      const connections = await client.request('GET', '/admin/connections', undefined, [404]);
+      const rows = connections.status === 200 ? (connections.json as { results?: unknown[] }).results || [] : [];
+      return jsonResult({ ...(json as object), connections: rows });
     })
   );
 
@@ -1232,12 +1236,21 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     'revoke_backend_api_key',
     {
       title: 'Revoke backend API key',
-      description: 'Revoke an API key by its objectId (from list_backend_api_keys). The key stops working immediately.',
-      inputSchema: { backendId: z.string().optional(), objectId: z.string().describe('The key objectId to revoke') }
+      description:
+        'Revoke an API key by its objectId, or end a signed-in app by its connectionId (both from ' +
+        'list_backend_api_keys). It stops working immediately.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        objectId: z.string().optional().describe('The key objectId to revoke'),
+        connectionId: z.string().optional().describe('A connection id from `connections`, to end it')
+      }
     },
-    guarded(async ({ backendId, objectId }) => {
+    guarded(async ({ backendId, objectId, connectionId }) => {
+      if (!objectId === !connectionId) throw new ToolError('invalid-argument', 'Give exactly one of objectId (a key) or connectionId (a signed-in app).');
       const client = await requireBackend(backendId);
-      const { json } = await client.request('DELETE', `/admin/keys/${encodeURIComponent(objectId)}`);
+      const { json } = connectionId
+        ? await client.request('POST', `/admin/connections/${encodeURIComponent(connectionId)}/revoke`)
+        : await client.request('DELETE', `/admin/keys/${encodeURIComponent(String(objectId))}`);
       return jsonResult(json);
     })
   );
