@@ -110,6 +110,9 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   // OVN1211-ADMINFORAPERSON: the person reaches their back office with their own account and a role's pages.
   assert.match(plain, /sign in there with their own account[\s\S]*`set_backoffice_access`[\s\S]*`approver`/);
   assert.doesNotMatch(plain, /Open `<address>\/_admin` and show the person their back office/);
+  // OVN1211-SYSTEMRUNOWNER: what a system-run workflow creates is the caller's (nodegx-backend
+  // tests/ovn1211-system-run-owner.test.ts), and the skill says how to share one instead.
+  assert.match(plain, /A record it creates is still the caller's[\s\S]*give the step an `ACL` field/);
   // OVN1211-BACKENDONLYSTART: the note and the skill name the start command for an app with no pages
   // (packages/noodl-preview/tests/ovn1211-backend-only-start.test.ts runs it).
   assert.match(AGENT_NOTE, /An app with no pages[\s\S]*starts its backend\nand prints its address and its back office \(`\/_admin`\)/);

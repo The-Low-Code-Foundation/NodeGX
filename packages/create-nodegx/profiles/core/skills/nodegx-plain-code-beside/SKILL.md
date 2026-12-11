@@ -48,7 +48,8 @@ person's own requests would get. `params` arrive as `body.*`, and the person as 
 Who may call it is the `functions.<id>` rule in `nodegx.security.json` (`call`, and `rateLimit` for a limit per caller,
 applied when the backend's rate limiting is on). A workflow that must write what the caller may not, like the best score
 on a board nobody writes directly, needs `"runAs": "system"` in that same rule. Say so to the person: it is the one
-place the rules step aside.
+place the rules step aside. A record it creates is still the caller's, as if their page had made it: they see their
+own booking, and nobody else does. To share one, give the step an `ACL` field (`{ "*": { "read": true } }`).
 
 **When the person must approve what the app does** (a price change, an email, a refund), the workflow asks them with a
 `propose` step and does the thing on its `approved` route. Don't build a table of suggestions and an approve button:
