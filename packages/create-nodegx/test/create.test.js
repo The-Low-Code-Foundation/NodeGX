@@ -95,6 +95,10 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   assert.match(AGENT_NOTE, /`nodegx-your-own-editor` \(`\.claude\/skills\/nodegx-your-own-editor\/SKILL\.md`\)/);
   // P138: a backend for code the person writes has its own skill, named in the note.
   assert.match(AGENT_NOTE, /`nodegx-plain-code-beside`\n\(`\.claude\/skills\/nodegx-plain-code-beside\/SKILL\.md`\)/);
+  // N1-SKILLRUNASBULLET (n1-kit-stranger, 2026-12-11): a table only a workflow writes needs the workflow's
+  // `runAs: "system"`, said where the table is locked, or the first call from the person's page is a 403.
+  const plain = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
+  assert.match(plain, /Something only server logic writes:\*\* `create` `"nobody"`, and the write happens in a workflow with\s+`"runAs": "system"`/);
   // P18 EXP-023: the note says how the person leaves, and that the preflight comes first.
   assert.match(AGENT_NOTE, /`npx @nodegx\/export export <the app's folder> --dry-run` says first what/);
   // P134 (R4): the plain-files way out is named beside React, with a static server to run it.
