@@ -33,7 +33,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "prepack": "node build.mjs",
+    "prepack": "node build.mjs && node ../noodl-mcp/check-pack-paths.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs"
   }
 }
