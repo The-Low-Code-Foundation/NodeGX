@@ -52,6 +52,7 @@ import {
   SemanticValidator,
   settingsDiagnosticLookup,
   sortDiagnostics,
+  styleWeightsOf,
   buildEffectiveTokens,
   checkFontFaces,
   checkTokenComposable,
@@ -301,11 +302,24 @@ export function preconditionDiagnostics(
     wires: candidate.connections.connections,
     // P109 ISL-005 — a Function's `uses` against the files in scripts/, read from disk now.
     scripts: listScriptPaths(store.projectDir),
+    // P123-GH-LINTWEIGHT — a text that wears a style is weighted by it; undefined (unreadable) keeps the check quiet.
+    styleWeights: projectStyleWeights(store),
     catalog: catalogIndex()
   })
     .concat(detachedVisualDiagnostics(legacyName, candidate, storeVisualPredicate(store)))
     .concat(fixedListDiagnostics(store, legacyName, candidate, views))
     .concat(instanceValueDiagnostics(legacyName, candidate, views));
+}
+
+/** P123-GH-LINTWEIGHT — the project's styles that set a weight, or undefined when the styles cannot be read. */
+function projectStyleWeights(store: ProjectStore) {
+  try {
+    const styles = store.readStyles();
+    // No styles file is "cannot tell", not "no style sets a weight": a legacy project keeps its variants elsewhere.
+    return styles ? styleWeightsOf(styles as Parameters<typeof styleWeightsOf>[0]) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const NUMERIC_VALUE = /^\s*-?\d+(\.\d+)?\s*$/;

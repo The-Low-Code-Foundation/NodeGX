@@ -53,7 +53,9 @@ export {
   derivedPortIndices,
   diagnosticKey,
   isBlockingForAuthoredOutput,
-  looksLikePageComponent
+  looksLikePageComponent,
+  // P123-GH-LINTWEIGHT — the project's styles that set a weight, for the typography info.
+  styleWeightsOf
 } from '../../noodl-editor/src/editor/src/validation';
 export type {
   AuthoredNode,

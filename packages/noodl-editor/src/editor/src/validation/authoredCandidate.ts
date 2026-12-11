@@ -85,7 +85,7 @@ import { checkSharedValueWrites } from './sharedValueWrites';
 import { checkOwnerField, type CollectionWriteRules } from './ownerField';
 import { checkResponsiveArrangement } from './responsiveArrangement';
 import { checkRuntimeContext } from './runtimeContext';
-import { checkTypographyHierarchy } from './typographyHierarchy';
+import { checkTypographyHierarchy, type StyleWeights } from './typographyHierarchy';
 
 /**
  * The node shape every precondition check reads. The three checks take three
@@ -107,6 +107,8 @@ export interface AuthoredNode {
    * about a *parameter and* a child at once, and only this layer sees both.
    */
   children?: readonly string[] | null;
+  /** The style the node wears (P123-GH-LINTWEIGHT): a named variant in the project's styles. */
+  variant?: string | null;
 }
 
 /**
@@ -121,6 +123,7 @@ export interface StoredNodeLike {
   parameters?: Record<string, unknown> | null;
   ports?: readonly AuthoredPortLike[] | null;
   children?: readonly string[] | null;
+  variant?: string | null;
 }
 
 /**
@@ -167,7 +170,8 @@ export function authoredNodes(nodes: readonly StoredNodeLike[]): AuthoredNode[] 
     ...(typeof n.label === 'string' && n.label ? { label: n.label } : {}),
     parameters: (n.parameters ?? null) as Record<string, unknown> | null,
     ...(n.ports ? { ports: n.ports } : {}),
-    ...(n.children ? { children: n.children } : {})
+    ...(n.children ? { children: n.children } : {}),
+    ...(typeof n.variant === 'string' && n.variant ? { variant: n.variant } : {})
   }));
 }
 
@@ -536,6 +540,11 @@ export interface AuthoredPreconditionOptions {
    * read the project's `scripts/` folder cannot tell a missing file from one it has not listed.
    */
   scripts?: readonly string[];
+  /**
+   * P123-GH-LINTWEIGHT — the project's styles that set a weight (`styleWeightsOf` of `nodegx.styles.json`). Omitted:
+   * a node that wears a style counts as weighted, so the typography info never calls a styled page unstyled.
+   */
+  styleWeights?: StyleWeights;
 }
 
 /**
@@ -597,7 +606,8 @@ export function authoredPreconditionDiagnostics(options: AuthoredPreconditionOpt
     collectionRules,
     bodyScroll,
     views,
-    scripts
+    scripts,
+    styleWeights
   } = options;
   return [
     // P109 ISL-005 — a Function's `uses` against the project's script files. Omitted → not checked.
@@ -691,7 +701,7 @@ export function authoredPreconditionDiagnostics(options: AuthoredPreconditionOpt
     // reads the server's (`owner`). Infos, said where the graph is written.
     ...checkOwnerField(nodes, { component, wires, rules: collectionRules }),
     // DSG-004 §2.3 — doctrine §3, as an info that never blocks.
-    ...checkTypographyHierarchy(nodes, { component, connectedInputs: connections }),
+    ...checkTypographyHierarchy(nodes, { component, connectedInputs: connections, styleWeights }),
     // FIX-007 §2 — the wire the port rule is right to skip and nothing else could see.
     ...checkFunctionNodePorts(nodes, { component, wires, catalog }),
     // FIX-006 §3 — a Script node that runs once at load and can never be re-entered.
