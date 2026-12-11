@@ -23,6 +23,7 @@ import { SecretsView } from './secrets';
 import { SearchView } from './search';
 import { ServerView } from './server';
 import { AuditView } from './audit';
+import { OfficeView } from './office';
 
 export interface ViewProps {
   params: string[];
@@ -53,7 +54,9 @@ export const VIEWS: ViewDef[] = [
   { id: 'secrets', feature: 'secrets', component: SecretsView },
   { id: 'search', feature: 'search', component: SearchView },
   { id: 'server', feature: 'ops', component: ServerView },
-  { id: 'audit', feature: 'ops', component: AuditView }
+  { id: 'audit', feature: 'ops', component: AuditView },
+  // P140: a granted collection, for staff (`#/office/Order`). Not in NAV: the nav makes one entry per collection.
+  { id: 'office', feature: 'collections', component: OfficeView }
 ];
 
 export function findView(id: string): ViewDef | undefined {

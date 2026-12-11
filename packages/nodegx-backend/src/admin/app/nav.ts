@@ -11,10 +11,19 @@
  *   BMG-011: Settings grew Secrets, Search and Server (the three route
  *   families the old page never showed); Audit is called Activity.
  */
+import { entryAllowed, officeGroup, type OfficeWhoami } from './office';
+
 export interface NavEntry {
   id: string;
   label: string;
   feature: string;
+  /**
+   * P140: a back-office page id (`admin/office/pages.ts` on the server). An entry with one shows for an admin and for
+   * a person whose `whoami.office.pages` lists it; an entry without one is an operator page, admin only.
+   */
+  page?: string;
+  /** P140: the route's parameters (`#/office/Order`), for entries made per granted collection. */
+  params?: string[];
 }
 
 export interface NavGroup {
@@ -78,9 +87,15 @@ export function navEntry(id: string): NavEntry | undefined {
   return undefined;
 }
 
-/** The groups a given backend shows, with the entries its features allow. */
-export function visibleNav(features: Record<string, boolean | undefined>): NavGroup[] {
-  return NAV.map((g) => ({ label: g.label, entries: g.entries.filter((e) => !!features[e.feature]) })).filter(
-    (g) => g.entries.length > 0
-  );
+/**
+ * The groups a given backend shows, with the entries its features allow — and, for a member of staff (P140), only
+ * their back-office pages, granted collections first. `office` absent or null = an admin: everything.
+ */
+export function visibleNav(features: Record<string, boolean | undefined>, office?: OfficeWhoami | null): NavGroup[] {
+  const groups = NAV.map((g) => ({
+    label: g.label,
+    entries: g.entries.filter((e) => !!features[e.feature] && entryAllowed(e, office))
+  })).filter((g) => g.entries.length > 0);
+  const own = officeGroup(office);
+  return own ? [own, ...groups] : groups;
 }

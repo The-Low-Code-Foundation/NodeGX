@@ -171,6 +171,8 @@ export function classifyRoute(pattern: string, accessKind: string): RouteClass {
 
   switch (accessKind) {
     case 'admin':
+    // P140: a back-office page is the dashboard's control plane, worked by a person: the admin class.
+    case 'page':
       return 'admin';
     case 'data':
     case 'data-perOp':

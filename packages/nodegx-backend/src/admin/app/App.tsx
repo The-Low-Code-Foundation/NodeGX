@@ -8,7 +8,8 @@ import { useEffect, useState } from 'preact/hooks';
 
 import { createAdminAccount, live, signOut, submitCredential, submitPassword, useSession } from './api';
 import { useStore } from './store';
-import { visibleNav } from './nav';
+import { navEntry, visibleNav } from './nav';
+import { OFFICE_VIEW, entryAllowed } from './office';
 import { currentRoute, hashPath, href, replaceRoute, useRoute } from './router';
 import { toggleTheme, useTheme } from './theme';
 import { Btn, Chip, Disclosure, ModalHost, Notice, ToastHost } from './ui';
@@ -220,15 +221,21 @@ function Setup() {
 function Shell() {
   const s = useSession();
   const route = useRoute();
-  const groups = visibleNav(s.features);
+  // P140: a member of staff sees their back-office pages and nothing else; null = an admin, everything.
+  const office = s.whoami!.office || null;
+  const groups = visibleNav(s.features, office);
+  // The narrow layout's menu (styles.css): closed until asked for, closed again by any move.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [route.view, route.params.join('/')]);
 
-  // No route, or one this backend cannot show: land on the first page it can.
+  // No route, or one this backend (or this person) cannot show: land on the first page they can.
   const target = findView(route.view);
-  const allowed = target && s.features[target.feature] ? target : undefined;
+  const reachable = (id: string) => id === OFFICE_VIEW ? !office || Object.keys(office.collections).length > 0 : entryAllowed(navEntry(id) || {}, office);
+  const allowed = target && s.features[target.feature] && reachable(target.id) ? target : undefined;
   useEffect(() => {
     if (allowed) return;
-    const first = VIEWS.find((v) => s.features[v.feature]);
-    if (first) replaceRoute(first.id);
+    const first = groups.length ? groups[0].entries[0] : undefined;
+    if (first) replaceRoute(first.id, ...(first.params || []));
   }, [route.view, allowed, s.features]);
 
   // `#/executions` and friends: normalise the legacy id in the address bar.
@@ -244,25 +251,39 @@ function Shell() {
   return (
     <div id="app">
       <div class="brand">
-        <span class="dot" /> <b>NodeGX</b> <span class="brand-role">manager</span>
+        <span class="dot" /> <b>NodeGX</b> <span class="brand-role">{office ? 'back office' : 'manager'}</span>
+        <button
+          type="button"
+          id="menu-toggle"
+          class="btn tiny menu-toggle"
+          aria-controls="nav"
+          aria-expanded={menuOpen ? 'true' : 'false'}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? 'Close' : 'Menu'}
+        </button>
       </div>
       <Topbar />
-      <nav id="nav" aria-label="Sections">
+      <nav id="nav" aria-label="Sections" class={menuOpen ? 'open' : ''}>
         {groups.map((g) => (
           <div key={g.label}>
             <div class="group">{g.label}</div>
-            {g.entries.map((e) => (
-              <a key={e.id} href={href(e.id)} aria-current={route.view === e.id ? 'true' : 'false'}>
-                {e.label}
-              </a>
-            ))}
+            {g.entries.map((e) => {
+              const here = route.view === e.id && (!e.params || e.params[0] === route.params[0]);
+              return (
+                <a key={e.id + '/' + (e.params || []).join('/')} href={href(e.id, ...(e.params || []))} aria-current={here ? 'true' : 'false'}>
+                  {e.label}
+                </a>
+              );
+            })}
           </div>
         ))}
       </nav>
       <main id="main">
-        {whoami.security && !whoami.security.enforced ? <DevOpenNotice /> : null}
-        {whoami.firstRun ? <FirstRunNotice /> : null}
-        {!whoami.adminAccount ? <NoAdminNotice /> : null}
+        {/* The operator's notices are about the backend's own settings; a member of staff can do nothing with them. */}
+        {!office && whoami.security && !whoami.security.enforced ? <DevOpenNotice /> : null}
+        {!office && whoami.firstRun ? <FirstRunNotice /> : null}
+        {!office && !whoami.adminAccount ? <NoAdminNotice /> : null}
         {View ? (
           <View key={allowed!.id} params={route.params} query={route.query} />
         ) : groups.length ? null : (
@@ -284,11 +305,13 @@ function Topbar() {
       <span id="backend-name" class="mono">
         {backend.name} · {backend.id}
       </span>
-      <span id="tier-chip">{s.readonly ? <Chip kind="warn">read-only</Chip> : <Chip kind="accent">admin</Chip>}</span>
+      <span id="tier-chip">
+        {s.whoami!.office ? <Chip>staff</Chip> : s.readonly ? <Chip kind="warn">read-only</Chip> : <Chip kind="accent">admin</Chip>}
+      </span>
       <span id="person-chip" class="mono" title={s.whoami!.person ? 'Signed in as ' + (s.whoami!.person.email || s.whoami!.person.username) : 'Signed in with the admin credential'}>
         {s.whoami!.person ? s.whoami!.person.email || s.whoami!.person.username : 'credential'}
       </span>
-      <span id="enforce-chip">{security && security.enforced ? <Chip kind="ok">enforcing</Chip> : <Chip kind="warn">dev-open — nothing enforced</Chip>}</span>
+      <span id="enforce-chip">{s.whoami!.office ? null : security && security.enforced ? <Chip kind="ok">enforcing</Chip> : <Chip kind="warn">dev-open — nothing enforced</Chip>}</span>
       <span class="spacer" />
       <span id="live-chip">{liveState.state === 'off' ? null : <Chip kind={liveState.state === 'live' ? 'ok' : 'warn'}>{liveState.state}</Chip>}</span>
       <button

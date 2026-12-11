@@ -95,6 +95,9 @@ import { UserRoutes } from './users';
 import { AdminDashboardRoutes, DashboardFeatures } from '../admin/AdminDashboardRoutes';
 import { AuthAttemptLimiter } from '../admin/auth';
 import { readonlyAdminMayCall, readonlyRefusalMessage } from '../admin/readonly';
+import { maySeePage } from '../admin/office/model';
+import { COLLECTION_PAGE_PREFIX } from '../admin/office/pages';
+import { AdminOfficeRoutes } from './admin-office';
 import type { OpsState } from '../ops/OpsState';
 import { logger } from '../ops/logger';
 import { clientIp } from '../ops/client-ip';
@@ -151,7 +154,16 @@ export type RouteAccess =
    * And it must be refused BEFORE dev-open relaxes anything, which is a
    * property only a declared class can carry (see `checkAccess`).
    */
-  | { kind: 'mcp' };
+  | { kind: 'mcp' }
+  /**
+   * P140 SBO-002 — a back-office page (`admin/office/pages.ts`). An admin passes (the read-only tier still refused
+   * every write by the coarse rule), and so does a signed-in person one of whose roles sees the page, by the page's
+   * own `roles` or a grant in `backoffice.json`. `page: '*'` = any page at all (the dashboard's `whoami`).
+   * Like `admin`, never relaxed by dev-open, and a control-plane route (no CORS).
+   */
+  | { kind: 'page'; page: string }
+  /** The same gate for a collection's page (`collection:<name>`), the name captured from the path. */
+  | { kind: 'page'; collectionParam: string };
 
 export interface RequestContext {
   req: http.IncomingMessage;
@@ -467,6 +479,8 @@ export class HttpServer {
   /** BMG-004: the accounts, administered. */
   private readonly adminUsers: AdminUserRoutes;
   private readonly adminViews: AdminViewRoutes;
+  /** P140: the back office for staff (`admin-office.ts`). */
+  private readonly office: AdminOfficeRoutes;
   /** CWF-009 slice 4: the `functions` secrets door, names out and values in. */
   private readonly adminSecrets: AdminSecretsRoutes;
   private readonly adminTriggers: AdminTriggerRoutes;
@@ -561,6 +575,7 @@ export class HttpServer {
       listIdentities: (ctx, userId) => this.oauth.listIdentities(ctx, userId)
     });
     this.adminViews = new AdminViewRoutes(new ViewsStore(deps.options.dataDir));
+    this.office = new AdminOfficeRoutes(deps.facade, deps.options.dataDir);
     this.files = new FileRoutes(deps.options.dataDir, deps.files);
     this.fileSubsystem = deps.files;
     this.executions = deps.executions;
@@ -612,6 +627,8 @@ export class HttpServer {
           facade: deps.facade,
           features: () => this.dashboardFeatures(deps),
           rolesForUser: (userId) => deps.security.rolesForUser(userId),
+          // P140: what the back office shows a principal (null = everything), from the one resolver.
+          office: this.office,
           // BMG-014: a refused password spends the same budget as a refused token.
           recordAuthFailure: (ip) => this.authLimiter.recordFailure(ip)
         })
@@ -1542,6 +1559,9 @@ export class HttpServer {
       { method: 'GET', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.getOps(ctx) },
       { method: 'PUT', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.putOps(ctx) },
 
+      // ---- The back office for staff (P140) ---------------------------------
+      ...this.officeRoutes(),
+
       // ---- The served admin dashboard (BAK-005) ---------------------------
       // Empty when `--no-admin` was passed: the route is absent, not disabled.
       ...this.dashboardRoutes()
@@ -1559,13 +1579,33 @@ export class HttpServer {
     const dashboard = this.dashboard;
     return [
       { method: 'GET', pattern: '_admin', access: { kind: 'public' }, handler: (ctx) => dashboard.serve(ctx) },
-      { method: 'GET', pattern: '_admin/whoami', access: { kind: 'admin' }, handler: (ctx) => dashboard.whoami(ctx) },
+      // P140: any back-office page at all — an admin, or a person whose roles see one (`{ page: '*' }`).
+      { method: 'GET', pattern: '_admin/whoami', access: { kind: 'page', page: '*' }, handler: (ctx) => dashboard.whoami(ctx) },
       // BMG-014. `login` is public because a password is what it checks — it
       // sits on the auth budget (rate-limit.ts) and its failures count against
       // the same per-IP budget as a wrong token. `setup` is admin-gated: the
       // credential (or a full admin) is the proof that makes the first account.
       { method: 'POST', pattern: '_admin/login', access: { kind: 'public' }, takesCredential: true, handler: (ctx) => dashboard.login(ctx) },
       { method: 'POST', pattern: '_admin/setup', access: { kind: 'admin' }, handler: (ctx) => dashboard.setup(ctx) }
+    ];
+  }
+
+  /**
+   * P140: granting (admin) and working (a page per collection). Not behind `--no-admin`: a made editor (the backend
+   * kit) can be a back office too, and these are API routes, not the dashboard's document.
+   */
+  private officeRoutes(): RouteDef[] {
+    const office = this.office;
+    const page = { kind: 'page' as const, collectionParam: 'collection' };
+    return [
+      { method: 'GET', pattern: 'admin/backoffice', access: { kind: 'admin' }, handler: (ctx) => office.getConfig(ctx) },
+      { method: 'PUT', pattern: 'admin/backoffice/roles/:role', access: { kind: 'admin' }, handler: (ctx) => office.putRole(ctx) },
+      { method: 'DELETE', pattern: 'admin/backoffice/roles/:role', access: { kind: 'admin' }, handler: (ctx) => office.deleteRole(ctx) },
+      { method: 'GET', pattern: 'admin/office/:collection', access: page, handler: (ctx) => office.list(ctx) },
+      { method: 'POST', pattern: 'admin/office/:collection', access: page, handler: (ctx) => office.create(ctx) },
+      { method: 'GET', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.fetch(ctx) },
+      { method: 'PUT', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.update(ctx) },
+      { method: 'DELETE', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.remove(ctx) }
     ];
   }
 
@@ -1883,7 +1923,7 @@ export class HttpServer {
   /** Does any route on these segments — any method — declare admin access? */
   private isAdminControlPlane(seg: string[]): boolean {
     for (const route of this.routes) {
-      if (route.access.kind !== 'admin') continue;
+      if (route.access.kind !== 'admin' && route.access.kind !== 'page') continue;
       if (segmentsMatch(route.pattern, seg)) return true;
     }
     return false;
@@ -2224,6 +2264,23 @@ export class HttpServer {
         throw new HttpError(
           401,
           'This endpoint needs a NodeGX API key, in X-NodeGX-Api-Key or as a Bearer token.'
+        );
+      }
+      return;
+    }
+
+    // Step 2a¾ (P140): a back-office page. Beside the admin gate and for its reason: dev-open never relaxes it.
+    if (access.kind === 'page') {
+      if (principal.kind === 'admin') return;
+      if (principal.kind !== 'user') throw new HttpError(401, 'Unauthorized.');
+      const page = 'page' in access ? access.page : COLLECTION_PAGE_PREFIX + params[access.collectionParam];
+      if (!maySeePage(this.office.accessFor(principal), page)) {
+        throw new HttpError(
+          403,
+          page === '*'
+            ? 'This account has no access to the backend manager. An admin gives it on the Roles page.'
+            : `This account does not have the ${page.startsWith(COLLECTION_PAGE_PREFIX) ? page.slice(COLLECTION_PAGE_PREFIX.length) : page} page in the back office. An admin gives it on the Roles page.`,
+          119
         );
       }
       return;
