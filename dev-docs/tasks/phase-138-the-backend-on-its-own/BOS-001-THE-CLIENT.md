@@ -147,3 +147,85 @@ AC6 is BOS-004's script; the pack test's "one input" is the measurement it would
 `jest.setTimeout` raised to 120 s: under a load average near 100 the 30 s `beforeAll` timed out); mutants: a login
 without `_method` turned `one-copy` red.
 
+
+## 8. Session 3: live updates (2026-12-11, worktree `w2-client-realtime`)
+
+### 8.1 Measured before building
+
+| # | fact | where |
+|---|---|---|
+| 1 | The backend's realtime is **Server-Sent Events**, not a WebSocket: `GET /realtime` (`Accept: text/event-stream`) opens a stream whose first frame is `connected {clientId}`; `POST /realtime/subscriptions {clientId, subscriptions:[{collection, filter?}]}` **replaces** that stream's set and answers `{accepted, rejected}`; frames are `change {action, collection, record}` and `resync {reason}`; a `: heartbeat` comment every 25 s | `src/realtime/RealtimeHub.ts`, `HttpServer.realtimeStream` / `realtimeSubscribe` |
+| 2 | The rules: a subscription is gated on the collection's `find` rule, each frame on the row's read ACL (`canReadRecord`), a path or `creator` rule by the subscriber's own narrowed query (`confirm`), hidden details stripped, a filter naming one refused | `RealtimeHub.setSubscriptions` / `onChange` |
+| 3 | The stream takes the token from a **header** (a header always wins over `?token=`), so a `fetch` reader sends the session as every other call does, and the token never sits in a URL | `HttpServer.resolveSSEPrincipal` |
+| 4 | **The Worker streams it.** The Durable Object runs the same `BackendService` through `httpServerHandler`; on workerd `--local` (`fixtures/tide-table`, port 8841) a `fetch` reader got `connected` 6 ms after the request and a `change` frame 72 ms after a create. P115's "realtime on Cloudflare: not measured" is now measured on workerd; a live Worker is still unmeasured | probe in this session's scratchpad |
+| 5 | The preflight already allows `X-Parse-Session-Token` and `Last-Event-ID` on `/realtime` | `OPTIONS /realtime` on workerd |
+| 6 | A change frame's `record` is **as stored**: a Pointer is a bare id (`owner: "3eeb…"`), a Date column an ISO string, `ACL: null` rides along. A query answers the **wire** shape: `{__type:'Pointer',…}`, `{__type:'Date', iso}`. Plain code that keeps rows from `find` and from frames in one list would hold two shapes of one record | probe: the same row from the frame, `get`, and the raw wire |
+| 7 | **No `leave`, no `enter`.** The hub sends a frame only when the record *after* the write matches the filter, so a row that stops matching is never said; an update to a row that starts matching arrives as `update` | `RealtimeHub.onChange` (`matchesFilter(sub.filter, event.record)`) |
+| 8 | A frame does not say which subscription it is for, and a connection gets at most one frame per change. The export therefore gives every **filtered** subscription its own stream and shares one only among unfiltered ones (D46) | `realtimeLib.ts`, `SseConnectionPool` |
+| 9 | The export's `subscribeRecord` (`emitApp.ts:1721`) is **not** a network subscription: it is the generated client's in-memory copy of a record, told about the app's own writes. The export's network realtime is `src/lib/realtime.ts` (`realtimeLib.ts`), the Subscribe To Changes hook, on `EventSource` with `?token=` | `emitApp.ts`, `realtimeLib.ts` |
+| 10 | Realtime cannot be switched off on a Node backend (the hub is always built). "Off" in practice is a backend with no `/realtime` (404), an answer that is not a stream (a proxy that drops `Accept`, or the route's JSON description), or a stream that never says hello (a platform that buffers it). The connection cap is a 503 with `Retry-After` | `service.ts`, `HttpServer.realtimeStream` |
+
+### 8.2 Design
+
+**Transport: SSE read with `fetch`.** Not a WebSocket (the backend has none) and not `EventSource` (Node and Workers have none,
+and it cannot send a header). `fetch` with a body reader exists in every runtime the client already supports: browsers,
+Node 18+, Workers. So **Node 20 needs nothing**; nor does Node 18. The session goes in `X-Parse-Session-Token`, a key in
+`Authorization`, exactly as for every other call.
+
+**The call.**
+
+```ts
+const live = ngx.realtime.subscribe('Score', { where: { level: 3 } }, (e) => {
+  // e.type: 'create' | 'update' | 'delete' | 'enter' | 'leave' | 'resync' | 'error'; e.record for the first five
+});
+const rows = await live.ready;   // the rows that match now; rejects with a NodegxError when refused or realtime is off
+live.rows;                       // kept current by the events
+live.close();
+ngx.realtime.record('Score', id, onEvent);  // one record: a subscription with where { objectId: id }
+```
+
+- **The rows and `enter`.** By default (`load: true`) a subscription subscribes first, then reads the matching rows
+  (`records(c).all({ where })`), holding frames that arrive meanwhile and applying them after. It then holds the set: an
+  `update` for a row it does not hold is `enter`; a `create` for a row it already holds is not said twice. With
+  `load: false` (a script that only reacts to what happens next) nothing is read and nothing is held: `enter` cannot be
+  known, so such updates stay `update`.
+- **`leave` (backend, opt-in).** A subscription may ask `leave: true`. The hub then also sends `action: 'leave'` for an
+  update whose row no longer matches the filter **and that the subscriber may still read** (the row ACL, a narrowed
+  subscriber's own query): nothing a query would hide. A row the subscriber can no longer read sends nothing, as
+  before (that would tell them a row they cannot see just changed): it drops out at the next resync. The client
+  passes `leave` on only for a row it holds (with `load`).
+- **The shape (backend, opt-in).** A subscription may ask `wire: true`; the hub then sends the record in the shape a
+  query answers (Pointer and Date envelopes, booleans, a `_User`'s protected fields out), through one sync method on
+  the facade that `toWire` shares, so the two cannot drift. The client's `fromWire` then makes an event's record equal
+  to the same row from `find`. Both flags are echoed in `accepted` only when the backend honours them; an older
+  backend ignores them (the client then still works, with stored shapes and no `leave`). Without the flags every
+  frame is byte-identical to today's, so the export's client is untouched.
+- **Streams.** One stream holds at most one filter per collection (a frame names its collection, so routing is then
+  unambiguous); a second filter on the same collection opens a second stream. This is the export's D46 generalised:
+  unfiltered subscriptions on many collections still share one stream. Every change of membership re-POSTs that
+  stream's whole set, one POST in flight at a time; the last subscription to close aborts the stream.
+- **Reconnect.** A stream that ends or errors (not closed by us) reopens after 1 s, 2 s, 4 s … 30 s (the export's
+  measured backoff), re-POSTs its set and resyncs every subscription on it: with `load`, the client re-reads and says
+  the difference (`enter`, `leave`, `update`), so the caller's view is whole again without doing anything; without
+  `load` it emits `resync` and the caller re-queries. A `resync` frame from the backend (overflow, shutdown) is
+  handled the same way. A 404 for the stream's `clientId` reconnects.
+- **The session.** A stream's principal is fixed when it opens. When the client signs in, out, or the backend ends the
+  session (209), every stream reopens with the new token and resyncs, so rows the new person may not read `leave` and
+  rows they may read `enter`. A subscription the new person may not hold at all ends with an `error` event.
+- **Errors.** `ready` rejects with a `NodegxError` (and the subscription closes) when: the backend has no realtime (404,
+  an answer that is not `text/event-stream`, no `connected` within 15 s), the subscription is refused (the backend's
+  reason, status 403), the person is signed out (209), or the first attempt cannot reach the backend. After `ready`,
+  drops are retried silently; a refusal on re-subscribing is an `error` event and the subscription closes. A 503 (the
+  connection cap) is retried as the backend's `Retry-After` says.
+- **Not in it:** `Last-Event-ID` (the hub has no replay; the client resyncs itself), a status callback ("reconnecting")
+  and an ordered `rows` (plain code sorts). The Worker's realtime runs while the object is awake; a stream keeps it
+  awake, which is duration on the Cloudflare bill: said in the README.
+
+### 8.3 Grades planned
+
+Node (`nodegx-backend/tests/bos-001-realtime.test.ts`, a locked backend), workerd (`realtime-arm.mjs` against
+`fixtures/tide-table` on `--local`) and a browser page on another origin (`browser-arm.html` gains a realtime section):
+every event type; a row the person may not read never arrives (another player's private row, a hidden detail); a
+reconnect after the server drops the socket re-subscribes and resyncs; a session change reopens; refusal and "realtime
+off" are clean errors; the same writes give the same events (action, id, values after shape) as a subscription made
+the way the export's `realtime.ts` makes it. Mutants that turn each red.
