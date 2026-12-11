@@ -192,6 +192,31 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+
+  // P139 PIL-005: what a workflow's `propose` step is waiting on. Not WFA-007's `propose: true`, which stages a
+  // workflow EDIT for the canvas; these are a running app's questions to a person (the dashboard's "Waiting for you").
+  server.registerTool(
+    'list_backend_inbox',
+    {
+      title: 'List what a backend is waiting on a person for',
+      description:
+        'List the proposals a workflow\'s `propose` step wrote and is waiting on a person to approve, edit or reject ' +
+        '(the dashboard\'s "Waiting for you"): each with its title, reason, proposed values, which may be edited, who ' +
+        'may decide, and the run it came from. Give `id` for one. (Not the workflow edits create_backend_workflow ' +
+        '`propose: true` stages for the canvas.)',
+      inputSchema: {
+        backendId: z.string().optional(),
+        status: z.enum(['waiting', 'approved', 'rejected', 'all']).optional().describe('Default "waiting"'),
+        id: z.string().optional().describe('One proposal, by id')
+      }
+    },
+    guarded(async ({ backendId, status, id }) => {
+      const client = await requireBackend(backendId);
+      const route = id ? `/proposals/${encodeURIComponent(id)}` : `/proposals?status=${encodeURIComponent(status || 'waiting')}`;
+      const { json } = await client.request('GET', route);
+      return jsonResult(json);
+    })
+  );
   server.registerTool(
     'get_backend_workflow',
     {
@@ -1887,6 +1912,35 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     })
   );
 
+
+  // P139 PIL-005: the operator's decision, the same route and the same audit row as the dashboard's buttons.
+  server.registerTool(
+    'decide_backend_inbox',
+    {
+      title: 'Decide what a backend is waiting on',
+      description:
+        'Approve, edit or reject a proposal from list_backend_inbox, as the operator. The decision carries the waiting ' +
+        'run on (its "approved" or "rejected" route) with the decided values, and is recorded in the audit trail. ' +
+        '"edit" takes `values`: only the names the proposal lists as editable. Decide only what the person asked you ' +
+        'to: this is their decision, made on their behalf.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        id: z.string().describe('The proposal id'),
+        decision: z.enum(['approve', 'edit', 'reject']),
+        values: z.record(z.unknown()).optional().describe('For "edit": the changed values, by name'),
+        note: z.string().optional().describe('Why, in a sentence (kept with the decision)')
+      }
+    },
+    guarded(async ({ backendId, id, decision, values, note }) => {
+      const client = await requireBackend(backendId);
+      const { json } = await client.request('POST', `/proposals/${encodeURIComponent(id)}/decide`, {
+        decision,
+        ...(values ? { values } : {}),
+        ...(note ? { note } : {})
+      });
+      return jsonResult(json);
+    })
+  );
   server.registerTool(
     'apply_backend_schema',
     {
