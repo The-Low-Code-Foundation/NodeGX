@@ -1,4 +1,4 @@
-# Phase 137 — The backend on its own
+# Phase 138 — The backend on its own
 
 **Scoped:** 2026-12-04, from the backend audit ([`dev-docs/reviews/backend-audit-2026-12.md`](../../reviews/backend-audit-2026-12.md)),
 on branch `claude/backend-audit-8d17ff`. **State:** 📋 SCOPED; BOS-001's first slice built in session 1 (§9).

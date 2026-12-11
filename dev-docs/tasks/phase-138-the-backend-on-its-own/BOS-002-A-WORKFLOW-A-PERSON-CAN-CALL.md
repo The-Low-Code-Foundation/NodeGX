@@ -1,6 +1,6 @@
 # BOS-002 — A workflow a signed-in person can call
 
-**Phase:** [137](README.md) · **Kind:** product (backend, MCP, Studio's one line) · **Depends on:** none · **State:** 📋
+**Phase:** [138](README.md) · **Kind:** product (backend, MCP, Studio's one line) · **Depends on:** none · **State:** 📋
 scoped.
 
 ## 1. What is missing

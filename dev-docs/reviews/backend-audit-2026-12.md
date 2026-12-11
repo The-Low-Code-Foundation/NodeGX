@@ -7,7 +7,7 @@ backend we offer the TLC it deserves"*.
 **Measured:** 2026-12-04, on branch `claude/backend-audit-8d17ff` from `d2da5918c` (which holds the canon v2 branch
 `claude/backend-first-canon-1338b6`). Nothing here is from memory: each claim names a file, a command or a test run.
 **What it leads to:** the ranked list in §6, the plan for the backend-only start and the MIT client in
-[phase 137](../tasks/phase-137-the-backend-on-its-own/README.md), and the licence split in §7 (a proposal for Richard's
+[phase 138](../tasks/phase-138-the-backend-on-its-own/README.md), and the licence split in §7 (a proposal for Richard's
 ruling; no `license` field was changed).
 
 ## 1. In one paragraph
@@ -175,7 +175,7 @@ P132-LISTLINETWOFIELDS) and P135's tools (ODT-004 to ODT-006).
 
 `packages/nodegx-backend-npm` (`license: GPL-3.0-only`) packs three built files and depends on two GPL packages at run
 time (`package.json`: `@nodegx/export` GPL-3.0, `@nodegx/preview` GPL-3.0-only). An esbuild metafile of each, every
-input classified (script: [`measure-reach.mjs`](../tasks/phase-137-the-backend-on-its-own/measure-reach.mjs), rerunnable from any checkout):
+input classified (script: [`measure-reach.mjs`](../tasks/phase-138-the-backend-on-its-own/measure-reach.mjs), rerunnable from any checkout):
 
 | file | inputs | GPL-labelled packages it reaches | from Noodl's first commit (GPL-3.0, root `LICENSE`) | authors other than Richard |
 |---|---|---|---|---|
@@ -209,7 +209,7 @@ functions gets the GPL tools exactly as today, as separate programs. A also ship
 if Richard wants the name to stay GPL.
 
 **Not done:** no `license` field, `LICENSE` file or README licence line was changed (the task forbids it until Richard
-rules on the split). The ruling needed is in [phase 137 §7](../tasks/phase-137-the-backend-on-its-own/README.md#7-rulings).
+rules on the split). The ruling needed is in [phase 138 §7](../tasks/phase-138-the-backend-on-its-own/README.md#7-rulings).
 
 ## 8. What this audit did not measure
 

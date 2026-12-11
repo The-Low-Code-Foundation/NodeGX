@@ -1,6 +1,6 @@
 # BOS-001 — The client: `@nodegx/client`
 
-**Phase:** [137](README.md) · **Kind:** product · **Depends on:** R2, R4 (the first slice was built on the
+**Phase:** [138](README.md) · **Kind:** product · **Depends on:** R2, R4 (the first slice was built on the
 recommendations) · **State:** 🔨 first slice built (§6), graded on a real backend; not yet a package, not published.
 
 ## 1. What is missing

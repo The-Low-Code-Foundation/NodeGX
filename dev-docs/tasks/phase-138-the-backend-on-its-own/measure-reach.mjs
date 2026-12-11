@@ -1,8 +1,8 @@
-// P137 / the backend audit §7 — the import graph of the three files @nodegx/backend ships, every input classified by
+// P138 / the backend audit §7 — the import graph of the three files @nodegx/backend ships, every input classified by
 // package, by that package's `license` field, and by whether it is in Noodl's first commit (GPL-3.0 at the root).
 // Read-only: it builds into <outDir> (use a scratch folder), never into the repo.
 //
-//   node dev-docs/tasks/phase-137-the-backend-on-its-own/measure-reach.mjs <repoRoot> <outDir>
+//   node dev-docs/tasks/phase-138-the-backend-on-its-own/measure-reach.mjs <repoRoot> <outDir>
 //
 // Writes <outDir>/reach.json and one <build>.files list per build (repo files only), and prints a table. Authors of a
 // list: `git log --format=%an -- <file>` over it. BOS-004 turns this into the gate `scripts/licence-reach.mjs`.

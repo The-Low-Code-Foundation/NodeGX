@@ -1,6 +1,6 @@
 # BOS-004 — The licence split: `@nodegx/backend` MIT
 
-**Phase:** [137](README.md) · **Kind:** packaging · **Depends on:** **R1 (Richard's ruling)**. No `license` field,
+**Phase:** [138](README.md) · **Kind:** packaging · **Depends on:** **R1 (Richard's ruling)**. No `license` field,
 `LICENSE` file or README licence line changes before it. · **State:** 📋 scoped; the measurements are done (audit §7).
 
 ## 1. What is missing

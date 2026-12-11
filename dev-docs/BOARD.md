@@ -148,6 +148,8 @@ were taken as recommended. **Starts with S1 only, after the D9 backend audit's f
 signals (function calls, refusals with their reasons, sign-in failures, errors), one funnel screen and an MCP tool.
 No browser code. 4–6 sessions, judged on a real app before S2 opens. [P137 README](tasks/phase-137-where-people-get-stuck/README.md).
 
+**The backend on its own, scoped 2026-12-04 from the D9 audit (P138, lane 9, prefix `BOS`; was numbered 137 on its branch, renumbered 2026-12-11 when "where people get stuck" took 137):** `@nodegx/client` (MIT), a workflow a signed-in person can call, a project with no pages, the licence split (BOS-004 waits on R1), the proof, a guest account. **The backend audit's ranked list** ([`reviews/backend-audit-2026-12.md`](reviews/backend-audit-2026-12.md) §6) is the order of work after it: a step that waits for a person and the inbox, a back office for staff, OAuth on `/mcp`. Opened in parallel 2026-12-11 on Richard's "launch all five", each stream in its own worktree off branch `backend-first`. [P138 README](tasks/phase-138-the-backend-on-its-own/README.md).
+
 **The app in plain files, opened by Richard 2026-11-03 (P134, lane 4 reopened for this phase only):** a NodeGX app
 exported as HTML, CSS and JavaScript with no framework, npm or build step, and one NodeGX part placed in a page whose
 rest is plain code (*"it's about retaining control more than saving tokens, and contingency planning"*). Ruled the same

@@ -1,4 +1,4 @@
-# P137 — next session
+# P138 — next session
 
 **s1 (2026-12-04): scoped from the backend audit, BOS-001's first slice built.** Branch `claude/backend-audit-8d17ff`
 (not merged, not pushed). Read [README.md](README.md), then the audit

@@ -1,5 +1,5 @@
 /**
- * P137 BOS-001, first slice — `@nodegx/client` against a real backend.
+ * P138 BOS-001, first slice — `@nodegx/client` against a real backend.
  *
  * The client lives in `packages/nodegx-client/src/index.ts`, not yet a workspace package (a new workspace needs a
  * lockfile entry, made in the primary checkout: BOS-001 §5). It is graded here, beside the service it talks to, over

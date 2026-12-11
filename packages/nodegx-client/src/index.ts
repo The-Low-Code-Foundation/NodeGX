@@ -1,5 +1,5 @@
 /**
- * `@nodegx/client` — plain code talking to a NodeGX backend (phase 137, BOS-001).
+ * `@nodegx/client` — plain code talking to a NodeGX backend (phase 138, BOS-001).
  *
  * A game, a site or a script gets sign-in, records, saves and function calls from a NodeGX backend with this file and
  * nothing else: no dependency, `fetch` only, so it runs in a browser, in Node 18+ and in a Cloudflare Worker.

@@ -1,6 +1,6 @@
 # BOS-006 — A guest account
 
-**Phase:** [137](README.md) · **Kind:** product (backend auth, the client) · **Depends on:** **R3**, BOS-005's game
+**Phase:** [138](README.md) · **Kind:** product (backend auth, the client) · **Depends on:** **R3**, BOS-005's game
 brief · **State:** 📋 scoped, not to start before R3.
 
 ## 1. What is missing

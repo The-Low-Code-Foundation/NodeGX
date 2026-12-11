@@ -3,8 +3,8 @@
 Plain code beside a NodeGX backend: a game, a site or a script gets sign-in, records, saves and function calls with
 one import. No dependencies; it runs in a browser, in Node 18+ and in a Cloudflare Worker.
 
-> **Not published yet.** This folder is the first slice of phase 137 BOS-001
-> (`dev-docs/tasks/phase-137-the-backend-on-its-own/BOS-001-THE-CLIENT.md`). It has no `package.json` until the
+> **Not published yet.** This folder is the first slice of phase 138 BOS-001
+> (`dev-docs/tasks/phase-138-the-backend-on-its-own/BOS-001-THE-CLIENT.md`). It has no `package.json` until the
 > lockfile entry is made in the primary checkout (BOS-001 §5). Its spec is
 > `packages/nodegx-backend/tests/bos-001-client.test.ts`.
 

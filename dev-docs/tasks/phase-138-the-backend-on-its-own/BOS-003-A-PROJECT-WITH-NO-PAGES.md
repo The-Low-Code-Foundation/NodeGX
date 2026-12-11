@@ -1,6 +1,6 @@
 # BOS-003 — A project with no pages
 
-**Phase:** [137](README.md) · **Kind:** product (MCP, `create-nodegx`'s skill, the Cloudflare deploy) · **Depends
+**Phase:** [138](README.md) · **Kind:** product (MCP, `create-nodegx`'s skill, the Cloudflare deploy) · **Depends
 on:** BOS-002 (its server logic is workflows), R5 · **State:** 📋 scoped.
 
 ## 1. What is missing
@@ -38,7 +38,7 @@ on:** BOS-002 (its server logic is workflows), R5 · **State:** 📋 scoped.
 3. The same project with one graph function added runs the bundler, and nothing else changes.
 4. A live deploy of the fixture to Richard's account keeps every record across a redeploy (P115 HST-014 AC2's check,
    rerun on the backend-only fixture). Richard's commands; the session reads the result.
-5. The fixture is in `dev-docs/tasks/phase-137-the-backend-on-its-own/fixtures/` with invented data only.
+5. The fixture is in `dev-docs/tasks/phase-138-the-backend-on-its-own/fixtures/` with invented data only.
 
 ## 4. Gates
 
