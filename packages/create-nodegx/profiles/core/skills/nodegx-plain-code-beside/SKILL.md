@@ -96,6 +96,10 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   (`'role:crew'`), never a person's id.
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
   scoped to the one function or table the script needs.
+- **A plain HTML page with no bundler** can't resolve `'@nodegx/client'`. Install the package anywhere, copy its
+  one file, `node_modules/@nodegx/client/dist/index.js`, next to the page as `nodegx-client.js`, and import it with
+  `<script type="module">import { createClient } from './nodegx-client.js'`. Delete the install afterwards: the page
+  needs only the copied file.
 - **Two clients in one page** share the browser's stored session. Give the second its own:
   `createClient({ url, session: memorySession() })`.
 

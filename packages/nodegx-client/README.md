@@ -13,6 +13,15 @@ await ngx.records('Score').upsert('player', { player: 'ada', points: 42 });
 const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 ```
 
+A plain HTML page with no bundler can't resolve `'@nodegx/client'`. The package is one file with no dependencies,
+so copy `node_modules/@nodegx/client/dist/index.js` next to the page and import that:
+
+```html
+<script type="module">
+  import { createClient } from './nodegx-client.js';
+</script>
+```
+
 A script on a server you own uses a key instead of a person, scoped to only what it needs:
 
 ```js
