@@ -85,6 +85,8 @@ export class WorkflowSubsystem {
   /** P142: the host's clock (a Durable Object's alarm), when it keeps one; otherwise a timer here. */
   private hostWake: ((at: Date | null) => void) | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Set while `fireDue` waits on runs it started: wakes it to look again. */
+  private poke: (() => void) | null = null;
   private stopped = false;
 
   constructor(deps: WorkflowSubsystemDeps) {
@@ -240,6 +242,7 @@ export class WorkflowSubsystem {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.poke?.();
   }
 
   /**
@@ -255,6 +258,7 @@ export class WorkflowSubsystem {
   /** The instant this subsystem next needs waking, told to the host's clock or set on a timer here. */
   private arm(): void {
     if (this.stopped) return;
+    this.poke?.();
     let next: number | null = null;
     for (const at of this.waiting.values()) if (next === null || at < next) next = at;
     // On a host that can be evicted, a running run keeps a wake a minute ahead: if the host is evicted mid-run, it is
@@ -291,39 +295,72 @@ export class WorkflowSubsystem {
    * Wake what is due: every run whose wait is over, and (on a host with its own clock) every `running` checkpoint no
    * run in this process holds, which a process that was evicted left. Resolves when the runs it started have
    * settled, so a host (the Durable Object's alarm) stays up for them.
+   *
+   * While it waits for them it keeps waking: a Durable Object takes no new alarm while this one's handler runs, so a
+   * wait falling due behind a long run carried on here would otherwise sleep until that run ended (measured on
+   * workerd: two 70-second waits woke at 90 s, when the run carried on beside them finished).
    */
   async fireDue(): Promise<void> {
-    if (this.stopped) return;
-    const now = Date.now();
-    for (const [id, until] of [...this.waiting]) {
-      if (until > now) continue;
-      this.waiting.delete(id);
-      this.track(this.wake(id));
-    }
-    if (this.hostWake && this.checkpoints) {
-      try {
-        for (const r of await this.checkpoints.list()) {
-          if (r.state !== 'running' || this.engine.isActive(r.executionId) || this.carrying.has(r.executionId)) continue;
-          this.track(this.carryOn(r, 'restart'));
-        }
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.warn(`[nodegx-backend] the runs' checkpoints could not be read: ${e instanceof Error ? e.message : String(e)}`);
+    let carried = false;
+    while (!this.stopped) {
+      const now = Date.now();
+      for (const [id, until] of [...this.waiting]) {
+        if (until > now) continue;
+        this.waiting.delete(id);
+        this.track(this.wake(id));
       }
+      if (!carried && this.hostWake && this.checkpoints) {
+        carried = true;
+        try {
+          for (const r of await this.checkpoints.list()) {
+            if (r.state !== 'running' || this.engine.isActive(r.executionId) || this.carrying.has(r.executionId)) continue;
+            this.track(this.carryOn(r, 'restart'));
+          }
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.warn(`[nodegx-backend] the runs' checkpoints could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      if (this.inFlight.size === 0) break;
+      let next: number | null = null;
+      for (const at of this.waiting.values()) if (next === null || at < next) next = at;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const until = new Promise<void>((resolve) => {
+        this.poke = resolve; // a new wait, or a change in the running runs
+        if (next !== null) {
+          timer = setTimeout(resolve, Math.min(Math.max(0, next - Date.now()), MAX_TIMER_MS));
+          if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref();
+        }
+      });
+      await Promise.race([Promise.all([...this.inFlight]), until]);
+      if (timer) clearTimeout(timer);
+      this.poke = null;
     }
-    await Promise.all([...this.inFlight]);
     this.arm();
   }
 
   private async wake(executionId: string): Promise<WorkflowRunResult | null> {
-    const cp = await this.checkpoints?.get(executionId);
-    if (!cp || cp.state !== 'waiting') return null; // cancelled, or already woken
-    return this.carryOn(cp, 'wake');
+    // `carryOn` reads the checkpoint itself: a cancelled run (no row) or one already woken (not `waiting`) is left be.
+    return this.carryOn({ executionId, workflowId: '', state: 'waiting', snapshot: undefined as never }, 'wake');
   }
 
   /** Carry a checkpointed run on, in its own record, with the definition, payload and caller it started with. */
-  private async carryOn(cp: StoredCheckpoint, cause: 'restart' | 'wake'): Promise<WorkflowRunResult | null> {
-    if (this.carrying.has(cp.executionId)) return null;
+  private async carryOn(listed: StoredCheckpoint, cause: 'restart' | 'wake'): Promise<WorkflowRunResult | null> {
+    if (this.carrying.has(listed.executionId) || this.engine.isActive(listed.executionId)) return null;
+    // Claimed first, then read again: a list taken a moment ago can name a run that has since finished (and dropped its
+    // checkpoint), or one another wake has already carried on. Only the row as it is now is carried on.
+    this.carrying.add(listed.executionId);
+    let cp: StoredCheckpoint | null;
+    try {
+      cp = this.checkpoints ? await this.checkpoints.get(listed.executionId) : null;
+    } catch (e) {
+      this.carrying.delete(listed.executionId);
+      throw e;
+    }
+    if (!cp || cp.state !== (cause === 'wake' ? 'waiting' : 'running')) {
+      this.carrying.delete(listed.executionId);
+      return null;
+    }
     let snap;
     try {
       snap = checkSnapshot(cp.snapshot);
@@ -331,9 +368,9 @@ export class WorkflowSubsystem {
       // A checkpoint this backend cannot read: the run is given up loudly, never carried on half-understood.
       this.executions.markInterrupted(cp.executionId, `Interrupted by a restart, and its checkpoint could not be read: ${e instanceof Error ? e.message : String(e)}`);
       await this.checkpoints?.remove(cp.executionId);
+      this.carrying.delete(cp.executionId);
       return null;
     }
-    this.carrying.add(cp.executionId);
     try {
       return await this.engine.run(snap.definition, {
         trigger: {
