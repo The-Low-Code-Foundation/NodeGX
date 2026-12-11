@@ -144,6 +144,34 @@ describe('clicks, submits, errors, rage clicks', () => {
     everyBatchValid(page);
   });
 
+  test('clicking into fields is typing: no click on the form that holds them, and no rage however fast', () => {
+    // Found by the real-Chrome drive: a person clicks each field before typing; with the form's data-step taken for a
+    // control, three fields in a second were a "rage click" on the form.
+    const page = openPage({ url: 'https://shop.example/delivery', body: FORM + '<label><input type="checkbox" name="gift"> A gift</label>' });
+    page.where.start(START);
+    for (const name of ['buyerName', 'phone', 'address', 'buyerName', 'phone']) click(page, `[name=${name}]`, 100);
+    click(page, '[name=gift]', 100);
+    click(page, 'button[type=submit]', 100);
+    page.where.flush();
+    const clicks = sentEvents(page).filter((e) => e.e === 'click' || e.e === 'rage_click');
+    expect(clicks.map((c) => [c.e, c.target])).toEqual([['click', 'Place order']]);
+  });
+
+  test('each guard alone: three clicks in one field are no rage; a field in a data-step box, or help text in the form, no click', () => {
+    const page = openPage({
+      url: 'https://shop.example/delivery',
+      body: `<form name="delivery" data-step="delivery"><p class="help">We call before we come.</p>
+        <div data-step="where"><input name="address"></div><button type="submit">Place order</button></form>`
+    });
+    page.where.start(START);
+    page.window.document.querySelector('form')!.addEventListener('submit', (e) => e.preventDefault());
+    for (let i = 0; i < 3; i++) click(page, '[name=address]', 100); // selecting a word: three clicks, one field
+    click(page, '.help', 2000);
+    page.where.flush();
+    const clicks = sentEvents(page).filter((e) => e.e === 'click' || e.e === 'rage_click');
+    expect(clicks).toEqual([]);
+  });
+
   test('two blocked attempts faster than a timer are TWO blocked submits (the second click closes the first)', () => {
     const page = openPage({ url: 'https://shop.example/delivery', body: FORM + '<button type="submit" form="f">Place order</button>' });
     page.where.start(START);

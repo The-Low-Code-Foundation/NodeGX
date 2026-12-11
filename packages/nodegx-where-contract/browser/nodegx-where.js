@@ -40,7 +40,10 @@
   var FLUSH_MS = 10000;
   var OFF_KEY = 'nodegx-where:off';
   var VISIT_KEY = 'nodegx-where:visit';
-  var CONTROL = 'button,a[href],[role=button],input[type=submit],input[type=button],[data-step]';
+  // A form's own data-step names the FORM (its submits), so a click somewhere inside it is not a click on it.
+  var CONTROL = 'button,a[href],[role=button],input[type=submit],input[type=button],[data-step]:not(form)';
+  // Where a person types or picks: a click there is the start of typing, never a click (nor part of a rage).
+  var FIELD = 'textarea,select,input:not([type=submit]):not([type=button]):not([type=reset]):not([type=image])';
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // The backend fills this in when it serves the file at /analytics.js, so a plain page needs no attribute.
   var SERVED_APP = /*@served-app*/ null;
@@ -154,6 +157,10 @@
 
   function controlOf(node) {
     return node && node.closest ? node.closest(CONTROL) : null;
+  }
+
+  function isField(node) {
+    return !!(node && node.closest && node.closest(FIELD));
   }
 
   function nameOfControl(el) {
@@ -284,6 +291,10 @@
     // two came faster than a timer could run.
     if (on.pendingInvalid.length) blockedSubmits();
     var target = ev.target;
+    if (isField(target)) {
+      on.rage = { el: null, first: 0, n: 0, sent: false };
+      return;
+    }
     var control = controlOf(target);
     var path = currentPath();
     if (control) push({ e: 'click', path: path, target: nameOfControl(control) });

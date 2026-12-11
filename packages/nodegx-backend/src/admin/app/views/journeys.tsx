@@ -98,7 +98,7 @@ export function stepWords(step: string): string {
   return step;
 }
 
-/** The tag a builder pastes into a page that is not built with NodeGX (a NodeGX app sends the same through S3). */
+/** The tag a builder pastes into each page (a NodeGX app will send the same through its adapter, S3). */
 export function scriptTag(origin: string): string {
   return `<script src="${origin.replace(/\/$/, '')}/analytics.js" async></script>`;
 }
@@ -388,7 +388,7 @@ export function JourneysView(_props: ViewProps) {
         {data.browser.switches.browserScript ? (
           <div data-script-tag>
             <Gap h={8} />
-            <Sub>Pages built with NodeGX send it already. On any other page, put this tag before &lt;/body&gt;:</Sub>
+            <Sub>Put this tag on each page of your app, before &lt;/body&gt;. It starts itself with this backend's app id:</Sub>
             <pre style="white-space:pre-wrap;margin:6px 0 0">{scriptTag(location.origin)}</pre>
             {data.browser.ingest ? (
               <Sub>
@@ -427,7 +427,9 @@ const SUBMIT_WORDS: Record<string, string> = { blocked: 'blocked by the browser 
 function OnThePages({ data }: { data: JourneysData }) {
   return (
     <div>
-      <h3>Trying again and failing</h3>
+      <p style="margin:14px 0 6px">
+        <b>Trying again and failing</b>
+      </p>
       <Table
         columns={['What', 'Visits that failed it twice or more']}
         rows={data.repeatFailed}
@@ -439,7 +441,9 @@ function OnThePages({ data }: { data: JourneysData }) {
           </tr>
         )}
       />
-      <h3>Clicked again and again</h3>
+      <p style="margin:14px 0 6px">
+        <b>Clicked again and again</b>
+      </p>
       <Table
         columns={['Page', 'On', 'Times']}
         rows={data.rageClicks}
@@ -452,7 +456,9 @@ function OnThePages({ data }: { data: JourneysData }) {
           </tr>
         )}
       />
-      <h3>Forms</h3>
+      <p style="margin:14px 0 6px">
+        <b>Forms</b>
+      </p>
       <Table
         columns={['Form', 'What happened', 'Times']}
         rows={[
@@ -468,7 +474,9 @@ function OnThePages({ data }: { data: JourneysData }) {
           </tr>
         )}
       />
-      <h3>Errors on the page</h3>
+      <p style="margin:14px 0 6px">
+        <b>Errors on the page</b>
+      </p>
       <Table
         columns={['Page', 'Error', 'Times']}
         rows={data.jsErrors}
@@ -481,7 +489,9 @@ function OnThePages({ data }: { data: JourneysData }) {
           </tr>
         )}
       />
-      <h3>Pages</h3>
+      <p style="margin:14px 0 6px">
+        <b>Pages</b>
+      </p>
       <Table
         columns={['Page', 'Views']}
         rows={data.pages}
