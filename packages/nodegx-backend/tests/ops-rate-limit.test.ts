@@ -310,8 +310,12 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // BETA-VERIFYONGET moved `auth` by 1: `POST apps/:appId/verify_email`, the confirm page's button (the GET now only
     // shows the page, so a mail scanner's fetch spends nothing). Same pattern as the GET, already in AUTH_PATTERNS, and
     // the handler keeps its per-username bucket. Counted — 19 → 20.
+    // P137 STK S1 moved `admin` by 4: `GET admin/analytics` (the "where people get stuck" readout the Journeys page and
+    // the MCP tool read) and `GET`/`POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id`. Read when a
+    // person opens the page or asks the agent; a funnel is saved one at a time. Left in the `admin` budget. Counted —
+    // 106 → 110.
     expect(counts).toEqual({
-      admin: 106,
+      admin: 110,
       auth: 20,
       data: 20,
       files: 4,

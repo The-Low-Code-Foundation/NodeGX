@@ -4,7 +4,7 @@
  * `HttpServer`'s `finish` hook already runs once per request for the access log, the audit entry and the metrics. It
  * calls {@link signalFromRequest} with what it already holds: the matched route PATTERN (never the URL), the status,
  * and the error the dispatcher caught. Nothing here sees the body, the address or the credentials (§3.8, and the
- * phase's §2 row 7: the collector never reads `clientIp`).
+ * phase's §2 row 7: the collector never reads the client's address; a test scans this folder for it).
  *
  * | signal | from |
  * |---|---|

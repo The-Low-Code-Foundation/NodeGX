@@ -32,7 +32,10 @@ import { readSummary, type ReadOptions, type Summary } from './reads';
 
 export const ANALYTICS_SWEEP_ID = '__analytics_sweep__';
 export const ANALYTICS_CONFIG_FILE = 'analytics.json';
-/** 03:20 UTC: after the day has closed everywhere the apps are used, beside the file sweep's 03:00. */
+/**
+ * 03:20 in the server's own time zone (cron here is local time, as the file sweep's 03:00 is; a Worker's is UTC). The
+ * sweep rolls up only days that have closed in UTC, so the hour only decides when, never what.
+ */
 export const ANALYTICS_SWEEP_CRON = '20 3 * * *';
 /** R5: on Cloudflare's free plan, 20% of the 100,000 rows a day may be written. */
 export const CLOUDFLARE_DAILY_ROW_SHARE = 20_000;
@@ -208,7 +211,8 @@ export class AnalyticsSubsystem {
     this.scheduler = new CronScheduler({
       registry: new SweepRegistry(this.config),
       dispatcher: new SweepDispatcher(() => this.sweep(), deps.executions, deps.backendId, deps.backendName),
-      wake: deps.wake
+      wake: deps.wake,
+      now: () => new Date(this.now())
     });
   }
 
