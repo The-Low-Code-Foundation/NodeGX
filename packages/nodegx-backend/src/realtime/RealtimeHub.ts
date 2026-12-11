@@ -59,6 +59,13 @@ export interface HubSecurity {
 export interface Subscription {
   collection: string;
   filter?: Where;
+  /**
+   * P138 BOS-001 — also send `action: 'leave'` for an update whose row no longer matches `filter` and that the
+   * subscriber may still read. Opt-in, so a client that never asked sees exactly the frames it always did.
+   */
+  leave?: boolean;
+  /** P138 BOS-001 — send each record in the shape a query answers (`HubOptions.serialize`), not as stored. Opt-in. */
+  wire?: boolean;
 }
 
 export interface HubOptions {
@@ -79,6 +86,11 @@ export interface HubOptions {
    * subscription is refused, as before.
    */
   confirm?: RowConfirm;
+  /**
+   * P138 BOS-001: a stored record in the shape a query answers, for a subscription that asks `wire: true`. Without it
+   * `wire` is not honoured (and not echoed in `accepted`, so the client knows).
+   */
+  serialize?: (collection: string, record: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /**
@@ -131,7 +143,8 @@ export interface ConnectedFrameData {
 }
 
 export interface ChangeFrameData {
-  action: ChangeAction;
+  /** `leave` only for a subscription that asked for it (P138 BOS-001): the row no longer matches its filter. */
+  action: ChangeAction | 'leave';
   collection: string;
   /** The record post-write, or as it was just before deletion. */
   record: Record<string, unknown>;
@@ -182,10 +195,12 @@ export class RealtimeHub {
   private readonly maxConnections: () => number;
   private readonly unsubscribeBus: () => void;
   private readonly confirm: RowConfirm | undefined;
+  private readonly serialize: HubOptions['serialize'];
 
   constructor(bus: ChangeBus, security: HubSecurity, options: HubOptions = {}) {
     this.security = security;
     this.confirm = options.confirm;
+    this.serialize = options.serialize;
     this.maxQueue = options.maxQueue ?? DEFAULT_MAX_QUEUE;
     this.maxConnections = options.maxConnections ?? (() => 0);
     this.heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
@@ -365,12 +380,19 @@ export class RealtimeHub {
           continue;
         }
       }
-      accepted.push(narrow ? { collection, filter: sub.filter, narrow } : { collection, filter: sub.filter });
+      const live: LiveSubscription = narrow ? { collection, filter: sub.filter, narrow } : { collection, filter: sub.filter };
+      // P138 BOS-001: the two opt-ins, kept only when asked for and honoured, and echoed only then.
+      if (sub.leave === true) live.leave = true;
+      if (sub.wire === true && this.serialize) live.wire = true;
+      accepted.push(live);
     }
 
     conn.subscriptions = accepted;
     // The rule's narrowing is the hub's to apply, not the client's to read.
-    return { accepted: accepted.map(({ collection, filter }) => ({ collection, filter })), rejected };
+    return {
+      accepted: accepted.map(({ collection, filter, leave, wire }) => ({ collection, filter, ...(leave ? { leave } : {}), ...(wire ? { wire } : {}) })),
+      rejected
+    };
   }
 
   // ==========================================================================
@@ -380,6 +402,9 @@ export class RealtimeHub {
   private onChange(event: ChangeEvent): void {
     for (const conn of this.connections.values()) {
       if (conn.closed) continue;
+      // P138 BOS-001: the first subscription that asked for `leave` and whose filter this update no longer matches.
+      let leaving: LiveSubscription | null = null;
+      let delivered = false;
       for (const sub of conn.subscriptions) {
         if (sub.collection !== event.collection) continue;
         let matches: boolean;
@@ -389,28 +414,43 @@ export class RealtimeHub {
           // A filter that slipped past assertFilterSupported: fail closed.
           matches = false;
         }
-        if (!matches) continue;
-        // Delivery-time row-level permission — the twin of the query ACL filter.
-        // In dev-open the query routes bypass row ACLs (aclFor → undefined), so
-        // realtime must bypass them too or the twin property breaks locally.
-        if (!this.security.devOpenActive && !canReadRecord(conn.principal, event.record)) continue;
-        // P116 ONT-012 (R-a): the details this subscriber may not read are not in the frame. Only
-        // "hidden on every row" can reach here; "shown on some" was refused at subscribe.
-        const hidden = this.security.devOpenActive ? [] : (this.security.hiddenFor?.(conn.principal)[event.collection] ?? []);
-        let record = event.record;
-        if (hidden.length && record && typeof record === 'object') {
-          record = { ...record };
-          for (const h of hidden) delete (record as Record<string, unknown>)[h.field];
+        if (!matches) {
+          if (sub.leave && event.action === 'update' && !leaving) leaving = sub;
+          continue;
         }
-        // P112-OWN023-FILEURLHOST: the LISTENER's address, not the writer's — this runs inside the write's request.
-        if (record && typeof record === 'object') record = addressFiles(record, conn.origin);
-        const frame: OutFrame = { event: 'change', data: { action: event.action, collection: event.collection, record } };
-        if (sub.narrow && this.confirm) this.deliverLater(conn, this.narrowedFrame(conn.principal, sub.narrow, event, frame));
-        else if (conn.waitingCount > 0) this.deliverLater(conn, Promise.resolve(frame));
-        else this.enqueue(conn, frame);
+        this.deliver(conn, sub, event, event.action);
+        delivered = true;
         break; // at most one delivery per connection per change
       }
+      if (!delivered && leaving) this.deliver(conn, leaving, event, 'leave');
     }
+  }
+
+  /**
+   * One frame for one subscriber, under the rules: the row ACL, the details they may not read, a narrowed
+   * subscriber's own query. A `leave` passes exactly the same gates as an `update`: it is said only of a row the
+   * subscriber may still read, so it tells them nothing a query would not.
+   */
+  private deliver(conn: Connection, sub: LiveSubscription, event: ChangeEvent, action: ChangeFrameData['action']): void {
+    // Delivery-time row-level permission — the twin of the query ACL filter.
+    // In dev-open the query routes bypass row ACLs (aclFor → undefined), so
+    // realtime must bypass them too or the twin property breaks locally.
+    if (!this.security.devOpenActive && !canReadRecord(conn.principal, event.record)) return;
+    // P116 ONT-012 (R-a): the details this subscriber may not read are not in the frame. Only
+    // "hidden on every row" can reach here; "shown on some" was refused at subscribe.
+    const hidden = this.security.devOpenActive ? [] : (this.security.hiddenFor?.(conn.principal)[event.collection] ?? []);
+    let record = event.record;
+    if (hidden.length && record && typeof record === 'object') {
+      record = { ...record };
+      for (const h of hidden) delete (record as Record<string, unknown>)[h.field];
+    }
+    // P112-OWN023-FILEURLHOST: the LISTENER's address, not the writer's — this runs inside the write's request.
+    if (record && typeof record === 'object') record = addressFiles(record, conn.origin);
+    if (sub.wire && this.serialize && record && typeof record === 'object') record = this.serialize(event.collection, record);
+    const frame: OutFrame = { event: 'change', data: { action, collection: event.collection, record } };
+    if (sub.narrow && this.confirm) this.deliverLater(conn, this.narrowedFrame(conn.principal, sub.narrow, event, frame));
+    else if (conn.waitingCount > 0) this.deliverLater(conn, Promise.resolve(frame));
+    else this.enqueue(conn, frame);
   }
 
   /**
