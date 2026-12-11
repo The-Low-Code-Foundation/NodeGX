@@ -10,7 +10,7 @@
  *
  * | table | one row is | kept |
  * |---|---|---|
- * | `_nodegx_event_batches` | one server event (slice 2: one beacon batch of up to 50) | 30 days |
+ * | `_nodegx_event_batches` | one server event, or one browser batch of up to 50 events (S2) | 30 days |
  * | `_nodegx_daily` | one count for one day × one key | 13 months |
  * | `_nodegx_funnels` | one funnel the builder saved | until deleted |
  *
@@ -23,8 +23,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { Batch } from '@nodegx/where-contract';
+
 import { dayOf, type RecordedEvent } from './events';
-import { rollUp, type Total, type TotalKind } from './rollup';
+import { rollUp, type FunnelSteps, type Total, type TotalKind } from './rollup';
 
 /** R4: raw events. */
 export const RAW_RETENTION_DAYS = 30;
@@ -36,9 +38,27 @@ export const TABLES = ['_nodegx_event_batches', '_nodegx_daily', '_nodegx_funnel
 export interface FunnelDef {
   id: string;
   name: string;
-  /** In slice 1, function names, in the order a person should call them. */
+  /**
+   * The steps in order. S1: function names. S2: also page patterns (`/checkout/*`) and clicks (`click:Pay now`), as
+   * `@nodegx/where-contract`'s `stepKind` tells them apart.
+   */
   steps: string[];
   createdAt: number;
+}
+
+/**
+ * A funnel's key in the daily totals: its id and a hash of its steps, so a funnel whose steps were changed never adds
+ * its new counts to its old ones (the old rows are deleted on save, and the new ones backfilled from the raw rows).
+ */
+export function funnelKey(f: Pick<FunnelDef, 'id' | 'steps'>): string {
+  let h = 5381;
+  const text = JSON.stringify(f.steps);
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${f.id}@${h.toString(16)}`;
+}
+
+export function funnelSteps(funnels: FunnelDef[]): FunnelSteps[] {
+  return funnels.map((f) => ({ key: funnelKey(f), steps: f.steps }));
 }
 
 export interface AnalyticsStoreStatus {
@@ -172,6 +192,24 @@ export class AnalyticsStore {
     }
   }
 
+  /**
+   * S2: one browser batch, as the contract's validator rebuilt it, written as ONE row (§2 row 4: a row per event would
+   * spend the free plan's writes fifty times faster). Never throws. Past the day's cap it is dropped and counted.
+   */
+  appendBatch(batch: Pick<Batch, 'visit' | 'events'>, at: number): boolean {
+    const db = this.db;
+    if (!db) return false;
+    try {
+      const day = dayOf(at);
+      if (!this.underCap(db, day, at)) return false;
+      db.prepare('INSERT INTO _nodegx_event_batches (at, day, source, visit, events) VALUES (?, ?, ?, ?, ?)').run(at, day, 'browser', batch.visit, JSON.stringify(batch.events));
+      this.written++;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private underCap(db: Database, day: string, at: number): boolean {
     const cap = this.dailyRowCap();
     if (day !== this.capDay) {
@@ -204,7 +242,7 @@ export class AnalyticsStore {
   // Reading
 
   /** Daily totals from `sinceDay` on, plus the batches the sweep has not rolled up yet, rolled up now. */
-  totals(sinceDay: string): Total[] {
+  totals(sinceDay: string, funnels: FunnelSteps[] = []): Total[] {
     const db = this.db;
     if (!db) return [];
     const kept = db
@@ -221,14 +259,14 @@ export class AnalyticsStore {
           visits: Number(row.visits)
         };
       });
-    return [...kept, ...rollUp(this.unrolled(db, sinceDay))];
+    return [...kept, ...rollUp(this.unrolled(db, sinceDay), funnels)];
   }
 
-  private unrolled(db: Database, sinceDay: string, beforeDay?: string): RecordedEvent[] {
+  private unrolled(db: Database, sinceDay: string, beforeDay?: string, rolled = 0): RecordedEvent[] {
     const rows = (
       beforeDay
-        ? db.prepare('SELECT at, visit, events FROM _nodegx_event_batches WHERE rolled = 0 AND day >= ? AND day < ?').all(sinceDay, beforeDay)
-        : db.prepare('SELECT at, visit, events FROM _nodegx_event_batches WHERE rolled = 0 AND day >= ?').all(sinceDay)
+        ? db.prepare('SELECT at, visit, events FROM _nodegx_event_batches WHERE rolled = ? AND day >= ? AND day < ?').all(rolled, sinceDay, beforeDay)
+        : db.prepare('SELECT at, visit, events FROM _nodegx_event_batches WHERE rolled = ? AND day >= ?').all(rolled, sinceDay)
     ) as Array<{ at: number; visit: string | null; events: string }>;
     const out: RecordedEvent[] = [];
     for (const r of rows) {
@@ -239,9 +277,42 @@ export class AnalyticsStore {
         continue;
       }
       if (!Array.isArray(events)) continue;
-      for (const e of events) out.push({ at: Number(r.at), visit: r.visit ?? null, event: e });
+      const at = Number(r.at);
+      for (const e of events) {
+        const dt = e && typeof e === 'object' && typeof (e as { dt?: unknown }).dt === 'number' ? (e as { dt: number }).dt : 0;
+        out.push({ at, visit: r.visit ?? null, event: e, order: at - dt });
+      }
     }
     return out;
+  }
+
+  /**
+   * S2: a funnel saved (or changed) today counts the days already rolled up too, from the raw rows still kept (R4:
+   * 30 days). Its old totals, under its old key, are deleted first. Runs once per save: it reads every kept row with
+   * a visit id, which is why it is not done on every read.
+   */
+  rebuildFunnel(f: FunnelDef, now = Date.now()): void {
+    const db = this.db;
+    if (!db) return;
+    this.dropFunnelTotals(f.id);
+    const today = dayOf(now);
+    // The rolled raw rows only: the ones not yet rolled are counted live at every read. The flag is the partition,
+    // not the day, so a sweep run early (or a clock that went back) neither double-counts nor drops a day.
+    const events = this.unrolled(db, firstDayKept(today, RAW_RETENTION_DAYS), undefined, 1);
+    const totals = rollUp(
+      events.filter((e) => e.visit),
+      funnelSteps([f])
+    ).filter((t) => t.kind === 'funnel');
+    const upsert = db.prepare(
+      'INSERT INTO _nodegx_daily (day, kind, a, b, events, visits) VALUES (?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT (day, kind, a, b) DO UPDATE SET events = excluded.events, visits = excluded.visits'
+    );
+    for (const t of totals) upsert.run(t.day, t.kind, t.a, t.b, t.events, t.visits);
+  }
+
+  private dropFunnelTotals(id: string): void {
+    // `a` is `<id>@<hash>`; ids are [a-z0-9-], so the prefix match is exact.
+    this.db?.prepare("DELETE FROM _nodegx_daily WHERE kind = 'funnel' AND substr(a, 1, ?) = ?").run(id.length + 1, id + '@');
   }
 
   // ------------------------------------------------------------------------------------------------------------------
@@ -252,7 +323,7 @@ export class AnalyticsStore {
    * Synchronous on purpose: on a Durable Object a run of statements with no `await` between them is one atomic unit
    * (and `BEGIN`/`COMMIT` are dropped there by the engine); on Node the explicit transaction makes it one.
    */
-  sweep(now = Date.now()): SweepReport {
+  sweep(now = Date.now(), funnels: FunnelSteps[] = this.funnelSteps()): SweepReport {
     const at = new Date(now).toISOString();
     const db = this.db;
     if (!db) return { at, rolledBatches: 0, rolledDays: [], deletedBatches: 0, deletedDaily: 0, error: 'the store is not open' };
@@ -261,7 +332,7 @@ export class AnalyticsStore {
     db.exec('BEGIN');
     try {
       const events = this.unrolled(db, '0000-00-00', today);
-      const totals = rollUp(events);
+      const totals = rollUp(events, funnels);
       const upsert = db.prepare(
         'INSERT INTO _nodegx_daily (day, kind, a, b, events, visits) VALUES (?, ?, ?, ?, ?, ?) ' +
           'ON CONFLICT (day, kind, a, b) DO UPDATE SET events = events + excluded.events, visits = visits + excluded.visits'
@@ -312,8 +383,13 @@ export class AnalyticsStore {
       .run(f.id, f.name, JSON.stringify(f.steps), f.createdAt);
   }
 
+  funnelSteps(): FunnelSteps[] {
+    return funnelSteps(this.listFunnels());
+  }
+
   deleteFunnel(id: string): boolean {
     if (!this.db) return false;
+    this.dropFunnelTotals(id);
     const r = this.db.prepare('DELETE FROM _nodegx_funnels WHERE id = ?').run(id) as { changes?: number };
     return Number(r?.changes ?? 0) > 0;
   }

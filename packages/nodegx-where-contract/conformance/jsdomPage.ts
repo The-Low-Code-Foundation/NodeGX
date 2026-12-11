@@ -32,6 +32,9 @@ export interface PageOptions {
   onSend?: (body: string, via: 'beacon' | 'fetch', url: string) => void;
   /** The page's own fetch (the app's calls). Default: Node's. */
   fetch?: typeof fetch;
+  /** The visitor's clock. Default: a new one at 2026-12-11T10:00Z. Pass one object to the pages of one visit, so
+   *  time goes on from page to page as it does in a real tab. */
+  clock?: { t: number };
 }
 
 export interface StorageCall {
@@ -83,7 +86,7 @@ export function closeAll(): void {
 export function openPage(opts: PageOptions): Page {
   const sent: Page['sent'] = [];
   const storage: StorageCall[] = [];
-  const clock = { t: Date.parse('2026-12-11T10:00:00Z') };
+  const clock = opts.clock || { t: Date.parse('2026-12-11T10:00:00Z') };
   const attrs = opts.inlineScript
     ? Object.entries(opts.inlineScript)
         .map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`)

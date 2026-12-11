@@ -591,7 +591,9 @@ export class BackendService {
       executions: this.executions,
       backendId: this.options.backendId,
       backendName: this.options.backendName,
-      dailyRowCap: this.options.analyticsDailyRowCap
+      dailyRowCap: this.options.analyticsDailyRowCap,
+      // S2: a browser batch must name this app (it cannot send X-Parse-Application-Id from a beacon).
+      appId: this.options.backendId
     });
 
     // PRD-005: the signed-URL secret is settled NOW — before the port opens — rather than on

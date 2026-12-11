@@ -577,7 +577,7 @@ describeOrSkip('MCP backend permission tools (live backend)', () => {
       expect(data.config.rateLimit.trustedProxies).toEqual(['loopback']);
       // The classes an agent needs to reason about are all present and named.
       expect(Object.keys(data.config.rateLimit.policies).sort()).toEqual(
-        ['admin', 'auth', 'data', 'files', 'functions', 'hooks', 'public', 'realtime'].sort()
+        ['admin', 'analytics', 'auth', 'data', 'files', 'functions', 'hooks', 'public', 'realtime'].sort()
       );
       expect(data.config.audit.enabled).toBe(true);
     });

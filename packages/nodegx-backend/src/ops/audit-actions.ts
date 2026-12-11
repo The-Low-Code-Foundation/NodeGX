@@ -126,6 +126,8 @@ const ACTIONS: Record<string, string> = {
   // P137 STK S1: the funnels on the Journeys page (where people get stuck). Definitions only: no count of anyone.
   'POST admin/analytics/funnels': 'analytics.funnel.save',
   'DELETE admin/analytics/funnels/:id': 'analytics.funnel.delete',
+  // P137 STK S2: the two switches (server signals; the browser script, R7 off by default).
+  'POST admin/analytics/settings': 'analytics.settings.update',
   // PRD-003. A full rewrite of executions.sqlite under a write lock is the kind of thing an
   // operator wants to be able to place in time when a latency graph has a notch in it.
   'POST admin/executions/compact': 'executions.compact',

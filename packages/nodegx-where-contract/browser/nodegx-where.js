@@ -280,6 +280,9 @@
 
   function onClick(ev) {
     if (!on) return;
+    // A new click starts a new attempt: the fields an earlier blocked attempt named are that attempt's, even when the
+    // two came faster than a timer could run.
+    if (on.pendingInvalid.length) blockedSubmits();
     var target = ev.target;
     var control = controlOf(target);
     var path = currentPath();
@@ -302,6 +305,7 @@
     if (!on) return;
     var form = ev.target;
     if (!form || form.tagName !== 'FORM') return;
+    if (on.pendingInvalid.length) blockedSubmits();
     // With novalidate the browser lets an invalid form through: say which fields it thinks are wrong, by name.
     var invalid = [];
     var els = form.elements || [];

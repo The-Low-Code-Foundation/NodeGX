@@ -22,7 +22,7 @@ export type LogFormat = 'json' | 'pretty' | 'auto';
  * The route classes rate limits are expressed in. Coarse on purpose: an
  * operator tunes five numbers, not one per route (see `classifyRoute`).
  */
-export type RouteClass = 'auth' | 'admin' | 'data' | 'files' | 'hooks' | 'functions' | 'realtime' | 'public';
+export type RouteClass = 'auth' | 'admin' | 'data' | 'files' | 'hooks' | 'functions' | 'realtime' | 'public' | 'analytics';
 
 export const ROUTE_CLASSES: RouteClass[] = [
   'auth',
@@ -32,7 +32,8 @@ export const ROUTE_CLASSES: RouteClass[] = [
   'hooks',
   'functions',
   'realtime',
-  'public'
+  'public',
+  'analytics'
 ];
 
 /**
@@ -253,7 +254,9 @@ export function defaultOpsConfig(): OpsConfig {
         hooks: { ratePerMinute: 300, burst: 150 },
         functions: { ratePerMinute: 600, burst: 200 },
         realtime: { ratePerMinute: 0, burst: 0 },
-        public: { ratePerMinute: 600, burst: 200 }
+        public: { ratePerMinute: 600, burst: 200 },
+        // P137 STK S2: per address, in memory. A tab sends a batch every 10 s at most, plus one when it is hidden.
+        analytics: { ratePerMinute: 300, burst: 100 }
       },
       realtimeMaxConnections: 500,
       functionRunQueries: 1000

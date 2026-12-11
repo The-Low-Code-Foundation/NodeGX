@@ -475,7 +475,8 @@ describe('BMG-011 Server page', () => {
     click(q(root, '#save-cors'));
     await settle(20);
     expect(sent('PUT', /\/admin\/ops$/)[0].body).toEqual({ cors: { origins: ['https://app.example.com'], credentials: false } });
-    expect(qa(root, '#rate-table .list-row[data-class]').length).toBe(7);
+    // 8 since P137 STK S2: `analytics`, the browser script's batches.
+    expect(qa(root, '#rate-table .list-row[data-class]').length).toBe(8);
     expect(text(q(root, '#metrics-url'))).toMatch(/\/metrics$/);
     unmount(root);
   });

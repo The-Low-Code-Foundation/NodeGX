@@ -144,6 +144,20 @@ describe('clicks, submits, errors, rage clicks', () => {
     everyBatchValid(page);
   });
 
+  test('two blocked attempts faster than a timer are TWO blocked submits (the second click closes the first)', () => {
+    const page = openPage({ url: 'https://shop.example/delivery', body: FORM + '<button type="submit" form="f">Place order</button>' });
+    page.where.start(START);
+    const doc = page.window.document;
+    doc.querySelector('form')!.id = 'f';
+    for (let i = 0; i < 2; i++) click(page, 'button[form=f]', 1500);
+    page.where.flush();
+    const submits = sentEvents(page).filter((e) => e.e === 'submit');
+    expect(submits.map((s) => [s.blocked, s.invalid])).toEqual([
+      [true, ['buyerName', 'phone']],
+      [true, ['buyerName', 'phone']]
+    ]);
+  });
+
   test('a JS error: name and message cut to 120, the file without its query, the line; never the stack', () => {
     const page = openPage({ url: 'https://shop.example/thanks' });
     page.where.start(START);

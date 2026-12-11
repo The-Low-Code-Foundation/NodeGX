@@ -48,6 +48,8 @@ interface GuardSpec {
   textFields: string[];
   /** Merge hidden rows sharing this label into one "other" row. */
   collapseBy?: string;
+  /** S2: merge EVERY hidden row into one "other" row (when every label is the app's text, none can stay). */
+  collapseAll?: boolean;
 }
 
 /** Every aggregate the readout serves, and how it is guarded. */
@@ -69,14 +71,34 @@ export const GUARDED: Record<string, GuardSpec> = {
   /** Server errors (5xx) per route class and status. */
   serverErrors: { textFields: [] },
   /** One funnel's steps, each a function, with its calls per outcome. */
-  funnelSteps: { textFields: [] }
+  funnelSteps: { textFields: [] },
+  // ---- S2, from the browser script. A path, a control's name and an error's message are the app's text, and a path
+  //      can carry a name (`/u/kofi-mensah` is not id-like): hidden rows lose every one of them, merged into one.
+  /** Page views per path. */
+  pages: { textFields: ['page'], collapseAll: true },
+  /** Clicks per page and control name (R6). */
+  clicks: { textFields: ['page', 'target'], collapseAll: true },
+  /** Rage clicks per page and element name. */
+  rageClicks: { textFields: ['page', 'target'], collapseAll: true },
+  /** JS errors per page and message (cut to 120). */
+  jsErrors: { textFields: ['page', 'message'], collapseAll: true },
+  /** Submits per form, sent or blocked by the browser. */
+  submits: { textFields: ['form'], collapseAll: true },
+  /** Fields the browser marked invalid, per form, by NAME. */
+  invalidFields: { textFields: ['form', 'field'], collapseAll: true },
+  /** Visits that failed the same form or function twice or more. `count` is their attempts. */
+  repeatFailed: { textFields: ['name'], collapseBy: 'what' },
+  /** A linked funnel's reach: the visits that got to each step in order. Its steps are the builder's own words. */
+  linkedSteps: { textFields: [] }
 };
 
 /** Aggregates that need no guard, each with the reason. */
 export const EXEMPT: Record<string, string> = {
   funnels: 'funnel definitions the builder saved: names and function names, no count of anyone',
   functionNames: "the builder's own function names seen in the range, for the funnel editor; no count is served with them",
-  counting: "the collector's own state (the day's cap, when counting stopped): a count of rows, not of people"
+  counting: "the collector's own state (the day's cap, when counting stopped): a count of rows, not of people",
+  pagesSeen: 'the paths of the GUARDED pages rows that were shown with a number, for the funnel editor; no count is served with them',
+  browser: "the two switches, and the ingest route's own counters since the process started: counts of batches, not of people"
 };
 
 export class UnregisteredAggregate extends Error {
@@ -104,10 +126,11 @@ export function serve(name: string, rows: unknown, min = MIN_VISITS): unknown {
       served.push({ ...labels, count });
       continue;
     }
-    const out: ServedRow = { ...labels, count: null, fewerThan: min };
-    for (const f of spec.textFields) out[f] = null;
-    if (spec.collapseBy) {
-      const key = String(labels[spec.collapseBy]);
+    // collapseAll: the merged row keeps no label at all (a label kept from its first member would describe one row).
+    const out: ServedRow = spec.collapseAll ? { count: null, fewerThan: min } : { ...labels, count: null, fewerThan: min };
+    if (!spec.collapseAll) for (const f of spec.textFields) out[f] = null;
+    if (spec.collapseBy || spec.collapseAll) {
+      const key = spec.collapseAll ? '*' : String(labels[spec.collapseBy as string]);
       const merged = hiddenBy.get(key);
       if (merged) {
         merged.groups = Number(merged.groups) + 1;

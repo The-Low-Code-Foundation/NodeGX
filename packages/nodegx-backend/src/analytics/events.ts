@@ -46,11 +46,29 @@ export type ServerEvent =
   | { kind: 'rule_refused'; target: string; op: string; rule: string }
   | { kind: 'server_error'; routeClass: string; status: number };
 
+/**
+ * S2: an event the browser script sent, as the contract's validator rebuilt it (`@nodegx/where-contract`). It keeps
+ * its `dt` (how long before the batch was sent it happened), which orders a visit's events without trusting the
+ * visitor's clock.
+ */
+export type { BrowserEvent } from '@nodegx/where-contract';
+import type { BrowserEvent } from '@nodegx/where-contract';
+
+export type AnyEvent = ServerEvent | BrowserEvent;
+
 /** One recorded event, as it lands in a batch row: the event, its time, and the visit it came from (if any). */
 export interface RecordedEvent {
+  /** When its row was written: the event's DAY is this one's, so a day is rolled up whole or not at all. */
   at: number;
   visit: string | null;
-  event: ServerEvent;
+  event: AnyEvent;
+  /** S2: the order within its visit (`at - dt` for a browser event). Defaults to `at`. */
+  order?: number;
+}
+
+/** The event's name, whichever sender recorded it. */
+export function eventName(ev: AnyEvent): string {
+  return 'kind' in ev ? ev.kind : ev.e;
 }
 
 /** A visit id is the browser's `crypto.randomUUID()`; anything else is dropped, so nothing else can ride in it. */

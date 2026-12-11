@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- The plain-HTML sender of phase 137's conformance journey: no framework, a real page load per page. MIT. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Market Square (plain HTML)</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+      label { display: block; margin: .6rem 0 .2rem; } input { width: 100%; padding: .4rem; }
+      button, a[data-step] { margin-top: 1rem; padding: .5rem 1rem; } .track { margin: 1rem 0; padding: .6rem; border: 1px dashed #999; }
+    </style>
+    <!-- Written by the drive: { appId, backend, product, country, cod }. -->
+    <script src="/shop-config.js"></script>
+    <!-- Served by the backend, with its app id in it: it starts itself. -->
+    <script src="/analytics.js"></script>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script src="/shop.js"></script>
+  </body>
+</html>

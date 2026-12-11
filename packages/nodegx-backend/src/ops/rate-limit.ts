@@ -192,6 +192,10 @@ export function classifyRoute(pattern: string, accessKind: string): RouteClass {
       return 'files';
     case 'webhook':
       return 'hooks';
+    // P137 STK S2: a visitor's beacons have their own budget, so a busy page can never spend the app's `public` one,
+    // and a flood of beacons is dropped (still 204) without touching anything else.
+    case 'ingest':
+      return 'analytics';
     case 'session':
       // Session routes NOT in the list above (`users/me`, `logout`, self-update)
       // are ordinary authenticated app traffic — an app reads `users/me` on
