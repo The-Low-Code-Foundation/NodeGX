@@ -33,6 +33,7 @@ import { boundText, boundValue, RecordBounds } from '../execution/record-bounds'
 import { logger } from '../ops/logger';
 import { bundleWiringProblems } from './bundleWiring';
 import { FunctionRuns } from './FunctionRuns';
+import { durationBucket, type ServerEvent } from '../analytics/events';
 import {
   MODEL_NODE_TYPES,
   MODEL_TEXT_ON_RECORD,
@@ -156,6 +157,12 @@ export interface WorkflowRunnerOptions {
    */
   getHttpUserAgent?: () => string | undefined;
   /**
+   * P137 STK S1 — where people get stuck: called once per function call a PERSON made (`trigger.journey`), with its
+   * outcome, a duration bucket, whether they were signed in, and a refusal's reason. Never the arguments, the result,
+   * or who. Must not throw; the runner calls it inside a try all the same.
+   */
+  recordJourney?: (event: ServerEvent, visit: string | null) => void;
+  /**
    * PRD-002 — the record bounds, read live. Applied here to a `Log` node's message and data
    * AFTER the scrub above and before they reach the ops log; the execution record's own copy
    * is bounded by the `BoundedExecutionLogger` every record is born through.
@@ -253,6 +260,27 @@ export interface RunTriggerContext {
    * record the run creates for them is theirs. Absent for a schedule, a trigger, a workflow step or an anonymous call.
    */
   callerUserId?: string;
+  /**
+   * P137 STK S1 — set by `POST /functions/*name` only: this call is a person's step through the app, so it is counted
+   * for "where people get stuck". `visit` is the tab's random id when the app sent `X-Nodegx-Visit`, else null.
+   * Absent for a schedule, a trigger, a workflow step: those are the app's own work, not a person getting stuck.
+   */
+  journey?: { visit: string | null };
+}
+
+/**
+ * P137 STK S1 — the refusal marker. A failure `Response` node answers `{ statusCode: 400, body, refused: true }`
+ * (noodl-viewer-cloud/src/nodes/cloud/response.ts): the one way a function's own "no, because …" is told apart from any
+ * other 400 or from a thrown error. The reason is the body's `error`, as the caller reads it.
+ */
+export function refusalOf(response: RunnerResponse): string | null {
+  if (!(response as { refused?: unknown }).refused) return null;
+  try {
+    const body = JSON.parse(response.body) as { error?: unknown };
+    return typeof body.error === 'string' ? body.error : body.error === undefined ? '' : JSON.stringify(body.error);
+  } catch {
+    return '';
+  }
 }
 
 /** One loaded bundle, and the fingerprint of the deploy that put it here. */
@@ -299,6 +327,7 @@ export class WorkflowRunner {
   private readonly getRecordBounds?: () => RecordBounds;
   private readonly httpValidators?: HttpValidatorStore;
   private readonly getHttpUserAgent?: () => string | undefined;
+  private readonly recordJourney?: (event: ServerEvent, visit: string | null) => void;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private cloudRunner: any = null;
@@ -319,6 +348,28 @@ export class WorkflowRunner {
     this.getRecordBounds = options.getRecordBounds;
     this.httpValidators = options.httpValidators;
     this.getHttpUserAgent = options.getHttpUserAgent;
+    this.recordJourney = options.recordJourney;
+  }
+
+  /** P137 STK S1: count a person's call. Never throws into the run. */
+  private journey(trigger: RunTriggerContext | undefined, functionName: string, ms: number, outcome: 'ok' | 'refused' | 'error' | 'timeout', detail?: string): void {
+    if (!trigger || !trigger.journey || !this.recordJourney) return;
+    try {
+      this.recordJourney(
+        {
+          kind: 'fn_call',
+          fn: functionName,
+          outcome,
+          ms: durationBucket(ms),
+          signedIn: !!trigger.callerUserId,
+          ...(outcome === 'refused' ? { reason: detail } : {}),
+          ...(outcome === 'error' || outcome === 'timeout' ? { error: detail } : {})
+        },
+        trigger.journey.visit
+      );
+    } catch {
+      /* counting is never a reason a call fails */
+    }
   }
 
   /**
@@ -899,8 +950,19 @@ export class WorkflowRunner {
       safeLog(`Function ${functionName} completed in ${duration}ms`);
 
       const success = response.statusCode >= 200 && response.statusCode < 300;
-      if (execLogger)
-        execLogger.completeExecution(success, success ? undefined : new Error(`HTTP ${response.statusCode}`));
+      // P137 STK S1 (§7 finding 1): a refusal is no longer "HTTP 400" like any other. The run record keeps the
+      // function's own reason, and says it was a refusal, so Runs can tell "said no" from "broke".
+      const refusal = success ? null : refusalOf(response);
+      if (execLogger) {
+        execLogger.completeExecution(
+          success,
+          success ? undefined : new Error(refusal !== null ? `HTTP ${response.statusCode} refused: ${refusal}` : `HTTP ${response.statusCode}`)
+        );
+        if (refusal !== null && executionId) this.executions.stampMetadata(executionId, { refused: true });
+      }
+      if (success) this.journey(trigger, functionName, duration, 'ok');
+      else if (refusal !== null) this.journey(trigger, functionName, duration, 'refused', refusal);
+      else this.journey(trigger, functionName, duration, response.statusCode === 504 ? 'timeout' : 'error', `HTTP ${response.statusCode}`);
 
       return response;
     } catch (e) {
@@ -956,6 +1018,13 @@ export class WorkflowRunner {
         // panel reads one disposition vocabulary and not two.
         if (timedOut) this.executions.stampMetadata(executionId, { timedOut: true, timeoutMs });
       }
+
+      // P137 STK S1: the error's class and a cut message, never its stack. A request body the function refused before
+      // running (CWF-014) is the caller's mistake, and counts as a refusal with the runtime's own sentence.
+      const errorClass = e instanceof Error && e.name ? e.name : 'Error';
+      if (timedOut) this.journey(trigger, functionName, duration, 'timeout', `timeout after ${timeoutMs}ms`);
+      else if (badRequest) this.journey(trigger, functionName, duration, 'refused', message);
+      else this.journey(trigger, functionName, duration, 'error', `${errorClass}: ${message}`);
 
       if (timedOut) return this.timeoutResponse(functionName, timeoutMs);
       if (badRequest) return this.badRequestResponse(e);

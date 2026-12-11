@@ -114,6 +114,10 @@ import { McpRoutes } from './mcp/McpRoutes';
 import { sessionForActingKey } from './actingSession';
 import { metrics, recordRateLimited, recordRequest, registerProcessGauges } from '../ops/metrics';
 import { HttpError, parseURL, readJSONBody, readRawBody, sendError, sendJSON } from './http-util';
+import type { AnalyticsSubsystem } from '../analytics/AnalyticsSubsystem';
+import { AnalyticsRoutes } from '../analytics/routes';
+import { signalFromRequest } from '../analytics/httpSignals';
+import { VISIT_HEADER, visitIdFrom } from '../analytics/events';
 
 // ============================================================================
 // Route table types
@@ -311,6 +315,8 @@ interface RequestTrace {
   auditTarget?: Record<string, unknown>;
   /** Handler-supplied enrichment (ctx.audit). */
   auditDetail?: Record<string, unknown>;
+  /** P137 STK: the error the dispatcher caught, read once at `finish` for the "where people get stuck" signal. */
+  caught?: unknown;
 }
 
 export interface RouteInfo {
@@ -367,6 +373,8 @@ export interface HttpServerDeps {
   audit: AuditLog;
   /** BMG-011: lets `POST /admin/backups/restore` swap the served database (see admin-backups.ts). */
   persistenceControl?: PersistenceControl;
+  /** P137 STK S1: where people get stuck — the recorder this server calls once per finished request, and the readout. */
+  analytics?: AnalyticsSubsystem | null;
 }
 
 // ============================================================================
@@ -457,6 +465,9 @@ export class HttpServer {
 
   private readonly byob: ByobAdminRoutes;
   private readonly parse: ParseWireRoutes;
+  /** P137 STK S1. */
+  private readonly analytics: AnalyticsSubsystem | null;
+  private readonly analyticsRoutes: AnalyticsRoutes;
   private readonly users: UserRoutes;
   private readonly files: FileRoutes;
   /** PRD-005: the subsystem itself, for the secrets provenance on `/admin/status`. */
@@ -507,6 +518,8 @@ export class HttpServer {
     this.ops = deps.ops;
     this.auditLog = deps.audit;
     this.idempotency = deps.idempotency;
+    this.analytics = deps.analytics || null;
+    this.analyticsRoutes = new AnalyticsRoutes(() => this.analytics);
 
     this.byob = new ByobAdminRoutes(deps.facade, deps.executions, deps.getRunner);
     this.parse = new ParseWireRoutes(deps.facade, deps.getConfigParams || (() => ({})));
@@ -665,7 +678,9 @@ export class HttpServer {
       ops: Boolean(deps.facade.schemaManager),
       // BMG-011: the Secrets page. The store is the data dir's secrets.json,
       // which every backend has — the route family is always registered.
-      secrets: true
+      secrets: true,
+      // P137 STK S1: the Journeys page, when its store opened.
+      journeys: Boolean(deps.analytics && deps.analytics.enabled)
     };
   }
 
@@ -1539,6 +1554,13 @@ export class HttpServer {
       // ops/audit-actions): it would bury real entries under dashboard polling,
       // and the read is already in the access log with actor and request id.
       { method: 'GET', pattern: 'admin/audit', access: { kind: 'admin' }, handler: (ctx) => this.getAudit(ctx) },
+
+      // ---- Admin: where people get stuck (P137 STK S1) ----------------------
+      // Every aggregate leaves through the small-group guard (analytics/guard.ts); these routes only pass it on.
+      { method: 'GET', pattern: 'admin/analytics', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.summary(ctx) },
+      { method: 'GET', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.listFunnels(ctx) },
+      { method: 'POST', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.saveFunnel(ctx) },
+      { method: 'DELETE', pattern: 'admin/analytics/funnels/:id', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.deleteFunnel(ctx) },
       { method: 'GET', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.getOps(ctx) },
       { method: 'PUT', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.putOps(ctx) },
 
@@ -1600,6 +1622,7 @@ export class HttpServer {
           this.inFlight.delete(res);
           this.logRequest(req, res, trace);
           this.recordAudit(res, trace);
+          this.recordStuckSignal(req, res, trace);
           recordRequest(trace.rateClass || 'unmatched', trace.method, res.statusCode, Date.now() - trace.startedAt);
         };
         res.on('finish', finish);
@@ -1608,6 +1631,7 @@ export class HttpServer {
         // P112-OWN023-FILEURLHOST: every File this request is answered with is addressed where it came in.
         withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace)).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
+          trace.caught = err;
           if (err instanceof RuleRefusal) this.noteRefusal(trace, err);
           sendError(res, err);
         });
@@ -1809,6 +1833,27 @@ export class HttpServer {
       method: trace.method,
       route: trace.route || undefined
     });
+  }
+
+  /**
+   * P137 STK S1: the "where people get stuck" signal of one finished request (sign-up, failed sign-in, a rule's
+   * refusal, a 5xx), read from what the trace already holds. Never the address, the body or the credentials
+   * (`analytics/httpSignals.ts`). A function's own outcome is the runner's to record.
+   */
+  private recordStuckSignal(req: http.IncomingMessage, res: http.ServerResponse, trace: RequestTrace): void {
+    if (!this.analytics) return;
+    try {
+      const signal = signalFromRequest({
+        method: trace.method,
+        route: trace.route,
+        status: res.statusCode,
+        routeClass: trace.rateClass || null,
+        error: trace.caught
+      });
+      if (signal) this.analytics.record(signal, visitIdFrom(req.headers[VISIT_HEADER]));
+    } catch {
+      /* counting is never a reason a request fails */
+    }
   }
 
   /**
@@ -2635,7 +2680,14 @@ export class HttpServer {
           // BAK-009: 'webhook' is the historical trigger type for a direct call
           // (see RunTriggerContext); what is new is the request id, so the
           // execution this call creates can be found from the access log.
-          { type: 'webhook', source: `POST /functions/${name}`, requestId: ctx.requestId, callerUserId: callerUserIdOf(ctx.principal) }
+          {
+            type: 'webhook',
+            source: `POST /functions/${name}`,
+            requestId: ctx.requestId,
+            callerUserId: callerUserIdOf(ctx.principal),
+            // P137 STK S1: a person's call, so the runner counts it (with the tab's visit id, when the app sent one).
+            journey: { visit: visitIdFrom(ctx.req.headers[VISIT_HEADER]) }
+          }
         );
       } finally {
         if (session) await session.release();

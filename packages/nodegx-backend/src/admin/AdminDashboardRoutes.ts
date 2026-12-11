@@ -134,6 +134,8 @@ export interface DashboardFeatures {
   ops: boolean;
   /** BMG-011: cloud-function secrets (`/admin/secrets`) — names only, never values. */
   secrets: boolean;
+  /** P137 STK S1: where people get stuck (the Journeys page), when its store opened. */
+  journeys: boolean;
 }
 
 export interface AdminDashboardDeps {

@@ -38,6 +38,7 @@ import { httpServerHandler } from 'cloudflare:node';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BackendService } from '../src/service';
+import { CLOUDFLARE_DAILY_ROW_SHARE } from '../src/analytics/AnalyticsSubsystem';
 import { ADMIN_TOKEN_ENV } from '../src/config/provisioned-secrets';
 import type { BucketBinding } from '../src/storage/BindingDriver';
 import { cloudflareImagesTransformer, type ImagesBinding } from './imagesTransformer';
@@ -182,7 +183,9 @@ export class NodegxBackend extends DurableObject {
       filesBucket: env.FILES ?? null,
       imageTransformer: env.IMAGES ? cloudflareImagesTransformer(env.IMAGES) : null,
       loopbackFetch,
-      scheduleWake: (at) => this.wake(at)
+      scheduleWake: (at) => this.wake(at),
+      // P137 STK S1 (R5): "where people get stuck" shares the free plan's daily writes with the app, so it takes 20% at most.
+      analyticsDailyRowCap: CLOUDFLARE_DAILY_ROW_SHARE
     });
     await service.start();
     this.handler = httpServerHandler({ port }) as unknown as Handler;

@@ -155,6 +155,12 @@ export interface BackendServiceOptions {
    * `BackendService.fireDueSchedules()`. On Cloudflare, the object's alarm. Not a CLI flag.
    */
   scheduleWake: ScheduleWake | null;
+  /**
+   * P137 STK S1 (R5) — the most rows "where people get stuck" may write in a day; past it, counting stops for the day
+   * and the Journeys page says when. null (every Node spawner) = no cap. The Worker passes 20,000: 20% of the free
+   * plan's 100,000 rows written a day, which the analytics shares with the app itself. Not a CLI flag.
+   */
+  analyticsDailyRowCap: number | null;
 }
 
 /** P115 HST-016: told the earliest instant any schedule of this backend is due, or null for none. */
@@ -194,7 +200,8 @@ const DEFAULTS: BackendServiceOptions = {
   filesBucket: null,
   imageTransformer: null,
   recordEngine: null,
-  scheduleWake: null
+  scheduleWake: null,
+  analyticsDailyRowCap: null
 };
 
 /**

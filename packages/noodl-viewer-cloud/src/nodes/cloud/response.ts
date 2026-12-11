@@ -178,9 +178,12 @@ export const node = {
         );
       }
 
+      // P137 STK S1 — the refusal marker: a failure Response is the function saying "no, because …", and `refused`
+      // is what tells that apart from any other 400 or a thrown error. It rides beside the HTTP answer, never in it
+      // (the caller's body is unchanged); the backend's runner reads it to keep the reason for "where people get stuck".
       const payload = isSuccess
         ? { statusCode: 200, body: JSON.stringify({ result: this._internal.responseParameters }) }
-        : { statusCode: 400, body: JSON.stringify({ error: this._internal.errorMessage }) };
+        : { statusCode: 400, body: JSON.stringify({ error: this._internal.errorMessage }), refused: true };
 
       // ERG-001 §4: `Done` (and, with it, `Completed`) fires BEFORE the callback, and that
       // ordering is forced rather than chosen — it is the contract's navigation exception in a
