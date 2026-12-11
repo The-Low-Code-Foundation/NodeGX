@@ -233,7 +233,9 @@ describe('WFA-004 — the served step-kind catalog is what the canvas assumes', 
       'for-each': { empty: 'If there are none', nonempty: 'If there are some' },
       filter: { empty: 'If there are none', nonempty: 'If there are some' },
       'find-records': { empty: 'If there are none', nonempty: 'If there are some' },
-      'wait-until': { done: 'When the time comes', skipped: 'If it was already past' }
+      'wait-until': { done: 'When the time comes', skipped: 'If it was already past' },
+      // P139 PIL-001.
+      propose: { approved: 'If approved', rejected: 'If rejected' }
     });
   });
 

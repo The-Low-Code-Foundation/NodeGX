@@ -152,7 +152,9 @@ describe('WF-002 step kinds end-to-end over a real backend', () => {
       'stop',
       'return',
       'wait',
-      'wait-until'
+      'wait-until',
+      // P139 PIL-001: asks a person and ends the run until they decide.
+      'propose'
     ]);
     const branch = res.json.kinds.find((k) => k.kind === 'branch');
     expect(branch?.routes?.map((r) => r.name)).toEqual(['ontrue', 'onfalse']);

@@ -63,13 +63,20 @@ describe('P140 SBO-002: a page another module registers', () => {
   afterAll(() => unregisterOfficePageForTests('p140-inbox'));
 
   it('reaches its own role with no setting: an approver signs in and whoami lists the page', async () => {
-    expect((await admin('POST', '/admin/roles', { name: 'approver' })).status).toBe(201);
+    // Since the merge with P139 every backend has `approver` from its first start, and the real inbox is registered.
+    expect((await admin('GET', '/admin/roles')).json.roles.map((r: { name: string }) => r.name)).toContain('approver');
     const made = await admin('POST', '/admin/users', { username: 'ali', email: 'ali@example.test', password: 'pw-ali-123456', roles: ['approver'] });
     expect([made.status, made.json && made.json.error]).toEqual([201, undefined]);
     const login = await call(locked.target.base, 'POST', '/_admin/login', { email: 'ali@example.test', password: 'pw-ali-123456' });
     expect([login.status, login.json.access]).toEqual([200, 'staff']);
     const who = await call(locked.target.base, 'GET', '/_admin/whoami', undefined, { 'x-parse-session-token': login.json.sessionToken });
-    expect(who.json.office).toEqual({ pages: [{ id: 'p140-inbox', label: 'Inbox' }], collections: {} });
+    expect(who.json.office).toEqual({
+      pages: [
+        { id: 'inbox', label: 'Waiting for you' },
+        { id: 'p140-inbox', label: 'Inbox' }
+      ],
+      collections: {}
+    });
     // Its page is not a collection: the approver still reaches no record.
     expect((await call(locked.target.base, 'GET', '/admin/office/Order', undefined, { 'x-parse-session-token': login.json.sessionToken })).status).toBe(403);
   });

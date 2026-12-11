@@ -125,8 +125,12 @@ describe('P139: a workflow that asks a person', () => {
     const roles = (await req<{ roles: Array<{ name: string; description?: string }> }>('GET', '/admin/roles')).json.roles;
     const approver = roles.find((r) => r.name === 'approver');
     expect(approver?.description).toContain('without being an admin');
-    // A member of it is no admin: the dashboard's credential check refuses them.
-    expect((await req('GET', '/_admin/whoami', undefined, as.appr)).status).toBe(401);
+    // A member of it is no admin. Since the merge with P140 the dashboard admits them as staff with the inbox page
+    // and nothing else (an operator page stays shut).
+    const who = await req<{ access: string; office: { pages: Array<{ id: string }> } }>('GET', '/_admin/whoami', undefined, as.appr);
+    expect(who.status).toBe(200);
+    expect(who.json.office.pages.map((p) => p.id)).toEqual(['inbox']);
+    expect((await req('GET', '/admin/roles', undefined, as.appr)).status).toBeGreaterThanOrEqual(401);
   });
 
   it('AC1: the run ends waiting at the propose step; the step after it has not run; the proposal says what, why, values and who', async () => {

@@ -1449,7 +1449,9 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
   propose: {
     kind: 'propose',
     displayName: 'Ask a person',
-    category: 'People',
+    // Beside `wait` and `wait-until`, the family the canvases already colour (it is a step that waits, for a
+    // person). A family of its own (s1's "People") arrived uncoloured in the editor and Studio: backend-first merge.
+    category: 'Workflow Timing',
     source: 'P139 PIL-001',
     summary: 'Writes a proposal and ends the run until a person approves, edits or rejects it; the decision carries it on.',
     whenToUse:

@@ -328,11 +328,13 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // `GET admin/connections` and `POST admin/connections/:id/revoke`. `data`: `GET users/me/connections` and `DELETE
     // users/me/connections/:id`, a person's own, beside `users/me/identities`. Counted — public 3 → 13, admin 106 → 108,
     // data 20 → 22.
-    // All three merged 2026-12-11 (backend-merge): admin 106 + 8 (P140) + 4 (P137) + 2 (P141) → 120.
+    // All merged 2026-12-11 (backend-merge): admin 106 + 8 (P140) + 4 (P137) + 2 (P141) → 120. `data` 20 + 2 (P141) + 3
+    // (P139's `GET proposals`, `GET proposals/:id`, `POST proposals/:id/decide`: session access, a person's own
+    // inbox, which s1 never tallied) → 25.
     expect(counts).toEqual({
       admin: 120,
       auth: 20,
-      data: 22,
+      data: 25,
       files: 4,
       functions: 1,
       hooks: 1,
