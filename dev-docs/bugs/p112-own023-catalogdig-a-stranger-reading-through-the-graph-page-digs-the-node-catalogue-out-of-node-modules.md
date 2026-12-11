@@ -1,10 +1,12 @@
 ---
 id: P112-OWN023-CATALOGDIG
 title: "A stranger that reads an app through the `--graph` page and never opens the server learns what a node type can do by digging `node-catalog.json` out of `node_modules/@nodegx/mcp` with Python"
-status: open
+status: fixed
+commit: 33ef5dab5
 severity: low
 area: "`@nodegx/mcp` 0.2.5 `--graph` (`src/graphText.ts` header, `src/cli.ts`); the kit's agent note (`create-nodegx` `AGENT_NOTE`)"
 kit: core
+regression: packages/noodl-mcp/tests/p112CatalogDig.test.ts
 found: P112 OWN-023 round 3b (the graph as text), 2026-10-21 / 2026-10-22
 evidence: "own-023/ROUND-3B-THE-GRAPH-AS-TEXT.md §5; runs-r3/B3-claude/sittings/1.jsonl (5 `node-catalog` commands) and runs-r3/B3b-claude/sittings/1.jsonl (tool calls 20–26: `ls dist src bin`, `sed README.md`, four `python3 -I` one-liners over `dist/node-catalog.json`)"
 ---
@@ -31,3 +33,5 @@ Fix, small, one of:
 2. Or the kit note's `--graph` line gains the same sentence.
 
 Verify by re-running B3b's brief: the arm's transcript has no `node_modules/@nodegx/mcp` path in it.
+
+**Fixed.** 33ef5dab5 (overnight n2, 2026-12-11), the bug's option 1: `npx -y @nodegx/mcp@<v> --types [<type> …]` (no project, no server) lists the catalogue or prints each type's summary as `get_node_type` does; the `--graph` page's header names it with the printing version. Re-measured first at b5241e958: no flag, no pointer. Not done: the kit note's `--graph` line (`create-nodegx` pins `@nodegx/mcp@0.2.14`; naming `--types` there before a release carries it would send a stranger to a flag that version lacks), and the bug's verification (re-run B3b's brief: no `node_modules/@nodegx/mcp` path in the transcript) is a stranger round, not run here.

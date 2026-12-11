@@ -1,12 +1,14 @@
 ---
 id: P112-OWN030-PRIMARYCONTRAST
 title: A green or warm primary at its 600 shade puts every button's white label at 3.2–3.3:1, and no tool checks the pair; set_project_tokens' own example teaches the 600
-status: open
+status: fixed
+commit: e2037f3c7
 severity: medium
 area: mcp / set_project_tokens (description) + validate_project / render_report (no contrast check anywhere)
 found: P112 OWN-030 lanes, 2026-10-29 (look checks, both graph and emit)
 evidence: dev-docs/tasks/phase-112-your-own-nodegx/own-030/runs/graph-running/look/checks.json (13 texts at 3.30, desktop and phone), runs/graph-bakery/look/checks.json (9 texts); the same counts in runs/emit-running and runs/emit-bakery, which share the token sheet
 kit: mcp
+regression: packages/noodl-mcp/tests/p112PrimaryContrast.test.ts
 phase: P112 OWN-030
 ---
 
@@ -41,3 +43,5 @@ primary, or a contrast finding on the primary pair.
   end. The small line really sits on the bright green.
 
 That makes two of six briefs (bakery and running, in both looks) where the arm ends with only this open.
+
+**Fixed.** e2037f3c7 (overnight n2, 2026-12-11): `set_project_tokens` and `set_style_preset` measure the primary pairs after the write (`src/tokenContrast.ts`) and answer `warnings` for each under 4.5:1, naming the next darker step of the hue that passes (green-600 → "var(--green-700)", 5.02:1). The description's example is now `var(--blue-700)`. Every shipped preset measured: all pass. Not done: a contrast finding in `validate_project` / `render_report` (a project whose tokens were set another way is still not told); the harness's own 600 pick (`own-029/agent.mjs`) is lab code, left as is.
