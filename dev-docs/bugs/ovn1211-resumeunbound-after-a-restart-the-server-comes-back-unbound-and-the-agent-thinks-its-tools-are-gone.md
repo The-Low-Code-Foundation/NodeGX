@@ -1,7 +1,7 @@
 ---
 id: OVN1211-RESUMEUNBOUND
 title: After the agent's session is resumed (the MCP server restarted), the server comes up unbound with its 7 bootstrap tools; the agent concluded "the NodeGX tools weren't available afterwards" and stopped, leaving a security fix it had planned unapplied
-status: open
+status: needs-ruling
 severity: medium
 kit: mcp
 area: mcp / bootstrap mode after a restart (server instructions; binding is not remembered)
@@ -21,3 +21,10 @@ A person resuming a Claude Code session, or a server that restarts after an upda
 Fix (small): the bootstrap instructions open with "If this conversation already built or opened a project, call
 `open_project` with its folder first: the server forgets it on a restart"; better, the server binds itself when its
 folder holds exactly one project it wrote (`nodegx.project.json` below the cwd).
+
+**n5 (2026-12-12): needs a ruling, nothing changed.** The first fix is already there: `scanFolderProjects` reads the
+server's folder and one level below it, and the shop project sat one level below the stranger's folder, so the briefing
+it resumed with opened "THIS FOLDER ALREADY HOLDS A NODEGX PROJECT: … call open_project with its directory before
+anything else" (P112-OWN023-RESUMEUNBOUND). The stranger read past it. What is left is the server binding itself when
+its folder holds exactly one project, which changes "a server starts unbound, and binds once, to what the agent
+opens" for every client: Richard's call. Default kept: unbound.

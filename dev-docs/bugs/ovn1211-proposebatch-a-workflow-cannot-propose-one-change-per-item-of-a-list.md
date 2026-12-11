@@ -1,12 +1,14 @@
 ---
 id: OVN1211-PROPOSEBATCH
 title: A weekly review that suggests several changes has no shape with `propose`: the step stops the whole run once, `for-each` runs only cloud functions, and `run-workflow` refuses a `propose` inside it
-status: needs-ruling
+status: fixed
 severity: high
 kit: backend
 area: backend / workflow steps (`packages/nodegx-backend/src/workflow/steps/kinds.ts`: `propose`, `for-each`, `run-workflow`)
 found: overnight 2026-12-11 n1-kit-stranger (a stranger agent on the backend-first kit packed from b5241e958)
 evidence: dev-docs/reviews/overnight-2026-12-11/n1-kit-stranger.md
+commit: 01621815b
+regression: packages/nodegx-backend/tests/ovn1211-propose-per-row.test.ts "OVN1211"
 ---
 
 What a person sees: nothing directly; the agent decides the person-in-the-loop step does not fit and builds its
@@ -27,3 +29,5 @@ Fix, two sizes: (a) teach the row-per-item + trigger shape in the step's `whenTo
 a row-change trigger may target a workflow with a `propose` step and that the resumed run keeps the row); (b) a
 `for-each` mode whose per-item unit is a workflow, each item suspending on its own proposal. (a) is a session; (b) is a
 ruling for Richard (P139 PIL-008 lists follow-ups and not this one).
+
+**Fixed in n5-stranger-fixes (01621815b, 2026-12-11).** Ruling taken overnight (recommendation a, no engine change; reversible): the shape that already works is taught. The review writes one row per suggestion; a row-change trigger on that table's `create` starts a small workflow per row whose first step is `propose`; its `approved` route makes the change. The step catalog's `propose` notes say it (MANY THINGS TO ASK ABOUT), and both skills show it. The spec proves it on a real backend, including the part a reader cannot see: three rows written in one review run, and three written at the same moment by separate calls, each get their own proposal (the change trigger's loop guard drops none).
