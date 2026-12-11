@@ -2912,6 +2912,14 @@ export class HttpServer {
       if (result.status === 'success') {
         return { statusCode: 200, body: JSON.stringify({ result: result.output === undefined ? null : result.output }) };
       }
+      // P138 × P139 (merged 2026-12-11): the workflow asked a person (a `propose` step) and ended waiting. Not a
+      // failure: 202, the proposal it waits on, and no result yet. The decision finishes the run as this caller.
+      if (result.status === 'waiting' && result.waitingOn) {
+        return {
+          statusCode: 202,
+          body: JSON.stringify({ result: null, waiting: { proposalId: result.waitingOn.proposalId, executionId: result.executionId } })
+        };
+      }
       const said = result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
       return {
         statusCode: result.timedOut ? 504 : 400,
