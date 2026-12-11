@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "devOpen": true,
+  "defaults": {
+    "permissions": {
+      "find": "nobody",
+      "get": "nobody",
+      "create": "nobody",
+      "update": "nobody",
+      "delete": "nobody"
+    },
+    "creatorOwns": false
+  },
+  "collections": {
+    "proposals": {
+      "creatorOwns": false,
+      "permissions": {
+        "find": [
+          "role:reviewer",
+          "role:engine"
+        ],
+        "get": [
+          "role:reviewer",
+          "role:engine"
+        ],
+        "create": "role:engine",
+        "update": "role:reviewer",
+        "delete": "nobody"
+      },
+      "onlyWhile": {
+        "update": {
+          "frozen": {
+            "fields": [
+              "title",
+              "kind",
+              "group",
+              "detail",
+              "evidence",
+              "proposedBy",
+              "ref"
+            ],
+            "says": "A proposal says what the engine proposed; a person decides on it and never rewrites it. Nothing was changed."
+          },
+          "moves": {
+            "status": {
+              "proposed": {
+                "to": [
+                  "confirmed",
+                  "later",
+                  "rejected"
+                ],
+                "by": "role:reviewer"
+              },
+              "later": {
+                "to": [
+                  "confirmed",
+                  "rejected",
+                  "proposed"
+                ],
+                "by": "role:reviewer"
+              },
+              "confirmed": {
+                "to": []
+              },
+              "rejected": {
+                "to": []
+              }
+            }
+          }
+        },
+        "delete": "never"
+      }
+    }
+  },
+  "functions": {},
+  "files": {
+    "upload": "nobody",
+    "read": "nobody",
+    "delete": "nobody"
+  },
+  "signup": "nobody"
+}

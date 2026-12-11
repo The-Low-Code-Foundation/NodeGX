@@ -1,0 +1,200 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "bdda08f6-687b-5628-805a-421d82a26663",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "sr_row",
+      "type": "Group",
+      "label": "Row",
+      "children": [
+        "sr_body",
+        "sr_count"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "row",
+        "alignItems": "center",
+        "columnGap": "var(--space-2)",
+        "paddingTop": "var(--space-2)",
+        "paddingBottom": "var(--space-2)",
+        "paddingLeft": "var(--space-3)",
+        "paddingRight": "var(--space-3)",
+        "borderRadius": "var(--radius-md)",
+        "styleCss": "cursor: pointer; box-sizing: border-box"
+      },
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "sr_body",
+      "type": "Group",
+      "label": "Name and who proposed",
+      "parent": "sr_row",
+      "children": [
+        "sr_title",
+        "sr_sub"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "column",
+        "rowGap": "var(--space-0-5)",
+        "styleCss": "min-width: 0; flex: 1 1 0"
+      },
+      "x": 100,
+      "y": 160
+    },
+    {
+      "id": "sr_title",
+      "type": "Text",
+      "label": "Title",
+      "parent": "sr_body",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-sm)",
+        "fontWeight": "var(--font-medium)",
+        "textOverflow": "ellipsis"
+      },
+      "x": 160,
+      "y": 280
+    },
+    {
+      "id": "sr_sub",
+      "type": "Text",
+      "label": "Who proposed",
+      "parent": "sr_body",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--muted-foreground)"
+      },
+      "x": 160,
+      "y": 400
+    },
+    {
+      "id": "sr_count",
+      "type": "Group",
+      "label": "To decide",
+      "parent": "sr_row",
+      "children": [
+        "sr_count_text"
+      ],
+      "parameters": {
+        "sizeMode": "contentSize",
+        "paddingLeft": "var(--space-1-5)",
+        "paddingRight": "var(--space-1-5)",
+        "borderRadius": "var(--radius-full)",
+        "backgroundColor": "var(--primary)",
+        "mounted": false
+      },
+      "x": 100,
+      "y": 520
+    },
+    {
+      "id": "sr_count_text",
+      "type": "Text",
+      "label": "How many",
+      "parent": "sr_count",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-semibold)",
+        "color": "var(--primary-foreground)",
+        "sizeMode": "contentSize"
+      },
+      "x": 160,
+      "y": 640
+    },
+    {
+      "id": "sr_in",
+      "type": "Component Inputs",
+      "label": "The group",
+      "ports": [
+        {
+          "name": "id",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "sub",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "toReview",
+          "plug": "output",
+          "type": "number"
+        }
+      ],
+      "x": 410,
+      "y": 280
+    },
+    {
+      "id": "sr_selected",
+      "type": "Expression",
+      "label": "Is it the one shown",
+      "parameters": {
+        "expression": "!!id && Noodl.Variables.reviewGroup === id"
+      },
+      "x": 410,
+      "y": 640
+    },
+    {
+      "id": "sr_has",
+      "type": "Expression",
+      "label": "Anything to decide",
+      "parameters": {
+        "expression": "toReview > 0"
+      },
+      "x": 410,
+      "y": 520
+    },
+    {
+      "id": "sr_bg",
+      "type": "Boolean To String",
+      "label": "Lit",
+      "parameters": {
+        "trueString": "var(--accent)",
+        "falseString": "transparent"
+      },
+      "x": 410,
+      "y": 40
+    },
+    {
+      "id": "sr_pick",
+      "type": "JavaScriptFunction",
+      "label": "Show it",
+      "parameters": {
+        "functionScript": "if (Noodl.Variables.reviewGroup !== Inputs.id) {\n  Noodl.Variables.reviewGroup = Inputs.id;\n  Noodl.Variables.reviewSelected = '';\n}",
+        "runOnChange-in-id": false
+      },
+      "x": 410,
+      "y": 160,
+      "ports": [
+        {
+          "name": "in-id",
+          "displayName": "id",
+          "plug": "input",
+          "type": "*",
+          "group": "Inputs"
+        }
+      ]
+    }
+  ],
+  "visualRoots": [
+    "sr_row"
+  ]
+}

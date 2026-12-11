@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/connections-v2.json",
+  "componentId": "0a39c255-394b-5736-833c-6bb02ef1f7c5",
+  "version": 1,
+  "connections": [
+    {
+      "fromId": "lr_in",
+      "fromProperty": "label",
+      "toId": "lr_name",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "lr_in",
+      "fromProperty": "at",
+      "toId": "lr_time",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "lr_in",
+      "fromProperty": "text",
+      "toId": "lr_text",
+      "toProperty": "text"
+    }
+  ]
+}
