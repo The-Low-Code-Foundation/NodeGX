@@ -130,3 +130,18 @@ export function normalise(event: ServerEvent): ServerEvent {
       return { kind: 'server_error', routeClass: cut(event.routeClass, 40), status: Math.trunc(Number(event.status)) || 500 };
   }
 }
+
+/** Why the ingest route kept a batch or not. Counted in memory, since the process started; never stored. */
+export interface IngestCounts {
+  kept: number;
+  /** The browser script is switched off on this backend (R7). */
+  off: number;
+  /** The contract's validator refused it (a sender's bug, or something that is not the script). */
+  invalid: number;
+  /** Over the analytics rate class, for one address (held in memory only, like every rate limit). */
+  rateLimited: number;
+  /** Past the day's share of the free plan's writes (R5). */
+  overCap: number;
+  /** Larger than 16 KB, or not JSON. */
+  unreadable: number;
+}

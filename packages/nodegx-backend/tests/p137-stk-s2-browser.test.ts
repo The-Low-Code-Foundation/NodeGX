@@ -128,8 +128,9 @@ describe('P137 STK S2 — the plain-HTML sender on the shipped marketplace: a li
 
   it('trying again and failing, rage clicks and JS errors, per page, through the guard', () => {
     expect(summary.repeatFailed).toEqual([
-      { what: 'function', name: 'placeOrder', count: 14 },
-      { what: 'form', name: 'delivery', count: 10 }
+      // visits, not failures: 7 visits were refused twice, 5 were blocked twice
+      { what: 'function', name: 'placeOrder', count: 7 },
+      { what: 'form', name: 'delivery', count: 5 }
     ]);
     expect(summary.rageClicks).toEqual([{ page: '/thanks', target: '<div>', count: 5 }]);
     expect(summary.jsErrors).toEqual([{ page: '/thanks', message: 'Error: No receipt printer', count: 5 }]);

@@ -33,7 +33,7 @@ import type { TriggerDef } from '../triggers/registry';
 import { validateBatch } from '@nodegx/where-contract';
 
 import { AnalyticsStore, funnelSteps, type FunnelDef, type SweepReport } from './AnalyticsStore';
-import { normalise, type ServerEvent } from './events';
+import { normalise, type IngestCounts, type ServerEvent } from './events';
 import { readSummary, type ReadOptions, type Summary } from './reads';
 
 export const ANALYTICS_SWEEP_ID = '__analytics_sweep__';
@@ -59,20 +59,8 @@ function defaults(): AnalyticsConfig {
   return { version: 1, serverSignals: true, browserScript: false, sweep: { lastReport: null, nextRunAt: null } };
 }
 
-/** Why the ingest route kept a batch or not. Counted in memory, since the process started; never stored. */
-export interface IngestCounts {
-  kept: number;
-  /** The browser script is switched off on this backend (R7). */
-  off: number;
-  /** The contract's validator refused it (a sender's bug, or something that is not the script). */
-  invalid: number;
-  /** Over the analytics rate class, for one address (held in memory only, like every rate limit). */
-  rateLimited: number;
-  /** Past the day's share of the free plan's writes (R5). */
-  overCap: number;
-  /** Larger than 16 KB, or not JSON. */
-  unreadable: number;
-}
+// IngestCounts lives in events.ts (the readout and the admin app's typecheck read it without the subsystem).
+export type { IngestCounts } from './events';
 
 class AnalyticsConfigStore {
   private readonly file: string;

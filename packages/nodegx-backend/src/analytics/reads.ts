@@ -22,7 +22,7 @@ import { stepKind, type StepKind } from '@nodegx/where-contract';
 import { dayOf } from './events';
 import type { AnalyticsStore, CapStatus, FunnelDef } from './AnalyticsStore';
 import { firstDayKept, funnelKey, funnelSteps } from './AnalyticsStore';
-import type { IngestCounts } from './AnalyticsSubsystem';
+import type { IngestCounts } from './events';
 import { countWords, MIN_VISITS, serve, type GuardInputRow, type ServedRow } from './guard';
 import { sumOverDays } from './rollup';
 
@@ -91,7 +91,7 @@ export interface Summary {
   jsErrors: ServedRow[];
   submits: ServedRow[];
   invalidFields: ServedRow[];
-  /** S2: visits that failed the same form or function twice or more ("trying again and failing"). */
+  /** S2: visits that failed the same form or function twice or more ("trying again and failing"); `count` is visits. */
   repeatFailed: ServedRow[];
   /** S2: the page paths seen in the range, for the funnel editor (no count). */
   pagesSeen: string[];
@@ -147,7 +147,8 @@ export function readSummary(store: AnalyticsStore, opts: ReadOptions = {}): Summ
   const jsErrors = serve('jsErrors', of('jserror').map((t) => ({ page: t.a, message: t.b, count: t.events, visits: t.visits })).sort(byCountDesc), min);
   const submits = serve('submits', of('submit').map((t) => ({ form: t.a, outcome: t.b, count: t.events, visits: t.visits })).sort(byCountDesc), min);
   const invalidFields = serve('invalidFields', of('invalid').map((t) => ({ form: t.a, field: t.b, count: t.events, visits: t.visits })).sort(byCountDesc), min);
-  const repeatFailed = serve('repeatFailed', of('repeat').map((t) => ({ what: t.a, name: t.b, count: t.events, visits: t.visits })).sort(byCountDesc), min);
+  // Its count is VISITS (the people who failed it twice or more), not the failures: that is the question it answers.
+  const repeatFailed = serve('repeatFailed', of('repeat').map((t) => ({ what: t.a, name: t.b, count: t.visits, visits: t.visits })).sort(byCountDesc), min);
   // Only paths shown WITH a number: a path seen by fewer than `min` visits (`/u/kofi-mensah`) is not offered either.
   const pagesSeen = serve('pagesSeen', [...new Set(pages.filter((r) => r.count !== null && r.page).map((r) => String(r.page)))].sort());
   const browser = serve('browser', { switches: opts.switches ?? { serverSignals: true, browserScript: false }, ingest: opts.ingest ?? null });
