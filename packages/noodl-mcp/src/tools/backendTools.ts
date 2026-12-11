@@ -353,9 +353,8 @@ export function registerBackendReadTools(server: McpServer): void {
       title: 'Get the backend admin dashboard status',
       description:
         'Whether a running backend serves its own web admin dashboard (BAK-005), where it is, and what it exposes. ' +
-        'A developer\'s page, not where a person changes groups or who may do what: do that yourself (create_backend_role, ' +
-        'assign_role_user, set_collection_permissions), or point them to NodeGX Studio\'s Data → Privacy. The dashboard\'s ' +
-        'first sign-in needs the admin credential, a file on disk (P127-BKO006-ADMINTERMINAL). ' +
+        'A person signs in here with their OWN account once a role gives them pages (set_backoffice_access; the ' +
+        '`approver` role sees the inbox); the admin credential is a file on disk, never theirs (P127-BKO006-ADMINTERMINAL). ' +
         'Answers: its URL, whether the credential in use is the FULL admin tier or the ' +
         'read-only one, whether a read-only tier is provisioned at all, whether enforcement is active or the ' +
         'backend is in dev-open (in which case the dashboard is reachable with no credential), and which sections ' +
@@ -384,12 +383,17 @@ export function registerBackendReadTools(server: McpServer): void {
         security: data.security,
         firstRun: data.firstRun,
         sections: data.features,
-        // P127-BKO006-ADMINTERMINAL: a person was sent here, and its first sign-in needs the credential from a file
+        // P127-BKO006-ADMINTERMINAL: a person was sent here with the admin credential, which only a terminal reads.
+        // OVN1211-ADMINFORAPERSON (n1-kit-stranger, 2026-12-11): "do not send a person here" outlived P140, which lets a
+        // person in with their own account, and contradicted the backend-only skill that says to show them this page.
         forAPerson:
-          'Do not send a person here: signing in needs the admin credential, which only a terminal reads. Change groups and ' +
-          'rules yourself (create_backend_role, assign_role_user, set_collection_permissions) and say what you did, or point ' +
-          'them to NodeGX Studio: Data → Privacy (groups, and ticks for who may list, open, create, change and delete) and ' +
-          'App data → User (a person\'s groups). Studio\'s Privacy also opens this dashboard already signed in.',
+          'Send a person here with their OWN account, never the admin credential. Give a role what they need with ' +
+          'set_backoffice_access (pages, and the tables they work in and the fields they may change; addMembers names ' +
+          'them by email), then tell them: open this URL and sign in with your email and password. Someone who approves ' +
+          'what a workflow proposes goes in the built-in `approver` role (assign_role_user): they see *Waiting for you*. ' +
+          'They need an account first: the one they made signing up in the app, or one made on the Users page here. ' +
+          'Rules (who may list, open, create, change, delete) are yours to change: set_collection_permissions, and say ' +
+          'what you did.',
         note: data.readonly
           ? 'The credential this server holds is the READ-ONLY tier: it can read everything and change nothing.'
           : undefined

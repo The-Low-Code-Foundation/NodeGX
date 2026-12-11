@@ -20,7 +20,10 @@ Ask the person first: "pages, or a backend for your own code?" For their own cod
 router. Its rules are locked from the start: nobody reads or writes anything until a rule allows it.
 
 Then call `provision_backend`. The tables already declared are made on it. The result gives the backend's address.
-Open `<address>/_admin` and show the person their back office.
+The person's back office is `<address>/_admin`, and they sign in there with their own account, never the admin key.
+Once they have an account, give a role the pages and tables they work in with `set_backoffice_access` (`addMembers`
+names them by email). Then tell them: open `<address>/_admin` and sign in with your email and password. Someone who
+approves what a workflow proposes goes in the built-in `approver` role, and sees *Waiting for you*.
 
 ## 2. Open what each table needs, and no more
 

@@ -107,6 +107,9 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   assert.match(plain, /one row per suggestion[\s\S]*`type: "db-change"`[\s\S]*actions: \["create"\]/);
   const first = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-first-project', 'SKILL.md'), 'utf8');
   assert.match(first, /## When the app acts for the person, it asks first[\s\S]*`propose`[\s\S]*one row per suggestion/);
+  // OVN1211-ADMINFORAPERSON: the person reaches their back office with their own account and a role's pages.
+  assert.match(plain, /sign in there with their own account[\s\S]*`set_backoffice_access`[\s\S]*`approver`/);
+  assert.doesNotMatch(plain, /Open `<address>\/_admin` and show the person their back office/);
   // P18 EXP-023: the note says how the person leaves, and that the preflight comes first.
   assert.match(AGENT_NOTE, /`npx @nodegx\/export export <the app's folder> --dry-run` says first what/);
   // P134 (R4): the plain-files way out is named beside React, with a static server to run it.
