@@ -113,6 +113,20 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+  // P140 SBO-006: the read half of set_backoffice_access.
+  server.registerTool(
+    'get_backoffice_access',
+    {
+      title: 'Read back-office access',
+      description: 'Which roles see which back-office pages and collections, and the page ids this backend has.',
+      inputSchema: { backendId: z.string().optional() }
+    },
+    guarded(async ({ backendId }) => {
+      const client = await requireBackend(backendId);
+      return jsonResult((await client.request('GET', '/admin/backoffice')).json);
+    })
+  );
+
   server.registerTool(
     'list_backend_api_keys',
     {
@@ -889,6 +903,49 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
             .json
         : (await client.request('POST', `/admin/roles/${encodeURIComponent(role)}/users`, { userId })).json;
       return jsonResult(json);
+    })
+  );
+
+  // P140 SBO-006. The back office for staff: a role is given collections (and fields within them) or other pages of
+  // the dashboard, and the backend enforces it. "Give Marie access to orders only" is one call.
+  const officeCollection = z.object({
+    fields: z.array(z.string()).optional().describe('Fields shown; omit for all'),
+    edit: z.array(z.string()).optional().describe('Fields they may change; omit for none'),
+    create: z.boolean().optional(),
+    delete: z.boolean().optional()
+  });
+  server.registerTool(
+    'set_backoffice_access',
+    {
+      title: 'Give a role back-office access',
+      description:
+        'Set what a role sees in the back office (the dashboard staff sign into) — enforced by the backend. ' +
+        'Replaces the role\'s access; creates the role if new; addMembers adds people by email, username or id. ' +
+        'E.g. role "staff", collections {Order:{edit:["status"]}}, addMembers ["marie@shop.test"]. remove: true takes it away.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        role: z.string(),
+        collections: z.record(officeCollection).optional().describe('Collection name → what they may do there'),
+        pages: z.array(z.string()).optional().describe('Other back-office page ids (get_backoffice_access lists them)'),
+        addMembers: z.array(z.string()).optional(),
+        remove: z.boolean().optional()
+      }
+    },
+    guarded(async ({ backendId, role, collections, pages, addMembers, remove }) => {
+      const client = await requireBackend(backendId);
+      const route = `/admin/backoffice/roles/${encodeURIComponent(role)}`;
+      if (remove) return jsonResult((await client.request('DELETE', route)).json);
+      // Only people named: keep what the role already has, so "add Pat to staff" never empties the role.
+      let grant: Record<string, unknown> = {};
+      if (collections === undefined && pages === undefined) {
+        const current = (await client.request('GET', '/admin/backoffice')).json as { config?: { roles?: Record<string, object> } };
+        grant = { ...(current.config?.roles?.[role] ?? {}) };
+      } else {
+        if (collections !== undefined) grant.collections = collections;
+        if (pages !== undefined) grant.pages = pages;
+      }
+      const body = addMembers === undefined ? grant : { ...grant, addMembers };
+      return jsonResult((await client.request('PUT', route, body)).json);
     })
   );
 

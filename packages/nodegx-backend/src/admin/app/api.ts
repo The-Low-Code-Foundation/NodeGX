@@ -13,6 +13,7 @@
  * once per open. Sign out ends that session on the server too. The read-only tier is whichever of the two the server
  * says is read-only; this file only remembers that so buttons can say so.
  */
+import type { OfficeWhoami } from './office';
 import { createStore, useStore } from './store';
 
 export type Credential = { kind: 'token'; value: string } | { kind: 'session'; value: string };
@@ -22,7 +23,8 @@ export interface DashboardPerson {
   id: string;
   username: string | null;
   email: string | null;
-  access: 'full' | 'readonly';
+  /** P140: `staff` = a person whose roles see back-office pages, and nothing else. */
+  access: 'full' | 'readonly' | 'staff';
 }
 
 export interface Whoami {
@@ -36,6 +38,8 @@ export interface Whoami {
   /** BMG-014: some account has full backend access — the setup step is done. */
   adminAccount: boolean;
   features: Record<string, boolean>;
+  /** P140: what the back office shows this person; null for an admin (everything). */
+  office?: OfficeWhoami | null;
   /**
    * BMG-004 AC7 — the `_User` columns only their own control writes, and why.
    * The backend's list (`users/accountColumns.ts`); this page keeps no copy.

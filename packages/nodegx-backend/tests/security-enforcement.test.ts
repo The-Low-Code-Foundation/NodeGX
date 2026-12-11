@@ -536,6 +536,12 @@ describe('BAK-003 enforcement (locked backend)', () => {
         case 'admin':
           expect(label).toContain('-> 401');
           break;
+        case 'page':
+          // P140 SBO-001. A back-office page: an admin or a signed-in person whose role was given
+          // the page. No credential at all is 401, as on the admin arm; a person without the page
+          // is 403, pinned by p140-staff-backoffice.
+          expect(label).toContain('-> 401');
+          break;
         case 'mcp':
           // FED-005. A denial, like every other arm of this walk — 401 rather
           // than 403 for the admin arm's reason: no credential was presented at

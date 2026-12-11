@@ -43,6 +43,12 @@ const ACTIONS: Record<string, string> = {
   // the credential. Carries the new person's id; never the password.
   'POST _admin/setup': 'admin.setup',
   // BMG-002. A saved view changes what everyone's Collections page offers.
+  // P140. Who gave a role which back-office pages, and what staff changed there (the keys, as for a user edit).
+  'PUT admin/backoffice/roles/:role': 'backoffice.role.update',
+  'DELETE admin/backoffice/roles/:role': 'backoffice.role.delete',
+  'POST admin/office/:collection': 'backoffice.record.create',
+  'PUT admin/office/:collection/:id': 'backoffice.record.update',
+  'DELETE admin/office/:collection/:id': 'backoffice.record.delete',
   'PUT admin/views/:collection/:name': 'view.save',
   'DELETE admin/views/:collection/:name': 'view.delete',
   'POST admin/keys': 'apikey.create',
@@ -265,7 +271,8 @@ export function auditActionFor(method: string, pattern: string): string | null {
  * does not.
  */
 export function requiresAuditAction(method: string, accessKind: string): boolean {
-  if (accessKind !== 'admin') return false;
+  // P140: a back-office page's write is a privileged write by a person, so it is declared like an admin's.
+  if (accessKind !== 'admin' && accessKind !== 'page') return false;
   return method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
 }
 

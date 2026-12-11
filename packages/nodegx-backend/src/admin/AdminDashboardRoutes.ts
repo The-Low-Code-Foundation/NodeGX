@@ -75,6 +75,8 @@ import { applyAdminSecurityHeaders } from '../ops/headers';
 import { SystemUsers } from '../users/SystemUsers';
 import { ACCOUNT_COLUMNS, ADMIN_ROLE_NAME, adminAccessOf, isAccountDisabled } from '../users/accountColumns';
 import type { AdminAccess } from '../users/accountColumns';
+import { reachesAnything } from './office/model';
+import type { AdminOfficeRoutes, OfficeWhoami } from '../server/admin-office';
 
 // The UI, inlined by esbuild's text loader (and by tests/text-transformer.js
 // under jest). `require` rather than `import` so the one call site works
@@ -146,6 +148,11 @@ export interface AdminDashboardDeps {
   /** HLT-024: every response that issues a session carries the person's roles, from the one resolver. */
   rolesForUser: (userId: string) => Promise<string[]>;
   /**
+   * P140: the back office. A person with no backend access whose roles see a back-office page signs in here too,
+   * as staff, and `whoami` tells the page what they see.
+   */
+  office: Pick<AdminOfficeRoutes, 'accessFor' | 'whoamiFor'>;
+  /**
    * BMG-014: count a refused password against the caller's credential budget
    * — the SAME budget a wrong token spends (`AuthAttemptLimiter`), so the
    * password box is not a second, unmetered way to guess.
@@ -164,12 +171,12 @@ export const LOGIN_REFUSED = 'That email and password were not accepted, or this
 export const SETUP_DONE =
   'This backend already has an admin account. Sign in as them, or ask them to give you access on the Users page.';
 
-/** What a person signed into the manager is told about themselves. */
+/** What a person signed into the manager is told about themselves. `staff` (P140): back-office pages only. */
 export interface DashboardPerson {
   id: string;
   username: string | null;
   email: string | null;
-  access: AdminAccess;
+  access: AdminAccess | 'staff';
 }
 
 function str(value: unknown): string {
@@ -270,6 +277,11 @@ export class AdminDashboardRoutes {
        * "Create your admin account" first while `adminAccount` is false.
        */
       person: await this.personOf(ctx),
+      /**
+       * P140: what the back office shows this caller: its pages and collections, with the fields each may see and
+       * change. `null` for an admin, who sees everything.
+       */
+      office: this.deps.office.whoamiFor(ctx.principal) as OfficeWhoami | null,
       adminAccount: await this.fullAdminExists(),
       backend: {
         id: this.deps.options.backendId,
@@ -340,10 +352,15 @@ export class AdminDashboardRoutes {
     // AFTER the password, like `POST /login` (BMG-004): "disabled" and "no
     // access" are only ever told through the one sentence, never as a code.
     if (isAccountDisabled(user)) return refuse();
-    const access = adminAccessOf(user);
-    if (!access) return refuse();
-
     const userId = user.objectId as string;
+    // P140: no backend access, but a role that sees a back-office page: staff. Anyone else, the one sentence.
+    let access: AdminAccess | 'staff' | null = adminAccessOf(user);
+    if (!access) {
+      const roles = await this.deps.rolesForUser(userId);
+      if (!reachesAnything(this.deps.office.accessFor({ kind: 'user', userId, roles }))) return refuse();
+      access = 'staff';
+    }
+
     const sessionToken = await this.deps.security.sessions.mint(userId);
     ctx.audit({ actor: userId, access });
     sendJSON(ctx.res, 200, { sessionToken, access, person: this.person(user, access), roles: await this.deps.rolesForUser(userId) });
@@ -406,16 +423,17 @@ export class AdminDashboardRoutes {
   /** The signed-in person, or null when the credential (or nothing) signed in. */
   private async personOf(ctx: RequestContext): Promise<DashboardPerson | null> {
     const p = ctx.principal;
-    if (p.kind !== 'admin' || !p.userId) return null;
+    const userId = p.kind === 'admin' || p.kind === 'user' ? p.userId : undefined;
+    if (!userId) return null;
     try {
-      const user = await this.deps.facade.rawFetch('_User', p.userId);
-      return this.person(user, p.readonly ? 'readonly' : 'full');
+      const user = await this.deps.facade.rawFetch('_User', userId);
+      return this.person(user, p.kind === 'admin' ? (p.readonly ? 'readonly' : 'full') : 'staff');
     } catch {
       return null;
     }
   }
 
-  private person(user: Record<string, unknown>, access: AdminAccess): DashboardPerson {
+  private person(user: Record<string, unknown>, access: AdminAccess | 'staff'): DashboardPerson {
     return {
       id: user.objectId as string,
       username: typeof user.username === 'string' ? user.username : null,

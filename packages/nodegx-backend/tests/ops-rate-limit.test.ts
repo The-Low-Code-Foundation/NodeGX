@@ -310,8 +310,13 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // BETA-VERIFYONGET moved `auth` by 1: `POST apps/:appId/verify_email`, the confirm page's button (the GET now only
     // shows the page, so a mail scanner's fetch spends nothing). Same pattern as the GET, already in AUTH_PATTERNS, and
     // the handler keeps its per-username bucket. Counted — 19 → 20.
+    // P140 SBO-001 moved `admin` by 8: `GET admin/backoffice`, `PUT`/`DELETE admin/backoffice/roles/:role` (an admin
+    // grants a role its back-office pages) and `GET`/`POST admin/office/:collection`, `GET`/`PUT`/`DELETE
+    // admin/office/:collection/:id` (staff working one granted collection). The office routes are page-gated, and a
+    // page gate classifies as `admin`: a person clicking through a back office, one request per click, never a page
+    // that polls. Counted — 106 → 114.
     expect(counts).toEqual({
-      admin: 106,
+      admin: 114,
       auth: 20,
       data: 20,
       files: 4,
