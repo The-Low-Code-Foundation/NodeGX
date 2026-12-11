@@ -81,7 +81,7 @@ describe('Connected apps (P141 AC8)', () => {
     click(end!);
     await settle(10);
 
-    const confirm = () => Array.from(document.querySelectorAll('button')).filter((b) => b.textContent === 'End' && !b.closest('td'));
+    const confirm = () => (Array.from(document.querySelectorAll('button')) as HTMLButtonElement[]).filter((b) => b.textContent === 'End' && !b.closest('td'));
     expect(confirm()).toHaveLength(1);
     expect((confirm()[0] as HTMLButtonElement).disabled).toBe(true);
     click(confirm()[0]);
