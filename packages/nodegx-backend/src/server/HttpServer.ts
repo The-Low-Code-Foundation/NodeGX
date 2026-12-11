@@ -80,6 +80,9 @@ import { AdminSecretsRoutes } from './admin-secrets';
 import { SecretsStore } from '../config/SecretsStore';
 import { AdminTriggerRoutes } from './admin-triggers';
 import { AdminWorkflowRoutes } from './admin-workflows';
+import { ProposalRoutes } from './proposals';
+import { ProposalService } from '../proposals/ProposalService';
+import { ProposalStore } from '../proposals/ProposalStore';
 import { AdminEmailRoutes } from './admin-email';
 import { AdminBackupRoutes } from './admin-backups';
 import type { PersistenceControl } from './admin-backups';
@@ -485,6 +488,8 @@ export class HttpServer {
   private readonly adminSecrets: AdminSecretsRoutes;
   private readonly adminTriggers: AdminTriggerRoutes;
   private readonly adminWorkflows: AdminWorkflowRoutes;
+  /** P139: the proposals a `propose` step wrote, for the people who decide them. */
+  private readonly proposals: ProposalRoutes;
   private readonly adminBackups: AdminBackupRoutes;
   /** P116 ONT-007 — `POST /admin/world/migrate`. */
   private readonly adminWorld: AdminWorldRoutes;
@@ -606,6 +611,8 @@ export class HttpServer {
       () => deps.workflows,
       () => deps.executions
     );
+    const proposalService = new ProposalService(new ProposalStore(deps.facade), () => deps.workflows);
+    this.proposals = new ProposalRoutes(() => proposalService);
     this.adminBackups = new AdminBackupRoutes({
       backups: deps.backups,
       // BMG-015: backups share the files' bucket (one bucket, typed once).
@@ -719,6 +726,7 @@ export class HttpServer {
     const adminSecrets = this.adminSecrets;
     const adminTriggers = this.adminTriggers;
     const adminWorkflows = this.adminWorkflows;
+    const proposals = this.proposals;
     const adminBackups = this.adminBackups;
     const adminWorld = this.adminWorld;
     const adminFiles = this.adminFiles;
@@ -1371,6 +1379,12 @@ export class HttpServer {
         access: { kind: 'admin' },
         handler: (ctx) => adminWorkflows.cancel(ctx)
       },
+
+      // ---- P139: things waiting for a person (a `propose` step's proposals) -----
+      // `session`: the handler decides who may see and decide each one (a decider is not an admin).
+      { method: 'GET', pattern: 'proposals', access: { kind: 'session' }, handler: (ctx) => proposals.list(ctx) },
+      { method: 'GET', pattern: 'proposals/:id', access: { kind: 'session' }, handler: (ctx) => proposals.get(ctx) },
+      { method: 'POST', pattern: 'proposals/:id/decide', access: { kind: 'session' }, handler: (ctx) => proposals.decide(ctx) },
 
       // ---- Admin: backups / export-import / promotion (BAK-007) -----------
       { method: 'GET', pattern: 'admin/backups', access: { kind: 'admin' }, handler: (ctx) => adminBackups.list(ctx) },

@@ -9,6 +9,7 @@
 //   Change it so it holds          setTableRule, makeHands (rule, addTrigger, removeTrigger, setEnabled, undo):
 //                                  the backend and the project's file together, a stale page refused, rolled back
 //   What ran just now              makeRuns
+//   What waits for a person        makeProposals (waiting, get, approve, edit, reject), as the operator or as a person
 //   Is my editor right?            runSuite, referenceAdapter, EDIT_KINDS (and the `backend-suite` command); its read
 //                                  half grades what an editor shows one person was handed (gradeHanded)
 
@@ -28,6 +29,7 @@ export { SECURITY_FILE, Refusal, readSecurityFile, entryFor, setTableRule, verif
 export { makeHands, projectTrigger } from './hands.mjs';
 
 export { makeRuns } from './runs.mjs';
+export { makeProposals } from './proposals.mjs';
 
 export * as words from './words.js';
 

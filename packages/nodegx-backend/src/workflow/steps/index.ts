@@ -36,4 +36,5 @@ export * from './sleep';
 export * from './logic';
 export * from './errors';
 export * from './timing';
+export { ProposeStepExecutor, PROPOSE_DEFAULT_DECIDERS } from './propose';
 export * from './CompositeStepExecutor';

@@ -19,7 +19,8 @@ export interface NavEntry {
   feature: string;
   /**
    * P140: a back-office page id (`admin/office/pages.ts` on the server). An entry with one shows for an admin and for
-   * a person whose `whoami.office.pages` lists it; an entry without one is an operator page, admin only.
+   * a person whose `whoami.office.pages` lists it; an entry without one is an operator page, admin only. P139's inbox uses it
+   * (`INBOX_PAGE` in `src/proposals/inboxPage.ts`, where its roles are declared beside its routes).
    */
   page?: string;
   /** P140: the route's parameters (`#/office/Order`), for entries made per granted collection. */
@@ -79,6 +80,12 @@ export const NAV: NavGroup[] = [
   {
     label: 'Activity',
     entries: [{ id: 'audit', label: 'Activity', feature: 'ops' }]
+  },
+  {
+    // P139 PIL-004. Last for now, in the order of VIEWS (which decides the landing page); moving it first, and
+    // landing on it when something waits, is ruling PR7 (phase-139 README).
+    label: 'Waiting for you',
+    entries: [{ id: 'inbox', label: 'Waiting for you', feature: 'workflows', page: 'inbox' }]
   }
 ];
 

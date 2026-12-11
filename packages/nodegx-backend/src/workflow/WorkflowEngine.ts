@@ -17,7 +17,10 @@
  *     `running` for the run's duration. `recoverInterrupted()` marks any record
  *     still `running` at startup as failed+interrupted — resumable-or-failed-
  *     loudly, never silently half-run. Checkpoint/resume is v2 (fields noted in
- *     the semantics doc).
+ *     the semantics doc). The one exception is P139's `propose` step: the run
+ *     ENDS there (`waiting`), its continuation stored in the proposal row
+ *     (`continuation.ts`), and a person's decision finishes it in a new run
+ *     (`RunOptions.resume`), so a wait for a person survives a restart.
  *   - CONCURRENCY: per-workflow cap; runs beyond it queue FIFO.
  *
  * Every run emits ONE workflow-level execution record plus per-step events
@@ -42,6 +45,8 @@ import type {
   StepOutcomeStatus
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
+import { jsonSafe, RUN_SNAPSHOT_VERSION } from './continuation';
+import type { RunResume, RunSnapshot } from './continuation';
 
 /** Distinguishes "the run was aborted" from "a step failed" in the race below. */
 class RunAbortedError extends Error {
@@ -87,6 +92,12 @@ export interface RunOptions {
    * say: a piece run by a schedule's run is the app's, though a step, not a schedule, started it.
    */
   startedByApp?: boolean;
+  /**
+   * P139 PIL-002: finish a run that ended `waiting` on a `propose` step. The steps that ran before are not run again:
+   * their outcomes come from the snapshot, the suspended step's outcome is the decision, and the pass carries on from
+   * there. `def` and `payload` must be the snapshot's (`WorkflowSubsystem.resume` passes them).
+   */
+  resume?: RunResume;
 }
 
 /** A step's error message ended as a sentence, so another can follow it. */
@@ -442,6 +453,8 @@ export class WorkflowEngine {
           ...(opts.trigger.requestId ? { requestId: opts.trigger.requestId } : {}),
           ...(opts.test ? { test: true } : {}),
           ...(opts.stopAfter ? { stopAfter: opts.stopAfter } : {}),
+          // P139 PIL-002: the run this one finishes, and the proposal whose decision started it
+          ...(opts.resume ? { resumedFrom: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } : {}),
           // P132 BWF-013: a piece's run names the run and step that started it (an editor's *Open that run* goes back)
           ...(opts.parent
             ? { parentExecutionId: opts.parent.executionId, parentWorkflowId: opts.parent.workflowId, parentStepId: opts.parent.stepId, pieceDepth: opts.parent.depth }
@@ -507,9 +520,65 @@ export class WorkflowEngine {
       return reachedBy.has(step.id);
     };
 
+    const startedByApp = opts.resume ? opts.resume.snapshot.startedByApp : (opts.startedByApp ?? runStartedByApp(opts.trigger.type));
+
+    // P139 PIL-001: the run's continuation, as a `propose` step stores it. Taken at the moment the step runs, so it
+    // holds every outcome before that step and not the step itself (whose outcome will be the decision).
+    let suspended: { proposalId: string; stepId: string } | undefined;
+    const snapshotAt = (stepId: string): RunSnapshot =>
+      jsonSafe({
+        version: RUN_SNAPSHOT_VERSION,
+        definition: def,
+        payload: basePayload,
+        stepId,
+        executionId,
+        outcomes: [...outcomes.entries()],
+        reachedBy: [...reachedBy.entries()],
+        reachedByAll: [...reachedByAll.entries()],
+        ...(lastOutput !== undefined ? { lastOutput } : {}),
+        ...(returned ? { returned } : {}),
+        stepsRun,
+        trigger: {
+          type: opts.trigger.type,
+          ...(opts.trigger.source ? { source: opts.trigger.source } : {}),
+          ...(opts.trigger.triggerId ? { triggerId: opts.trigger.triggerId } : {})
+        },
+        startedByApp,
+        ...(opts.test ? { test: true } : {})
+      });
+
+    // P139 PIL-002: a resumed run starts where the suspended one stopped. Every outcome before the suspended step is
+    // restored (those steps do not run again, and are not logged again: their record is the run that suspended), and
+    // the suspended step's outcome is the decision, logged here so this run's record shows what was decided.
+    if (opts.resume) {
+      const snap = opts.resume.snapshot;
+      for (const [id, outcome] of snap.outcomes) outcomes.set(id, outcome);
+      for (const [to, from] of snap.reachedBy) reachedBy.set(to, from);
+      for (const [to, all] of snap.reachedByAll) reachedByAll.set(to, [...all]);
+      lastOutput = snap.lastOutput;
+      if (snap.returned) returned = snap.returned;
+      const decided = byId.get(snap.stepId)!;
+      const loggedId = logger?.startNode({
+        nodeId: decided.id,
+        nodeType: this.nodeType(decided),
+        nodeName: decided.name,
+        inputData: { proposalId: opts.resume.proposalId }
+      });
+      if (loggedId) logger?.completeNode(loggedId, true, opts.resume.output);
+      outcomes.set(decided.id, { status: 'success', output: opts.resume.output });
+      lastOutput = opts.resume.output;
+      stepsRun++;
+      for (const t of decided.next || []) take(t, decided.id);
+      for (const routeName of opts.resume.select) {
+        for (const t of decided.routes?.[routeName] || []) take(t, decided.id);
+      }
+    }
+
     try {
       for (const step of order) {
         if (signal.aborted) break; // cancelled / timed-out → stop scheduling
+        // P139 PIL-002: on a resumed run, the steps that already have an outcome ran in the run that suspended.
+        if (outcomes.has(step.id)) continue;
 
         // Reachability: entry always runs; others run only if an upstream edge
         // was actually taken. Unreached steps are recorded skipped.
@@ -602,8 +671,14 @@ export class WorkflowEngine {
             upstream,
             signal,
             // P127-BKO006-SCHEDULEAUTH: a run the app started itself lets its function steps past "signed in only".
-            ...((opts.startedByApp ?? runStartedByApp(opts.trigger.type)) ? { startedByApp: true } : {}),
-            run: { executionId, workflowId: def.id, depth: opts.parent?.depth ?? 0, ...(opts.test ? { test: true } : {}) }
+            ...(startedByApp ? { startedByApp: true } : {}),
+            run: {
+              executionId,
+              workflowId: def.id,
+              depth: opts.parent?.depth ?? 0,
+              ...(opts.test ? { test: true } : {}),
+              snapshot: () => snapshotAt(step.id)
+            }
           };
           const result = await this.runStepGuarded(ctx, timeoutMs, signal);
           const output = result.output;
@@ -614,6 +689,11 @@ export class WorkflowEngine {
           if (result.returns) {
             if (returned) returnConflict.push(step.id);
             else returned = { from: step.id, value: result.returns.value };
+          }
+          // P139 PIL-001: the step wrote a proposal holding this run's continuation; the run ends here, waiting.
+          if (result.suspend) {
+            suspended = { proposalId: result.suspend.proposalId, stepId: step.id };
+            break;
           }
           // Take the outgoing edges this step selected:
           //   `next`        — unconditional, taken whatever the step decided
@@ -700,7 +780,13 @@ export class WorkflowEngine {
         }
       }
 
-      const status: RunStatus = cancelled ? 'cancelled' : unroutedError || timedOut ? 'error' : 'success';
+      const status: RunStatus = cancelled
+        ? 'cancelled'
+        : unroutedError || timedOut
+          ? 'error'
+          : suspended
+            ? 'waiting'
+            : 'success';
       const errorMessage = cancelled
         ? 'Workflow run was cancelled.'
         : timedOut
@@ -712,7 +798,8 @@ export class WorkflowEngine {
 
       if (logger) {
         // completeExecution maps engine status onto the store's {success|error}.
-        logger.completeExecution(status === 'success', errorMessage ? new Error(errorMessage) : undefined);
+        // P139: a run waiting on a person did not fail; its record is closed (nothing runs) and `engineStatus` says waiting.
+        logger.completeExecution(status === 'success' || status === 'waiting', errorMessage ? new Error(errorMessage) : undefined);
         // Stamp the precise disposition for the UI (cancelled vs timeout vs halt).
         this.deps.executions.stampMetadata(executionId, {
           engineStatus: status,
@@ -726,7 +813,9 @@ export class WorkflowEngine {
           // no Return step, so an existing record's metadata is unchanged.
           ...(returned ? { returnedFrom: returned.from } : {}),
           ...(returnConflict.length ? { returnConflict: [returned!.from, ...returnConflict] } : {}),
-          ...(stoppedAfter ? { stoppedAfter } : {})
+          ...(stoppedAfter ? { stoppedAfter } : {}),
+          ...(suspended ? { waitingOn: suspended } : {}),
+          ...(opts.resume ? { resumedFrom: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } : {})
         });
       }
 
@@ -745,6 +834,8 @@ export class WorkflowEngine {
         ...(returned ? { returned: true, returnedFrom: returned.from } : {}),
         ...(opts.test ? { test: true } : {}),
         ...(stoppedAfter ? { stoppedAfter } : {}),
+        ...(suspended ? { waitingOn: suspended } : {}),
+        ...(opts.resume ? { resumedFrom: { executionId: opts.resume.snapshot.executionId, proposalId: opts.resume.proposalId } } : {}),
         error: errorMessage
       };
     } finally {

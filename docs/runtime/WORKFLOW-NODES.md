@@ -1513,6 +1513,63 @@ and cancellation behaviour as `wait`.
 
 ---
 
+### `propose`
+
+**Ask a person** (P139). Writes a proposal — what the app would do, why, and the
+values it would do it with — and **ends the run** until a person approves, edits
+or rejects it. The decision carries the run on from here. Put it before any step
+that sends, spends, publishes or changes something on someone's behalf, with the
+acting step on its `approved` route (the canon's rule 7).
+
+| Param | Required | Description |
+|---|---|---|
+| `title` | yes | The sentence a person reads in the inbox: "Email Mrs Patel her reminder". A `$path` or formula is allowed. |
+| `reason` | no | Why, when it helps the person decide. |
+| `values` | yes | The named values the rest of the run uses: `{ "to": {"$path": "body.email"}, "date": "…" }`. |
+| `deciders` | no | The roles whose members may decide. Default `["approver"]`, the built-in role that decides without being an admin. A full admin may always decide. |
+| `editable` | no | The value names a person may change before approving. Absent: all of them; `[]`: none. |
+
+**Routes:** `approved`, `rejected` (not `next`: a step on `next` would run whatever
+the person decided, so `next` is refused at write time).
+
+**Output.** While waiting: `{ proposalId, status: "waiting" }`, and the run ends
+there, recorded **waiting**. Once decided, in the run that finishes it:
+`{ proposalId, decision, values, proposed, edited, note?, decidedBy, decidedAt }`,
+where `values` are the decided values. The steps after it read them as
+`previous.values.<name>` (or `upstream.<stepId>.values.<name>` further on).
+
+```jsonc
+{
+  "id": "ask", "kind": "propose",
+  "params": {
+    "title": "Email the reminder",
+    "values": { "to": { "$path": "body.email" }, "date": { "$path": "body.date" } },
+    "editable": ["date"]
+  },
+  "routes": { "approved": ["send"], "rejected": ["note"] }
+}
+```
+
+#### Nothing waits in memory
+
+Unlike `wait`, a `propose` step holds no concurrency slot and no process. The
+proposal row (the system table `_Proposal`, in the same store as the records)
+keeps the run's continuation: the definition it started with, the payload and
+every earlier step's output. A restart, a deploy or an idle Worker loses nothing.
+The decision (`POST /proposals/:id/decide`, from the dashboard's *Waiting for you*,
+the kit or the MCP) starts a new run that skips the steps already done and
+carries on from here; its record names the run it finishes (`resumedFrom`).
+
+- **The definition it started with.** A decision finishes the version that
+  proposed, even if the workflow was edited since.
+- **Who decides.** A person in one of `deciders`, or a full admin. A read-only
+  admin sees proposals and decides none; anyone else is refused, and the refusal
+  is in the audit trail (`proposal.decide`) like the decision.
+- **Not inside a reusable piece.** The run that started a piece waits for it in
+  memory, so a `propose` step in a piece fails, saying to put it in the caller.
+
+---
+
 ## A worked example
 
 Webhook → validate → branch on value → charge with a retry policy → notify, with an error

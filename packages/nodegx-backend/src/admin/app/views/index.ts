@@ -24,6 +24,7 @@ import { SearchView } from './search';
 import { ServerView } from './server';
 import { AuditView } from './audit';
 import { OfficeView } from './office';
+import { InboxView } from './inbox';
 
 export interface ViewProps {
   params: string[];
@@ -56,7 +57,10 @@ export const VIEWS: ViewDef[] = [
   { id: 'server', feature: 'ops', component: ServerView },
   { id: 'audit', feature: 'ops', component: AuditView },
   // P140: a granted collection, for staff (`#/office/Order`). Not in NAV: the nav makes one entry per collection.
-  { id: 'office', feature: 'collections', component: OfficeView }
+  { id: 'office', feature: 'collections', component: OfficeView },
+  // P139 PIL-004: things waiting for a person, where workflows run. LAST here on purpose: the dashboard lands on the
+  // first view it can show, and moving the landing page is ruling PR7's, not this entry's (the nav lists it first).
+  { id: 'inbox', feature: 'workflows', component: InboxView }
 ];
 
 export function findView(id: string): ViewDef | undefined {
