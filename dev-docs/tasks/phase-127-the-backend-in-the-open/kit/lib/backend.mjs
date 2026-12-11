@@ -1,5 +1,6 @@
 // The running backend, with the admin credential. Only the editor's server holds the credential;
-// the page talks to the editor's server.
+// the page talks to the editor's server. P139: with no token, the calls carry only the headers given to each one (a
+// person's session), for an editor that acts as the person rather than as the operator.
 
 export class BackendError extends Error {
   constructor(status, message, body) {
@@ -19,7 +20,7 @@ export function backend(baseUrl, token) {
       try {
         res = await fetch(base + path, {
           method,
-          headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
           body: body !== undefined ? JSON.stringify(body) : undefined
         });
       } catch (e) {
@@ -44,10 +45,11 @@ export function backend(baseUrl, token) {
   }
   return {
     base,
-    get: (p) => call('GET', p).then((r) => r.json),
+    // `h`: extra headers, such as a person's session (`x-parse-session-token`) for a route that is theirs (P139).
+    get: (p, h) => call('GET', p, undefined, h).then((r) => r.json),
     getWithHeaders: (p) => call('GET', p),
     put: (p, b, h) => call('PUT', p, b, h).then((r) => r.json),
-    post: (p, b) => call('POST', p, b).then((r) => r.json),
+    post: (p, b, h) => call('POST', p, b, h).then((r) => r.json),
     del: (p) => call('DELETE', p).then((r) => r.json),
     async health() {
       const res = await fetch(base + '/health').catch(() => null);
