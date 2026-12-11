@@ -99,6 +99,14 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   // `runAs: "system"`, said where the table is locked, or the first call from the person's page is a 403.
   const plain = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
   assert.match(plain, /Something only server logic writes:\*\* `create` `"nobody"`, and the write happens in a workflow with\s+`"runAs": "system"`/);
+  // OVN1211-PROPOSEUNTAUGHT / OVN1211-PROPOSEBATCH (n1-kit-stranger, 2026-12-11): a shop stranger asked to approve the
+  // review's suggestions and built its own suggestions table and inbox. Both skills teach `propose`, and the shape for
+  // many suggestions (a row each, a row-change trigger, a workflow that proposes). The example is the one
+  // packages/nodegx-backend/tests/ovn1211-propose-per-row.test.ts runs on a real backend.
+  assert.match(plain, /"kind": "propose"/);
+  assert.match(plain, /one row per suggestion[\s\S]*`type: "db-change"`[\s\S]*actions: \["create"\]/);
+  const first = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-first-project', 'SKILL.md'), 'utf8');
+  assert.match(first, /## When the app acts for the person, it asks first[\s\S]*`propose`[\s\S]*one row per suggestion/);
   // P18 EXP-023: the note says how the person leaves, and that the preflight comes first.
   assert.match(AGENT_NOTE, /`npx @nodegx\/export export <the app's folder> --dry-run` says first what/);
   // P134 (R4): the plain-files way out is named beside React, with a static server to run it.

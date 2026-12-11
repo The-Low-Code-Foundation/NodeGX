@@ -1505,7 +1505,14 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
       'The decision finishes the run with the workflow as it was when it proposed, even if it was edited since.',
       'Decided at `POST /proposals/:id/decide` (the dashboard\'s *Waiting for you*, the kit, the MCP). The decision is ' +
         'in the audit trail with who decided.',
-      'Not inside a reusable piece (`run-workflow`): the calling run waits for the piece in memory. Put it in the caller.'
+      'Not inside a reusable piece (`run-workflow`): the calling run waits for the piece in memory. Put it in the caller.',
+      // OVN1211-PROPOSEBATCH (n1-kit-stranger, 2026-12-11): a stranger asked to approve each of a review's price
+      // suggestions, found one run waits on one proposal, and built its own suggestions table and inbox instead.
+      'MANY THINGS TO ASK ABOUT (a review that suggests a price per product, a reminder per client): a run waits on one ' +
+        'proposal, so ask about each thing in a run of its own. The review writes one row per suggestion (a ' +
+        '`PriceSuggestion` table); a row-change trigger on that table\'s `create` starts a small workflow per row, whose ' +
+        'first step is Propose with the row\'s values (`body.<field>`), and its `approved` route makes the change. Each ' +
+        'suggestion then waits in the inbox on its own, and the person approves, edits or rejects them one by one.'
     ]
   }
 };

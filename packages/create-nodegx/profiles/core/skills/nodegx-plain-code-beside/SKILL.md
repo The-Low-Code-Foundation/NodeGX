@@ -47,6 +47,28 @@ applied when the backend's rate limiting is on). A workflow that must write what
 on a board nobody writes directly, needs `"runAs": "system"` in that same rule. Say so to the person: it is the one
 place the rules step aside.
 
+**When the person must approve what the app does** (a price change, an email, a refund), the workflow asks them with a
+`propose` step and does the thing on its `approved` route. Don't build a table of suggestions and an approve button:
+the backend's inbox already does that. A run waits on one proposal, so when a review suggests many things, ask about
+each one in its own run. The review writes one row per suggestion. A row-change trigger
+(`create_backend_trigger`, `type: "db-change"`) on that table's `create` starts a small workflow for each row:
+
+```json
+{ "id": "decide-price", "entry": "ask", "steps": [
+  { "id": "ask", "kind": "propose", "params": {
+      "title": { "$path": "body.productName" }, "reason": { "$path": "body.reason" },
+      "values": { "price": { "$path": "body.suggestedPrice" }, "productId": { "$path": "body.productId" } },
+      "editable": ["price"] },
+    "routes": { "approved": ["apply"], "rejected": ["skip"] } },
+  { "id": "apply", "kind": "update-record", "params": { "table": "Product",
+      "record": { "$path": "previous.values.productId" }, "fields": { "price": { "$path": "previous.values.price" } } } },
+  { "id": "skip", "kind": "transform", "params": { "output": { "rejected": true } } } ] }
+```
+
+The trigger: `dbChange: { collection: "PriceSuggestion", actions: ["create"] }`, `target: { kind: "workflow", name:
+"decide-price" }`. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
+(`assign_role_user`) so they sign in with their own account, not the admin key.
+
 ## 4. The client in their code
 
 ```js
