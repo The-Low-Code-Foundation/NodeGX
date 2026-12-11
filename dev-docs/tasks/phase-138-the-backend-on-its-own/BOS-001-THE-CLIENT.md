@@ -1,7 +1,8 @@
 # BOS-001 — The client: `@nodegx/client`
 
 **Phase:** [138](README.md) · **Kind:** product · **Depends on:** R2, R4 (the first slice was built on the
-recommendations) · **State:** 🔨 first slice built (§6), graded on a real backend; not yet a package, not published.
+recommendations) · **State:** 🔨 nearly done (session 2, §7): a package with its lockfile entry, every call but `realtime`, graded in Node,
+in a browser and against the Worker on workerd; AC1–AC7 met but AC1's key arm in a browser; not published (Richard's).
 
 ## 1. What is missing
 
@@ -82,3 +83,67 @@ comparison (AC5), the package (§5), the skill (AC7). The run is recorded in the
 two client mutants (no session header: 7 red; 429 not retried: 1 red). What the run taught the spec: a public board is
 `update: "creator"` with `creatorOwns: false` (the defaults' `creatorOwns: true` hides other players' rows), and the
 policy file needs its `files` block or the backend refuses to start. Both belong in the skill (AC7).
+
+## 7. Session 2 (2026-12-11, worktree `s2-backend-alone`)
+
+**The package.** `packages/nodegx-client/package.json`: `@nodegx/client` 0.1.0, MIT, `type: module`, ESM
+`dist/index.js` + CJS `dist/index.cjs` + `dist/index.d.ts` (`build.mjs`: the repo's esbuild, then `tsc` for the types),
+no dependencies, `files: [dist, README.md, LICENSE]`; `prepack` builds and runs `noodl-mcp/check-pack-paths.mjs`. Its
+own `npm test` (`node --test`): `wire.test.mjs` (11: every request pinned), `pack.test.mjs` (3: the tarball holds
+exactly five files, MIT, no dependency, the build's only input is `src/index.ts`), `one-copy.test.mjs` (AC5: 15 calls
+through the client and through the export's golden generated client send the same request; the one allowed difference
+is `Content-Type` on a bodiless request). Root `test:packages` runs it.
+
+**The lockfile without `npm install`.** Two entries added to `package-lock.json` by hand, in npm's own shape for a
+workspace with no dependencies (`node_modules/@nodegx/client` `{resolved, link}` and `packages/nodegx-client` `{name,
+version, license, engines}`), after checking that a Python JSON round trip of the file is byte-identical, so the edit
+is +12 lines and nothing else. `node scripts/check-lockfile-workspaces.js` passes (29 workspaces). The worktree's
+`node_modules/@nodegx/client` is a symlink to the package (gitignored). A real `npm install` on the merged branch
+should leave the two entries as they are; if it rewrites them, take its version.
+
+**The calls added:** `auth.requestEmailCode` / `verifyEmailCode`, `signInWith(provider)` (the backend's
+`/oauth/<p>/start` address; in a browser it goes there), `completeSignIn()` (reads `nodegx_auth` /
+`nodegx_auth_error` on the page a magic link or a provider returns to, exchanges the code, strips it from the
+address), `updateMe`; `records.update(id, fields, { ifMatch })` (`X-NodeGX-If`, a 409 when the row moved), `count`,
+`relate` / `unrelate`; `files.upload` (raw body, `private`, `readers`), `files.url` (a signed address), `files.remove`;
+`appId` (sends `X-Parse-Application-Id`). **Not done: `realtime`** (the backend has `/realtime`, Cloudflare does not:
+README §6); it is the one row of §2 left.
+
+**AC1, three runtimes, all against a locked backend:**
+
+| arm | how | result |
+|---|---|---|
+| Node | `nodegx-backend/tests/bos-001-client.test.ts` against `BackendService` | 19/19 |
+| Worker | `worker-arm.mjs` against `fixtures/tide-table` on workerd (`deploy cloudflare --local`) | 12/12 |
+| browser | `browser-arm.html` from `127.0.0.1:8818` against the workerd backend on `:8817`, in the desktop app's browser | 12/12 |
+
+The browser run is also AC4: every header the client sends went through a real preflight (`X-NodeGX-If`,
+`X-NodeGX-Upsert`, `X-NodeGX-File-Private`, `X-NodeGX-File-Readers`, `X-Parse-Application-Id`, the session header).
+**Not run in a browser: a key** (`Authorization: Bearer`), which needs a key minted for the page. What the run taught,
+now in the README and the skill: two clients for one backend in one page share the stored session (give the second
+`memorySession()`); `upload` returns the stored name, with a prefix the backend adds, and that is the name `url` and
+`remove` take; `readers` takes roles (`role:<name>`), never a person's id.
+
+**AC2** (the hand-written clients, one call each), graded in the Node spec's table test:
+
+| client | operation | the call |
+|---|---|---|
+| money-printer `hub.py` | `rows` | `records(c).find({ where, order, limit })` with a key (`classes:*`) |
+| | `function` | `functions.call(name, params)` with a key (`functions:<name>`, `actsAsUserId`) |
+| | `upsert` | `records(c).upsert(field, row)` |
+| | `create`, `update` | `records(c).create(row)`, `records(c).update(id, fields)` |
+| | its `User-Agent` | `createClient({ headers })` |
+| money-printer `lib.mjs` | session and key calls | `auth.logIn` + the call; `createClient({ key })` |
+| Hearth `todo.ts` | `query`, `create`, `update` | `find`, `create`, `update` |
+| | "signed out" on 209 | `NodegxError.signedOut`, the stored session cleared |
+| `reminders.js` | upsert on `Device.endpoint` | `records('Device').upsert('endpoint', row)` |
+| vh-learning-hub `admin-client.mjs` | count, every page | `count(where)`, `all(query, pageSize)` |
+
+**AC3, AC5, AC6** in the specs above. **AC7:** `create-nodegx/profiles/core/skills/nodegx-plain-code-beside/SKILL.md`,
+named in the agent note; `create-nodegx`'s `node --test` 43/43 (two lists gained the skill). The licence-reach half of
+AC6 is BOS-004's script; the pack test's "one input" is the measurement it would make here.
+
+**Gates:** `npm test` in `packages/nodegx-client` 15/15; `nodegx-backend` `bos-001-client.test.ts` 19/19 (its
+`jest.setTimeout` raised to 120 s: under a load average near 100 the 30 s `beforeAll` timed out); mutants: a login
+without `_method` turned `one-copy` red.
+

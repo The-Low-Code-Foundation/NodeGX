@@ -1,7 +1,8 @@
 # Phase 138 — The backend on its own
 
 **Scoped:** 2026-12-04, from the backend audit ([`dev-docs/reviews/backend-audit-2026-12.md`](../../reviews/backend-audit-2026-12.md)),
-on branch `claude/backend-audit-8d17ff`. **State:** 📋 SCOPED; BOS-001's first slice built in session 1 (§9).
+on branch `claude/backend-audit-8d17ff`. **State:** 🔨 BOS-001–003 built in session 2 (§9): the client, callable workflows, a project with no pages; BOS-004 waits
+on R1, BOS-005 is next.
 **Prefix: `BOS`.** **Lane:** none yet. BOARD.md waits on the canon branch's merge (canon review §6, "BOARD: yes, after
 the merge"); add this phase there then. **Read first:** this page, then the audit's §5–§7.
 
@@ -94,6 +95,16 @@ Plain words, recommendation first. Asked 2026-12-04.
 | R4 | The name **`@nodegx/client`**, MIT, its own package. | **Yes.** |
 | R5 | How does `npm create nodegx` make a backend-only project? | **The agent asks.** `create-nodegx` keeps setting up the folder; the agent's first question ("pages, or a backend for your own code?") decides, and `create_project` gets a `backendOnly` flag. No second command to learn. |
 
+**Decided in session 2, to confirm** (each is one line to change if wrong):
+
+| # | what was done | why |
+|---|---|---|
+| D1 | A callable workflow is `callable: true` on the workflow, in `nodegx.automations.json`. | The shape the backend's `WorkflowDefinition` and the project file already use; no second list to keep in step. |
+| D2 | "Run as system" for a called workflow is `functions.<id>.runAs: "system"` in `nodegx.security.json`, not a flag on a step. | The same opt-in a graph function has, in the file that already says who may call it. |
+| D3 | A called workflow that fails answers 400 with the failed step's words (504 if it timed out). | A graph function's failure is a 400 too; a 500 would read as the backend breaking. |
+| D4 | A backend-only project says so in `metadata.backendOnly`. | The project schema refuses an unknown top-level key. |
+| D5 | A deploy with no cloud function still pushes an empty bundle, so a function an earlier deploy served stops. | Otherwise deleting the last function would leave it running. |
+
 ## 8. Risks
 
 - **The Parse wire's quirks become public API.** `_method: 'GET'` reads, error 209, `objectId`: the client hides them;
@@ -108,3 +119,4 @@ Plain words, recommendation first. Asked 2026-12-04.
 | session | date | what |
 |---|---|---|
 | 1 | 2026-12-04 | Scoped from the audit. BOS-001's first slice: see [BOS-001 §6](BOS-001-THE-CLIENT.md#6-session-1-the-first-slice). |
+| 2 | 2026-12-11 | Worktree `s2-backend-alone` (branch of `backend-first`), 7 commits, not merged, not pushed. **BOS-001**: a package (`@nodegx/client` 0.1.0, MIT, lockfile entry by hand), every call but `realtime`, 12/12 in a browser and 12/12 against workerd beside the Node spec's 19/19, the skill `nodegx-plain-code-beside` ([§7](BOS-001-THE-CLIENT.md#7-session-2-2026-12-11-worktree-s2-backend-alone)). **BOS-002**: `callable: true`, AC1–AC6, 9/9 and three mutants ([§5](BOS-002-A-WORKFLOW-A-PERSON-CAN-CALL.md#5-session-2-2026-12-11-worktree-s2-backend-alone-commit-6bc5b2c3a)). **BOS-003**: `create_project` `backendOnly`, the deploy's skips, the fixture, on workerd ([§5](BOS-003-A-PROJECT-WITH-NO-PAGES.md#5-session-2-2026-12-11-worktree-s2-backend-alone-commits-9dab7aba8-20c208482)). D1–D5 above wait for a yes. |
