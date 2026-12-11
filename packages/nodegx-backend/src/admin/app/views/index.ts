@@ -23,6 +23,7 @@ import { SecretsView } from './secrets';
 import { SearchView } from './search';
 import { ServerView } from './server';
 import { AuditView } from './audit';
+import { JourneysView } from './journeys';
 
 export interface ViewProps {
   params: string[];
@@ -53,7 +54,9 @@ export const VIEWS: ViewDef[] = [
   { id: 'secrets', feature: 'secrets', component: SecretsView },
   { id: 'search', feature: 'search', component: SearchView },
   { id: 'server', feature: 'ops', component: ServerView },
-  { id: 'audit', feature: 'ops', component: AuditView }
+  { id: 'audit', feature: 'ops', component: AuditView },
+  // P137 STK S1: where people get stuck (R10: "Journeys" in the nav).
+  { id: 'journeys', feature: 'journeys', component: JourneysView }
 ];
 
 export function findView(id: string): ViewDef | undefined {
