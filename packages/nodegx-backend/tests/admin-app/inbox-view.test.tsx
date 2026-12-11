@@ -61,7 +61,7 @@ describe('the inbox words (PIL-004)', () => {
 
   it('is in the nav, declares the approver role as who it is for, and is served where workflows are', () => {
     const entry = NAV.flatMap((g) => g.entries).find((e) => e.id === 'inbox');
-    expect(entry).toMatchObject({ label: 'Waiting for you', feature: 'workflows', roles: ['approver'] });
+    expect(entry).toMatchObject({ label: 'Waiting for you', feature: 'workflows', page: 'inbox' });
     expect(findView('inbox')?.feature).toBe('workflows');
   });
 });

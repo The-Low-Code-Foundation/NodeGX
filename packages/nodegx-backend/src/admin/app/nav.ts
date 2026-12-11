@@ -16,11 +16,11 @@ export interface NavEntry {
   label: string;
   feature: string;
   /**
-   * P139 PIL-004: the roles whose members this page is FOR, beyond admins. Declared on the page, not decided here: the
-   * dashboard admits admins only today, and the role-scoped back office (the audit's item 6) reads this to admit a
-   * person who is in one of these roles to this page and no other. Absent: admins only.
+   * The back-office page this entry is (s3-staff-backoffice's contract): an entry WITH `page` shows for an admin and
+   * for anyone whose `whoami.office.pages` lists it, an entry without it for admins only. Which roles see the page is
+   * declared on the server, beside its routes (P139: `INBOX_PAGE` in `src/proposals/inboxPage.ts`).
    */
-  roles?: string[];
+  page?: string;
 }
 
 export interface NavGroup {
@@ -81,7 +81,7 @@ export const NAV: NavGroup[] = [
     // P139 PIL-004. Last for now, in the order of VIEWS (which decides the landing page); moving it first, and
     // landing on it when something waits, is ruling PR7 (phase-139 README).
     label: 'Waiting for you',
-    entries: [{ id: 'inbox', label: 'Waiting for you', feature: 'workflows', roles: ['approver'] }]
+    entries: [{ id: 'inbox', label: 'Waiting for you', feature: 'workflows', page: 'inbox' }]
   }
 ];
 
