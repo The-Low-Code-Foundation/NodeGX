@@ -39,7 +39,8 @@ import type {
   WorkflowStep,
   WorkflowRunResult,
   RunStatus,
-  StepOutcomeStatus
+  StepOutcomeStatus,
+  RunCaller
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
 
@@ -87,6 +88,8 @@ export interface RunOptions {
    * say: a piece run by a schedule's run is the app's, though a step, not a schedule, started it.
    */
   startedByApp?: boolean;
+  /** P138 BOS-002: the person who called this run (`POST /functions/<id>`), handed to every step. */
+  caller?: RunCaller;
 }
 
 /** A step's error message ended as a sentence, so another can follow it. */
@@ -132,6 +135,17 @@ export function validateWorkflowDefinition(def: WorkflowDefinition): string[] {
   if (typeof def.id !== 'string' || !def.id) errors.push('id must be a non-empty string');
   if (!Array.isArray(def.steps) || def.steps.length === 0) errors.push('steps must be a non-empty array');
   if (typeof def.concurrency !== 'number' || def.concurrency < 1) errors.push('concurrency must be a number >= 1');
+  if (def.callable !== undefined && typeof def.callable !== 'boolean') {
+    errors.push('callable must be true or false');
+  }
+  // P138 BOS-002: who a called run acts as is the security file's to say, not the workflow's: an author (or an agent)
+  // who can write a workflow must not be able to make a door that writes past the tables' rules.
+  if (def.callable === true && def.ignorePrivacyRules === true) {
+    errors.push(
+      `a callable workflow acts as the person who calls it, so "ignorePrivacyRules": true does not apply to it. To let a call act as the app, ` +
+        `set "runAs": "system" on functions.${def.id} in nodegx.security.json; or leave ignorePrivacyRules out`
+    );
+  }
   if (def.ignorePrivacyRules !== undefined && typeof def.ignorePrivacyRules !== 'boolean') {
     errors.push('ignorePrivacyRules must be true or false');
   }
@@ -603,7 +617,8 @@ export class WorkflowEngine {
             signal,
             // P127-BKO006-SCHEDULEAUTH: a run the app started itself lets its function steps past "signed in only".
             ...((opts.startedByApp ?? runStartedByApp(opts.trigger.type)) ? { startedByApp: true } : {}),
-            run: { executionId, workflowId: def.id, depth: opts.parent?.depth ?? 0, ...(opts.test ? { test: true } : {}) }
+            run: { executionId, workflowId: def.id, depth: opts.parent?.depth ?? 0, ...(opts.test ? { test: true } : {}) },
+            ...(opts.caller ? { caller: opts.caller } : {})
           };
           const result = await this.runStepGuarded(ctx, timeoutMs, signal);
           const output = result.output;

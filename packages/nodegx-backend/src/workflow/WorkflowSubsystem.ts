@@ -30,7 +30,7 @@ import type { ApiCallDefinition, ApiCallInput } from './apiCalls';
 import { WorkflowRegistry } from './WorkflowRegistry';
 import type { PieceRunner } from './steps/runWorkflow';
 import { buildRunPayload } from './runPayload';
-import type { WorkflowRunResult } from './types';
+import type { RunCaller, WorkflowDefinition, WorkflowRunResult } from './types';
 
 export interface WorkflowSubsystemDeps {
   dataDir: string;
@@ -57,6 +57,8 @@ export class WorkflowSubsystem {
     this.apiCalls = new ApiCallRegistry(deps.dataDir);
     const getApiCall = (id: string) => this.apiCalls.get(id);
     this.registry = new WorkflowRegistry(deps.dataDir, getApiCall);
+    // P138 BOS-002 AC4: a callable workflow may not take a deployed function's name (the runner refuses the other way).
+    this.registry.functionBundleOf = (name) => deps.getRunner()?.getAvailableFunctions().find((f) => f.name === name)?.workflow;
     this.engine = new WorkflowEngine({
       executions: deps.executions,
       executor: deps.executor || new CompositeStepExecutor({ getRunner: deps.getRunner, getApiCall, getPieceRunner: () => this.pieces }),
@@ -78,6 +80,7 @@ export class WorkflowSubsystem {
         payload: buildRunPayload({ type: 'internal_event', body: req.body }),
         parent: req.parent,
         startedByApp: !!req.startedByApp,
+        ...(req.caller ? { caller: req.caller } : {}),
         ...(req.test ? { test: true } : {})
       });
       return { result, name: def.name || def.id };
@@ -130,6 +133,29 @@ export class WorkflowSubsystem {
       );
     }
     return this.apiCalls.delete(id);
+  }
+
+  /** P138 BOS-002: the workflow `POST /functions/<name>` reaches, when it is marked callable. */
+  callable(name: string): WorkflowDefinition | undefined {
+    const def = this.registry.get(name);
+    return def && def.callable === true ? def : undefined;
+  }
+
+  /**
+   * P138 BOS-002: run a callable workflow for the person who called it. The body is the run's `body`, the caller is
+   * `caller` (`id`, `roles`, `email`) for a step to pick, and every step acts as them unless `caller.asApp`.
+   */
+  async runCalled(
+    def: WorkflowDefinition,
+    call: { body: unknown; caller: RunCaller; source: string; requestId?: string }
+  ): Promise<WorkflowRunResult> {
+    const payload = buildRunPayload({ type: 'webhook', body: call.body });
+    payload.caller = { id: call.caller.userId || null, roles: call.caller.roles, email: call.caller.email ?? null };
+    return this.engine.run(def, {
+      trigger: { type: 'webhook', source: call.source, requestId: call.requestId, ...(call.caller.userId ? { callerUserId: call.caller.userId } : {}) },
+      payload,
+      caller: call.caller
+    });
   }
 
   /** Recover interrupted runs. Call once at startup. Returns the count. */

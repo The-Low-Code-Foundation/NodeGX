@@ -159,6 +159,13 @@ export interface WorkflowDefinition {
    * nobody for every trigger, so the table's rules for a visitor apply.
    */
   ignorePrivacyRules?: boolean;
+  /**
+   * P138 BOS-002: plain code may call this workflow, `POST /functions/<id>`, as the signed-in person. The call passes
+   * `nodegx.security.json`'s `functions.<id>` rule (default: signed in) and rate limit exactly as a graph function's
+   * does; the run's record steps act as the caller unless that rule says `runAs: "system"`, and the answer is the
+   * run's `return`, as `{ result }`. A graph function with the same name is refused at write time, both ways.
+   */
+  callable?: boolean;
   steps: WorkflowStep[];
   createdAt: string;
   updatedAt: string;
@@ -173,7 +180,23 @@ export interface WorkflowInput {
   timeoutMs?: number;
   stepTimeoutMs?: number;
   ignorePrivacyRules?: boolean;
+  callable?: boolean;
   steps: WorkflowStep[];
+}
+
+/**
+ * P138 BOS-002: who a run started by a call is for. Set in process only, by `POST /functions/<id>`, never from a header
+ * or a body: a caller cannot name themselves.
+ */
+export interface RunCaller {
+  /** The signed-in person, or '' for a key that acts as nobody. */
+  userId: string;
+  roles: string[];
+  email?: string;
+  /** The session the record steps send: the caller's own, or one minted for a key bound to a person. */
+  sessionToken?: string;
+  /** `functions.<id>.runAs: "system"`: the record steps act as the app, past the tables' rules. */
+  asApp: boolean;
 }
 
 /** Engine-level outcome of a single run. */

@@ -759,6 +759,8 @@ export class BackendService {
       // CWF-018: read live, so a timeout edited through CWF-017's panel applies
       // to the next call — same stance as the realtime cap above.
       getFunctionTimeoutMs: (name) => (this.security ? functionTimeoutMs(this.security.config, name) : undefined),
+      // P138 BOS-002 AC4: a function may not take a callable workflow's name.
+      isCallableWorkflow: (name) => !!this.workflows?.callable(name),
       // CWF-013: the value-based half of a `Log` node's redaction. The service is the only
       // thing that holds a SecretsStore, and it deliberately stays that way — the scrubber
       // exposes `scrub(text)` and nothing that hands a value back, so this is not a way around

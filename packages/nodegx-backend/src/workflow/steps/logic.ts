@@ -176,7 +176,8 @@ export class ForEachStepExecutor implements StepExecutor {
             this.deps.getRunner,
             ref,
             { ...ctx.input, [itemKey]: item, [indexKey]: index },
-            ctx.startedByApp
+            ctx.startedByApp,
+            ctx.caller
           );
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);

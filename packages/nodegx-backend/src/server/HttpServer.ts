@@ -63,6 +63,7 @@ import {
 } from '../security/model';
 import type { TriggerSubsystem } from '../triggers/TriggerSubsystem';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
+import type { WorkflowDefinition } from '../workflow/types';
 import type { BackupSubsystem } from '../backup/BackupSubsystem';
 import { verifyWebhook } from '../triggers/webhook';
 import type { EmailConfigState } from '../email/EmailConfigState';
@@ -427,6 +428,8 @@ export class HttpServer {
   private appFamilySet: Set<string> | null = null;
   private readonly persistence: PersistenceHandle;
   private readonly facade: IStorageFacade;
+  /** P138 BOS-002: the workflow engine, for a callable workflow reached through `POST /functions/<name>`. */
+  private readonly getWorkflows: () => WorkflowSubsystem | null;
   private readonly security: SecurityState;
   private readonly getRunner: () => WorkflowRunner | null;
   private readonly realtime: RealtimeHub;
@@ -499,6 +502,7 @@ export class HttpServer {
     this.servedApp = deps.servedApp || null;
     this.persistence = deps.persistence;
     this.facade = deps.facade;
+    this.getWorkflows = () => deps.workflows;
     this.security = deps.security;
     this.getRunner = deps.getRunner;
     this.realtime = deps.realtime;
@@ -2350,7 +2354,11 @@ export class HttpServer {
    */
   private functionWritesRecords(name: string): boolean {
     const runner = this.getRunner();
-    return runner ? runner.functionWritesRecords(name) : false;
+    if (runner && runner.functionWritesRecords(name)) return true;
+    // P138 BOS-002: a callable workflow with a step that makes, changes or deletes a row is a door that writes too,
+    // so a public one gets DEF-009's default budget exactly as a public record-writing graph does.
+    const def = runner && runner.hasFunction(name) ? undefined : this.getWorkflows()?.callable(name);
+    return !!def && def.steps.some((s) => s.kind === 'create-record' || s.kind === 'update-record' || s.kind === 'delete-record');
   }
 
   /**
@@ -2624,7 +2632,11 @@ export class HttpServer {
     // body + headers verbatim (session tokens ride along in headers).
     const body = await readJSONBody(ctx.req);
     const request = { body: JSON.stringify(body), headers: ctx.req.headers as Record<string, unknown> };
+    // P138 BOS-002: where no graph function has the name, a workflow marked callable answers it. A graph wins, and a
+    // name used by both is refused at write time (both ways), so this is never a choice made here.
+    const callable = runner.hasFunction(name) ? undefined : this.getWorkflows()?.callable(name);
     const invoke = async (): Promise<RunnerResponseLike> => {
+      if (callable) return this.runCallableWorkflow(ctx, callable, body);
       // P124-S2-ACTSASHTTP: a key bound to a person passed the rule gate as them and the run saw nobody. The run is
       // shown a session for that person, minted and released per run, exactly as the MCP door shows it.
       const session = await sessionForActingKey(this.facade, ctx.principal);
@@ -2654,6 +2666,57 @@ export class HttpServer {
     }
 
     await this.runFunctionIdempotently(ctx, name, request.body, policy, invoke);
+  }
+
+  /**
+   * P138 BOS-002 — a workflow marked `callable`, run for the person who called it.
+   *
+   * The gate has already applied `functions.<id>`'s rule and rate limit (the dispatcher's `function` access kind is
+   * name-keyed, so a workflow meets exactly what a graph function of that name would). Who the run is for comes from
+   * the principal, never from the request: the caller's session (or one minted for a key bound to a person, as the
+   * graph path does), their roles and email. Its record steps act as them, unless the rule says `runAs: "system"`;
+   * the admin credential acts as the app.
+   *
+   * The answer is `{ result }`, the run's `return` (else its last step's output), as a graph function answers. A run
+   * that fails answers the failing step's own words: 400 for a refused or failed step, 504 when it timed out.
+   */
+  private async runCallableWorkflow(ctx: RequestContext, def: WorkflowDefinition, body: unknown): Promise<RunnerResponseLike> {
+    const workflows = this.getWorkflows();
+    if (!workflows) return { statusCode: 503, body: JSON.stringify({ error: 'Workflows are still starting up' }) };
+    const p = ctx.principal;
+    const acting = await sessionForActingKey(this.facade, p);
+    try {
+      const userId = p.kind === 'user' ? p.userId : p.kind === 'apiKey' ? (p.actsAs?.userId ?? '') : p.kind === 'admin' ? (p.userId ?? '') : '';
+      const roles = p.kind === 'user' ? p.roles : p.kind === 'apiKey' ? (p.actsAs?.roles ?? []) : p.kind === 'admin' ? (p.roles ?? []) : [];
+      const header = ctx.req.headers['x-parse-session-token'];
+      const ownToken = p.kind === 'user' ? (Array.isArray(header) ? header[0] : header) : undefined;
+      let email: string | undefined;
+      if (userId) {
+        try {
+          const row = (await this.facade.rawFetch('_User', userId)) as Record<string, unknown> | null;
+          if (row && typeof row.email === 'string') email = row.email;
+        } catch {
+          // The run goes ahead without an email; a step that needs it says so.
+        }
+      }
+      const asApp = p.kind === 'admin' || this.security.config.functions[def.id]?.runAs === 'system';
+      const result = await workflows.runCalled(def, {
+        body,
+        caller: { userId, roles, ...(email ? { email } : {}), ...(acting?.token || ownToken ? { sessionToken: acting?.token || ownToken } : {}), asApp },
+        source: `POST /functions/${def.id}`,
+        requestId: ctx.requestId
+      });
+      if (result.status === 'success') {
+        return { statusCode: 200, body: JSON.stringify({ result: result.output === undefined ? null : result.output }) };
+      }
+      const said = result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
+      return {
+        statusCode: result.timedOut ? 504 : 400,
+        body: JSON.stringify({ error: said, executionId: result.executionId })
+      };
+    } finally {
+      if (acting) await acting.release();
+    }
   }
 
   /**

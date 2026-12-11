@@ -1,12 +1,7 @@
 # @nodegx/client
 
-Plain code beside a NodeGX backend: a game, a site or a script gets sign-in, records, saves and function calls with
-one import. No dependencies; it runs in a browser, in Node 18+ and in a Cloudflare Worker.
-
-> **Not published yet.** This folder is the first slice of phase 138 BOS-001
-> (`dev-docs/tasks/phase-138-the-backend-on-its-own/BOS-001-THE-CLIENT.md`). It has no `package.json` until the
-> lockfile entry is made in the primary checkout (BOS-001 §5). Its spec is
-> `packages/nodegx-backend/tests/bos-001-client.test.ts`.
+Plain code beside a NodeGX backend: a game, a site or a script gets sign-in, records, saves, files and function calls
+with one import. No dependencies; it runs in a browser, in Node 18+ and in a Cloudflare Worker.
 
 ```js
 import { createClient } from '@nodegx/client';
@@ -25,7 +20,23 @@ const hub = createClient({ url: process.env.HUB_URL, key: process.env.HUB_KEY, h
 await hub.functions.call('collect', { visits: 12 });
 ```
 
-The rules stay in the backend. This client never decides who may do what, and it takes no admin credential.
+## What it does
+
+| | |
+|---|---|
+| `auth` | `user`, `signUp`, `logIn`, `logOut`, `me`, `updateMe`, `requestMagicLink`, `requestEmailCode` / `verifyEmailCode`, `signInWith(provider)` then `completeSignIn()` on the page it comes back to (a magic link comes back the same way), `onChange` |
+| `records(name)` | `find`, `first`, `get`, `create`, `update` (with `ifMatch` for a guarded write), `remove`, `upsert(field, row)`, `all` (every page), `count`, `relate` / `unrelate` |
+| `functions.call(name, params)` | a cloud function, or a workflow the backend marks callable, as whoever is signed in |
+| `files` | `upload(name, data, { private, readers })`, `url(name)` (a signed address), `remove(name)` |
+| `request(method, path, body)` | one request on the wire, for what is not covered yet |
+
+The session is kept in `localStorage` in a browser and in memory elsewhere; pass `session: { get, set }` to keep it
+somewhere else (a desktop app's keychain, say).
+
+## The rules stay in the backend
+
+This client never decides who may do what, and it takes no admin credential. A signed-out visitor, another player and a
+key scoped to one function are refused what the backend's rules refuse.
 
 When a call fails it throws a `NodegxError` with the backend's message, its `status`, and `signedOut` (the session has
 ended; the stored one is cleared) or `overPlanLimit` (the Worker is past its Cloudflare plan for now). A 429 is asked

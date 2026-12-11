@@ -133,6 +133,11 @@ export interface WorkflowRunnerOptions {
    */
   getFunctionTimeoutMs?: (functionName: string) => number | undefined;
   /**
+   * P138 BOS-002 AC4: whether a callable workflow already answers `POST /functions/<name>`. A bundle declaring a
+   * function by that name is refused, naming both, as the workflow registry refuses the other way round.
+   */
+  isCallableWorkflow?: (name: string) => boolean;
+  /**
    * CWF-013 — the value-based scrub a `Log` node's free text goes through before
    * it is written. Supplied by the service, which is the only thing that holds a
    * `SecretsStore`; absent means "no secrets to recognise", not "skip redaction"
@@ -295,6 +300,7 @@ export class WorkflowRunner {
   private readonly backendName: string;
   private readonly enableDebugInspectors: boolean;
   private readonly getFunctionTimeoutMs?: (functionName: string) => number | undefined;
+  private readonly isCallableWorkflow?: (name: string) => boolean;
   private readonly scrubSecretValues?: LogValueScrubber;
   private readonly getRecordBounds?: () => RecordBounds;
   private readonly httpValidators?: HttpValidatorStore;
@@ -315,6 +321,7 @@ export class WorkflowRunner {
     this.backendName = options.backendName;
     this.enableDebugInspectors = options.enableDebugInspectors || false;
     this.getFunctionTimeoutMs = options.getFunctionTimeoutMs;
+    this.isCallableWorkflow = options.isCallableWorkflow;
     this.scrubSecretValues = options.scrubSecretValues;
     this.getRecordBounds = options.getRecordBounds;
     this.httpValidators = options.httpValidators;
@@ -765,6 +772,20 @@ export class WorkflowRunner {
         error:
           `Not deployed: ${said.join('; ')}, and nothing says that bundle is this project's. Rename the function ` +
           `in one of the two projects, or remove that bundle (DELETE /admin/workflows/<bundle>).`
+      };
+    }
+
+    // P138 BOS-002 AC4: `POST /functions/<name>` must never have to choose between a function and a callable workflow.
+    const taken = this.isCallableWorkflow
+      ? declaredFunctionsIn(exportData, name).map((d) => d.name).filter((n) => this.isCallableWorkflow!(n))
+      : [];
+    if (taken.length) {
+      return {
+        success: false,
+        conflict: true,
+        error:
+          `Not deployed: ${taken.map((n) => `the function "${n}"`).join(', ')} would share POST /functions/${taken[0]} with the callable ` +
+          `workflow of the same id. Rename the function, or give the workflow another id.`
       };
     }
 

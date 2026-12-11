@@ -49,6 +49,12 @@ export class WorkflowRegistry {
    * @param apiCalls P132 BWF-012: the saved calls a written workflow's steps are checked against (an unknown call, a
    * blank left empty). Not on LOAD: a start never refuses over a call, the step that uses it fails by name instead.
    */
+  /**
+   * P138 BOS-002: where a callable workflow's name is already a graph function's, the bundle that deploys it (else
+   * undefined). Set by the subsystem; absent in a registry built alone (tests), which then checks nothing.
+   */
+  functionBundleOf?: (name: string) => string | undefined;
+
   constructor(private readonly dataDir: string, private readonly apiCalls?: ApiCallLookup) {
     this.dir = path.join(dataDir, DIR);
     this.load();
@@ -148,6 +154,7 @@ export class WorkflowRegistry {
       timeoutMs: input.timeoutMs,
       stepTimeoutMs: input.stepTimeoutMs,
       ignorePrivacyRules: input.ignorePrivacyRules,
+      callable: input.callable,
       steps: input.steps || [],
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now
@@ -231,6 +238,14 @@ export class WorkflowRegistry {
     if (!errors.length && this.apiCalls) errors.push(...validateCallUses(def, this.apiCalls));
     // P132 BWF-013: a workflow that would run itself, directly or round a ring of pieces
     if (!errors.length) errors.push(...validatePieceUses(def, this.defs.values()));
+    // P138 BOS-002 AC4: `POST /functions/<name>` must never have to choose.
+    const bundle = def.callable ? this.functionBundleOf?.(def.id) : undefined;
+    if (bundle !== undefined) {
+      errors.push(
+        `the workflow "${def.id}" is callable, and a cloud function called "${def.id}" is already deployed (in the bundle "${bundle}"); ` +
+          `POST /functions/${def.id} cannot be both. Give the workflow another id, or rename or remove the function`
+      );
+    }
     return errors;
   }
 
