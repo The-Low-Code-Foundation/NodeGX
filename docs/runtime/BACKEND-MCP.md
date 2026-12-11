@@ -35,6 +35,9 @@ Authorization: Bearer ngxk_…
 In Claude Desktop or Claude Code, that is a custom connector with the URL above
 and one custom header.
 
+Claude on the web and on a phone can't send a header. They connect by signing
+in instead: see [Connecting by signing in](./BACKEND-MCP-SIGN-IN.md).
+
 ---
 
 ## Making a key

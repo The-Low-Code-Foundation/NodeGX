@@ -303,6 +303,22 @@ describe('AC1 discovery', () => {
     expect(elsewhere.headers.get('www-authenticate')).toBeNull();
   });
 
+  it('a client in a browser on another origin gets past the preflight and can read the challenge', async () => {
+    const pre = await fetch(`${base}/mcp`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://inspector.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type, mcp-protocol-version' }
+    });
+    expect(pre.status).toBeLessThan(300);
+    expect(String(pre.headers.get('access-control-allow-headers')).toLowerCase()).toContain('mcp-protocol-version');
+    const r = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { origin: 'https://inspector.example', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    });
+    expect(r.status).toBe(401);
+    expect(String(r.headers.get('access-control-expose-headers'))).toContain('WWW-Authenticate');
+  });
+
   it('both protected-resource paths serve one document naming this door and this server', async () => {
     for (const p of ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource']) {
       const doc = await json(await fetch(`${base}${p}`));

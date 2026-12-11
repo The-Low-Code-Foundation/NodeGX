@@ -393,17 +393,6 @@ export class ConnectorStore {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
   }
 
-  /** End every live connection a person has (an account disabled or deleted, or "sign out of every app"). */
-  async revokeAllFor(userId: string, why: string): Promise<number> {
-    let n = 0;
-    for (const c of await this.list(userId)) {
-      if (c.revokedAt) continue;
-      await this.revoke(c.id, why);
-      n++;
-    }
-    return n;
-  }
-
   // ==========================================================================
   // Internals
   // ==========================================================================

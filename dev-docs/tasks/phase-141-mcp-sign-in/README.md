@@ -61,7 +61,7 @@ Read 2026-12-11 from modelcontextprotocol.io: the **2025-11-25** authorization s
    (`/oauth/:provider/start`, likewise). Only what the backend has switched on is offered. The sign-in lives in an
    HttpOnly cookie scoped to `/connector`, holding a normal backend session (so an idle-day policy and "sign out
    everywhere" apply to it too).
-6. **Three new system collections**, created like `_ApiKey`: `_McpClient` (DCR registrations), `_McpCode`
+6. **Four new system collections**, created like `_ApiKey`: `_McpClient` (DCR registrations), `_McpCode`
    (authorization codes), `_McpConnection` (one per allowed connection: who, which app, what it may do, when last
    used, revoked) and `_McpToken` (one row per access/refresh pair, rotated). System collections are off `/classes`
    by construction, and they live in the record store, so the same code runs on SQLite, Postgres and a Durable Object.
