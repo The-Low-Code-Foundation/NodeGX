@@ -19,3 +19,5 @@ is a warning in every outside build of the package, which a stranger reads as so
 line of each pair (:150, :183). Left for P107, whose file it is and which had uncommitted work in the package when found.
 
 **Fixed.** 834d65600 (overnight n2, 2026-12-11): the second line of each pair deleted (:150, :183). Re-measured first at b5241e958: both pairs still there (the spec red on `trace.schema.json`, 2 keys). The spec walks every `schema/*.json` for a key named twice in one object.
+
+The schema is a file NSP-006 guards, so its hash moved: the full node-spec suite re-graded every stranger round green (stranger.test 45 passed, the hash gate the one red) and `stranger-suite-hashes.json` was refreshed with the helper (one line, this file only), in the commit after 834d65600.
