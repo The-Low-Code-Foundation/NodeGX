@@ -25,7 +25,7 @@ import type { RequestContext } from './HttpServer';
 import { assertSeriesWrite } from './series-door';
 import { seriesProblem } from '@noodl/runtime/src/api/adapters/series';
 import { unprintedCodeOnThisHost, type PrintableComponent } from '@noodl/runtime/src/printcode';
-import { dropCallerOwner, type ClpOp } from '../security/model';
+import { dropCallerOwner, isHistoryTable, type ClpOp } from '../security/model';
 import type {
   StorageCheckDecl,
   StorageCheckStatus,
@@ -444,7 +444,9 @@ export class ByobAdminRoutes {
   getSchema(res: http.ServerResponse, withAccounts = false): void {
     const sm = this.facade.schemaManager;
     if (!sm) throw new HttpError(500, 'Schema manager not available');
-    const tables: string[] = sm.listTables();
+    // P115-HST014-HISTORYTABLES: on a Worker the execution history's tables are in the records' database; they are
+    // the backend's, not a collection anyone made, so neither the Data Browser nor `/api/_schema` lists them.
+    const tables: string[] = sm.listTables().filter((name) => !isHistoryTable(name));
     const accounts = withAccounts ? sm.getTableSchema('_User') : null;
     const schemas: { name: string; columns?: unknown[]; createdAt?: string; description?: string }[] = sm.exportSchemas();
     sendJSON(res, 200, {
@@ -540,6 +542,7 @@ export class ByobAdminRoutes {
     const table = body.table as string;
     switch (body.action) {
       case 'createTable': {
+        refuseHistoryName(table);
         // FED-002: `indexes` rides along with the columns, because that is how
         // a schema is pushed — one declaration per collection, not a table
         // created here and its unique constraints remembered somewhere else.
@@ -632,6 +635,7 @@ export class ByobAdminRoutes {
         }
         const newName = body.newName as string;
         if (typeof newName !== 'string' || !newName) throw new HttpError(400, 'Say what the collection is called now (newName).');
+        refuseHistoryName(newName);
         try {
           sm.renameTable(table, newName);
         } catch (e) {
@@ -1162,4 +1166,14 @@ function numberParam(name: string, raw: string): number {
   const n = Number(raw);
   if (raw.trim() === '' || isNaN(n) || n < 0) throw new HttpError(400, `"${name}" must be a number of milliseconds, not "${raw}".`);
   return n;
+}
+
+/**
+ * P141-HISTORYTOOLS: a collection may not take one of the execution history's table names. On a Cloudflare Worker
+ * the history lives in the records' database, so a collection by that name would be the history itself.
+ */
+function refuseHistoryName(name: unknown): void {
+  if (typeof name === 'string' && isHistoryTable(name)) {
+    throw new HttpError(400, `"${name}" is the name of one of the backend's own tables (the history of its runs). Call the collection something else.`);
+  }
 }

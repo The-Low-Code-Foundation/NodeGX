@@ -11,6 +11,23 @@
  * `execution_steps` …); a collection called `executions` would collide. Counted, not hidden: the ledger.
  */
 import { newLedger, wrapDurableObjectSql, type DoStorage, type EngineLedger } from './durableObjectSql';
+import { reserveHistoryTable } from '../src/security/historyTables';
+
+/**
+ * P141-HISTORYTOOLS: every table created through this shim is the history's, in the records' database, so it is
+ * reserved as a system collection (`isSystemCollection`): no data route, `/mcp` tool or Data Browser row reaches it.
+ * `HISTORY_TABLES` names today's three; this keeps a table added later from leaking the same way.
+ */
+const CREATE_TABLE = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\b\s*)?["`\[]?(?!IF\b)([A-Za-z0-9_]+)/gi;
+
+/** The tables a statement creates (exported so jest reads the history's own DDL with the same expression). */
+export function createdTables(sql: string): string[] {
+  return [...sql.matchAll(CREATE_TABLE)].map((m) => m[1]);
+}
+
+function reserveCreatedTables(sql: string): void {
+  for (const name of createdTables(sql)) reserveHistoryTable(name);
+}
 
 let storage: DoStorage | null = null;
 
@@ -35,6 +52,7 @@ export class DatabaseSync {
   }
 
   exec(sql: string): void {
+    reserveCreatedTables(sql);
     // `PRAGMA auto_vacuum = INCREMENTAL` (the history's first statement) is refused by a Durable Object with
     // SQLITE_AUTH, and the history then turns itself off. Counted and dropped, as `pragma()` already does.
     const pragma = /^\s*PRAGMA\s+(.+?);?\s*$/is.exec(sql);
@@ -50,6 +68,7 @@ export class DatabaseSync {
   }
 
   prepare(sql: string) {
+    reserveCreatedTables(sql);
     const st = this.db.prepare(sql);
     return {
       get: (...p: unknown[]) => st.get(...p),

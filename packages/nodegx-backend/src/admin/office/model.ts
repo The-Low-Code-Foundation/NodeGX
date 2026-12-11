@@ -36,6 +36,7 @@
 
 import { isValidRoleName } from '../../roles/RoleStore';
 import type { Principal } from '../../security/model';
+import { isHistoryTable } from '../../security/historyTables';
 import { COLLECTION_PAGE_PREFIX, officePage, officePages } from './pages';
 
 export interface CollectionGrant {
@@ -102,9 +103,9 @@ export function validateRoleGrant(raw: unknown, at = ''): string[] {
     } else {
       for (const [name, entry] of Object.entries(g.collections as Record<string, unknown>)) {
         const here = `${at}collections.${name}`;
-        if (!COLLECTION.test(name)) {
+        if (!COLLECTION.test(name) || isHistoryTable(name)) {
           errors.push(
-            name.startsWith('_')
+            name.startsWith('_') || isHistoryTable(name)
               ? `${here}: the backend's own collections (${name}) are not back-office pages; people and roles are managed by an admin`
               : `${here}: not a collection name`
           );
