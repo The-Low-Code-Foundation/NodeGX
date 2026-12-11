@@ -574,6 +574,15 @@ export function backendRevealPayload(revealed: readonly string[]): { backendTool
  * that tell an agent what to fix never reach it. `call_tool` is the door those clients use, so its answer carries the
  * refusal in the one shape every client passes through. `ok: false` says it plainly; the tool's own payload follows.
  */
+/**
+ * OVN1211-CALLTOOLBYPASS (n1-kit-stranger, 2026-12-11) — the client denied `deploy_cloud_functions`; the agent got "No
+ * such tool" and ran it through `call_tool`, which a client's per-tool approval can't see. A tool that deploys,
+ * restores, deletes, revokes or rotates is therefore refused here while it is in the client's list: the client can
+ * call it directly, and that call is the one its approval (or its deny) covers. One this server has not advertised
+ * still goes through, because for a client that never re-reads its list `call_tool` is the only way to it.
+ */
+export const DIRECT_ONLY_WHEN_LISTED = /^(deploy|restore|delete|revoke|rotate)_/;
+
 const CALL_TOOL_DESCRIPTION =
   "Run any of this server's tools by name, even one your list never showed. describe: true returns its " +
   'description and arguments instead; comma-separate names for several.';
@@ -629,6 +638,15 @@ export function registerCallTool(server: McpServer, disclosure: ToolDisclosure):
               .registeredNames()
               .filter((n) => n !== 'call_tool')
               .join(', ')}.`
+          );
+        }
+        if (!args.describe && handle.enabled && DIRECT_ONLY_WHEN_LISTED.test(args.name)) {
+          throw new ToolError(
+            'conflict',
+            `${args.name} is in your tool list: call it by its own name, not through call_tool. It acts beyond this ` +
+              "project's files, so the person's approval for it applies to the direct call; if that call was refused, " +
+              'the person has not allowed it: ask them.',
+            { tool: args.name }
           );
         }
         // Unbound, a project tool is NOT refused here: its own handler asks `ProjectBinding`, which owns the one
