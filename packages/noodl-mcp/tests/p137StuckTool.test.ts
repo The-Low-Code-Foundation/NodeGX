@@ -105,9 +105,62 @@ describe('P137 where_do_people_get_stuck', () => {
     expect(seen.at(-1)!.url).toBe('/admin/analytics?days=7&funnel=checkout');
   });
 
-  it('is read-only: it is served on a read-only session', async () => {
+  it('is listed on a read-only session', async () => {
     // connect(..., false) above is a read-only session; the call succeeding there is the proof.
     const listed = await session.client.listTools();
     expect(listed.tools.map((t) => t.name)).toContain('where_do_people_get_stuck');
+  });
+});
+
+/**
+ * The same tool against a LIVE backend that has had `drive-checkouts.mjs` run on it (phase 137 `s1/`): a Node
+ * backend, or the Worker on workerd (`deploy.mjs templates/marketplace --local`). Opt-in, because it needs that
+ * backend running: `P137_STK_LIVE_PORT=8811 P137_STK_LIVE_TOKEN_FILE=<file holding the admin token> npx jest
+ * tests/p137StuckTool.test.ts`. Skipped otherwise.
+ */
+const livePort = Number(process.env.P137_STK_LIVE_PORT || 0);
+const liveTokenFile = process.env.P137_STK_LIVE_TOKEN_FILE || '';
+(livePort && liveTokenFile ? describe : describe.skip)('P137 where_do_people_get_stuck on a live backend', () => {
+  let backendsDir: string;
+  let session: TestSession;
+  const prevBackendsDir = process.env.NODEGX_BACKENDS_DIR;
+
+  beforeAll(async () => {
+    backendsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'p137-live-'));
+    fs.mkdirSync(path.join(backendsDir, 'live'));
+    fs.writeFileSync(path.join(backendsDir, 'live', 'config.json'), JSON.stringify({ id: 'live', name: 'Live', port: livePort }));
+    const adminToken = fs.readFileSync(liveTokenFile, 'utf8').trim();
+    fs.writeFileSync(path.join(backendsDir, 'live', 'secrets.json'), JSON.stringify({ adminToken }));
+    process.env.NODEGX_BACKENDS_DIR = backendsDir;
+    session = await connect(copyFixture(), false);
+    await reveal(session, 'backend');
+  });
+
+  afterAll(async () => {
+    if (session) {
+      await session.close();
+      fs.rmSync(session.projectDir, { recursive: true, force: true });
+    }
+    fs.rmSync(backendsDir, { recursive: true, force: true });
+    if (prevBackendsDir === undefined) delete process.env.NODEGX_BACKENDS_DIR;
+    else process.env.NODEGX_BACKENDS_DIR = prevBackendsDir;
+  });
+
+  it('answers with the scripted run\'s counts, the small group hidden', async () => {
+    type Row = Record<string, unknown>;
+    const { isError, data } = await call<{ sentence: string; functions: Row[]; refusals: Row[]; signIn: Row[]; funnel: { mostStopAt: number } }>(
+      session,
+      'where_do_people_get_stuck',
+      {}
+    );
+    expect(isError).toBe(false);
+    expect(data.sentence).toBe(
+      'Most calls that go wrong in "Checkout" go wrong at placeOrder (15 of 30 refused or failed); the top refusal there is “A phone number the sellers can call.” (8 calls).'
+    );
+    expect(data.functions.find((r) => r.fn === 'placeOrder' && r.outcome === 'refused')).toMatchObject({ count: 15 });
+    expect(data.refusals.filter((r) => r.fn === 'placeOrder').map((r) => r.count)).toEqual([8, 5, null]);
+    expect(JSON.stringify(data)).not.toContain('Say who the order is for.');
+    expect(data.signIn).toEqual([{ why: 'wrong_details', count: 7 }]);
+    expect(data.funnel.mostStopAt).toBe(0);
   });
 });
