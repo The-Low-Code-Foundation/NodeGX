@@ -1,8 +1,8 @@
 # BOS-001 — The client: `@nodegx/client`
 
 **Phase:** [138](README.md) · **Kind:** product · **Depends on:** R2, R4 (the first slice was built on the
-recommendations) · **State:** 🔨 nearly done (session 2, §7): a package with its lockfile entry, every call but `realtime`, graded in Node,
-in a browser and against the Worker on workerd; AC1–AC7 met but AC1's key arm in a browser; not published (Richard's).
+recommendations) · **State:** 🔨 nearly done (session 3, §8): a package with its lockfile entry and every call in §2, `realtime` included,
+graded in Node, in a browser and against the Worker on workerd; AC1–AC7 met but AC1's key arm in a browser; not published (Richard's).
 
 ## 1. What is missing
 
@@ -25,7 +25,7 @@ CommonJS build, types included. It runs in a browser, in Node 18+ and in a Cloud
 | `records(name)` | `find`, `first`, `get`, `create`, `update`, `remove`, `upsert(field, row)`, `all(query, pageSize)`; then `count(where)`, relations | `/classes/:c[/:id]`, `X-NodeGX-Upsert`, `X-NodeGX-If` (a guarded update) |
 | `functions.call(name, params)` | | `/functions/:name`, and BOS-002's callable workflows on the same route |
 | `files` | `upload(name, blob, { private? })`, `url(name)` (a signed link) | `/files/:name`, `/files/:name/sign` |
-| `realtime` | `subscribe(collection, where, onChange)` where the backend has it (not on Cloudflare yet: README §6) | `/realtime` |
+| `realtime` | `subscribe(collection, { where, load }, onEvent)`, `record(collection, id, onEvent)`, `close()` (§8; on Cloudflare too, measured on workerd) | `/realtime`, `/realtime/subscriptions` |
 | errors | one class, `NodegxError`: `status`, `code`, `signedOut`, `overPlanLimit` | 209 clears the session; Cloudflare's 1102 / 1027 said in words |
 
 **Never in it:** the admin credential (no option takes one), any rule or permission check, an admin route. An
@@ -224,8 +224,51 @@ ngx.realtime.record('Score', id, onEvent);  // one record: a subscription with w
 ### 8.3 Grades planned
 
 Node (`nodegx-backend/tests/bos-001-realtime.test.ts`, a locked backend), workerd (`realtime-arm.mjs` against
-`fixtures/tide-table` on `--local`) and a browser page on another origin (`browser-arm.html` gains a realtime section):
+`fixtures/tide-table` on `--local`) and a browser page on another origin (`browser-realtime-arm.html`):
 every event type; a row the person may not read never arrives (another player's private row, a hidden detail); a
 reconnect after the server drops the socket re-subscribes and resyncs; a session change reopens; refusal and "realtime
 off" are clean errors; the same writes give the same events (action, id, values after shape) as a subscription made
 the way the export's `realtime.ts` makes it. Mutants that turn each red.
+
+### 8.4 Built and graded (branch `w2-client-realtime`)
+
+**The client** (`src/index.ts`): `realtime.subscribe` / `record` / `close`, `LiveEvent`, `LiveOptions`, `Subscription`,
+as designed in §8.2. `request` now shares `headersFor` and `failure` with the stream; a call that cannot reach the
+backend says why (`fetch failed (ECONNRESET)`: Node hides the reason in `cause`).
+
+**The backend** (small, opt-in, no frame changes for a client that does not ask): `RealtimeHub` keeps `leave` and
+`wire` on a subscription, echoes them in `accepted` only when honoured, and sends `action: 'leave'` for an update the
+subscriber may still read whose row no longer matches (through the same gates as an update: `deliver`);
+`AdapterFacade.wireShape` gives a frame's record the query's shape through `wireValue`, which `toWire` now uses too;
+`HttpServer.realtimeSubscribe` passes the two flags; `service.ts` hands the hub `serialize`. Merge points:
+`RealtimeHub.ts` (`onChange` split into `onChange` + `deliver`), `AdapterFacade.ts`, one block in `realtimeSubscribe`,
+three lines in `service.ts`.
+
+| arm | how | result |
+|---|---|---|
+| Node | `nodegx-backend/tests/bos-001-realtime.test.ts`, a locked backend: every event, the shape `find` answers, one record, the rules (another person's private row, a hidden detail, a `leave` never said of a row the subscriber cannot read, a visitor refused), a dropped stream made whole, a re-read that meets a reset socket, a change of session, `load: false`, no realtime (404, not a stream), the export's way | 10/10 |
+| Worker | `realtime-arm.mjs` against `fixtures/tide-table` on workerd `--local` (port 8841), **a real workerd restart** in the drop check | 6/6 |
+| browser | `browser-realtime-arm.html` from `127.0.0.1:8863` against workerd on `:8841`, in the desktop app's browser; workerd restarted while the page held a subscription | 9/9 |
+| mutants | `realtime-mutants.mjs`: 8 client, 3 hub, 1 facade | 12/12 killed |
+| beside | the client's `npm test` 15/15; `bos-001-client.test.ts` 19/19; `create-nodegx` 43/43; the 38 backend suites that touch realtime, the facade or `include`: 456/457, the one red being P138-NGINXFAMILIES (not this stream's) | |
+
+**Size** (`dist/index.js`, the ES module): 12,370 → 21,494 bytes, gzip 3,823 → 6,294 (+2,471). Minified: 7,168 →
+11,871, gzip 3,130 → 5,000 (+1,870). No dependency added.
+
+**What the runs taught:**
+
+- **Realtime works on the Worker today.** SSE through the Durable Object's `httpServerHandler` delivers live, and a
+  workerd restart is survived. A live Cloudflare deploy is still unmeasured: how long its edge keeps an open stream
+  is not known here.
+- **The same events as the export's client**, frame for frame (action, id, values once the shapes are read), when the
+  export's subscription is a visitor's. A signed-in person's is refused 401: the export's `realtime.ts` sends the
+  session as a Bearer, which the runtime stopped doing in P121 (filed: **P138-EXPORTLIVEANON**).
+- **After a server restart** Node's first request on a pooled socket can fail `ECONNRESET`. The subscription now treats
+  a re-read that cannot reach the backend as a drop and tries again; an ordinary call still throws (a write may have
+  landed), so a script that runs across a restart retries its own reads.
+- **`_User` cannot be subscribed to** ("a system collection … only with the admin credential"): no account detail
+  can leave through a frame. Measured, not assumed.
+- **Not covered:** a row the subscriber loses the right to read (its ACL changes) sends nothing and stays in `rows`
+  until the next resync; saying so would tell them a row they cannot see changed. The hello timeout (15 s) is not
+  graded (it would cost 15 s a run). A key (`Authorization: Bearer ngxk_…`) on the stream is graded only in Node's
+  earlier arms, not here.

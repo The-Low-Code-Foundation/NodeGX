@@ -79,7 +79,8 @@ imports, so it can run beside BOS-001. BOS-005 last. BOS-006 only on R3.
   callable workflow is a piece of it (the decision continues a workflow).
 - **Dashboard access by role** (audit item 6) and **OAuth on `/mcp`** (item 7, P78-DBT-MCPOAUTH).
 - **A bundler that does not reach the editor** (audit §7 option C).
-- **Realtime on Cloudflare** (still its owner's, P135 §6). The client exposes realtime only where the backend has it.
+- **Realtime on a live Cloudflare Worker.** It works on workerd `--local` (BOS-001 §8.4: the Durable Object streams SSE and
+  survives a restart); a live deploy is still unmeasured (P135 §6).
 - **Changing the export to import the client**: a follow-up once BOS-001 is published, so the export and the client
   never hold two copies.
 
@@ -120,3 +121,4 @@ Plain words, recommendation first. Asked 2026-12-04.
 |---|---|---|
 | 1 | 2026-12-04 | Scoped from the audit. BOS-001's first slice: see [BOS-001 §6](BOS-001-THE-CLIENT.md#6-session-1-the-first-slice). |
 | 2 | 2026-12-11 | Worktree `s2-backend-alone` (branch of `backend-first`), 7 commits, not merged, not pushed. **BOS-001**: a package (`@nodegx/client` 0.1.0, MIT, lockfile entry by hand), every call but `realtime`, 12/12 in a browser and 12/12 against workerd beside the Node spec's 19/19, the skill `nodegx-plain-code-beside` ([§7](BOS-001-THE-CLIENT.md#7-session-2-2026-12-11-worktree-s2-backend-alone)). **BOS-002**: `callable: true`, AC1–AC6, 9/9 and three mutants ([§5](BOS-002-A-WORKFLOW-A-PERSON-CAN-CALL.md#5-session-2-2026-12-11-worktree-s2-backend-alone-commit-6bc5b2c3a)). **BOS-003**: `create_project` `backendOnly`, the deploy's skips, the fixture, on workerd ([§5](BOS-003-A-PROJECT-WITH-NO-PAGES.md#5-session-2-2026-12-11-worktree-s2-backend-alone-commits-9dab7aba8-20c208482)). D1–D5 above wait for a yes. |
+| 3 | 2026-12-11 | Worktree `w2-client-realtime` (branch of `backend-first`), not merged, not pushed. **BOS-001 `realtime`**: live updates in `@nodegx/client` over the backend's SSE read with `fetch`, two opt-ins on the hub (`wire`, `leave`); Node 10/10, workerd 6/6 and a browser 9/9 with a real restart in each drop check, 12/12 mutants; +2,471 bytes gzipped ([BOS-001 §8](BOS-001-THE-CLIENT.md#8-session-3-live-updates-2026-12-11-worktree-w2-client-realtime)). Bugs filed: P138-EXPORTLIVEANON, P138-NGINXFAMILIES. |

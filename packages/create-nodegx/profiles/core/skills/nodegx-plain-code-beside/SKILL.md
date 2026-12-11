@@ -68,6 +68,19 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 - **Files:** `files.upload(name, data, { private: true })` returns the stored file. Keep its `name`: the backend adds a
   prefix to the one you gave. `files.url(storedName)` gives a signed address for a private file. `readers` names roles
   (`'role:crew'`), never a person's id.
+- **Live updates:** `realtime.subscribe(collection, { where }, onEvent)` reads the rows that match and keeps them
+  current in `.rows`. Each change is an event: `create`, `update`, `delete`, `enter` (now matches), `leave` (no longer
+  matches), or `error` (the subscription ended). The backend's rules decide what arrives, so a board that only some
+  people may read needs no check in the page. After a dropped connection or a sign-in, the client subscribes again and
+  says what changed. A top-ten board:
+
+  ```js
+  const board = ngx.realtime.subscribe('Score', { where: { level: 3 } }, () => {
+    draw(board.rows.sort((a, b) => b.points - a.points).slice(0, 10));
+  });
+  draw((await board.ready).sort((a, b) => b.points - a.points).slice(0, 10));
+  ```
+
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
   scoped to the one function or table the script needs.
 - **Two clients in one page** share the browser's stored session. Give the second its own:
