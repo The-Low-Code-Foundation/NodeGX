@@ -147,7 +147,10 @@ done
 # Its parent `src/external` is itself ignored, so the link's parent is made first.
 # ⚠️ P109 s46: `nodegx-node-spec` and `nodegx-canvas-look` gained a `dist/` build in P112 (their `main` points there), and
 # without the link every template generator in a worktree died on `Cannot find module '@nodegx/node-spec'`.
-for artifact in packages/nodegx-backend/dist packages/noodl-runtime/dist-types \
+# ⚠️ N2-WTADMINBUILD (2026-12-11): `nodegx-backend/build` holds the admin dashboard's tokens.css and app.js.txt, which
+# the backend requires at start. Without it every spec that serves the backend FROM SOURCE (p139InboxTools) fails to
+# start it: 5 of 5 red in a worktree. A `build` symlink is not matched by `build/` in .gitignore, so it shows untracked.
+for artifact in packages/nodegx-backend/dist packages/nodegx-backend/build packages/noodl-runtime/dist-types \
   packages/noodl-preview/dist packages/nodegx-export/dist packages/nodegx-core/dist \
   packages/nodegx-node-spec/dist packages/nodegx-canvas-look/dist \
   packages/noodl-editor/src/external/viewer \
