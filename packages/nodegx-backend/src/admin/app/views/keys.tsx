@@ -14,6 +14,7 @@ import { navigate } from '../router';
 import { ActionCell, Btn, Check, Chip, Field, Gap, Hint, Notice, Page, Row, Table, WriteBtn, confirmDestructive, copyText, fail, toast } from '../ui';
 import { ScopeChoice, NOTHING, fromScopes, isEmptyChoice, describeScopes, toScopes } from '../scopes';
 import type { ViewProps } from './index';
+import { ConnectionsSection } from './connections';
 
 interface ApiKey {
   objectId: string;
@@ -144,6 +145,8 @@ export function KeysView({ params }: ViewProps) {
           )}
         />
       ) : null}
+      <Gap />
+      <ConnectionsSection />
       {opened === 'new' || editing ? (
         <KeyDrawer
           key={opened}
