@@ -791,7 +791,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     },
     guarded(async ({ backendId, function: asked, call, rateLimit, timeoutMs, runAs, reset }) => {
       const client = await requireBackend(backendId);
-      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked });
+      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked }, 'rule');
       const name = target.name;
       const body: Record<string, unknown> = {};
       if (call !== undefined) body.call = call;
@@ -1631,12 +1631,22 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
   /** P127-BKO006-TRIGGERNAME: a function target read against what the backend serves (`resolveFunctionName`). */
   async function resolveFunctionTarget(
     client: BackendClient,
-    target: { kind: 'function' | 'workflow'; name: string }
+    target: { kind: 'function' | 'workflow'; name: string },
+    purpose: 'trigger' | 'rule' = 'trigger'
   ): Promise<{ target: { kind: 'function' | 'workflow'; name: string }; note?: string; warning?: string }> {
     if (target.kind !== 'function') return { target };
     const { json } = await client.request('GET', '/admin/permissions/functions');
     const served = ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
-    const found = resolveFunctionName(target.name, served);
+    // OVN1211-FNPERMWARNWORKFLOW (n1-kit-stranger, 2026-12-11): a callable workflow answers `POST /functions/<id>` too,
+    // and its rule is a function rule, but only graph functions were counted: "No function called book-court … this
+    // trigger fails every time it fires", said of a working workflow and a rule with no trigger. A rule only: a
+    // trigger aimed at a function runs a graph function (a workflow is its own target kind).
+    if (purpose === 'rule' && !served.includes(target.name)) {
+      const listed = await client.request('GET', '/admin/workflow-defs', undefined, [404]);
+      const defs = ((listed.json as { workflows?: { id?: unknown; callable?: unknown }[] })?.workflows ?? []);
+      if (defs.some((w) => w.id === target.name && w.callable === true)) return { target };
+    }
+    const found = resolveFunctionName(target.name, served, purpose);
     if (found.kind === 'ambiguous') throw new ToolError('invalid-argument', found.message, { asked: target.name, matches: found.matches });
     if (found.kind === 'resolved') return { target: { ...target, name: found.name }, note: found.note };
     if (found.kind === 'unknown') return { target, warning: found.warning };
