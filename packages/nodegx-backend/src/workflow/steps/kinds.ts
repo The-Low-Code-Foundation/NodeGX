@@ -1444,6 +1444,67 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     output: '`{ waitedMs: number, skipped: boolean, target: string }`.',
     clientEquivalent: 'None.',
     notes: ['Subject to the same 24-hour cap and the same cancellation behaviour as `wait`.']
+  },
+
+  propose: {
+    kind: 'propose',
+    displayName: 'Ask a person',
+    category: 'People',
+    source: 'P139 PIL-001',
+    summary: 'Writes a proposal and ends the run until a person approves, edits or rejects it; the decision carries it on.',
+    whenToUse:
+      'Before any step that sends, spends, publishes or changes something on someone\'s behalf (the canon\'s rule 7): ' +
+      'put Propose first, and the acting step on its `approved` route, reading the values the person approved. ' +
+      'Never let the app act first and report after.',
+    invokesFunction: false,
+    params: [
+      {
+        name: 'title',
+        type: 'string',
+        required: true,
+        description: 'What the app proposes, in the sentence a person reads in the inbox: "Email Mrs Patel her reminder".'
+      },
+      { name: 'reason', type: 'string', description: 'Why, in a sentence, when it helps the person decide.' },
+      {
+        name: 'values',
+        type: 'object',
+        required: true,
+        description:
+          'The values the rest of the run will use, named: `{ "to": {"$path": "body.email"}, "date": "…" }`. The ' +
+          'person sees them and may change the ones `editable` lists; the steps after read the decided ones as ' +
+          '`previous.values.<name>`.'
+      },
+      {
+        name: 'deciders',
+        type: 'array',
+        default: ['approver'],
+        description:
+          'The roles whose members may decide, such as `["approver"]` (the built-in role that decides without being ' +
+          'an admin) or `["owner"]`. A full admin may always decide.'
+      },
+      {
+        name: 'editable',
+        type: 'array',
+        description: 'The value names a person may change before approving. Absent: all of them. `[]`: none (approve or reject only).'
+      }
+    ],
+    routes: [
+      { name: 'approved', displayName: 'If approved', description: 'Taken when the person approves (with or without edits).' },
+      { name: 'rejected', displayName: 'If rejected', description: 'Taken when the person rejects; nothing on `approved` runs.' }
+    ],
+    output:
+      'While waiting: `{ proposalId, status: "waiting" }` (the run ends here). Once decided, in the run that finishes it: ' +
+      '`{ proposalId, decision: "approved" | "rejected", values, proposed, edited, note?, decidedBy: { kind, userId? }, ' +
+      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits).',
+    clientEquivalent: 'None.',
+    notes: [
+      'NOTHING WAITS IN MEMORY: the run ends `waiting` and its state is kept in the proposal, in the same store as the ' +
+        'records, so a restart, a deploy or an idle Worker loses nothing, and no concurrency slot is held.',
+      'The decision finishes the run with the workflow as it was when it proposed, even if it was edited since.',
+      'Decided at `POST /proposals/:id/decide` (the dashboard\'s *Waiting for you*, the kit, the MCP). The decision is ' +
+        'in the audit trail with who decided.',
+      'Not inside a reusable piece (`run-workflow`): the calling run waits for the piece in memory. Put it in the caller.'
+    ]
   }
 };
 
@@ -1891,6 +1952,33 @@ export function validateStepShape(step: WorkflowStep): string[] {
       if (p.workflow === undefined || p.workflow === '') errors.push(`${at}: run-workflow needs "workflow", the id of the workflow to run`);
       else if (!isValueSpec(p.workflow) && typeof p.workflow !== 'string') errors.push(`${at}.params.workflow must be a workflow's id`);
       if (p.send !== undefined && (!isPlainObject(p.send) || isValueSpec(p.send))) errors.push(`${at}.params.send must be named values, { "<name>": <value> }`);
+      break;
+    }
+
+    case 'propose': {
+      // P139 PIL-001: what can be checked without running. A `$path` value is checked when the step runs.
+      if (p.title === undefined || p.title === '') errors.push(`${at}: propose needs a "title", the sentence a person reads`);
+      else if (!isValueSpec(p.title) && typeof p.title !== 'string') errors.push(`${at}.params.title must be a sentence`);
+      if (p.values === undefined) errors.push(`${at}: propose needs "values", the named values a person approves`);
+      else if (!isPlainObject(p.values)) errors.push(`${at}.params.values must be named values, { "<name>": <value> }`);
+      if (p.deciders !== undefined && !isValueSpec(p.deciders)) {
+        const ok = Array.isArray(p.deciders) && p.deciders.length > 0 && p.deciders.every((r) => typeof r === 'string' && /^[a-zA-Z0-9_-]+$/.test(r));
+        if (!ok) errors.push(`${at}.params.deciders must be a list of one or more role names, such as ["approver"]`);
+      }
+      if (p.editable !== undefined && !isValueSpec(p.editable)) {
+        if (!Array.isArray(p.editable) || p.editable.some((e) => typeof e !== 'string')) {
+          errors.push(`${at}.params.editable must be a list of value names`);
+        } else if (isPlainObject(p.values) && !isValueSpec(p.values)) {
+          const unknown = (p.editable as string[]).filter((e) => !Object.prototype.hasOwnProperty.call(p.values, e));
+          if (unknown.length) errors.push(`${at}.params.editable names ${unknown.map((u) => `"${u}"`).join(', ')}, which "values" does not have`);
+        }
+      }
+      for (const r of routeNames) {
+        if (r !== 'approved' && r !== 'rejected') errors.push(`${at}: propose route "${r}" must be "approved" or "rejected"`);
+      }
+      if ((step.next || []).length) {
+        errors.push(`${at}: a propose step's next steps go on its "approved" or "rejected" route, not "next" (which would run them whatever the person decides)`);
+      }
       break;
     }
 

@@ -70,7 +70,9 @@ export type StepKind =
   // P132 BWF-007: an email, through the backend's own SMTP settings
   | 'send-email'
   // P132 BWF-013 (R6): a reusable piece, a workflow others run
-  | 'run-workflow';
+  | 'run-workflow'
+  // P139 PIL-001: a proposal a person approves, edits or rejects. The run ends here, and the decision resumes it
+  | 'propose';
 
 export interface WorkflowStep {
   /** Unique within the workflow. Doubles as the execution-history `nodeId`. */
@@ -177,7 +179,12 @@ export interface WorkflowInput {
 }
 
 /** Engine-level outcome of a single run. */
-export type RunStatus = 'success' | 'error' | 'cancelled';
+/**
+ * P139 PIL-001: `waiting` — the run reached a `propose` step and ended there, its state in the proposal row. It is
+ * not running (it holds no slot and nothing in memory) and it did not fail: a person's decision starts a new run that
+ * finishes it (`resumedFrom`).
+ */
+export type RunStatus = 'success' | 'error' | 'cancelled' | 'waiting';
 
 export interface WorkflowRunResult {
   /** The execution-history record id (the run is queryable at /executions/:id). */
@@ -223,6 +230,10 @@ export interface WorkflowRunResult {
   test?: boolean;
   /** P132 BWF-002: the run was asked to stop after this step and did; the steps after it are skipped, not failed. */
   stoppedAfter?: string;
+  /** P139 PIL-001: the run ended `waiting` on this proposal (its `propose` step). */
+  waitingOn?: { proposalId: string; stepId: string };
+  /** P139 PIL-002: this run finishes the run that ended `waiting` on a proposal. */
+  resumedFrom?: { executionId: string; proposalId: string };
   error?: string;
 }
 

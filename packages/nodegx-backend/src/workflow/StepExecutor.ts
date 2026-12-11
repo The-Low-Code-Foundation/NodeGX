@@ -22,6 +22,7 @@
 import { invokeWithRetryPolicy, retryPolicyActive } from './steps/retryPolicy';
 import type { WorkflowRunner } from './WorkflowRunner';
 import type { WorkflowDefinition, WorkflowStep } from './types';
+import type { RunSnapshot } from './continuation';
 
 /** Everything a step executor is handed for one step. */
 export interface StepExecContext {
@@ -89,7 +90,18 @@ export interface StepExecContext {
    * call or a person started), and whether it is a person's test. A `run-workflow` step hands these on to the piece's
    * run. Absent where a context is built by hand (tests).
    */
-  run?: { executionId: string; workflowId: string; depth: number; test?: boolean };
+  run?: {
+    executionId: string;
+    workflowId: string;
+    depth: number;
+    test?: boolean;
+    /**
+     * P139 PIL-001: everything needed to finish this run later from the step after the current one: the definition,
+     * the payload, every earlier step's outcome and the edges taken. A `propose` step writes it into its proposal row
+     * and then suspends. JSON-safe by construction.
+     */
+    snapshot?: () => RunSnapshot;
+  };
 }
 
 /**
@@ -133,6 +145,13 @@ export interface StepExecResult {
    * exactly as `select` and `halt` are declared here rather than switched on.
    */
   returns?: { value: unknown };
+  /**
+   * P139 PIL-001: the run ends HERE, waiting for a person (a `propose` step). The engine records the run `waiting` and
+   * takes no edge; the step has already written the proposal, with the run's snapshot (`ctx.run.snapshot()`), so a
+   * decision can finish the run later in a new one. Like `halt` and `returns`, declared on the result so the engine
+   * never learns which kind did it.
+   */
+  suspend?: { proposalId: string };
 }
 
 export type StepExecReturn = Record<string, unknown> | StepExecResult;
@@ -140,7 +159,7 @@ export type StepExecReturn = Record<string, unknown> | StepExecResult;
 /** Build a routing result. */
 export function stepResult(
   output: Record<string, unknown>,
-  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown } } = {}
+  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown }; suspend?: { proposalId: string } } = {}
 ): StepExecResult {
   return { [STEP_RESULT_BRAND]: true, output, ...opts };
 }

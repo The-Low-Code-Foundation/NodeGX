@@ -87,6 +87,9 @@ const ACTIONS: Record<string, string> = {
   'DELETE admin/workflow-defs/:id': 'workflow.delete',
   'POST admin/workflow-defs/:id/run': 'workflow.run',
   'POST admin/workflow-runs/:executionId/cancel': 'workflow.cancel',
+  // P139 PIL-002: a person approved, edited or rejected what the app proposed. The entry names who and which
+  // proposal; a refusal (not a decider, already decided) is the same action with a failure outcome.
+  'POST proposals/:id/decide': 'proposal.decide',
   'PUT admin/workflows/:name': 'workflow.file.update',
   'DELETE admin/workflows/:name': 'workflow.file.delete',
   'POST admin/workflows/reload': 'workflow.reload',

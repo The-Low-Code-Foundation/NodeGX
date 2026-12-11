@@ -52,7 +52,9 @@ const EXPECTED_KINDS = [
   'stop',
   'return',
   'wait',
-  'wait-until'
+  'wait-until',
+  // P139 PIL-001: a proposal a person approves, edits or rejects; the run ends and the decision resumes it.
+  'propose'
 ];
 
 describe('WF-002 step-kind catalog coverage', () => {
@@ -78,7 +80,7 @@ describe('WF-002 step-kind catalog coverage', () => {
       expect(spec.category.length).toBeGreaterThan(0);
       // Traceability back to the spec that specified it: phase 11, WF-001, or —
       // for a kind added after the fact — the phase-42 task that argued for it.
-      expect(spec.source).toMatch(/^(CF11-00[123]|WF-001|CWF-00[1-9]|P132 BWF-0(0[1-9]|1[0-9]))$/);
+      expect(spec.source).toMatch(/^(CF11-00[123]|WF-001|CWF-00[1-9]|P132 BWF-0(0[1-9]|1[0-9])|P139 PIL-00[1-9])$/);
       // A summary must be a sentence, not a label — and short enough to skim,
       // mirroring the enrichment corpus's 140-char rule.
       expect(spec.summary.length).toBeGreaterThan(20);

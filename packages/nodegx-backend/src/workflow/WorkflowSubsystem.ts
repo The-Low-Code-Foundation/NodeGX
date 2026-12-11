@@ -31,6 +31,8 @@ import { WorkflowRegistry } from './WorkflowRegistry';
 import type { PieceRunner } from './steps/runWorkflow';
 import { buildRunPayload } from './runPayload';
 import type { WorkflowRunResult } from './types';
+import type { ProposalStore } from '../proposals/ProposalStore';
+import type { RunResume } from './continuation';
 
 export interface WorkflowSubsystemDeps {
   dataDir: string;
@@ -40,6 +42,8 @@ export interface WorkflowSubsystemDeps {
   backendName: string;
   /** Test hook: inject a deterministic executor instead of the function one. */
   executor?: StepExecutor;
+  /** P139 PIL-001: where `propose` steps keep their proposals (the record store; absent = the step fails, saying so). */
+  getProposals?: () => ProposalStore | null;
 }
 
 export interface RunByIdResult {
@@ -59,7 +63,7 @@ export class WorkflowSubsystem {
     this.registry = new WorkflowRegistry(deps.dataDir, getApiCall);
     this.engine = new WorkflowEngine({
       executions: deps.executions,
-      executor: deps.executor || new CompositeStepExecutor({ getRunner: deps.getRunner, getApiCall, getPieceRunner: () => this.pieces }),
+      executor: deps.executor || new CompositeStepExecutor({ getRunner: deps.getRunner, getApiCall, getPieceRunner: () => this.pieces, getProposals: deps.getProposals }),
       backendId: deps.backendId,
       backendName: deps.backendName
     });
@@ -153,5 +157,20 @@ export class WorkflowSubsystem {
   /** Cancel a run by execution id. */
   cancel(executionId: string): boolean {
     return this.engine.cancel(executionId);
+  }
+
+  /**
+   * P139 PIL-002: finish a run that ended `waiting` on a proposal, with the definition and payload it started with
+   * (PR1), started the way it was (same trigger type, so the same "is it the app" for its function steps).
+   */
+  resume(resume: RunResume, source: string, onStarted?: (executionId: string) => void): Promise<WorkflowRunResult> {
+    const snap = resume.snapshot;
+    return this.engine.run(snap.definition, {
+      trigger: { type: snap.trigger.type, source, ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {}), ...(onStarted ? { onStarted } : {}) },
+      payload: snap.payload,
+      resume,
+      startedByApp: snap.startedByApp,
+      ...(snap.test ? { test: true } : {})
+    });
   }
 }

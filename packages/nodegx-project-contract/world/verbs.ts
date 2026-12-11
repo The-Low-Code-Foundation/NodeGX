@@ -84,7 +84,7 @@ export const VERB_NODES: Readonly<Record<string, VerbNode>> = Object.freeze({
   'noodl.cloud.verifysessiontoken': { label: 'Verify Session Token', runs: ['server'], specced: true }
 });
 
-/** The engine's twenty-two step kinds (`nodegx-backend/src/workflow/types.ts` `StepKind`), pinned by test against that file. */
+/** The engine's twenty-three step kinds (`nodegx-backend/src/workflow/types.ts` `StepKind`), pinned by test against that file. */
 export const VERB_STEP_KINDS: readonly string[] = Object.freeze([
   'call-function',
   'branch',
@@ -108,7 +108,9 @@ export const VERB_STEP_KINDS: readonly string[] = Object.freeze([
   'find-records',
   'http-request',
   'send-email',
-  'run-workflow'
+  'run-workflow',
+  // P139 PIL-001: a proposal a person approves, edits or rejects
+  'propose'
 ]);
 
 export const VERB_DOES: readonly VerbDoes[] = Object.freeze(['make', 'update', 'end', 'remove', 'keep', 'ask']);

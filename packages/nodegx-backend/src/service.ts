@@ -56,6 +56,8 @@ import { SecretValueScrubber } from './ops/log-scrub';
 import { AuditLog, ensureAuditTable } from './ops/audit';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
+import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
+import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
 import { ScheduleClock } from './triggers/scheduleClock';
 import { BackupSubsystem } from './backup/BackupSubsystem';
@@ -478,7 +480,9 @@ export class BackendService {
       executions: this.executions,
       getRunner: () => this.runner,
       backendId: this.options.backendId,
-      backendName: this.options.backendName
+      backendName: this.options.backendName,
+      // P139 PIL-001: a `propose` step's proposals are records (`_Proposal`), so they outlive the process.
+      getProposals: () => (this.facade ? new ProposalStore(this.facade) : null)
     });
 
     // 2.5 Realtime (BAK-001): the change bus taps the adapter's post-commit
@@ -784,6 +788,20 @@ export class BackendService {
     //     process (a restart mid-run) is marked failed+interrupted now — nothing
     //     silently half-runs. In-memory runs do not resume (v1 policy).
     const interruptedRecovered = this.workflows.start();
+
+    // P139 PIL-003: the built-in role that decides proposals without being an admin, on every backend from its first
+    // start, so a `propose` step's default (`deciders: ["approver"]`) names a role that exists. Never re-created once
+    // an operator deleted it? It is: a missing role would make every default proposal decidable by admins only, which
+    // is a silent change of meaning; an empty role changes nothing.
+    try {
+      await new RoleStore(this.facade).createIfAbsent(
+        APPROVER_ROLE,
+        'Decides what the app proposes (approve, edit or reject) without being an admin.'
+      );
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] could not create the "${APPROVER_ROLE}" role: ${e instanceof Error ? e.message : String(e)}`);
+    }
     if (interruptedRecovered > 0) {
       // eslint-disable-next-line no-console
       console.warn(
@@ -1193,6 +1211,9 @@ export class BackendService {
     // rules keep it off every front door, which is the point: what a person
     // opens is the node's `Conditional` port, not the bookkeeping behind it.
     ensureHttpCacheTable(sm);
+    // P139 PIL-001: the proposals `propose` steps write, each holding its run's continuation. A system collection,
+    // so the only way in is the proposal routes, which decide who may see and decide each one.
+    if (this.facade) ensureProposalTable(this.facade);
   }
 
   /**
