@@ -2729,7 +2729,14 @@ export class HttpServer {
         enforced: !this.security.devOpenActive,
         migratedThisStart: this.security.migratedThisStart
       },
-      workflows: runner ? runner.getStatus() : { initialized: false, workflowCount: 0, functions: [] }
+      workflows: runner ? runner.getStatus() : { initialized: false, workflowCount: 0, functions: [] },
+      // OVN1211-HEALTHWORKFLOWS (n1-kit-stranger, 2026-12-11): `workflows` above counts graph function bundles, and
+      // read "0, none" while two callable workflows answered `POST /functions/<id>`. The project's workflows, and the
+      // ones plain code may call, are counted here.
+      automations: (() => {
+        const defs = this.getWorkflows()?.registry.list() ?? [];
+        return { workflowCount: defs.length, callable: defs.filter((d) => d.callable === true).map((d) => d.id) };
+      })()
     };
   }
 
