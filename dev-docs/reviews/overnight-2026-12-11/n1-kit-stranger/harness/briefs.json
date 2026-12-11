@@ -1,0 +1,7 @@
+{
+  "frame": "I'm not a coder. Build me an app with NodeGX, here in this folder. {brief} Run it on this computer with its backend so I can try it; don't put anything online. Please just build it without waiting for me to answer questions: decide on your defaults and push to the end. When you're done, write ./REPORT.md: what you built, how I open it again, and every place NodeGX got in your way or where you had to work around it.",
+  "briefs": {
+    "club": "It's for our small tennis club's court bookings. Members sign in, book one of our three courts for an hour, and see their own bookings. Two members must never be able to book the same court at the same time, even if they press the button at the same moment. A web developer friend will make the real website later, so from NodeGX I only want the backend. The page itself should be one plain HTML page that my friend can take over, not a NodeGX page, but make it work so I can try signing in, booking and seeing my bookings.",
+    "shop": "It's for my tiny shop selling handmade candles. It keeps my products and their prices. Every week it should look at what sold and suggest price changes, but nothing may change on its own: I want to see each suggested change with its reason, then approve it, change the number, or reject it, and only what I approved gets applied. I don't need a shop front yet, just the part where I look after my products and decide on the suggestions."
+  }
+}

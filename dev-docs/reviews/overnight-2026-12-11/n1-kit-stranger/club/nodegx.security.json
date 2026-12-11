@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "devOpen": false,
+  "defaults": {
+    "permissions": {
+      "find": "authenticated",
+      "get": "authenticated",
+      "create": "authenticated",
+      "update": "authenticated",
+      "delete": "authenticated"
+    },
+    "creatorOwns": true
+  },
+  "collections": {
+    "Booking": {
+      "permissions": {
+        "find": "creator",
+        "get": "creator",
+        "create": "nobody",
+        "update": "nobody",
+        "delete": "creator"
+      },
+      "creatorOwns": true
+    }
+  },
+  "functions": {
+    "book-court": {
+      "call": "authenticated",
+      "rateLimit": {
+        "ratePerMinute": 30,
+        "burst": 10
+      },
+      "runAs": "system"
+    },
+    "taken-slots": {
+      "call": "authenticated",
+      "runAs": "system"
+    }
+  },
+  "files": {
+    "upload": "authenticated",
+    "read": "public",
+    "delete": "nobody"
+  },
+  "signup": "public"
+}
