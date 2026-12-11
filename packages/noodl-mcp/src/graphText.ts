@@ -41,6 +41,7 @@ import * as path from 'path';
 import { isComponentRef, refToPath } from './editor-deps';
 import type { ComponentFiles } from './graph';
 import type { ProjectStore } from './project/ProjectStore';
+import { typesPointer } from './typesCli';
 
 export interface GraphTextOptions {
   /** Only components whose path starts with this (a folder, "Pages/", or one component, "Pages/Home"). */
@@ -316,6 +317,8 @@ export function projectGraphText(store: ProjectStore, options: GraphTextOptions 
       'its script is printed as code under `functionScript:`. A node of a component type is an instance of ' +
       'that component (its path is the type).'
   );
+  // P112-OWN023-CATALOGDIG — where a reader who never opens the server learns what a node type can do.
+  out.push(typesPointer());
   out.push('');
   const totalNodes = rows.reduce((n, r) => n + r.nodeCount, 0);
   const totalWires = rows.reduce((n, r) => n + r.connectionCount, 0);
