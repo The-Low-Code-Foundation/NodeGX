@@ -80,11 +80,11 @@ run suspends on `propose`, its checkpoint is deleted: the proposal row owns the 
 
 | task | what | state |
 |---|---|---|
-| DUR-001 | **The checkpoint**: `_RunCheckpoint` and `RunCheckpointStore`; the engine writes one after each step of a top-level run and deletes it at the end; the snapshot's new optional fields | ⬜ never built |
-| DUR-002 | **Resume at a start**: `recover()` resumes a `running` checkpoint from its last step, in its own record (`continueExecution`), the in-flight step run again or failed by DR1; the Worker's watchdog alarm while a run is running | ⬜ never built |
-| DUR-003 | **Waits as suspensions**: `wait`/`wait-until` of a minute or more end the run `waiting` with `waitingUntil`; a Node timer or the object's alarm wakes it; the cap 365 days, `days` as a unit; cancel a waiting run | ⬜ never built |
-| DUR-004 | **Said in plain words**: the runs list and the workflows' last-run chip say *waiting until …* and *resumed after a restart*; the run result and `lastRuns` carry `said`, which the MCP tools return | ⬜ never built |
-| DUR-005 | **Graded by killing the real service**: jest starts the backend from source as a child process, SIGKILLs it mid-run and mid-wait, starts it again on the same data, and checks each run finished once with the right outputs; the same on workerd (`wrangler dev --local`, restarted on the same `--persist-to`); mutants that turn the tests red | ⬜ never built |
+| DUR-001 | **The checkpoint**: `_RunCheckpoint` and `RunCheckpointStore`; the engine writes one after each step of a top-level run and deletes it at the end; the snapshot's new optional fields | ✅ built, session 1 |
+| DUR-002 | **Resume at a start**: `recover()` resumes a `running` checkpoint from its last step, in its own record (`continueExecution`), the in-flight step run again or failed by DR1; the Worker's watchdog alarm while a run is running (built as `WorkflowSubsystem.start()`/`fireDue()`) | ✅ built, session 1 |
+| DUR-003 | **Waits as suspensions**: `wait`/`wait-until` of a minute or more end the run `waiting` with `waitingUntil`; a Node timer or the object's alarm wakes it; the cap 365 days, `days` as a unit; cancel a waiting run | ✅ built, session 1 |
+| DUR-004 | **Said in plain words**: the runs list and the workflows' last-run chip say *waiting until …* and *resumed after a restart*; the run result and `lastRuns` carry `said`, which the MCP tools return | ✅ built, session 1 |
+| DUR-005 | **Graded by killing the real service**: jest starts the backend from source as a child process, SIGKILLs it mid-run and mid-wait, starts it again on the same data, and checks each run finished once with the right outputs; the same on workerd (`wrangler dev --local`, restarted on the same `--persist-to`); mutants that turn the tests red | ✅ built, session 1 (Node and workerd) |
 | DUR-006 | **Later, not this phase**: a decision continuing the proposal's own record (DR4's other half); a wait inside a reusable piece (DR9); an opt-in "safe to repeat" flag on a step with outside effects (DR1); Studio's wait unit list gaining `days` | follow-ups |
 
 ## 5. Acceptance criteria
@@ -124,4 +124,64 @@ Written by each session; the newest first.
 
 ### Session 1, 2026-12-11
 
-(being written)
+Branch `w2-durable-runs` (worktree `OpenNoodl-worktrees/w2-durable-runs`, off `backend-first` at `b5241e958`), not
+merged, not pushed, nothing deployed live. DUR-001 to DUR-005 built as §3 says, every ruling as recommended.
+
+**What changed, by file.** `_RunCheckpoint` (`RunCheckpointStore.ts`, a system table: no front door); the engine
+(`WorkflowEngine.ts`) checkpoints a top-level run before each step it runs, ends it `waiting` at a long wait, and carries
+a checkpoint on in the run's own record (`ExecutionLogger.continueExecution`, in `noodl-viewer-cloud`); the subsystem
+(`WorkflowSubsystem.ts`) carries on the `running` checkpoints at a start, wakes the waiting ones on a Node timer or the
+Durable Object's alarm (HST-016's `ScheduleClock`, under `runs`), keeps a one-minute watchdog alarm while a run runs on
+the Worker, and cancels a waiting run; `timing.ts`/`kinds.ts` (a wait of a minute or more ends the run; cap 365 days;
+`days`); `runSaid.ts` and the dashboard's runs list and workflow chips (*waiting until …*, *resumed after a restart*);
+`said` on the run result and `lastRuns`; the MCP run/cancel descriptions; `WORKFLOW-NODES.md`'s wait sections.
+
+**No route added** (`tests/ops-rate-limit.test.ts`'s tally is untouched). `POST /admin/workflow-runs/:id/cancel` now
+also cancels a waiting run (404 text: "No active or waiting run …").
+
+**P139's continuation**: `RunSnapshot` gained only optional fields (`stepsSkipped`, `returnConflict`, `stopAfter`,
+`restarts`, `waiting`); `RUN_SNAPSHOT_VERSION` stays 1, so a proposal written before this reads the same. A decided
+run is a top-level run, so it is checkpointed like any other; its record shape is unchanged (DR4).
+
+**Graded.**
+
+- Node, `tests/p142-dur-runs-survive.test.ts` (4 tests, ~80 s): the backend from source as a child process, SIGKILLed
+  in a pure step's held call (AC2), in an outside-effect step's call (AC3, routed and unrouted), in a one-minute wait
+  with three runs of a `concurrency: 1` workflow and a two-day wait (AC4–AC7), and once more after everything ended.
+  `tests/admin-app/p142-run-words.test.tsx` grades the words in the runs list and the workflow chips.
+- workerd `--local`, `workerd/READINGS.md`: two deploys, each killed inside a held wait and restarted twice on the same
+  `--persist-to`, with nothing sent until the readings: 28 readings, all as expected. The first deploy found a defect
+  (a due wait slept behind a run carried on beside it, 90 s instead of 70 s, because a Durable Object takes no new
+  alarm while `alarm()` runs); fixed in `fireDue`, re-read on the second deploy at 70.0 s.
+- Mutants (each run against the Node suite, then the source put back; all six red):
+
+| mutant | red |
+|---|---|
+| M1 no checkpoints kept | AC2, AC3, AC4–7 |
+| M2 no step changes the outside (an interrupted POST is made again) | AC3 |
+| M3 every step changes the outside (an interrupted pure step is not run again) | AC2 |
+| M4 a long wait is held, never ends the run | AC4–7 |
+| M5 a start forgets the waiting runs | AC4–7 (they never wake) |
+| M6 cancelling a waiting run keeps its checkpoint | AC4–7 (cancelled twice; it would wake) |
+
+  Not graded by a mutant: the `fireDue` fix (graded on workerd only: on Node a fresh timer re-arms, so Node never
+  showed it), and `carryOn`'s claim-then-read (a race between the watchdog and a run ending).
+
+**Suites** (backend, `--runInBand`, Node 22): the workflow, P132, BOS-002, P139, P142, trigger, admin-app, backup,
+retention, service and execution-step suites, 92 suites: 1,105 of 1,106 passed. The one red was
+`workflow-steps-http`'s "cancels a run parked in a long wait", which pinned the old behaviour (a 5-minute wait held in
+memory). It is now two tests: a 50-second held wait cancelled promptly, and a 5-minute wait that ends the run `waiting`
+and is cancelled there; that suite re-run alone: 10 of 10. `noodl-viewer-cloud` execution history and logger: 54 of
+54. `npm run typecheck`: clean. `tsc -p tsconfig.tests.json`: the 6 errors already on `backend-first` (bos-001,
+bos-002), none added.
+
+**What is left.**
+
+- DUR-006 as listed: a P139 decision continuing the proposal's own record (DR4's other half); a long wait inside a
+  reusable piece (DR9, still held, 24 h cap); an opt-in "safe to repeat" flag for a step with outside effects (DR1);
+  `days` in Studio's and the editor's wait unit lists (the engine and the step catalog take it now).
+- A Worker evicted by Cloudflare itself rather than a process kill: same alarm and rows, but read only on a deployed
+  Worker, which this session did not do (no live deploys).
+- A held run on the Worker carries on up to a minute after the Worker comes back (the watchdog alarm), not at once.
+- DR6's cost (one checkpoint row written per step) is unmeasured against the free plan's row-write budget.
+- Rulings DR1–DR9 above are Richard's to make; each is built as recommended and each is a small change to reverse.

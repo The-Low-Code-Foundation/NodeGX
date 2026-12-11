@@ -373,7 +373,35 @@ describe('WF-002 step kinds end-to-end over a real backend', () => {
     });
   });
 
-  it('cancels a run parked in a long wait, promptly, over the real cancel route', async () => {
+  it('cancels a run held in a short wait, promptly, over the real cancel route', async () => {
+    // P142: a wait under a minute is held in memory (it paces a run); cancelling ends it at once.
+    await req('POST', '/admin/workflow-defs', {
+      id: 'parked-briefly',
+      entry: 'hold',
+      steps: [
+        { id: 'hold', kind: 'wait', params: { duration: 50, unit: 'seconds' }, next: ['after'] },
+        { id: 'after', kind: 'call-function', ref: 'ok', params: { stage: 'after' } }
+      ]
+    });
+
+    const started = Date.now();
+    const running = req<{ run: WorkflowRunResult }>('POST', '/admin/workflow-defs/parked-briefly/run', {});
+    await new Promise((r) => setTimeout(r, 300));
+
+    const list = await http.get<WorkflowExecution[]>('/executions?workflowId=parked-briefly&limit=10');
+    const inFlight = list.json.find((e) => e.status === 'running');
+    if (!inFlight) throw new Error('no running execution for "parked-briefly" — the run never parked');
+
+    const cancelled = await http.post(`/admin/workflow-runs/${inFlight.id}/cancel`);
+    expect(cancelled.status).toBe(200);
+
+    const run = await running;
+    expect(Date.now() - started).toBeLessThan(20000); // not 50 seconds
+    expect(run.json.run.status).toBe('cancelled');
+    expect(await stepsOf(run.json.run.executionId)).toMatchObject({ hold: 'error', after: 'skipped' });
+  });
+
+  it('a long wait ends the run waiting; cancelling it over the real cancel route leaves nothing to wake (P142)', async () => {
     await req('POST', '/admin/workflow-defs', {
       id: 'parked',
       entry: 'hold',
@@ -384,20 +412,19 @@ describe('WF-002 step kinds end-to-end over a real backend', () => {
     });
 
     const started = Date.now();
-    const running = req<{ run: WorkflowRunResult }>('POST', '/admin/workflow-defs/parked/run', {});
-    await new Promise((r) => setTimeout(r, 300));
+    const run = await req<{ run: WorkflowRunResult }>('POST', '/admin/workflow-defs/parked/run', {});
+    expect(Date.now() - started).toBeLessThan(5000); // it does not hold the caller for 5 minutes
+    expect(run.json.run.status).toBe('waiting');
+    expect(Date.parse(run.json.run.waitingUntil!) - Date.now()).toBeGreaterThan(4 * 60000);
+    const id = run.json.run.executionId;
 
-    const list = await http.get<WorkflowExecution[]>('/executions?workflowId=parked&limit=10');
-    const inFlight = list.json.find((e) => e.status === 'running');
-    if (!inFlight) throw new Error('no running execution for "parked" — the run never parked');
-
-    const cancelled = await http.post(`/admin/workflow-runs/${inFlight.id}/cancel`);
-    expect(cancelled.status).toBe(200);
-
-    const run = await running;
-    expect(Date.now() - started).toBeLessThan(20000); // not 5 minutes
-    expect(run.json.run.status).toBe('cancelled');
-    expect(await stepsOf(run.json.run.executionId)).toMatchObject({ hold: 'error', after: 'skipped' });
+    expect((await http.post(`/admin/workflow-runs/${id}/cancel`)).status).toBe(200);
+    expect((await http.post(`/admin/workflow-runs/${id}/cancel`)).status).toBe(404); // nothing left to cancel
+    const detail = await executionOf(id);
+    expect(detail.json.status).toBe('error');
+    expect(detail.json.metadata?.engineStatus).toBe('cancelled');
+    expect(await stepsOf(id)).toMatchObject({ hold: 'error' });
+    expect(detail.json.steps.map((s) => s.nodeId)).not.toContain('after');
   });
 
   // -------------------------------------------------------------------------
@@ -421,7 +448,7 @@ describe('WF-002 step kinds end-to-end over a real backend', () => {
       // editor finds it after a restart (FH-024: admin routes want it now).
       const res = await fetch(`${url}/admin/workflow-defs`, { headers: adminHeaders(dataDir) });
       const json = (await res.json()) as { workflows: { id: string }[] };
-      expect(json.workflows.map((w) => w.id).sort()).toEqual(['embargo', 'fan-out', 'order-pipeline', 'parked', 'retrying']);
+      expect(json.workflows.map((w) => w.id).sort()).toEqual(['embargo', 'fan-out', 'order-pipeline', 'parked', 'parked-briefly', 'retrying']);
     } finally {
       await second.stop();
     }
