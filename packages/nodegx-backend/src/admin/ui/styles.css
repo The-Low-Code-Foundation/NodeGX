@@ -246,6 +246,25 @@ h2 {
   margin-bottom: 14px;
 }
 
+/* P139: a proposal's values, name beside value (the inbox). */
+table.kv {
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+
+table.kv th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--fg-muted);
+  padding: 2px 16px 2px 0;
+  vertical-align: top;
+}
+
+table.kv td {
+  padding: 2px 0;
+  word-break: break-word;
+}
+
 .card.hit {
   outline: 2px solid var(--primary);
   outline-offset: 1px;

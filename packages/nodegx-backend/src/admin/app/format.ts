@@ -252,6 +252,8 @@ export function runStatusWord(record: unknown): string {
   const m = (rec.metadata || {}) as Record<string, unknown>;
   if (m.engineStatus === 'cancelled' || m.cancelled === true) return 'cancelled';
   if (m.timedOut === true) return 'timed out';
+  // P139: a run that reached a Propose step ended there, closed `success` in the store; it is waiting for a person.
+  if (m.engineStatus === 'waiting') return 'waiting for a person';
   return rec.status || '';
 }
 

@@ -15,6 +15,12 @@ export interface NavEntry {
   id: string;
   label: string;
   feature: string;
+  /**
+   * P139 PIL-004: the roles whose members this page is FOR, beyond admins. Declared on the page, not decided here: the
+   * dashboard admits admins only today, and the role-scoped back office (the audit's item 6) reads this to admit a
+   * person who is in one of these roles to this page and no other. Absent: admins only.
+   */
+  roles?: string[];
 }
 
 export interface NavGroup {
@@ -70,6 +76,12 @@ export const NAV: NavGroup[] = [
   {
     label: 'Activity',
     entries: [{ id: 'audit', label: 'Activity', feature: 'ops' }]
+  },
+  {
+    // P139 PIL-004. Last for now, in the order of VIEWS (which decides the landing page); moving it first, and
+    // landing on it when something waits, is ruling PR7 (phase-139 README).
+    label: 'Waiting for you',
+    entries: [{ id: 'inbox', label: 'Waiting for you', feature: 'workflows', roles: ['approver'] }]
   }
 ];
 
