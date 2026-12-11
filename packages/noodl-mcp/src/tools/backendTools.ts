@@ -559,6 +559,41 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+  // P137 STK S1 — where people get stuck. The backend counts its own server
+  // signals (function calls and how they ended, refusal reasons, failed
+  // sign-ins, rule refusals, 5xx) and serves them ONLY through its small-group
+  // guard: any count from fewer than five visits comes back as `count: null`
+  // with `fewerThan: 5`, and its text is hidden. This tool reads that served
+  // summary and nothing else, so it cannot see more than the Journeys page does.
+  server.registerTool(
+    'where_do_people_get_stuck',
+    {
+      title: 'Where do people get stuck',
+      description:
+        "A running backend's own account of where the people using the app stop (P137): which functions refuse or " +
+        'fail and why, failed sign-ins and sign-ups, rule refusals and server errors, and, for a saved funnel, how ' +
+        'many calls reach each step and where most stop. `sentence` is the plain answer; read it first. Counts from ' +
+        'fewer than five visits are hidden (count null, fewerThan 5), never estimated. No person, address or value ' +
+        'is ever in it. `funnels` lists the saved funnels; pass one\'s id as `funnel`.',
+      inputSchema: {
+        backendId: z.string().optional().describe('Which backend (omit if exactly one is running)'),
+        days: z.number().optional().describe('How many days back, counting today (default 30, max 400)'),
+        funnel: z.string().optional().describe('A saved funnel id (from `funnels`); omit for the first one')
+      }
+    },
+    guarded(async ({ backendId, days, funnel }) => {
+      const client = await requireBackend(backendId);
+      const params = new URLSearchParams();
+      if (days) params.set('days', String(Math.round(days)));
+      if (funnel) params.set('funnel', funnel);
+      const query = params.toString();
+      const { json } = await client.request('GET', `/admin/analytics${query ? `?${query}` : ''}`);
+      const summary = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
+      // The sentence first: it is the answer; the tables are its evidence.
+      return jsonResult({ sentence: summary.sentence ?? null, ...summary });
+    })
+  );
+
   // --------------------------------------------------------------------------
   // BAK-004 — sign-in providers.
   //

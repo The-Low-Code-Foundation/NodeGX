@@ -222,6 +222,7 @@ const BACKEND_TOOLS = [
   'get_backend_file_config',
   'get_backend_ops_config',
   'query_backend_audit',
+  'where_do_people_get_stuck',
   'get_backend_auth_config',
   'list_user_identities',
   // backendTools.ts — write
