@@ -1,0 +1,6 @@
+{
+  "Venture": [
+    { "slug": "kite-shop", "name": "A shop for paper kites (invented)", "status": "live", "shelf_date": "2027-01-31" },
+    { "slug": "map-guide", "name": "A printable walking-map guide (invented)", "status": "live", "shelf_date": "2027-02-28" }
+  ]
+}
