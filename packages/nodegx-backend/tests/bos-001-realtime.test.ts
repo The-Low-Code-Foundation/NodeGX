@@ -292,10 +292,16 @@ describe('BOS-001 §8 — @nodegx/client live updates against a locked backend',
     const heard = recorder<Score>();
     const live = watcher.realtime.subscribe<Score>('Score', { where: { level: 77 }, load: false }, heard.on);
     expect(await live.ready).toEqual([]);
+    // A row that never matched says nothing when it is made or deleted: `leave` is for an update only.
+    const other = await bea.records<Score>('Score').create({ name: `nl-other-${run}`, points: 1, level: 76 });
     const row = await bea.records<Score>('Score').create({ name: `nl-${run}`, points: 1, level: 77 });
     await heard.wait('create', row.id);
     await bea.records('Score').update(row.id, { level: 78 });
     await heard.wait('leave', row.id);
+    await bea.records('Score').remove(other.id);
+    const last = await bea.records<Score>('Score').create({ name: `nl-last-${run}`, points: 1, level: 77 });
+    await heard.wait('create', last.id);
+    expect(heard.types()).toEqual([`create ${row.id}`, `leave ${row.id}`, `create ${last.id}`]);
     for (const conn of hub().connections.values()) conn.res.socket?.destroy();
     await heard.wait('resync');
     watcher.realtime.close();
