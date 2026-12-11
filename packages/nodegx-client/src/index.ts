@@ -65,6 +65,11 @@ export interface ClientOptions {
   headers?: Record<string, string>;
   /** Your own `fetch` (tests, or a runtime without a global one). */
   fetch?: typeof fetch;
+  /**
+   * The app id, sent as `X-Parse-Application-Id`. The backend reports it and does not enforce it; an app made in NodeGX
+   * sends its own, so pass it when plain code shares a backend with one and you want its requests told apart.
+   */
+  appId?: string;
 }
 
 /** A query. `where` is the backend's filter (`{ points: { $gte: 100 } }`); `order` is `'-points'` or `['-points', 'name']`. */
@@ -168,6 +173,7 @@ export interface Client {
   /** One collection's records. */
   records<T extends NodegxRecord = NodegxRecord>(collection: string): Records<T>;
   readonly functions: Functions;
+  readonly files: Files;
   /** One request on the wire, for what this client does not cover yet. Throws {@link NodegxError}. */
   request<T = unknown>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
 }
@@ -184,6 +190,24 @@ export interface Auth {
   me(): Promise<NodegxUser | null>;
   /** Email a sign-in link (the backend's magic link must be on). Answers the same for a known and an unknown address. */
   requestMagicLink(email: string, redirect?: string): Promise<void>;
+  /** Email a six-digit code (the backend's email code must be on). Answers the same for a known and an unknown address. */
+  requestEmailCode(email: string): Promise<void>;
+  /** Sign in with the code from that email. */
+  verifyEmailCode(email: string, code: string): Promise<NodegxUser>;
+  /**
+   * Start signing in with a provider the backend has switched on (`google`, `github`, …). In a browser it goes there
+   * (the page unloads); elsewhere it answers the address to open. The person comes back to `redirect` (default: this
+   * page) with `?nodegx_auth=…`, which {@link Auth.completeSignIn} turns into a session.
+   */
+  signInWith(provider: string, options?: { redirect?: string; go?: boolean }): string;
+  /**
+   * Finish a sign-in that came back to this page, from a provider or a magic link: reads `nodegx_auth` from `url`
+   * (default: this page's address), trades it for a session, and takes the parameter out of the address bar. Answers
+   * null when the address carries no sign-in; throws when it carries a refused one (`nodegx_auth_error`).
+   */
+  completeSignIn(url?: string): Promise<NodegxUser | null>;
+  /** Change the signed-in person's own fields (`name`, `avatar`, …). The backend's account rules decide which. */
+  updateMe(fields: Record<string, unknown>): Promise<NodegxUser>;
   /** Called whenever someone signs in or out, here or because the backend ended the session. Returns an unsubscribe. */
   onChange(listener: (user: NodegxUser | null) => void): () => void;
 }
@@ -194,8 +218,11 @@ export interface Records<T extends NodegxRecord> {
   first(query?: Query): Promise<T | null>;
   get(id: string): Promise<T>;
   create(fields: Partial<Omit<T, 'id'>>): Promise<T>;
-  /** Change these fields of one record; the others are kept. */
-  update(id: string, fields: Partial<Omit<T, 'id'>>): Promise<T>;
+  /**
+   * Change these fields of one record; the others are kept. With `ifMatch`, only while the record still holds those
+   * values (`{ version: 3 }`): otherwise a {@link NodegxError} with status 409 and nothing is written.
+   */
+  update(id: string, fields: Partial<Omit<T, 'id'>>, options?: { ifMatch?: Record<string, string | number | boolean | null> }): Promise<T>;
   remove(id: string): Promise<void>;
   /**
    * Create the record, or change the one whose `field` already holds the same value (the field needs a unique index,
@@ -204,6 +231,31 @@ export interface Records<T extends NodegxRecord> {
   upsert(field: string, fields: Partial<Omit<T, 'id'>>): Promise<T & { upsert: 'created' | 'updated' }>;
   /** Every match, page by page (`pageSize`, default 1000, the backend's default limit). */
   all(query?: Omit<Query, 'limit' | 'skip'>, pageSize?: number): Promise<T[]>;
+  /** How many records match, without reading them. */
+  count(where?: Record<string, unknown>): Promise<number>;
+  /** Add a record of `targetCollection` to a relation field of record `id`. */
+  relate(id: string, field: string, targetCollection: string, targetId: string): Promise<void>;
+  /** Take it out again (succeeds when it was not there). */
+  unrelate(id: string, field: string, targetCollection: string, targetId: string): Promise<void>;
+}
+
+/** What an upload answers: the stored name (use it with `url` and `remove`), its address, its size and type. */
+export interface StoredFile {
+  name: string;
+  url: string;
+  size?: number;
+  contentType?: string;
+}
+
+export interface Files {
+  /**
+   * Upload bytes under `name`. `private: true` keeps it to the uploader; `readers` names roles that may read it too
+   * (and makes it private). The backend sniffs the type and its file rules decide who may upload.
+   */
+  upload(name: string, data: Blob | ArrayBuffer | Uint8Array | string, options?: { private?: boolean; readers?: string[] }): Promise<StoredFile>;
+  /** A short-lived signed address for a file (a private one too, for someone who may read it). */
+  url(name: string): Promise<{ url: string; expiresAt: string }>;
+  remove(name: string): Promise<void>;
 }
 
 export interface Functions {
@@ -227,8 +279,9 @@ export function createClient(options: ClientOptions): Client {
     if ((before?.token ?? null) !== (s?.token ?? null)) for (const l of listeners) l(s ? s.user : null);
   }
 
-  async function request<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}, raw?: BodyInit): Promise<T> {
     const headers: Record<string, string> = { ...(options.headers ?? {}), ...extra };
+    if (options.appId) headers['X-Parse-Application-Id'] = options.appId;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.key) headers.Authorization = `Bearer ${options.key}`;
     const session = store.get();
@@ -237,7 +290,7 @@ export function createClient(options: ClientOptions): Client {
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
-        res = await doFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+        res = await doFetch(base + path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body) });
       } catch (e) {
         throw new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}`, { status: 0 });
       }
@@ -305,9 +358,10 @@ export function createClient(options: ClientOptions): Client {
         const answer = await request<Record<string, unknown>>('POST', path, wire);
         return fromWire<T>({ ...wire, ...answer });
       },
-      async update(id, fields) {
+      async update(id, fields, opts) {
         const wire = toWire(fields as Record<string, unknown>);
-        const answer = await request<Record<string, unknown>>('PUT', one(id), wire);
+        const extra: Record<string, string> = opts?.ifMatch ? { 'X-NodeGX-If': JSON.stringify(opts.ifMatch) } : {};
+        const answer = await request<Record<string, unknown>>('PUT', one(id), wire, extra);
         return fromWire<T>({ ...wire, ...answer, objectId: id });
       },
       async remove(id) {
@@ -325,14 +379,30 @@ export function createClient(options: ClientOptions): Client {
           out.push(...page);
           if (page.length < pageSize) return out;
         }
+      },
+      async count(where) {
+        const answer = await request<{ count?: number }>('POST', path, { _method: 'GET', where, limit: 0, count: 1 });
+        return Number(answer?.count ?? 0);
+      },
+      async relate(id, field, targetCollection, targetId) {
+        await request('PUT', one(id), relationOp('AddRelation', field, targetCollection, targetId));
+      },
+      async unrelate(id, field, targetCollection, targetId) {
+        await request('PUT', one(id), relationOp('RemoveRelation', field, targetCollection, targetId));
       }
     };
+  }
+
+  /** The wire's relation write: a Pointer that names its class (without one the backend's schema gets `Relation<undefined>`). */
+  function relationOp(op: 'AddRelation' | 'RemoveRelation', field: string, targetCollection: string, targetId: string) {
+    return { [field]: { __op: op, objects: [{ __type: 'Pointer', className: targetCollection, objectId: targetId }] } };
   }
 
   function sessionFrom(wire: Record<string, unknown>): NodegxSession {
     const token = wire.sessionToken;
     if (typeof token !== 'string') throw new NodegxError('The backend signed in without a session.', { status: 200 });
-    return { token, user: fromWire<NodegxUser>(wire) };
+    const { authOutcome: _o, authNotice: _n, ...person } = wire;
+    return { token, user: fromWire<NodegxUser>(person) };
   }
 
   const auth: Auth = {
@@ -377,7 +447,46 @@ export function createClient(options: ClientOptions): Client {
       }
     },
     async requestMagicLink(email, redirect) {
-      await request('POST', '/auth/magic-link', redirect === undefined ? { email } : { email, redirect });
+      const back = redirect ?? hereWithoutSignIn();
+      await request('POST', '/auth/magic-link', back === undefined ? { email } : { email, redirect: back });
+    },
+    async requestEmailCode(email) {
+      await request('POST', '/auth/email-code', { email });
+    },
+    async verifyEmailCode(email, code) {
+      const s = sessionFrom(await request<Record<string, unknown>>('POST', '/auth/email-code/verify', { email, code }));
+      setSession(s);
+      return s.user;
+    },
+    signInWith(provider, opts = {}) {
+      if (!/^[A-Za-z0-9_-]+$/.test(provider)) throw new Error(`"${provider}" is not a sign-in provider name.`);
+      const back = opts.redirect ?? hereWithoutSignIn();
+      const target = `${base}/oauth/${provider}/start${back ? `?redirect=${encodeURIComponent(back)}` : ''}`;
+      const loc = (globalThis as { location?: Location }).location;
+      if (opts.go !== false && loc && typeof loc.assign === 'function') loc.assign(target);
+      return target;
+    },
+    async completeSignIn(url) {
+      const here = url ?? (globalThis as { location?: Location }).location?.href;
+      if (!here) return null;
+      const address = new URL(here);
+      const refused = address.searchParams.get(SIGN_IN_ERROR_PARAM);
+      const code = address.searchParams.get(SIGN_IN_PARAM);
+      if (url === undefined && (code || refused)) forgetSignInParams(address);
+      if (refused) throw new NodegxError(refused, { status: 400 });
+      if (!code) return null;
+      const s = sessionFrom(await request<Record<string, unknown>>('POST', '/oauth/exchange', { code }));
+      setSession(s);
+      return s.user;
+    },
+    async updateMe(fields) {
+      const s = store.get();
+      if (!s) throw new NodegxError('Nobody is signed in.', { status: 401, signedOut: true });
+      const wire = toWire(fields);
+      await request('PUT', `/users/${encodeURIComponent(s.user.id)}`, wire);
+      const user = { ...s.user, ...fromWire<NodegxUser>(wire) };
+      setSession({ token: s.token, user });
+      return user;
     },
     onChange(listener) {
       listeners.add(listener);
@@ -392,5 +501,49 @@ export function createClient(options: ClientOptions): Client {
     }
   };
 
-  return { url: base, auth, records, functions, request };
+  const files: Files = {
+    async upload(name, data, opts = {}) {
+      const extra: Record<string, string> = {};
+      if (opts.private) extra['X-NodeGX-File-Private'] = 'true';
+      if (opts.readers?.length) extra['X-NodeGX-File-Readers'] = opts.readers.join(',');
+      // The bytes are the body: the backend reads them raw and sniffs the type, so no JSON content type is sent.
+      const raw: BodyInit = typeof data === 'string' ? data : (data as BodyInit);
+      return request<StoredFile>('POST', `/files/${encodeURIComponent(name)}`, undefined, extra, raw);
+    },
+    async url(name) {
+      const answer = await request<{ url: string; expiresAt: string }>('GET', `/files/${encodeURIComponent(name)}/sign`);
+      return { url: answer.url, expiresAt: answer.expiresAt };
+    },
+    async remove(name) {
+      await request('DELETE', `/files/${encodeURIComponent(name)}`);
+    }
+  };
+
+  return { url: base, auth, records, functions, files, request: (m, p, b, h) => request(m, p, b, h) };
+}
+
+/** The parameters a provider or a magic link comes back with (the backend's `HANDOFF_PARAM` / `ERROR_PARAM`). */
+const SIGN_IN_PARAM = 'nodegx_auth';
+const SIGN_IN_ERROR_PARAM = 'nodegx_auth_error';
+
+/** This page's address without a sign-in's return parameters, or undefined outside a browser. */
+function hereWithoutSignIn(): string | undefined {
+  const href = (globalThis as { location?: Location }).location?.href;
+  if (!href || !/^https?:/.test(href)) return undefined;
+  const u = new URL(href);
+  u.searchParams.delete(SIGN_IN_PARAM);
+  u.searchParams.delete(SIGN_IN_ERROR_PARAM);
+  return u.toString();
+}
+
+/** Take the one-time code out of the address bar, so a reload or a shared link does not carry it. */
+function forgetSignInParams(address: URL): void {
+  address.searchParams.delete(SIGN_IN_PARAM);
+  address.searchParams.delete(SIGN_IN_ERROR_PARAM);
+  const h = (globalThis as { history?: History }).history;
+  try {
+    h?.replaceState?.(h.state, '', address.toString());
+  } catch {
+    /* a sandboxed page may refuse; the code is single-use anyway */
+  }
 }
