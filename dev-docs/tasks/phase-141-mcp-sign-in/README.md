@@ -26,7 +26,7 @@ Read 2026-12-11 from modelcontextprotocol.io: the **2025-11-25** authorization s
 | the spec | here |
 |---|---|
 | RFC 9728 protected-resource metadata, found from `WWW-Authenticate` or the well-known URIs (path-suffixed first, then root) | `GET /.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource`, one document; every 401 on `/mcp` carries `WWW-Authenticate: Bearer resource_metadata="…", scope="…"` |
-| RFC 8414 or OIDC discovery; `code_challenge_methods_supported` or the client must refuse | `GET /.well-known/oauth-authorization-server` and `/.well-known/openid-configuration`, one document, `["S256"]` |
+| RFC 8414 or OIDC discovery; `code_challenge_methods_supported` or the client must refuse | `GET /.well-known/oauth-authorization-server`, `["S256"]` (`/.well-known/openid-configuration` is not routed: the spec needs one of the two; corrected 2026-12-11, see NOTES) |
 | client registration: pre-registered, then **Client ID Metadata Documents** (SHOULD), then DCR (MAY; deprecated in the draft) | **both**: a URL-shaped `client_id` is fetched and checked (CIMD, Claude's default); `POST /connector/register` is RFC 7591 DCR (Claude's "automatic registration", MCP Inspector, older clients) |
 | PKCE, S256 | required; `plain` refused |
 | `resource` (RFC 8707) on authorize and token, the canonical URI of the MCP server | checked on both against `<origin>/mcp` (no trailing slash); an absent one is taken as ours (older clients), a different one refused |
