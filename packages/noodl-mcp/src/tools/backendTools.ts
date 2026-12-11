@@ -1982,13 +1982,23 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       inputSchema: {
         backendId: z.string().optional(),
         id: z.string().describe('The workflow id to run'),
-        payload: z.record(z.unknown()).optional().describe('The run payload (becomes each step\'s base input)')
+        payload: z.record(z.unknown()).optional().describe('What the workflow reads as body (a caller\'s params), not wrapped in { body }')
       }
     },
     guarded(async ({ backendId, id, payload }) => {
       const client = await requireBackend(backendId);
       const { json } = await client.request('POST', `/admin/workflow-defs/${encodeURIComponent(id)}/run`, { payload: payload || {} });
-      return jsonResult(json);
+      // OVN1211-RUNWORKFLOWPAYLOAD (n1-kit-stranger, 2026-12-11): the club stranger sent `{ body: { court, … } }`, the
+      // call's shape, and every rule failed on `body.court`. The payload IS body; a payload that is only `body` says so.
+      const wrapped = payload && Object.keys(payload).length === 1 && payload.body && typeof payload.body === 'object';
+      return jsonResult(
+        wrapped
+          ? {
+              ...(json as object),
+              note: 'The payload is what the workflow reads as body, so this run read body.body.<field>. Send the fields themselves: payload: { … }, as a caller\'s params arrive.'
+            }
+          : json
+      );
     })
   );
 
