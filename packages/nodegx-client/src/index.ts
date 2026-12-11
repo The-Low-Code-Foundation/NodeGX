@@ -358,6 +358,13 @@ export function createClient(options: ClientOptions): Client {
     return new NodegxError(message, { status: res.status, code });
   }
 
+  /** A failed `fetch`, with the reason Node hides in `cause` ("fetch failed (ECONNREFUSED)"). */
+  function unreachable(e: unknown): NodegxError {
+    const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
+    const why = cause?.code ?? cause?.message;
+    return new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}${why ? ` (${why})` : ''}`, { status: 0 });
+  }
+
   /** Seconds the backend asked to wait, or NaN. */
   const retryAfter = (res: Response) => Number(res.headers.get('retry-after'));
 
@@ -370,7 +377,7 @@ export function createClient(options: ClientOptions): Client {
       try {
         res = await doFetch(base + path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body) });
       } catch (e) {
-        throw new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}`, { status: 0 });
+        throw unreachable(e);
       }
       const text = await res.text();
       if (res.ok) {
@@ -725,7 +732,7 @@ export function createClient(options: ClientOptions): Client {
       }
       drop(s, gen, new NodegxError('The live stream ended.', { status: 0 }));
     } catch (e) {
-      drop(s, gen, new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}`, { status: 0 }));
+      drop(s, gen, unreachable(e));
     } finally {
       clearTimeout(hello);
     }
@@ -778,6 +785,10 @@ export function createClient(options: ClientOptions): Client {
       rows = await records(sub.c).all({ where: sub.where });
     } catch (e) {
       sub.buffer = null;
+      // A read that could not reach the backend (a socket the restart reset) is a drop: the stream reopens and syncs
+      // again. Only a refusal, or a first read, ends the subscription.
+      const s = sub.stream;
+      if ((e as NodegxError).status === 0 && sub.ready && s) return drop(s, s.gen, e as NodegxError);
       return end(sub, e as NodegxError);
     }
     const now = new Map(rows.map((r) => [r.id, r]));

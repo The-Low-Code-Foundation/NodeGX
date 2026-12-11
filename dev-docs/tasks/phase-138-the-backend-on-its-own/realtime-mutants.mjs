@@ -23,6 +23,7 @@ const MUTANTS = [
   ['client says update for a row it does not hold', CLIENT, "type: had ? 'update' : type === 'create' ? 'create' : 'enter'", "type: had ? 'update' : type === 'create' ? 'create' : 'update'"],
   ['client takes any answer as a stream', CLIENT, "if (!/text\\/event-stream/.test(res.headers.get('content-type') ?? '') || !res.body) {", 'if (!res.body) {'],
   ['client keeps refused subscriptions', CLIENT, 'for (const r of answer.rejected ?? []) {', 'for (const r of [] as { collection: string; reason: string }[]) {'],
+  ['client ends a subscription when a re-read cannot reach the backend', CLIENT, "if ((e as NodegxError).status === 0 && sub.ready && s) return drop(s, s.gen, e as NodegxError);", ''],
   ['hub skips the row ACL', HUB, "if (!this.security.devOpenActive && !canReadRecord(conn.principal, event.record)) return;", 'if (false as boolean) return;'],
   ['hub sends hidden details', HUB, 'for (const h of hidden) delete (record as Record<string, unknown>)[h.field];', 'void hidden;'],
   ['hub says leave for any update', HUB, "if (sub.leave && event.action === 'update' && !leaving) leaving = sub;", "if (sub.leave && !leaving) leaving = sub;"],

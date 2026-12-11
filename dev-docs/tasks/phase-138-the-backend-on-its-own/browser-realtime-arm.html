@@ -1,0 +1,110 @@
+<!doctype html><html><head><meta charset="utf-8"><title>realtime arm</title></head><body>
+<!--
+  P138 BOS-001 §8, the browser arm of live updates: `@nodegx/client`'s `realtime` in a page on one origin against the
+  workerd backend (`fixtures/tide-table`, `deploy cloudflare --local`) on another. Serve this folder with `client.js`
+  (a copy of packages/nodegx-client/dist/index.js) beside it, open `browser-realtime-arm.html?backend=<address>`.
+  At "WAITING FOR THE DROP" restart workerd; the page watches /health go and come back, then checks the subscription
+  was made whole. The title ends PASSED or FAILED. Invented accounts only.
+-->
+<pre id="out">running…</pre>
+<script type="module">
+import { createClient, NodegxError, memorySession } from './client.js';
+const base = new URLSearchParams(location.search).get('backend') || 'http://127.0.0.1:8841';
+const out = document.getElementById('out');
+const lines = []; let failed = 0;
+const show = () => (out.textContent = lines.join('\n'));
+const say = (ok, what, said) => { if (!ok) failed++; lines.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${said ? ': ' + said : ''}`); show(); };
+async function check(what, fn) { try { say(true, what, String((await fn()) ?? '')); } catch (e) { say(false, what, `${e.name}: ${e.message}`); } }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, read, ms = 20000) { const end = Date.now() + ms; for (;;) { const v = read(); if (v) return v; if (Date.now() > end) throw new Error('timed out waiting for ' + what); await sleep(25); } }
+const expect = (cond, said) => { if (!cond) throw new Error('not as expected: ' + said); return said; };
+function recorder() {
+  const events = [];
+  const find = (type, id) => events.find((e) => e.type === type && (id === undefined || e.record?.id === id));
+  return { events, on: (e) => events.push(e), find, wait: (t, id, ms) => until(`${t} ${id ?? ''}`, () => find(t, id), ms), types: () => events.map((e) => (e.record ? e.type : e.type)).join(', ') };
+}
+const run = Date.now().toString(36);
+// cara keeps the page's own stored session (localStorage); dan is a second person in the same page.
+const cara = createClient({ url: base, storageKey: `rt-arm-${run}` });
+const dan = createClient({ url: base, session: memorySession() });
+await check('two people sign up across origins', async () => {
+  await cara.auth.signUp({ username: `cara-rt-${run}`, password: 'cara-pass-1234' });
+  await dan.auth.signUp({ username: `dan-rt-${run}`, password: 'dan-pass-1234' });
+  return `${cara.auth.user.username}, ${dan.auth.user.username}`;
+});
+await check('a query kept live from the page: create, update, leave, enter, delete', async () => {
+  const heard = recorder();
+  const live = cara.realtime.subscribe('Score', { where: { player: `live-${run}` } }, heard.on);
+  await live.ready;
+  const row = await dan.records('Score').create({ player: `live-${run}`, points: 1 });
+  await heard.wait('create', row.id);
+  await dan.records('Score').update(row.id, { points: 2 });
+  await heard.wait('update', row.id);
+  await dan.records('Score').update(row.id, { player: `away-${run}` });
+  await heard.wait('leave', row.id);
+  await dan.records('Score').update(row.id, { player: `live-${run}` });
+  await heard.wait('enter', row.id);
+  await dan.records('Score').remove(row.id);
+  await heard.wait('delete', row.id);
+  live.close();
+  return expect(heard.types() === 'create, update, leave, enter, delete', heard.types());
+});
+await check('the record is in the shape find answers', async () => {
+  const heard = recorder();
+  const live = cara.realtime.subscribe('Score', { where: { player: `shape-${run}` } }, heard.on);
+  await live.ready;
+  const row = await dan.records('Score').create({ player: `shape-${run}`, points: 3 });
+  const got = (await heard.wait('create', row.id)).record;
+  live.close();
+  return expect(JSON.stringify(got) === JSON.stringify(await cara.records('Score').get(row.id)) && got.owner.__type === 'Pointer', JSON.stringify(got));
+});
+await check("the rules: dan's private save never arrives (cara's own does, after it)", async () => {
+  const heard = recorder();
+  const live = cara.realtime.subscribe('Save', undefined, heard.on);
+  await live.ready;
+  const his = await dan.records('Save').create({ slot: 1, state: { who: 'dan' } });
+  const hers = await cara.records('Save').create({ slot: 1, state: { who: 'cara' } });
+  await heard.wait('create', hers.id);
+  await sleep(300);
+  live.close();
+  return expect(!heard.find('create', his.id) && heard.events.length === 1, heard.types());
+});
+await check('a visitor is refused the saves in the backend\'s words', async () => {
+  const e = await createClient({ url: base, session: memorySession() }).realtime.subscribe('Save', undefined, () => {}).ready.catch((x) => x);
+  return expect(e instanceof NodegxError && e.status === 403, `${e.status} ${e.message}`);
+});
+
+// The drop: the page holds a subscription, someone restarts workerd, and the page waits for /health to go and come back.
+const heard = recorder();
+const live = cara.realtime.subscribe('Score', { where: { player: { $in: [`drop-a-${run}`, `drop-b-${run}`] } } }, heard.on);
+const a = await dan.records('Score').create({ player: `drop-a-${run}`, points: 1 });
+await live.ready;
+await until('row a', () => live.rows.some((r) => r.id === a.id)).catch(() => {});
+document.title = 'WAITING FOR THE DROP';
+lines.push(`\nWAITING FOR THE DROP (run ${run}): restart workerd now`); show();
+const up = async () => { try { return (await fetch(base + '/health', { cache: 'no-store' })).ok; } catch { return false; } };
+await check('workerd went down', async () => { for (let i = 0; i < 1800; i++) { if (!(await up())) return 'down'; await sleep(100); } throw new Error('never went down'); });
+await check('workerd came back', async () => { for (let i = 0; i < 1800; i++) { if (await up()) return 'up'; await sleep(100); } throw new Error('never came back'); });
+await check('after the drop: reopened, re-subscribed, made whole, and live again', async () => {
+  const b = await dan.records('Score').create({ player: `drop-b-${run}`, points: 1 });
+  await dan.records('Score').update(a.id, { player: `gone-${run}` });
+  await until('b held', () => live.rows.some((r) => r.id === b.id), 60000);
+  await heard.wait('leave', a.id, 60000);
+  await dan.records('Score').update(b.id, { points: 9 });
+  await heard.wait('update', b.id);
+  const rows = live.rows.map((r) => r.id);
+  return expect(rows.length === 1 && rows[0] === b.id, heard.types());
+});
+await check('signing out ends a subscription a visitor may not hold, with an error event', async () => {
+  const saves = recorder();
+  const held = cara.realtime.subscribe('Save', undefined, saves.on);
+  await held.ready;
+  await cara.auth.logOut();
+  const e = (await saves.wait('error')).error;
+  return expect(e instanceof NodegxError && e.status === 403, `${e.status} ${e.message}`);
+});
+live.close();
+lines.push(`\n${lines.filter((l) => /^(ok |FAIL)/.test(l)).length - failed}/${lines.filter((l) => /^(ok |FAIL)/.test(l)).length} from ${location.origin} against ${base}`);
+show();
+document.title = failed ? 'FAILED' : 'PASSED';
+</script></body></html>

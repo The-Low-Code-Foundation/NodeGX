@@ -261,6 +261,30 @@ describe('BOS-001 §8 — @nodegx/client live updates against a locked backend',
     watcher.realtime.close();
   });
 
+  test('a re-read that cannot reach the backend (a reset socket) does not end the subscription: it reopens and reads again', async () => {
+    let failNextRead = false;
+    const flaky: typeof fetch = (input, init) => {
+      if (failNextRead && String(input).endsWith('/classes/Score') && init?.method === 'POST' && String(init.body).includes('"_method":"GET"')) {
+        failNextRead = false;
+        return Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+      }
+      return fetch(input, init);
+    };
+    const watcher = createClient({ url: base, session: memorySession(), fetch: flaky });
+    const heard = recorder<Score>();
+    const live = watcher.realtime.subscribe<Score>('Score', { where: { name: `reset-${run}` } }, heard.on);
+    await live.ready;
+    failNextRead = true;
+    for (const conn of hub().connections.values()) conn.res.socket?.destroy();
+    const row = await bea.records<Score>('Score').create({ name: `reset-${run}`, points: 1, level: 1 });
+    await until('the failed read', () => !failNextRead);
+    // The read after the first reconnect failed; the next reconnect reads again and the row is there.
+    await until('the row', () => live.rows.some((r) => r.id === row.id), 20000);
+    expect(heard.events.filter((e) => e.type === 'error')).toEqual([]);
+    expect(heard.said('enter', row.id) ?? heard.said('create', row.id)).toBeDefined();
+    watcher.realtime.close();
+  });
+
   test('a change of session re-subscribes as the new person: her rows leave, his enter; signing out ends a subscription a visitor may not hold', async () => {
     const shared = person();
     await shared.auth.logIn(`ada-${run}`, 'ada-pass-1234');
