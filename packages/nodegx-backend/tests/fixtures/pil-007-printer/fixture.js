@@ -69,7 +69,10 @@ async function provision(req) {
   for (const [table, rows] of Object.entries(SEED)) {
     for (const row of rows) await must(req, `seed ${table}`, 'POST', `/classes/${table}`, row);
   }
-  for (const role of ['owner', 'agent']) await must(req, `role ${role}`, 'POST', '/admin/roles', { name: role });
+  // A Cloudflare deploy makes the roles the rules name before this runs; a role already there is fine.
+  const roles = await must(req, 'roles', 'GET', '/admin/roles');
+  const have = new Set((roles.roles || []).map((r) => r.name));
+  for (const role of ['owner', 'agent']) if (!have.has(role)) await must(req, `role ${role}`, 'POST', '/admin/roles', { name: role });
 
   const people = {};
   const tag = crypto.randomBytes(3).toString('hex');
