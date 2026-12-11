@@ -65,9 +65,9 @@ every backend has from its first start, with no other power: it is not an admin.
 | PIL-001 | **The `propose` step**: catalog entry (params `title`, `reason`, `values`, `deciders`, `editable`; routes `approved`, `rejected`), the `_Proposal` table, the engine's suspend (the run ends `waiting` with its snapshot in the row) | built s1 |
 | PIL-002 | **The decision**: approve / edit / reject, the run resumed from the snapshot with the final values, refused for anyone the step's `deciders` don't name, recorded in the audit trail; decided twice is a 409 | built s1 |
 | PIL-003 | **The `approver` role**: built in, may decide without being an admin | built s1 |
-| PIL-004 | **The inbox**: a *Waiting for you* page in the dashboard (first in the nav), listing proposals with Approve / Edit / Reject; the page declares the roles that see it (`approver`) so P-s3's role-scoped dashboard can admit an approver | built s1 (admin sees it; an approver's way into `/_admin` is s3's) |
-| PIL-005 | **The kit and MCP**: `listProposals` / `getProposal` / `decideProposal` in `@nodegx/backend-kit`; MCP tools to list and decide | see §7 |
-| PIL-006 | **Graded on Node and workerd**: tests that start the real service over HTTP, and the same flow on the Worker under `wrangler dev --local`, including a restart between the proposal and the decision | see §7 |
+| PIL-004 | **The inbox**: a *Waiting for you* page in the dashboard (last in the nav for now, ruling PR7), listing proposals with Approve / Edit… / Reject…; the nav entry is the back-office page `inbox` (s3's contract) and the server declares who sees it (`INBOX_PAGE`, roles `approver`), so s3's role-scoped dashboard admits an approver with one `registerOfficePage(INBOX_PAGE)` | built s1 (an admin sees it; an approver's way into `/_admin` arrives with s3) |
+| PIL-005 | **The kit and MCP**: `makeProposals({ be, session })` in `@nodegx/backend-kit` (`list`, `waiting`, `get`, `approve`, `edit`, `reject`), as a person with their session or as the operator; MCP tools `list_backend_inbox` (read) and `decide_backend_inbox` (write, absent in read-only MCP) | built s1 |
+| PIL-006 | **Graded on Node and workerd**: tests that start the real service over HTTP, and the same flow on the Worker under `wrangler dev --local`, including a restart between the proposal and the decision | built s1: Node by jest; workerd by `workerd/grade-on-workerd.mjs`, run by hand (readings in `workerd/READINGS.md`), not in CI |
 | PIL-007 | **Money Printer's decision flow as a fixture** (nice to have): the hand-built status/`moves`/two-pages pattern rebuilt as one workflow with a `propose` step, in this repo only | not started |
 | PIL-008 | **Later, not this phase:** an expiry on a proposal (*decide by*), an email to the deciders when one arrives, a `propose` step inside a reusable piece, Studio drawing the step | follow-ups |
 
@@ -96,7 +96,55 @@ every backend has from its first start, with no other power: it is not an admin.
 | PR4 | **Edit** may change only the values the step lists in `editable` (all of them when it lists none) | yes | the AI coder decides which fields a person may change (a price, a date) and which not (the recipient's id) |
 | PR5 | A `propose` step inside a **reusable piece** (`run-workflow`) | refused at run time, with a sentence saying to put it in the calling workflow | the parent is waiting on the piece's result in memory; suspending a piece needs the parent suspended too (a later task) |
 | PR6 | **Test runs** (Studio's *Test up to this step*) that reach a `propose` step write a real proposal marked `test` | yes | a test run is otherwise real (BWF-002); the inbox shows the mark |
+| PR7 | Where the inbox sits: **first in the nav, and the page the dashboard opens on when something is waiting**? | yes, but built **last** for now | it is the one page that asks something of the person; built last only because the first view is the landing page for everyone and moving it changes every other drive's first screen, which is a ruling, not a side effect |
+| PR8 | The MCP tools are called **`list_backend_inbox` / `decide_backend_inbox`**, not `…_proposals` | yes | in noodl-mcp "proposal" already means WFA-007's `create_backend_workflow propose: true`, a workflow EDIT staged for the canvas; two meanings of one word in one tool list would mislead an agent. The backend's own routes keep `/proposals` (no collision there) |
 
 ## 7. Where it stands
 
 Written by each session; the newest first.
+
+### Session 1, 2026-12-11: all of it built and graded on Node and workerd; PIL-007 not started
+
+Branch `s1-propose-inbox` (worktree `OpenNoodl-worktrees/s1-propose-inbox`, cut from `backend-first` at `7ac53c6a2`),
+not merged, not pushed. Commits, oldest first:
+
+| commit | what |
+|---|---|
+| `96e43d87b` | PIL-001..003: the `propose` step kind, the engine's suspend and resume (`workflow/continuation.ts`), `_Proposal` and `ProposalStore`/`ProposalService`, the three `/proposals` routes, the audit action `proposal.decide`, the built-in `approver` role, the docs section in `WORKFLOW-NODES.md`, bug P139-PIL-DEVOPENSYSTEM |
+| `970f74996` | PIL-004: *Waiting for you* (`views/inbox.tsx`, `inbox.ts`), Edit and Reject dialogs, "waiting for a person" in the runs list |
+| `30d1c1b9b` | PIL-005: the kit's `makeProposals`; `backend.mjs` sends `Authorization` only when it has a token |
+| `66b9a2f7d` | PIL-005: MCP `list_backend_inbox` / `decide_backend_inbox` (ruling PR8 for the names), and `nodegx-backend/tests/serve-from-source.js`, which runs this checkout's backend from source for another package's tests |
+| `ef2c86f26` | PIL-004: the nav entry takes s3's page contract (`page: 'inbox'`); who sees it is `INBOX_PAGE` in `src/proposals/inboxPage.ts` |
+| (this one) | this README, the workerd script and its readings |
+
+**What grades it** (all run on the final tree, package-local, `nice -n 19`):
+
+- `nodegx-backend`: `p139-pil-propose-and-decide` 8, `p139-pil-kit` 3, `admin-app/inbox-view` 8, with the neighbours
+  (catalog, ops-audit, door refusal, security enforcement, workflow-http, pieces, param mapping, values, every
+  `admin-app` suite, admin-dashboard): **30 suites, 380 tests, all pass**. `tsc` clean for the service and the app.
+- `noodl-mcp`: `p139InboxTools` 5 (against this checkout's backend, run from source), `toolDisclosure` 18. The resident
+  surface reads 8,280 of 8,280 tokens: it was there before this phase; the backend group is deferred and went from
+  69 to 71 tools, the same number of characters in the briefing.
+- `nodegx-project-contract`: `verbs` 31 (`propose` is a verb step kind).
+- **workerd**: `workerd/grade-on-workerd.mjs`, 9 readings before a restart of `wrangler dev` and 12 after it, all as
+  expected (`workerd/READINGS.md`). It covers AC1–AC5 on the Worker, and the approver deciding with their own session.
+  It is a script run by hand, not a jest suite: nothing in CI starts workerd, so a regression there shows only when
+  someone runs it again.
+
+**Acceptance criteria:** AC1–AC8 hold. AC6 is graded on the page's API calls (jest + Preact), not in Chrome: no
+browser drive was made, to keep within one heavy job on a shared Mac.
+
+**Not done, and where it goes:**
+
+1. **An approver's way into the dashboard.** The inbox is in `/_admin`, which admits admins only on this branch. With
+   s3-staff-backoffice merged, `registerOfficePage(INBOX_PAGE)` admits them (one line). At that merge, check that
+   the staff credential s3's `/_admin/login` issues is accepted on a `session` route (`/proposals`), not only on
+   s3's `page` routes. Until then an approver decides through the kit (`makeProposals` with their session) or an app
+   page built on it. Notes for s3 and s5 are in the session's shared notes folder.
+2. **PIL-007**, the Money Printer fixture: not started.
+3. **PIL-008**, later: a *decide by* expiry, an email to the deciders when a proposal arrives, `propose` inside a
+   piece (PR5 refuses it today), Studio drawing the step (the editor's own `StepKind` list does not have it yet).
+4. **Bug P139-PIL-DEVOPENSYSTEM** (low, unowned): under dev-open, `/classes/_Proposal` (and `_Role`, `_ApiKey`)
+   answer anyone. A deployed backend refuses to start with dev-open on, so it is local only.
+5. **Rulings PR1–PR8** (§6): each built as recommended and reversible. PR7 (inbox first, and the landing page when
+   something waits) is the one with a visible effect if Richard says yes.
