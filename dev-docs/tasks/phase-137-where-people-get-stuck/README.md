@@ -381,3 +381,66 @@ cell is now the ruling.
   events, but none of them answers "where do people get stuck".
 - **A standalone collector** for non-NodeGX backends (R8).
 - **Exporting to other analytics tools.** The data stays in the app's backend.
+
+---
+
+## 10. Session log
+
+### S1, session 1 (2026-12-11, branch `s5-stuck-s1` from `backend-first`, not merged)
+
+**S1's "done when" holds on both targets.** I ran the same scripted run on each: 30 checkouts with known refusals,
+15 followed orders, 7 failed sign-ins, 2 refused sign-ups, 5 reads refused by a rule, and a saved "Checkout" funnel.
+
+- **Node:** `packages/nodegx-backend/tests/p137-stk-s1-marketplace.test.ts` starts the real service over HTTP. It runs
+  the marketplace template's own functions under its own `nodegx.security.json`. 11 tests: the counts, the reasons,
+  "fewer than 5" with its text hidden, the column test (§3.8), the run record of a refusal, and the audited funnel routes.
+- **Cloudflare (workerd `--local`):** `s1/drive-checkouts.mjs --check` against `deploy.mjs <copy of
+  templates/marketplace> --local` reports *CHECK PASSED: every count is what the run put in.* The Worker's
+  `GET /admin/schema` does not list the `_nodegx_*` tables. A dump of those tables from the Durable Object's own
+  database finds no IP address and no value a person typed. The one stored text is a refusal reason, kept as R6 says,
+  and the readout hides it. Journeys on that Worker: `s1/journeys-on-workerd.jpg`.
+- **The MCP tool** (`where_do_people_get_stuck`, in noodl-mcp's deferred backend group): `packages/noodl-mcp/tests/
+  p137StuckTool.test.ts`, with 3 tests against a stand-in backend. Its opt-in live arm returned the run's counts from
+  the workerd Worker (4/4).
+
+**What was built** (new files unless marked):
+
+| part | where |
+|---|---|
+| the event shapes, visit id (`X-Nodegx-Visit`, UUID only), duration buckets | `src/analytics/events.ts` |
+| the store: `<dataDir>/analytics.sqlite` on Node, the object's one database on a Worker; `_nodegx_event_batches`, `_nodegx_daily`, `_nodegx_funnels`; the daily row cap | `src/analytics/AnalyticsStore.ts`, `rollup.ts` |
+| the small-group guard (rebuilt from `_library/prefabs/min-count-disclosure-guard`): one `serve()` choke point, a registry, hidden rows merged per function | `src/analytics/guard.ts` |
+| the readout and its one sentence; the only caller of `store.totals()` | `src/analytics/reads.ts` |
+| the nightly sweep as a `CronScheduler` user (`20 3 * * *`, a maintenance run record, wake mode on a Worker) | `src/analytics/AnalyticsSubsystem.ts` |
+| sign-up, failed sign-in, rule refusal and 5xx signals from the request's finish hook | `src/analytics/httpSignals.ts`; `src/server/HttpServer.ts` (changed) |
+| function calls and how they ended; the refusal marker, so a refusal's run record says `HTTP 400 refused: <reason>` and `refused: true` (§7.1 fixed) | `src/workflow/WorkflowRunner.ts` (changed); `noodl-viewer-cloud/src/nodes/cloud/response.ts` (changed, `refused: true` on the failure payload) |
+| admin routes: `GET admin/analytics`, `GET/POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id` (saves and deletes audited) | `src/analytics/routes.ts` |
+| Journeys, "Where people get stuck", under Activity in the nav; it declares its routes in `JOURNEYS_PAGE_ACCESS` | `src/admin/app/views/journeys.tsx` |
+| the MCP tool | `packages/noodl-mcp/src/tools/backendTools.ts` (changed) |
+
+**Tests:** 29 new in the backend (marketplace 11, guard 12, Journeys view 6) and 3 (+1 opt-in) in noodl-mcp, all
+green. Neighbouring suites are green as well: 176 backend tests in 13 suites, all 222 admin-app tests, noodl-mcp's
+disclosure and provision tests (31), and the viewer-cloud Response tests. Two pins changed, each with its reason: the
+admin route tally in `ops-rate-limit.test.ts` (106 → 110, four new admin routes) and the failure payload in
+`response-node.test.ts`. A mutant check made the guard hide only 1–3 instead of 1–4, and the guard test went red.
+
+**§7 re-measured:** rows 3, 5, 6 and 9 of §2 hold as written. §7.1 is fixed here. §7.2 and §7.3 belong to S2/S3 and
+weren't touched. §7.4 (unaudited sign-ins) is left to the D9 audit: S1 *counts* failed sign-ins and doesn't audit them.
+§7.5 is avoided by the `_nodegx_` names, which `listTables` already skips. R4 holds on Node: the backup's
+`CONFIG_FILES` allow-list leaves out `analytics.sqlite` and `analytics.json`.
+
+**Logged:** `dev-docs/bugs/p137-stk-localdevviewer-…` (low, needs-ruling). A local Cloudflare run refuses the
+checkout's development viewer, saying its source would be "readable by anyone", but nothing is published.
+
+### New rulings S1 raised (with my recommendation)
+
+| # | the question | recommended |
+|---|---|---|
+| **R11** | Until S2's script sends a visit id, the server sees no visit. **What does the guard count a call without one as?** | **A visit of its own** (built). The other choice is to hide every visitless group, which would hide almost everything until S2. The cost: one person who repeats the same refusal 5 times without a visit id makes their reason show. The text is still only what the function said, so no person is named. Re-ask when S2 lands, since its script sends the id. |
+| **R12** | **Two published numbers can be subtracted.** "placeOrder refused" minus the visible reasons gives the calls behind the hidden ones, and the 30-day view minus the 7-day view gives the earlier days. | **Accept and name it**, as built (the guard's docblock works it through). What it reveals is a number of calls, never a reason's text or a person. The page is admin-only, and it is the owner's own data. Re-ask before any non-admin role sees Journeys (see R14). |
+| **R13** | The nightly sweep runs at **03:20 server-local time** (UTC on a Worker). | Accept. Nobody reads it at that hour, and it makes a run record ("analytics-sweep") in Runs. |
+| **R14** | **Who sees Journeys?** | **Admin only for now** (the routes are `kind: 'admin'`). The page declares `JOURNEYS_PAGE_ACCESS = { reads, writes, shows: 'aggregates' }` so that s3's role-generic page access can offer it to a staff role later. Re-ask R12 first. |
+| **R15** | **Not counted in S1:** sign-ups through OAuth or a magic link, and row-level refusals that answer 404 (by design they look like "not found"). | Leave them out until someone asks. The 404 case can't be counted without breaking what the 404 hides. |
+| **R16** | **Saved funnels are not in backups** (they live in `analytics.sqlite`, which R4 keeps out). | Accept. A funnel is two to twelve function names and quick to redraw. If that changes, move funnel definitions into a settings JSON the backup carries. |
+| **R17** | **The deployed backend's own `/mcp` endpoint** (scoped keys) doesn't have the tool yet. Only noodl-mcp (Claude Desktop, Studio) has it. | A small follow-up after S1 is judged: one read tool on `toolSurface.ts`, behind a read scope. |
+| **R18** | `analytics.json` has a `serverSignals` switch (default on, R7), with **no button for it yet**. | Add the switch to the Journeys page in S2, beside the browser script's own switch, so both are in one place. |

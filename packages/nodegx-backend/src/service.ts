@@ -60,6 +60,7 @@ import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/P
 import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
 import { ScheduleClock } from './triggers/scheduleClock';
+import { AnalyticsSubsystem } from './analytics/AnalyticsSubsystem';
 import { BackupSubsystem } from './backup/BackupSubsystem';
 import { FileSubsystem } from './storage/FileSubsystem';
 import { ensureFilesTable } from './storage/MetadataStore';
@@ -149,6 +150,8 @@ export class BackendService {
   private scheduleClock: ScheduleClock | null = null;
   private backups: BackupSubsystem | null = null;
   private files: FileSubsystem | null = null;
+  /** P137 STK S1: where people get stuck — its own store, the recorder, the nightly sweep. */
+  private analytics: AnalyticsSubsystem | null = null;
   private emailConfig: EmailConfigState | null = null;
   private auth: AuthConfigState | null = null;
   private ops: OpsState | null = null;
@@ -578,6 +581,18 @@ export class BackendService {
       filesBucket: this.options.filesBucket,
       imageTransformer: this.options.imageTransformer
     });
+    // 2.67 P137 STK S1: where people get stuck. Its own `analytics.sqlite` (never the app's database, never in a
+    //      backup: R4), and the FOURTH user of the same CronScheduler class, for the nightly sweep. Never a reason
+    //      the backend refuses to start: a store that cannot open is disabled and says so.
+    this.analytics = new AnalyticsSubsystem({
+      wake: this.scheduleClock?.wakeFor('analytics'),
+      dataDir: this.options.dataDir,
+      executions: this.executions,
+      backendId: this.options.backendId,
+      backendName: this.options.backendName,
+      dailyRowCap: this.options.analyticsDailyRowCap
+    });
+
     // PRD-005: the signed-URL secret is settled NOW — before the port opens — rather than on
     // the first signed URL, so a deploy told not to invent secrets refuses at start and not on
     // a request a week later. Under the default stance this mints it, as first use would have.
@@ -646,6 +661,7 @@ export class BackendService {
       auth: this.auth,
       ops: this.ops,
       audit: this.audit,
+      analytics: this.analytics,
       // BMG-011: a restore from the manager swaps the database this process
       // serves. The adapter reopens the SAME path, so every holder of the
       // facade sees the restored rows; the schema manager is remade by
@@ -779,7 +795,9 @@ export class BackendService {
       httpValidators: new HttpCacheStore(this.facade),
       // FED-004 §3.3 — a name on the door. Read live, like the timeout above,
       // because the public URL it names is edited through the admin surface.
-      getHttpUserAgent: () => this.outboundUserAgent()
+      getHttpUserAgent: () => this.outboundUserAgent(),
+      // P137 STK S1: a person's function call, counted for "where people get stuck".
+      recordJourney: (event, visit) => this.analytics?.record(event, visit)
     });
     await this.runner.initialize();
     await this.runner.loadWorkflows();
@@ -819,9 +837,11 @@ export class BackendService {
 
     // 6.6 The orphan-sweep schedule (BAK-006), same mechanism, disabled by default.
     this.files.start();
+    // 6.7 P137 STK S1: the nightly sweep, the same mechanism a fourth time.
+    this.analytics.start();
     if (this.scheduleClock) {
-      const { triggers, backups, files } = this;
-      for (const sub of [triggers, backups, files]) if (sub) this.scheduleClock.register(() => sub.fireDue());
+      const { triggers, backups, files, analytics } = this;
+      for (const sub of [triggers, backups, files, analytics]) if (sub) this.scheduleClock.register(() => sub.fireDue());
     }
 
     return {
@@ -887,6 +907,10 @@ export class BackendService {
     if (this.files) {
       this.files.stop();
       this.files = null;
+    }
+    if (this.analytics) {
+      this.analytics.stop();
+      this.analytics = null;
     }
     // PRD-003: a reclaim step scheduled for the next tick must not run against a process that
     // is leaving. The handle itself was never closed here (see ExecutionHistory.close).

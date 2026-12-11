@@ -315,8 +315,13 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // admin/office/:collection/:id` (staff working one granted collection). The office routes are page-gated, and a
     // page gate classifies as `admin`: a person clicking through a back office, one request per click, never a page
     // that polls. Counted — 106 → 114.
+    // P137 STK S1 moved `admin` by 4: `GET admin/analytics` (the "where people get stuck" readout the Journeys page and
+    // the MCP tool read) and `GET`/`POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id`. Read when a
+    // person opens the page or asks the agent; a funnel is saved one at a time. Left in the `admin` budget. Counted —
+    // 106 → 110.
+    // Both merged 2026-12-11 (backend-merge): 106 + 8 + 4 → 118.
     expect(counts).toEqual({
-      admin: 114,
+      admin: 118,
       auth: 20,
       data: 20,
       files: 4,

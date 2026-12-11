@@ -25,6 +25,7 @@ import { ServerView } from './server';
 import { AuditView } from './audit';
 import { OfficeView } from './office';
 import { InboxView } from './inbox';
+import { JourneysView } from './journeys';
 
 export interface ViewProps {
   params: string[];
@@ -58,6 +59,8 @@ export const VIEWS: ViewDef[] = [
   { id: 'audit', feature: 'ops', component: AuditView },
   // P140: a granted collection, for staff (`#/office/Order`). Not in NAV: the nav makes one entry per collection.
   { id: 'office', feature: 'collections', component: OfficeView },
+  // P137 STK S1: where people get stuck (R10: "Journeys" in the nav).
+  { id: 'journeys', feature: 'journeys', component: JourneysView },
   // P139 PIL-004: things waiting for a person, where workflows run. LAST here on purpose: the dashboard lands on the
   // first view it can show, and moving the landing page is ruling PR7's, not this entry's (the nav lists it first).
   { id: 'inbox', feature: 'workflows', component: InboxView }

@@ -110,7 +110,9 @@ describe('Response node — completion', () => {
 
     send(instance);
 
-    expect(seam.delivered).toEqual([{ statusCode: 400, body: JSON.stringify({ error: 'nope' }) }]);
+    // P137 STK S1: `refused` is the refusal marker the backend's runner reads (a function's own "no, because …", told
+    // apart from any other 400). It rides beside the answer: the body the caller reads is unchanged.
+    expect(seam.delivered).toEqual([{ statusCode: 400, body: JSON.stringify({ error: 'nope' }), refused: true }]);
     expect(signals).toEqual(['done', 'completed']);
   });
 

@@ -79,7 +79,11 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Activity',
-    entries: [{ id: 'audit', label: 'Activity', feature: 'ops' }]
+    entries: [
+      { id: 'audit', label: 'Activity', feature: 'ops' },
+      // P137 STK S1 (R10): the page's heading is "Where people get stuck"; its short name here is Journeys.
+      { id: 'journeys', label: 'Journeys', feature: 'journeys' }
+    ]
   },
   {
     // P139 PIL-004. Last for now, in the order of VIEWS (which decides the landing page); moving it first, and
