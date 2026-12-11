@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "triggers": [],
+  "workflows": [
+    {
+      "id": "submit-score",
+      "name": "Submit a score, keep the best",
+      "callable": true,
+      "entry": "find",
+      "steps": [
+        {
+          "id": "find",
+          "kind": "find-records",
+          "params": {
+            "table": "Score",
+            "where": [
+              {
+                "field": "player",
+                "op": "eq",
+                "value": {
+                  "$path": "caller.id"
+                }
+              }
+            ],
+            "limit": 1
+          },
+          "routes": {
+            "empty": [
+              "make"
+            ],
+            "nonempty": [
+              "better"
+            ]
+          }
+        },
+        {
+          "id": "make",
+          "kind": "create-record",
+          "params": {
+            "table": "Score",
+            "fields": {
+              "player": {
+                "$path": "caller.id"
+              },
+              "points": {
+                "$path": "body.points"
+              }
+            }
+          },
+          "next": [
+            "made"
+          ]
+        },
+        {
+          "id": "made",
+          "kind": "return",
+          "params": {
+            "value": {
+              "best": {
+                "$path": "body.points"
+              },
+              "outcome": "first"
+            }
+          }
+        },
+        {
+          "id": "better",
+          "kind": "branch",
+          "params": {
+            "condition": {
+              "left": {
+                "$path": "body.points"
+              },
+              "op": "gt",
+              "right": {
+                "$path": "upstream.find.first.points"
+              }
+            }
+          },
+          "routes": {
+            "ontrue": [
+              "raise"
+            ],
+            "onfalse": [
+              "kept"
+            ]
+          }
+        },
+        {
+          "id": "raise",
+          "kind": "update-record",
+          "params": {
+            "table": "Score",
+            "record": {
+              "$path": "upstream.find.first"
+            },
+            "fields": {
+              "points": {
+                "$path": "body.points"
+              }
+            }
+          },
+          "next": [
+            "raised"
+          ]
+        },
+        {
+          "id": "raised",
+          "kind": "return",
+          "params": {
+            "value": {
+              "best": {
+                "$path": "body.points"
+              },
+              "outcome": "raised"
+            }
+          }
+        },
+        {
+          "id": "kept",
+          "kind": "return",
+          "params": {
+            "value": {
+              "best": {
+                "$path": "upstream.find.first.points"
+              },
+              "outcome": "kept"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

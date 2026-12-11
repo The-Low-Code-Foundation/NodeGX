@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "devOpen": false,
+  "defaults": {
+    "permissions": {
+      "find": "authenticated",
+      "get": "authenticated",
+      "create": "authenticated",
+      "update": "authenticated",
+      "delete": "authenticated"
+    },
+    "creatorOwns": true
+  },
+  "collections": {
+    "Score": {
+      "permissions": {
+        "find": "public",
+        "get": "public",
+        "create": "authenticated",
+        "update": "creator",
+        "delete": "creator"
+      },
+      "creatorOwns": false
+    }
+  },
+  "functions": {
+    "submit-score": {
+      "call": "authenticated"
+    }
+  },
+  "files": {
+    "upload": "authenticated",
+    "read": "public",
+    "delete": "nobody"
+  },
+  "signup": "public"
+}
