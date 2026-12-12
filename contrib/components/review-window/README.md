@@ -107,9 +107,12 @@ none of the rules above is enforced. To put it in front of people:
 ## Where this is going
 
 NodeGX's direction (the canon's "Where we are going") is a workflow step that waits for a person: the workflow
-proposes, waits until someone approves, edits or rejects, and then acts. Today the backend's workflows can wait for a
-time, not for a person, so each app builds its approval by hand from a record and its status, as this component does.
-When that step exists, the page can stay as it is, and the engine's half moves into the workflow.
+proposes, waits until someone approves, edits or rejects, and then acts. This component was written before that step
+existed, so it builds the approval by hand from a record and its status. The step now exists (`propose`), and
+[`templates/review-window-on-propose`](../../templates/review-window-on-propose/README.md) is the review window built
+on it: the engine's half is a workflow, a person may change a value before approving, and the steps after the decision
+run at once. Use this component where the backend has no `propose` step, or where the proposals must be ordinary
+records.
 
 ## How it was checked
 

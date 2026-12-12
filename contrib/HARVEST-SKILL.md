@@ -26,6 +26,8 @@ NodeGX is a step for a session in the NodeGX repo.
    ```bash
    node "$NODEGX/scripts/contrib/harvest.mjs" --from <the NodeGX project folder> --slug <slug> --kind template
    ```
+   If the NodeGX app is one folder of a larger project, add `--deny-from <folder>` for each other folder of it that
+   holds real names (notes, other tools): the scan then refuses those names too, and copies nothing from there.
    It prints what it stripped and what the scan found, and writes `HARVEST-REPORT.md`, `contrib.json` and `README.md`
    into the staging folder it names (`<tmp>/nodegx-contrib/<slug>/`). Exit 1 means there is work to do; that is normal.
 4. **Fix, in the staging folder only:**

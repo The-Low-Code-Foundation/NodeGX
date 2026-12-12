@@ -1,0 +1,41 @@
+{
+  "slug": "review-window-on-propose",
+  "kind": "template",
+  "title": "Review window: approve, change or reject what a workflow proposes",
+  "summary": "A backend with no pages and a small window in plain code. A program proposes to send a message, spend money or publish a notice; a workflow's propose step waits for a person; the window shows what is waiting, lets them change the text or the amount, and approve or reject. Only an approved run acts.",
+  "category": "integration",
+  "origin": {
+    "project": "the-money-printer",
+    "path": "hub"
+  },
+  "licence": "MIT",
+  "readiness": "prototype",
+  "stripped": [
+    "gitignored in the origin project: never copied (43 files, the owner's local credential and the agent and ingest keys among them)",
+    "CLAUDE.md / AGENTS.md: the origin project's agent notes",
+    "docs/: the origin project's brief, decisions and memory",
+    "NodeGX's own starter assets: the editor adds them back",
+    "seed/: the real records; an invented seed was written instead",
+    "every file of the origin app: its six pages, sixteen components, four cloud functions, tests and tools. None was kept; the decision card's content and order were rebuilt in plain code",
+    "the hand-built approval: the decisions collection, its status field, the status moves and frozen fields in the rules, and the function that wrote a proposal. A workflow's propose step replaces them",
+    "everything about what the origin measures: ventures, visits, costs, reviews, lessons, experiments and the kinds of decision it proposes",
+    "the origin's README, written for one owner, with its live address"
+  ],
+  "seed": {
+    "data": "invented",
+    "inventedNames": [
+      "Ines Varga",
+      "Tomasz Ellery"
+    ]
+  },
+  "testedOn": {
+    "nodegx": "0.4.6",
+    "date": "2026-12-12"
+  },
+  "allowedHosts": [],
+  "scrub": {
+    "by": "scripts/contrib/harvest.mjs",
+    "denyTerms": 367,
+    "at": "2026-12-12T13:02:44.345Z"
+  }
+}

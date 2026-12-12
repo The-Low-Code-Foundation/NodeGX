@@ -8,6 +8,7 @@ from another project's session: [HARVEST-SKILL.md](HARVEST-SKILL.md).
 
 | entry | kind | from | readiness | landed |
 |---|---|---|---|---|
+| [**review-window-on-propose**](templates/review-window-on-propose/README.md): a backend with no pages whose workflow waits for a person at a `propose` step, and a window in plain code where they approve, change or reject | template, `integration` | `the-money-printer/hub` | prototype: run on a local backend built from the branch that has `propose`; not deployed, not used in an app | 2026-12-12 |
 | [**review-window**](components/review-window/README.md): confirm, later or reject what a plain-code engine proposes, over a `proposals` collection | component, `integration` | `brain/ui` | prototype: not yet used in an app, and not driven with enforcement on | 2026-12-04 |
 
 The pipeline was set up and dry-run on 2026-12-03 (`dev-docs/DIRECTION.md` §0b, D9). Each entry is landed only with
@@ -48,11 +49,28 @@ people (a learner-adding cloud function, the roster, sign-in pages).
 
 **HiveClip's window** (`hiveclip/ui`, 193 component files): 1 host and 1 deny-term hit.
 
+## The first template, 2026-12-12
+
+`templates/review-window-on-propose` is the review window as D9's third step asked for it (`dev-docs/DIRECTION.md`
+§0b): the approval the Money Printer's hub built by hand, rebuilt on the `propose` step and taken through the
+pipeline as a stranger's contribution would go. The full account, with the proof run and the decisions owed, is
+`dev-docs/reviews/w3-review-window-2026-12-12.md`.
+
+| step | what happened |
+|---|---|
+| stage | `--from the-money-printer/hub --kind template`: 108 files copied, 113 left out; the first scan found 56 deny-term hits, 5 hosts and 3 emails, all in the origin's README, tests and tools |
+| rework, in the staged copy | none of the 108 files was kept. The backend was written new (four tables, the rules, one workflow with a `propose` step and the steps after a decision) and the window in plain code on `@nodegx/client`; five invented proposals from a made-up bookshop |
+| scan | `--deny-from` the origin's notes, chat tool and daily review, and a deny file kept outside the repo: 367 terms, `scrub: nothing found.` |
+| drive | a backend started from the staged project, enforcement on: one proposal changed and approved, one rejected, a restart, one approved at phone width; the later steps wrote their rows; five refusals answered as they should |
+| what the pipeline got wrong, fixed here | a host finding printed the origin's live domain in the report; a `...` in the origin became a deny term; the scan read its own last report; the landed manifest kept the first scan's stamp; the gate read nothing of a template with no page; a template and a component could share a slug |
+| what it still cannot do | run the backend's own validator on a workflow (`W3RW-GATEBLINDTOBACKEND`); say what a template with no page does in the editor's New Project picker (not measured: the report's decisions) |
+| land | `scrub: nothing found.`, `contrib:check` exit 0, `contrib:check:self-test` exit 0 |
+
 ## Next candidates
 
 | candidate | from | kind | what it needs before it lands |
 |---|---|---|---|
 | **metrics hub** | `the-money-printer/hub` | template, `dashboard` | an invented seed (a few made-up sites and a month of made-up events) written as a seed the template ships; a README for a stranger (what a collector posts, the scoped ingest key, the honesty rules in `functions/stats.js`, the decisions only the owner approves); the hub's tests kept only where they run on the invented seed; `testedOn` read on the release it is opened in |
 | **coaching app** | `vh-learning-hub/app` | template, `data-app` | the most work: `hosting/` cut (the Cloudflare route replaces it); every component that names a learner or the coach rebuilt on invented people; the vendored kits checked for their own licences or replaced by the NodeGX kit equivalents; the privacy page rewritten as a template; Digital Bricks' branding and strings replaced |
-| ~~review window~~ **landed 2026-12-04** as `components/review-window` | `brain/ui` | component, `integration` | to promote: use it once in a real app, with enforcement on, signed-in reviewers and a bound engine key; then `readiness: used-once` and `contrib:promote`. Shipped as the record-and-status pattern; the approval step (D9 direction 2) is named in its README as the direction. The quoting tool's accept / reject / edit is not in it (no edit: a proposal is frozen once written) |
+| ~~review window~~ **landed 2026-12-04** as `components/review-window` | `brain/ui` | component, `integration` | to promote: use it once in a real app, with enforcement on, signed-in reviewers and a bound engine key; then `readiness: used-once` and `contrib:promote`. Shipped as the record-and-status pattern; the approval step (D9 direction 2) now exists, and `templates/review-window-on-propose` is the review window built on it. The quoting tool's accept / reject / edit is not in it (no edit: a proposal is frozen once written) |
 | HiveClip's window | `hiveclip/ui` | component | one host; mostly specific to HiveClip's engine, so a later candidate |
