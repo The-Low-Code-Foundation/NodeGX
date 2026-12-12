@@ -85,14 +85,19 @@ export interface PreviewOptions {
 export interface Preview {
   /** Renders this snapshot. Resolves once it is on screen, or with why it is not (the last good one stays). */
   update(files: Record<string, string>): Promise<PreviewStatus>;
+  /**
+   * The node library with no app on screen: the same hidden boot page `update` uses, with these files' kits (none
+   * when omitted). What fills an editor's node picker before the person's app has run (P112-OWN008-LIBRARYFIRST).
+   */
+  loadNodeLibrary(files?: Record<string, string>): Promise<unknown>;
   /** Every batch of live values from now on. Returns the unsubscribe. */
   onTrace(listener: (batch: TraceBatch) => void): () => void;
   /** The frame on screen, for a test or a screenshot. */
   readonly frame: HTMLIFrameElement | null;
   /**
    * What the runtime says every node type is — its ports, types and docs, the JSON `getNodeLibrary()`
-   * sends the editor, with the last update's kits loaded (`undefined` before the first update). The export
-   * reads it; a home-made editor's node picker can too.
+   * sends the editor, with the last update's kits loaded (`undefined` before the first update or
+   * `loadNodeLibrary`). The export reads it; a home-made editor's node picker can too.
    */
   readonly nodeLibrary: unknown;
   /**
@@ -301,6 +306,12 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
     update(files) {
       // One at a time, in order: a slow export must not land after a newer one.
       const run = pending.then(() => show(files));
+      pending = run.catch(() => undefined);
+      return run;
+    },
+    loadNodeLibrary(files = {}) {
+      // In the same queue: a boot page and an update's boot page must not race for `nodeLibrary`.
+      const run = pending.then(() => libraryFor(files));
       pending = run.catch(() => undefined);
       return run;
     },
