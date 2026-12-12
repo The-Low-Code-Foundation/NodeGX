@@ -27,7 +27,8 @@ const NEEDS = { scheduled: 'phase', fixed: 'commit', duplicate: 'of' };
  * The packages a bug can teach (README "Bugs and the packages"): `kit:` names one, and a fixed kit bug must name
  * its `regression:`, the scenario, test or fixture that reproduces it and now ships in that package's own suite.
  */
-const KITS = ['node-spec', 'project-contract', 'preview', 'observe', 'canvas-look', 'editor-suite', 'core', 'mcp'];
+// create-nodegx, backend and client: the backend-first kit (D9) ships them to strangers too (n1-kit-stranger 2026-12-11)
+const KITS = ['node-spec', 'project-contract', 'preview', 'observe', 'canvas-look', 'editor-suite', 'core', 'mcp', 'create-nodegx', 'backend', 'client'];
 const ROOT = path.join(__dirname, '..');
 
 /** The `---` header as a flat key: value map (values may contain colons). */

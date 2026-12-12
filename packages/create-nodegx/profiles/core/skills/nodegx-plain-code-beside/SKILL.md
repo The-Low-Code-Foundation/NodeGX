@@ -31,7 +31,7 @@ The locked defaults let a signed-in person read and change only the records they
   `"creator"`, and `creatorOwns: false`. With `creatorOwns: true` (the default) each person sees only their own rows,
   so a top-ten board would show one row.
 - **Something people read before signing in:** `find` and `get` `"public"`.
-- **Something only server logic writes:** `create` `"nobody"`, and the write happens in a workflow (section 3).
+- **Something only server logic writes:** `create` `"nobody"`, and the write happens in a workflow with `"runAs": "system"` (section 3): without it the workflow writes as the caller, and the table refuses them.
 
 Test it as two people: what one makes, the other must not change.
 

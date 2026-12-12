@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Club court bookings</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<!--
+  Court bookings: one plain page for the club's NodeGX backend.
+
+  For the web developer taking this over:
+  - Everything talks to the backend through ./nodegx-client.js (the @nodegx/client package, copied as one file;
+    `npm i @nodegx/client` gives the same thing). Change BACKEND_URL below when the backend moves.
+  - Booking is the callable workflow `book-court` { court: 1-3, date: 'YYYY-MM-DD', hour: 8-21 }.
+    The backend checks everything again and refuses a second booking of the same slot (unique index on slotKey),
+    so this page never has to be trusted.
+  - Which slots are taken (without names): workflow `taken-slots` { date } -> { taken: ['court|date|hour', ...] }.
+  - My bookings: records('Booking').find(); the backend only ever returns the signed-in member's own rows.
+  - Cancel: records('Booking').remove(id); allowed only for the member's own bookings.
+-->
+<style>
+  :root { --green: #1f6f43; --green-soft: #e4f2ea; --clay: #c8643b; --ink: #1d2421; --muted: #66706b; --line: #d9dfdb; --bg: #f6f7f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--green); color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  header .who { font-size: .9rem; display: flex; align-items: center; gap: 10px; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+  h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin: 10px 0 4px; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 6px; padding: 9px 16px; background: var(--green); color: #fff; }
+  button.secondary { background: transparent; color: var(--green); border: 1px solid var(--green); }
+  header button.secondary { color: #fff; border-color: #fff; padding: 5px 12px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 6px; display: none; }
+  .msg.show { display: block; }
+  .msg.err { background: #fbe9e3; color: #8a2f12; }
+  .msg.ok { background: var(--green-soft); color: var(--green); }
+  .auth { max-width: 380px; margin: 30px auto; }
+  .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+  .days button { flex: 0 0 auto; background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 6px 10px; text-align: center; line-height: 1.2; }
+  .days button small { display: block; color: var(--muted); font-size: .75rem; }
+  .days button.on { background: var(--green); color: #fff; border-color: var(--green); }
+  .days button.on small { color: #d6eadf; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { padding: 4px; text-align: center; }
+  th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+  td.time { color: var(--muted); font-size: .9rem; width: 70px; }
+  .slot { width: 100%; padding: 8px 4px; font-size: .85rem; }
+  .slot.free { background: var(--green-soft); color: var(--green); border: 1px solid #bfdcca; }
+  .slot.free:hover { background: var(--green); color: #fff; }
+  .slot.taken { background: #eee; color: #999; cursor: default; }
+  .slot.mine { background: var(--clay); color: #fff; cursor: default; opacity: 1; }
+  .note { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+  .slot.past { background: transparent; color: #bbb; cursor: default; }
+  ul.bookings { list-style: none; padding: 0; margin: 0; }
+  ul.bookings li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+  ul.bookings li:last-child { border-bottom: 0; }
+  .empty { color: var(--muted); }
+  .legend { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎾 Court bookings</h1>
+  <div class="who" id="who" hidden><span id="whoName"></span><button class="secondary" id="logout">Sign out</button></div>
+</header>
+
+<main>
+  <!-- Signed out -->
+  <section class="auth" id="authBox">
+    <h2 id="authTitle">Sign in</h2>
+    <form id="authForm">
+      <label for="username">Name or email</label>
+      <input id="username" autocomplete="username" required>
+      <div id="emailRow" hidden>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email">
+      </div>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="8">
+      <div class="row">
+        <button type="submit" id="authSubmit">Sign in</button>
+        <button type="button" class="secondary" id="authSwitch">I'm new: make an account</button>
+      </div>
+    </form>
+    <div class="msg" id="authMsg"></div>
+  </section>
+
+  <!-- Signed in -->
+  <div id="app" hidden>
+    <section>
+      <h2>Book a court</h2>
+      <div class="days" id="days"></div>
+      <p class="note" id="dayNote" hidden>No more slots today. Pick another day.</p>
+      <table id="grid"></table>
+      <div class="legend"><span style="background:var(--green-soft);border:1px solid #bfdcca"></span>free — click to book <span style="background:var(--clay)"></span>yours <span style="background:#eee"></span>taken</div>
+      <div class="msg" id="bookMsg"></div>
+    </section>
+
+    <section>
+      <h2>My bookings</h2>
+      <ul class="bookings" id="mine"></ul>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+import { createClient } from './nodegx-client.js';
+
+// ---- Settings -----------------------------------------------------------------------------------------------
+const BACKEND_URL = 'http://127.0.0.1:8578';  // the club's NodeGX backend
+const COURTS = [1, 2, 3];
+const FIRST_HOUR = 8, LAST_HOUR = 21;          // last one-hour slot starts at 21:00
+const DAYS_AHEAD = 14;
+// ---------------------------------------------------------------------------------------------------------------
+
+const ngx = createClient({ url: BACKEND_URL });
+const $ = id => document.getElementById(id);
+let selectedDate = isoDay(new Date());
+let signingUp = false;
+
+function isoDay(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function hh(h) { return `${String(h).padStart(2, '0')}:00`; }
+function niceDay(iso, long) {
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric' });
+}
+// The backend's own words, without its technical prefix.
+function say(el, text, kind = 'err') {
+  el.textContent = String(text || '').replace(/^Step "[^"]*" rejected the data:\s*/, '').replace(/^Step "[^"]*" failed:\s*/, '');
+  el.className = `msg show ${kind}`;
+}
+function hush(el) { el.className = 'msg'; }
+
+// ---- Signing in ---------------------------------------------------------------------------------------------
+function showAuthMode() {
+  $('authTitle').textContent = signingUp ? 'Make an account' : 'Sign in';
+  $('authSubmit').textContent = signingUp ? 'Make my account' : 'Sign in';
+  $('authSwitch').textContent = signingUp ? 'I already have an account' : "I'm new: make an account";
+  $('emailRow').hidden = !signingUp;
+  $('username').previousElementSibling.textContent = signingUp ? 'Your name (used to sign in)' : 'Name';
+  $('password').autocomplete = signingUp ? 'new-password' : 'current-password';
+  hush($('authMsg'));
+}
+$('authSwitch').onclick = () => { signingUp = !signingUp; showAuthMode(); };
+
+$('authForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const username = $('username').value.trim(), password = $('password').value, email = $('email').value.trim();
+  $('authSubmit').disabled = true;
+  try {
+    if (signingUp) await ngx.auth.signUp(email ? { username, password, email } : { username, password });
+    else await ngx.auth.logIn(username, password);
+    await showSignedIn();
+  } catch (e) {
+    say($('authMsg'), e.message || 'That did not work. Please try again.');
+  } finally { $('authSubmit').disabled = false; }
+};
+
+$('logout').onclick = async () => { try { await ngx.auth.logOut(); } catch {} showSignedOut(); };
+
+function showSignedOut() {
+  $('authBox').hidden = false; $('app').hidden = true; $('who').hidden = true;
+  $('password').value = '';
+}
+
+async function showSignedIn() {
+  const me = ngx.auth.user || await ngx.auth.me();
+  $('whoName').textContent = `Signed in as ${me.username || me.email}`;
+  $('authBox').hidden = true; $('app').hidden = false; $('who').hidden = false;
+  hush($('bookMsg'));
+  drawDays();
+  await refresh();
+}
+
+// ---- Booking --------------------------------------------------------------------------------------------------
+function drawDays() {
+  const box = $('days'); box.innerHTML = '';
+  for (let i = 0; i <= DAYS_AHEAD; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const iso = isoDay(d);
+    const b = document.createElement('button');
+    b.innerHTML = `${i === 0 ? 'Today' : niceDay(iso)}<small>${d.toLocaleDateString(undefined, { month: 'short' })}</small>`;
+    if (iso === selectedDate) b.className = 'on';
+    b.onclick = () => { selectedDate = iso; hush($('bookMsg')); drawDays(); refresh(); };
+    box.appendChild(b);
+  }
+}
+
+let mine = [];
+async function refresh() {
+  try {
+    const [taken, myRows] = await Promise.all([
+      ngx.functions.call('taken-slots', { date: selectedDate }),
+      ngx.records('Booking').all({ order: ['date', 'hour'] })
+    ]);
+    mine = myRows;
+    drawGrid(new Set(taken.taken || []));
+    drawMine();
+  } catch (e) {
+    if (e.signedOut) return showSignedOut();
+    say($('bookMsg'), e.message);
+  }
+}
+
+function drawGrid(taken) {
+  const grid = $('grid');
+  const now = new Date(), today = isoDay(now);
+  const mineHere = new Set(mine.filter(b => b.date === selectedDate).map(b => b.slotKey));
+  let html = `<tr><th></th>${COURTS.map(c => `<th>Court ${c}</th>`).join('')}</tr>`;
+  for (let h = FIRST_HOUR; h <= LAST_HOUR; h++) {
+    html += `<tr><td class="time">${hh(h)}</td>`;
+    for (const c of COURTS) {
+      const key = `${c}|${selectedDate}|${h}`;
+      const past = selectedDate === today && h <= now.getHours();
+      if (mineHere.has(key)) html += `<td><button class="slot mine" disabled>Yours</button></td>`;
+      else if (taken.has(key)) html += `<td><button class="slot taken" disabled>Taken</button></td>`;
+      else if (past) html += `<td><button class="slot past" disabled>–</button></td>`;
+      else html += `<td><button class="slot free" data-court="${c}" data-hour="${h}">Book</button></td>`;
+    }
+    html += '</tr>';
+  }
+  grid.innerHTML = html;
+  $('dayNote').hidden = !(selectedDate === today && now.getHours() >= LAST_HOUR);
+  grid.querySelectorAll('.slot.free').forEach(b => b.onclick = () => book(Number(b.dataset.court), Number(b.dataset.hour), b));
+}
+
+async function book(court, hour, btn) {
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    await ngx.functions.call('book-court', { court, date: selectedDate, hour });
+    say($('bookMsg'), `Booked: Court ${court}, ${niceDay(selectedDate, true)}, ${hh(hour)}–${hh(hour + 1)}.`, 'ok');
+  } catch (e) {
+    if (e.signedOut) return showSignedOut();
+    say($('bookMsg'), e.message);
+  }
+  await refresh();
+}
+
+function drawMine() {
+  const list = $('mine');
+  const today = isoDay(new Date());
+  const upcoming = mine.filter(b => b.date >= today).sort((a, b) => (a.date + String(a.hour).padStart(2, '0')).localeCompare(b.date + String(b.hour).padStart(2, '0')));
+  if (!upcoming.length) { list.innerHTML = '<li class="empty">No bookings yet. Pick a free slot above.</li>'; return; }
+  list.innerHTML = '';
+  for (const b of upcoming) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span><strong>Court ${b.court}</strong> · ${niceDay(b.date, true)} · ${hh(b.hour)}–${hh(b.hour + 1)}</span>`;
+    const x = document.createElement('button');
+    x.className = 'secondary'; x.textContent = 'Cancel';
+    x.onclick = async () => {
+      if (!confirm(`Cancel Court ${b.court} on ${niceDay(b.date, true)} at ${hh(b.hour)}?`)) return;
+      x.disabled = true;
+      try { await ngx.records('Booking').remove(b.id || b.objectId); say($('bookMsg'), 'Booking cancelled.', 'ok'); }
+      catch (e) { say($('bookMsg'), e.message); }
+      await refresh();
+    };
+    li.appendChild(x);
+    list.appendChild(li);
+  }
+}
+
+// ---- Start ----------------------------------------------------------------------------------------------------
+showAuthMode();
+if (ngx.auth.user) showSignedIn().catch(showSignedOut); else showSignedOut();
+</script>
+</body>
+</html>

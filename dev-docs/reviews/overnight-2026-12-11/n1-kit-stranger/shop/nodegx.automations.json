@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "workflows": [],
+  "triggers": [
+    {
+      "id": "trg_ahGbOp_lYYPZ",
+      "type": "schedule",
+      "name": "Weekly price review (Mondays 8:00)",
+      "enabled": true,
+      "target": {
+        "kind": "function",
+        "name": "Cloud Functions/Weekly Price Review"
+      },
+      "schedule": {
+        "cron": "0 8 * * 1",
+        "missedFirePolicy": "run-once-on-start",
+        "overlapPolicy": "skip"
+      }
+    }
+  ]
+}
