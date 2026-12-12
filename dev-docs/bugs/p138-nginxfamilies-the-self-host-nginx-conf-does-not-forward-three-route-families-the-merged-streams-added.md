@@ -1,7 +1,9 @@
 ---
 id: P138-NGINXFAMILIES
 title: On `backend-first` the self-host `nginx.conf` forwards no `/.well-known`, `/connector` or `/proposals`, three route families the merged second-wave streams added, so `deploy-assets.test.ts` is red
-status: open
+status: fixed
+commit: afda8533e
+regression: packages/nodegx-backend/tests/deploy-assets.test.ts
 severity: medium
 area: backend / self-host deploy (`packages/nodegx-backend/deploy/nginx.conf`)
 found: P138 BOS-001 session 3 (`w2-client-realtime`, off `backend-first` b5241e958), 2026-12-11, running the backend suites that touch realtime and the facade
@@ -14,3 +16,7 @@ answers them.
 
 Fix (not done here, not this stream's file): add the three families to `nginx.conf`'s forwarded locations, or mark a
 family not exposed in the conf as `/metrics` is, then the test is green again.
+
+**Fixed in afda8533e (2026-12-12, landing prep).** By then the missing list had five names: wave 2 (P137 STK S2) added
+`analytics` and `analytics.js`. All five are in the alternation, and in SELF-HOSTING.md's reserved names. `.well-known`
+and `analytics.js` are written `\.` in the conf, and the spec reads that back as a dot. 22/22.
