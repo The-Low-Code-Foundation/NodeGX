@@ -253,8 +253,6 @@ describeIf('BRG-006 — the drive: a real app crosses', () => {
   let declaredAfter: Record<string, string> = {};
   let sourceDbSha = '';
   let sourceDbShaAfter = '';
-  /** AC7: the SQLite file when the app comes back to it, before the probe runs a workflow. */
-  let backDbSha = '';
   let executionsAfterCutover: { rows: number; file: string | null } = { rows: 0, file: null };
   let workflowElapsedMs = 0;
   let workflowRunText = '';
@@ -868,12 +866,6 @@ describeIf('BRG-006 — the drive: a real app crosses', () => {
     // AC7 — going back
     // -------------------------------------------------------------------------------------------
     await stopService();
-    // Hashed HERE, before the probe: since P142 DUR-001 every workflow run keeps its checkpoint as
-    // a `_RunCheckpoint` row in the app's own database (written as it runs, deleted when it ends),
-    // so the probe's own runs change the file. Richard ruled 2026-12-12 that checkpoints belong in
-    // the app's database (they move with the data); LAND1212-RUNSWRITEAPPDB. What AC7 claims is
-    // that the Postgres period never touched this file, and this is the moment that says so.
-    backDbSha = sha256File(dbPath());
     await startOn(null);
     afterBack = await probe();
     declaredAfter = hashDeclarations();
@@ -1130,10 +1122,8 @@ describeIf('BRG-006 — the drive: a real app crosses', () => {
       expect(normalise(afterBack)).toEqual(normalise(control));
     });
 
-    it('and the file it comes back to is the one AC1 hashed', () => {
-      // Not after the probe: the probe's runs write their checkpoints into this file (see where
-      // backDbSha is taken). The app's data reading the same is the case above.
-      expect(backDbSha).toBe(sourceDbSha);
+    it('and the file is the one AC1 hashed', () => {
+      expect(sha256File(dbPath())).toBe(sourceDbSha);
     });
   });
 });

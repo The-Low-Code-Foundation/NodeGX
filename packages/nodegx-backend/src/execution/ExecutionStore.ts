@@ -31,6 +31,7 @@
  * @module nodegx-backend/execution/ExecutionStore
  */
 
+import { SqliteRunCheckpoints, type RunCheckpoints } from '../workflow/RunCheckpointStore';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -205,6 +206,8 @@ export class ExecutionHistory {
   private store: CloudExecutionStore | null = null;
   private db: PragmaDatabase | null = null;
   private operational: IOperationalStore | null = null;
+  /** P142: the runs' checkpoints, a table in this history's own database (`RunCheckpointStore.ts`). */
+  private checkpoints: SqliteRunCheckpoints | null = null;
   private status: ExecutionHistoryStatus = { enabled: false, dbPath: null, error: null };
   private getRetentionDays: (() => number) | null = null;
   private getMaxCount: (() => number) | null = null;
@@ -257,12 +260,15 @@ export class ExecutionHistory {
         ? new PgOperationalStore(storageUrl)
         : new SqliteOperationalStore(db as unknown as SqlDatabase);
       if (!storageUrl) this.carryLegacyIdempotency(db as unknown as SqlDatabase);
+      // P142 (ruled 2026-12-12, "Beside executions.sqlite"): never the app's database, whatever the storage URL.
+      this.checkpoints = new SqliteRunCheckpoints(db as unknown as SqlDatabase);
       this.status = { enabled: true, dbPath, error: null };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       this.store = null;
       this.db = null;
       this.operational = null;
+      this.checkpoints = null;
       this.status = { enabled: false, dbPath, error: message };
     }
     return this.status;
@@ -326,6 +332,7 @@ export class ExecutionHistory {
    */
   close(): void {
     this.closed = true;
+    this.checkpoints = null;
     if (this.reclaimTimer) {
       clearTimeout(this.reclaimTimer);
       this.reclaimTimer = null;
@@ -342,6 +349,14 @@ export class ExecutionHistory {
         console.error('[nodegx-backend] operational store did not close cleanly:', e instanceof Error ? e.message : e);
       });
     }
+  }
+
+  /**
+   * P142: where the runs keep their checkpoints, beside the history (null while the history is off or closed, and then
+   * runs are not durable).
+   */
+  runCheckpoints(): RunCheckpoints | null {
+    return this.closed ? null : this.checkpoints;
   }
 
   /**

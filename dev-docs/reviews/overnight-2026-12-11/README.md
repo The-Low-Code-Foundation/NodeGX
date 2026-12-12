@@ -127,8 +127,10 @@ and `cline-dev` is untouched.
     writes a `_RunCheckpoint` row into the app's own database, so the SQLite file changes on the way back. It's red on
     `w2-durable-runs` alone. Either the runs belong in the app's database (then the test should hash before its probe),
     or they go beside `executions.sqlite` (then it's a P142 storage change).
-    **Ruled the same morning: "In the app's database".** The test now hashes the file before the probe, the bug is
-    closed, and brg-006 is 22/22 again.
+    **Ruled the same day: "Beside executions.sqlite"** (Richard, shown both readings; it replaces an earlier "In the
+    app's database", which `35a066fea` recorded with a test change). Fixed by the storage move on branch
+    `p142-checkpoint-store`: the checkpoints are a `run_checkpoints` table in the run history's database, AC7 hashes
+    after its probe again, unchanged from before `35a066fea`, and is green.
 - Other suites: client 18/18, where-contract 62/62, viewer-cloud 275/275, viewer-react dep-002 13/13, and mcp's
   backendTools plus p139Pil007PrinterMcp 36/36. The full mcp and editor suites were not re-run on the landing.
 

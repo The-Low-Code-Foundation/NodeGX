@@ -1469,7 +1469,7 @@ In the browser a Timer is nearly free. Here it depends on how long the wait is
 
 - **A wait of a minute or more ends the run.** The run is recorded `waiting`
   ("waiting until 10 Jan 2027, 09:00 UTC" in the dashboard and the MCP), keeps
-  its place in a checkpoint (the system table `_RunCheckpoint`) and holds no
+  its place in a checkpoint (beside the run history, never in the app's data) and holds no
   concurrency slot and no process. When the time comes the service wakes it (a
   timer on Node, the Durable Object's alarm on Cloudflare) and the run carries on
   in its own record, with the payload and caller it started with. A restart or an

@@ -19,7 +19,13 @@
  * Worker). `cloudflare/nodeSqlite.ts` adds any further table the history opens there, so a table added later is
  * covered without editing this list.
  */
-export const HISTORY_TABLES: readonly string[] = ['workflow_executions', 'execution_steps', 'operational_records'];
+export const HISTORY_TABLES: readonly string[] = [
+  'workflow_executions',
+  'execution_steps',
+  'operational_records',
+  // P142: the runs' checkpoints, beside the history (ruled 2026-12-12); each holds a run's payload and caller.
+  'run_checkpoints'
+];
 
 const historyTables = new Set<string>(HISTORY_TABLES);
 

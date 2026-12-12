@@ -86,6 +86,53 @@ http://127.0.0.1:8842 — P142 on workerd, again
 All readings as expected.
 ```
 
+## Deploy 3, 2026-12-12: the checkpoints beside the run history (DR10)
+
+Branch `p142-checkpoint-store`: a run's checkpoint is a row of `run_checkpoints`, which the history's `node:sqlite` shim
+puts in the Durable Object's database beside `workflow_executions`, instead of a `_RunCheckpoint` record. Same cycle:
+`--start`, SIGKILL inside the held wait, restart, 95 s untouched, `--after`, then the storage and the data doors read
+while the Worker was up, then restart, 70 s, `--again`.
+
+```
+✓ p142-held is accepted — HTTP 201 
+✓ p142-later is accepted — HTTP 201 
+✓ p142-far is accepted — HTTP 201 
+✓ a 70 s wait ends the run waiting, at once (DUR-003) — HTTP 200 status=waiting in 16 ms
+✓ it says "waiting until …" — waiting until 12 Dec 2026, 12:42 UTC
+✓ a second run of the concurrency-1 workflow also waits at once: the first holds no slot — status=waiting
+✓ a two-day wait is accepted and waits — 2026-12-14T12:41:16.822Z
+✓ the two-day run is cancelled (DUR-003) — HTTP 200
+✓ the first mark was written — a=success 
+✓ the held run is running, in its wait
+--- restart, 95 s untouched ---
+✓ the held run finished, in its own record — status=success 
+✓ …carried on before anyone called the Worker (the alarm did it) — completedAt=1797079366941 firstAsk=1797079380893
+✓ …after one restart, said so — restarts=1
+✓ …its wait (pure) ran again: an interrupted row, then a finished one — error,success
+✓ …each mark once
+✓ the first waiting run woke and finished after the restart — status=success engine=success
+✓ …with its own payload, having waited at least 70 s — {"who":"later","waited":70004}
+✓ …its wait one row, each mark once
+✓ the second waiting run woke and finished after the restart — status=success engine=success
+✓ …with its own payload, having waited at least 70 s — {"who":"second","waited":70016}
+✓ …its wait one row, each mark once
+✓ …woken by the alarm before anyone called (DUR-003) — completedAt=1797079346828
+✓ the cancelled two-day run is still cancelled — cancelled
+✓ the collection holds each mark once — HTTP 200 ["held-a","held-b","later-a","later-a","later-b","later-b"]
+--- restart, 70 s untouched ---
+✓ after another restart nothing was carried on again: the same marks — 6 of 6
+✓ the records are unchanged
+```
+
+Where the rows are, and who can reach them (read with the Worker up, after `--after`):
+
+```
+the Durable Object's SQLite file: tables workflow_executions, run_checkpoints, P142Mark; no _RunCheckpoint
+/api/_schema, /admin/schema (admin):   list P142Mark; list neither run_checkpoints nor workflow_executions
+an API key with classes:*:  /classes/P142Mark 200   /classes/run_checkpoints 403   /classes/workflow_executions 403
+the same key, /mcp tools/list:  12 tools, 4 for P142Mark, none for run_checkpoints or workflow_executions
+```
+
 ## What these do not cover
 
 - An eviction of the Durable Object by Cloudflare itself (not a process kill): the alarm and the checkpoint rows are

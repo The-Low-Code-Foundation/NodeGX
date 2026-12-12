@@ -57,7 +57,7 @@ import { AuditLog, ensureAuditTable } from './ops/audit';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
 import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
-import { ensureRunCheckpointTable, RunCheckpointStore } from './workflow/RunCheckpointStore';
+import { carryLegacyCheckpoints } from './workflow/RunCheckpointStore';
 import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
 import { ScheduleClock } from './triggers/scheduleClock';
@@ -488,8 +488,9 @@ export class BackendService {
       backendName: this.options.backendName,
       // P139 PIL-001: a `propose` step's proposals are records (`_Proposal`), so they outlive the process.
       getProposals: () => (this.facade ? new ProposalStore(this.facade) : null),
-      // P142 DUR-001: so are the runs' checkpoints (`_RunCheckpoint`): a run outlives the process that started it.
-      ...(this.facade ? { checkpoints: new RunCheckpointStore(this.facade) } : {})
+      // P142 DUR-001: a run outlives the process that started it. Its checkpoints sit beside the run history
+      // (`run_checkpoints` in executions.sqlite / the Durable Object), never in the app's database (ruled 2026-12-12).
+      ...(this.executions.runCheckpoints() ? { checkpoints: this.executions.runCheckpoints()! } : {})
     });
 
     // 2.5 Realtime (BAK-001): the change bus taps the adapter's post-commit
@@ -817,6 +818,19 @@ export class BackendService {
     // 5.5 WF-001 durability recovery, P142: a run with a checkpoint carries on from its last step (or goes back to the
     //     clock, when it waits on a long wait); an execution left `running` with none is marked failed+interrupted —
     //     nothing silently half-runs.
+    // A checkpoint P142's first build left in the app's database (`_RunCheckpoint`) moves beside the history first,
+    // so a run that was waiting when the backend was upgraded still wakes.
+    const checkpoints = this.executions.runCheckpoints();
+    if (this.facade && checkpoints) {
+      try {
+        const moved = await carryLegacyCheckpoints(this.facade, checkpoints);
+        // eslint-disable-next-line no-console
+        if (moved > 0) console.warn(`[nodegx-backend] P142: moved ${moved} run checkpoint(s) out of the app's database, beside the run history.`);
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn(`[nodegx-backend] P142: the old run checkpoints could not be moved: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     const recovered = await this.workflows.start();
     const interruptedRecovered = recovered.interrupted;
     if (recovered.resumed > 0 || recovered.waiting > 0) {
@@ -1265,8 +1279,6 @@ export class BackendService {
     // P139 PIL-001: the proposals `propose` steps write, each holding its run's continuation. A system collection,
     // so the only way in is the proposal routes, which decide who may see and decide each one.
     if (this.facade) ensureProposalTable(this.facade);
-    // P142 DUR-001: the runs' checkpoints. A system collection: no front door reaches it.
-    if (this.facade) ensureRunCheckpointTable(this.facade);
   }
 
   /**

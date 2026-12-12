@@ -35,9 +35,10 @@ snapshot, taken after every step, so any run can be finished by the next process
 **A checkpoint is P139's snapshot, taken after each step.** The engine already runs the DAG in one forward pass, and a
 resumed run already skips every step that has an outcome (P139's `outcomes.has(step.id)`). So a checkpoint is the
 snapshot (`RunSnapshot`: the definition the run started with, the payload, every outcome, the edges taken, the caller,
-the test flag, the trigger, never a session token) written to a system collection, `_RunCheckpoint`, after each step,
-and deleted when the run ends. It lives in the same SQLite (Node) or Durable Object SQLite (Worker) as every record,
-so it survives what the records survive.
+the test flag, the trigger, never a session token) written to the table `run_checkpoints` after each step, and
+deleted when the run ends. It lives beside the run history (DR10, ruled 2026-12-12): in `executions.sqlite` on Node,
+and in the Durable Object's database on a Worker, reserved with the history tables, so it survives what the history
+survives and the app's own database holds only the app's data.
 
 **At a start, a run with a checkpoint carries on.** `recoverInterrupted` becomes `recover`: a checkpoint left
 `running` (the process died mid-run) is resumed from its last finished step; a checkpoint `waiting` is given back to
@@ -80,7 +81,7 @@ run suspends on `propose`, its checkpoint is deleted: the proposal row owns the 
 
 | task | what | state |
 |---|---|---|
-| DUR-001 | **The checkpoint**: `_RunCheckpoint` and `RunCheckpointStore`; the engine writes one after each step of a top-level run and deletes it at the end; the snapshot's new optional fields | ✅ built, session 1 |
+| DUR-001 | **The checkpoint**: `run_checkpoints` beside the run history (`SqliteRunCheckpoints`; first built as `_RunCheckpoint` in the app's database, moved by DR10); the engine writes one after each step of a top-level run and deletes it at the end; the snapshot's new optional fields | ✅ built, session 1 |
 | DUR-002 | **Resume at a start**: `recover()` resumes a `running` checkpoint from its last step, in its own record (`continueExecution`), the in-flight step run again or failed by DR1; the Worker's watchdog alarm while a run is running (built as `WorkflowSubsystem.start()`/`fireDue()`) | ✅ built, session 1 |
 | DUR-003 | **Waits as suspensions**: `wait`/`wait-until` of a minute or more end the run `waiting` with `waitingUntil`; a Node timer or the object's alarm wakes it; the cap 365 days, `days` as a unit; cancel a waiting run | ✅ built, session 1 |
 | DUR-004 | **Said in plain words**: the runs list and the workflows' last-run chip say *waiting until …* and *resumed after a restart*; the run result and `lastRuns` carry `said`, which the MCP tools return | ✅ built, session 1 |
@@ -117,10 +118,59 @@ run suspends on `propose`, its checkpoint is deleted: the proposal row owns the 
 | DR7 | A run **edited while it waits** finishes the definition it started with | yes | P139's PR1, for the same reason: a renamed step would strand the run |
 | DR8 | A **test run** (*Test up to this step*) that reaches a long wait suspends like any other | yes | a test run is otherwise real (BWF-002); the person can cancel it |
 | DR9 | A long wait **inside a reusable piece** (`run-workflow`) | held in memory as before, with the old 24-hour cap | the calling run waits for the piece in memory (P139's PR5); suspending a piece needs its parent suspended too, a later task |
+| DR10 | Where a run's **checkpoint** is kept | **Ruled 2026-12-12 (Richard): "Beside executions.sqlite".** Built so: `run_checkpoints` in the run history's database | It replaces "In the app's database", ruled earlier the same day (LAND1212-RUNSWRITEAPPDB). The app's database holds only the app's data, so running a workflow leaves it byte for byte as it was (BRG-006 AC7). The cost: a backup that leaves out `executions.sqlite` leaves out the waiting runs too |
 
 ## 7. Where it stands
 
 Written by each session; the newest first.
+
+### Session 2, 2026-12-12: the checkpoints move beside the run history (DR10)
+
+Branch `p142-checkpoint-store` (off `backend-first` at `35a066fea`, after `w2-durable-runs` was merged there).
+DR10 ruled by Richard: "Beside executions.sqlite". It replaces "In the app's database", ruled earlier the same day and
+recorded in `35a066fea` by changing BRG-006 AC7.
+
+**What changed.**
+
+- `RunCheckpointStore.ts`: `SqliteRunCheckpoints`, a `run_checkpoints` table, replaces the facade-backed
+  `_RunCheckpoint` store.
+- `ExecutionStore`: opens the table on the history's own database and hands it out (`runCheckpoints()`). That
+  database is `executions.sqlite` on Node, whatever the storage URL (Postgres included), and the Durable Object's
+  database on a Worker.
+- `service.ts`: passes it to the workflow subsystem, and no longer makes `_RunCheckpoint`.
+- `historyTables.ts`: names `run_checkpoints` with the history tables, so the system-collection gate refuses it at
+  `/classes`, `/api`, `/mcp` and in the Data Browser. On the Worker the shim also reserves it as it runs the DDL.
+- BRG-006 AC7: put back as it was before `35a066fea`, hashing the file after the probe runs workflows.
+
+**A run that was waiting at the upgrade.** A start first moves any `_RunCheckpoint` row into `run_checkpoints` and
+deletes it from the app's database (`carryLegacyCheckpoints`), then carries on and wakes runs as before. A waiting run
+keeps its wake time; one that was running is carried on like any other after a restart. The emptied `_RunCheckpoint`
+table stays (a system collection, unreachable). On a start with no such table the move costs one schema lookup. Only
+backends built from `backend-first` since `w2-durable-runs` was merged there can have such rows: P142 was never released.
+
+**What it costs.** A backup leaves out `executions.sqlite` (it always has), so a restored backup has no waiting runs.
+The same holds if the history is turned off or fails to open: runs then run in memory, as before P142.
+
+**Graded.**
+
+- `tests/p142-checkpoints-beside-history.test.ts` (4 tests):
+  - On Node, a waiting run's row is in `executions.sqlite`, the app's `data/local.db` has no table for it, and a
+    cancelled run's row is gone.
+  - Through the Worker's shim, the table is reserved and the store works.
+  - The one-time move: a waiting run keeps its wake, and a row already moved is not overwritten.
+- `p141-historytools`: now reads the checkpoint DDL too.
+- **Mutant** (the first build's app-database store put back): turns AC7 ("and the file is the one AC1 hashed") and the
+  new Node test red, and nothing else.
+- BRG-006 with `NODEGX_REQUIRE_PG=1`: 22 of 22, run with `p142-dur-runs-survive`, 4 of 4.
+- 78 suites, 922 of 922, in band:
+  - P139, P142, P141 history tools, `backend-first-merge-seams`, `workflow-*`, `ops-rate-limit`, BOS-002;
+  - P132 BWF, triggers, backups, retention, PRD, UPG-001, admin-app, ISL-039, `service-http`, BMG-009.
+- `npm run typecheck`: clean.
+- workerd `--local`: deploy 3 in `workerd/READINGS.md`, 26 readings all as expected, plus the storage and the data
+  doors read with a `classes:*` key. The key reaches `P142Mark` and is refused `run_checkpoints`, which also gets no
+  `/mcp` tool.
+
+**No route added.** `ops-rate-limit`'s tally is untouched.
 
 ### Session 1, 2026-12-11
 

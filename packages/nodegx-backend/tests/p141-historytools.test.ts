@@ -49,10 +49,12 @@ describe('the gate: the history\'s tables are system collections', () => {
     // new table at review time, before any Worker runs.
     const sources = [
       path.resolve(__dirname, '../../noodl-viewer-cloud/src/execution-history/store.ts'),
-      path.resolve(__dirname, '../src/persistence/SqliteOperationalStore.ts')
+      path.resolve(__dirname, '../src/persistence/SqliteOperationalStore.ts'),
+      // P142: the runs' checkpoints, beside the history (ruled 2026-12-12).
+      path.resolve(__dirname, '../src/workflow/RunCheckpointStore.ts')
     ];
     const created = sources.flatMap((f) => createdTables(fs.readFileSync(f, 'utf8')));
-    expect(created).toEqual(expect.arrayContaining(['workflow_executions', 'execution_steps', 'operational_records']));
+    expect(created).toEqual(expect.arrayContaining(['workflow_executions', 'execution_steps', 'operational_records', 'run_checkpoints']));
     expect(created.filter((name) => !name.startsWith('_') && !HISTORY_TABLES.includes(name))).toEqual([]);
   });
 
