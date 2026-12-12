@@ -9,6 +9,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import esbuild from 'esbuild';
+import { createRequire as ownRequire } from 'node:module';
+import { fileURLToPath as ownPath } from 'node:url';
+// N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+const { ownBuildOutput } = ownRequire(import.meta.url)('../../scripts/devtools/own-build-output.js');
+ownBuildOutput(ownPath(new URL('./dist', import.meta.url)));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shared = { bundle: true, platform: 'neutral', target: 'es2019', entryPoints: ['src/index.ts'], logLevel: 'info', absWorkingDir: here };

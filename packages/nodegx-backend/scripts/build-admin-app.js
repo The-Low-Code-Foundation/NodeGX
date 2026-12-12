@@ -47,6 +47,8 @@ function buildTokens() {
 }
 
 async function buildAdminApp() {
+  // N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+  require('../../../scripts/devtools/own-build-output.js').ownBuildOutput(path.join(pkgRoot, 'build'));
   fs.mkdirSync(OUT_DIR, { recursive: true });
   buildTokens();
   await esbuild.build({
