@@ -103,6 +103,21 @@ every backend has from its first start, with no other power: it is not an admin.
 
 Written by each session; the newest first.
 
+### Session 3, 2026-12-12: the inbox from plain code (`@nodegx/client`), OVN1212-PROPOSEPAGELESS
+
+Branch `w3-client-proposals` (off `backend-first` at `6acf1e0d8`), not merged, not pushed. Report:
+[`dev-docs/reviews/w3-client-proposals-2026-12-12.md`](../../reviews/w3-client-proposals-2026-12-12.md).
+
+- `@nodegx/client` has `proposals`: `list({ status, limit, skip })`, `all()`, `get(id)`, `approve(id)`,
+  `edit(id, values)`, `reject(id)`. §3's table has a fourth surface now: a page of the person's own, with their session.
+- `GET /proposals` takes `skip`, and `limit` and `skip` count what the caller may see (W3-PROPOSALPAGEBLIND, fixed:
+  more than 200 of another role's proposals hid a decider's own).
+- Graded on a locked Node backend (7 tests, 16 mutants), on workerd `--local` (13/13) and from a page on another
+  origin (10/10): `phase-138-the-backend-on-its-own/proposals-arm.mjs`, `browser-proposals-arm.html`,
+  `proposals-mutants.mjs`.
+- **Not built:** a runtime node, so a NodeGX *page* still sends its person to *Waiting for you*. A ruling (PR11:
+  should a pages app decide on its own page) and then a task.
+
 ### Session 2, 2026-12-11: PIL-007, Money Printer's decision flow on `propose`, graded on Node and workerd
 
 Branch `w2-pil007-printer` (worktree `OpenNoodl-worktrees/w2-pil007-printer`, cut from `backend-first` at
@@ -281,3 +296,4 @@ shown*, holds by construction: the values are frozen in the proposal when it is 
 |---|---|---|---|
 | PR9 | Who sees the dashboard's *Waiting for you*: `approver` only (today), or **anyone in a role some waiting proposal's `deciders` names**? | the second | an app that names its own deciders (`owner`, `editor`) otherwise has deciders who cannot open the inbox; G4 is S |
 | PR10 | May **the caller that started a run read** (not decide) the proposal it waits on? | yes | the agent that proposes has to learn the outcome; today it needs a log collection of the app's own (G6, S) |
+| PR11 | May a decision be made **in the person's own app**, not only in the back office? And should a NodeGX *page* get a node for it? | plain code: yes, built (`@nodegx/client` `proposals`, session 3); a page's node: not built | the routes always took a person's session and the backend still decides who may; a node is its own task (ports, node-spec, the MCP's catalogue, the export's copy) |

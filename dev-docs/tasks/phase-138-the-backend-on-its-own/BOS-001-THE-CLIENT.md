@@ -26,6 +26,7 @@ CommonJS build, types included. It runs in a browser, in Node 18+ and in a Cloud
 | `functions.call(name, params)` | | `/functions/:name`, and BOS-002's callable workflows on the same route |
 | `files` | `upload(name, blob, { private? })`, `url(name)` (a signed link) | `/files/:name`, `/files/:name/sign` |
 | `realtime` | `subscribe(collection, { where, load }, onEvent)`, `record(collection, id, onEvent)`, `close()` (§8; on Cloudflare too, measured on workerd) | `/realtime`, `/realtime/subscriptions` |
+| `proposals` | `list({ status, limit, skip })`, `all()`, `get(id)`, `approve(id)`, `edit(id, values)`, `reject(id)` (2026-12-12, OVN1212-PROPOSEPAGELESS; `dev-docs/reviews/w3-client-proposals-2026-12-12.md`) | `/proposals`, `/proposals/:id`, `/proposals/:id/decide` |
 | errors | one class, `NodegxError`: `status`, `code`, `signedOut`, `overPlanLimit` | 209 clears the session; Cloudflare's 1102 / 1027 said in words |
 
 **Never in it:** the admin credential (no option takes one), any rule or permission check, an admin route. An

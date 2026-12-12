@@ -18,3 +18,8 @@ Why: P138 BOS-001 made `@nodegx/client` an ES module, and the two specs import i
 Fix (not done here, not PIL-007's files): import the client with a dynamic `import()` in those specs, or give
 `tsconfig.tests.json` a `paths`/`module` setting that resolves it; narrow `err` (`err as NodegxError`) at the three
 sites. Then re-run the gate: it should read 0.
+
+**2026-12-12 (`w3-client-proposals`):** one more of the same kind. `tests/w3-client-proposals.test.ts` imports the
+client's source as `bos-001-client.test.ts` does, so `tsc -p tsconfig.tests.json` reports TS1479 for it too (9 errors
+in 5 specs on that branch: `audit-2026-12-item9-guest` 1, `bos-001-client` 2, `bos-001-realtime` 1,
+`bos-002-callable-workflow` 4, `w3-client-proposals` 1). jest runs all of them. One fix serves every TS1479 here.
