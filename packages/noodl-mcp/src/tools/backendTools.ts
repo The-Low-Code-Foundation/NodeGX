@@ -24,7 +24,7 @@ import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
 import { bodyNames, piecesRunBy, runnersOf } from '../../../nodegx-backend/src/workflow/pieces';
 import type { WorkflowDefinition } from '../../../nodegx-backend/src/workflow/types';
-import { patchAutomations, patchFileRules, patchRules, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
+import { patchAutomations, patchFileRules, patchRules, patchSignup, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
 import { checkStepFunctionRefs, FUNCTION_STEP_KINDS, resolveFunctionName } from '../backend/functionTarget';
 import { writeProposal } from '../backend/workflowProposals';
 import { ToolError } from '../errors';
@@ -937,21 +937,42 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       title: 'Turn backend rules on or off',
       description:
         "Turn a local backend's permission rules on (enforced) or off (dev-open). Enforced, they hold on this " +
-        'machine as they do deployed.',
+        'machine as they do deployed. Also sets who may sign up.',
       inputSchema: {
         backendId: z.string().optional(),
-        enforced: z.boolean().describe('true: enforce the rules; false: dev-open')
+        enforced: z.boolean().optional().describe('true: enforce the rules; false: dev-open'),
+        // OVN1212-SIGNUPRULENOTOOL: written once by create_project, and no tool changed it
+        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)')
       }
     },
-    guarded(async ({ backendId, enforced }) => {
+    guarded(async ({ backendId, enforced, signup }) => {
+      if (enforced === undefined && signup === undefined) throw new ToolError('invalid-argument', 'Give enforced, signup, or both.');
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/permissions');
       const current = json as { config: Record<string, unknown> };
-      const put = await client.request('PUT', '/admin/permissions', { ...current.config, devOpen: !enforced });
+      const next = { ...current.config, ...(enforced === undefined ? {} : { devOpen: !enforced }), ...(signup ? { signup } : {}) };
+      let project: unknown;
+      let put: { json: unknown };
+      if (signup) {
+        // the project's rules file is what a deploy carries, so who may sign up is kept there too
+        const both = await writeBoth({
+          binding,
+          client,
+          fileName: PROJECT_RULES_FILE,
+          write: async () => client.request('PUT', '/admin/permissions', next),
+          mirror: (dir) => patchSignup(dir, signup, next),
+          undo: async () => {
+            await client.request('PUT', '/admin/permissions', current.config);
+          }
+        });
+        put = both.answer;
+        project = both.project;
+      } else put = await client.request('PUT', '/admin/permissions', next);
       const after = (await client.request('GET', '/admin/permissions')).json as { enforced?: boolean };
       return jsonResult({
         ...(put.json as object),
         enforced: after.enforced === true,
+        ...(signup ? { signup, project } : {}),
         note: after.enforced ? ENFORCED_RULES_NOTE : OPEN_RULES_NOTE
       });
     })

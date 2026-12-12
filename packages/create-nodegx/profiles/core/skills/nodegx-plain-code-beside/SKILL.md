@@ -95,7 +95,7 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 - **A game that saves before anyone signs up:** `auth.signInAsGuest()` on the first screen. The guest's records are
   theirs, as any account's are. Later, `auth.keepGuest({ email, password })` keeps the same account (the same id, so
   the saves stay) and from then on `auth.logIn(email, password)` reaches it on any device. Only the session reaches a
-  guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up.
+  guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it).
 - **Records:** `find`, `first`, `get`, `create`, `update` (`ifMatch` refuses the write if the row changed under you),
   `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs that field unique,
   declared with the table (`unique: ["player"]`, section 1).

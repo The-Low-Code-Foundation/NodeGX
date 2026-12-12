@@ -113,7 +113,8 @@ backend has guests. On the first screen, a Function runs `await Noodl.Users.sign
 in, and what they make is theirs as with any account. Later, `await Noodl.Users.keepGuest({ email, password })`
 gives the same account an address and a password, so their records stay, and from then on Log In reaches it on any
 device. Only the session reaches a guest, so offer to keep it before it matters. Guests need the backend's sign-up
-rule to let anyone sign up. Don't make your own guest with a random name and password.
+rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it). Don't make your
+own guest with a random name and password.
 
 ## Never twice is the backend's job
 

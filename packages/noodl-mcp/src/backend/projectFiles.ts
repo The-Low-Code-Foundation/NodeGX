@@ -142,6 +142,15 @@ export function patchFileRules(projectDir: string, files: Record<string, unknown
   return { file, before };
 }
 
+/** OVN1212-SIGNUPRULENOTOOL: who may make an account (guests included), kept in nodegx.security.json as the backend holds it. */
+export function patchSignup(projectDir: string, signup: unknown, backendConfig: Record<string, unknown>): { file: string; before: string | null } {
+  const file = path.join(projectDir, PROJECT_RULES_FILE);
+  const before = readText(file);
+  const base = before ? (JSON.parse(before) as Record<string, unknown>) : { ...backendConfig, devOpen: false };
+  writeAtomic(file, serializeV2File({ ...base, signup }, before));
+  return { file, before };
+}
+
 /**
  * Run a backend write, then keep it in the project. `mirror` patches the file from the write's answer;
  * if it throws, `undo` puts the backend back and the call fails saying so. Not this project's backend:
