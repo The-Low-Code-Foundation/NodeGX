@@ -874,6 +874,15 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line. The skill and the notes say the Node it needs.
   assert.match(text, /Both need Node\.js 22\.12 or newer, because wrangler refuses anything\s+older/);
   assert.match(AGENT_NOTE, /That sign-in needs Node\.js 22\.12 or newer\. On an older one it says so; run it on a newer Node\.js\./);
+  // YT1212-NOBUCKET (YouTube series ep 1): the notes gave the command without `--no-bucket`, the agent copied it into the
+  // app's plan and to-do list, and only conversation 5 noticed the skill's flag. Every place that gives the command agrees.
+  assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket/);
+  assert.match(AGENT_NOTE, /`npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket`/);
+  assert.match(AGENT_NOTE, /Leave `--no-bucket` out only when the app takes uploads/);
+  const beside = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
+  for (const [where, words] of Object.entries({ notes: AGENT_NOTE, online: text, beside })) {
+    for (const line of words.split('\n').filter((l) => /deploy cloudflare </.test(l))) assert.match(line, /--no-bucket/, `${where}: ${line}`);
+  }
   // the phone check, and the admin credential never shown
   assert.match(text, /on their phone/);
   assert.match(text, /Never paste it into the\s+chat/);

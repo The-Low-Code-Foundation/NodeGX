@@ -122,7 +122,9 @@ const AGENT_NOTE = [
   // Beta S3 (P115, RS1 2026-11-07): the Cloudflare deploy is on npm as `@nodegx/backend`; the steps are a skill.
   'If I ask to put an app online, read `nodegx-putting-it-online` (`.claude/skills/nodegx-putting-it-online/SKILL.md`)',
   "first. On a free Cloudflare account, one command puts the whole app online, its data and accounts included:",
-  "`npx @nodegx/backend deploy cloudflare <the app's folder>`, after `npx @nodegx/backend sign-in cloudflare` once.",
+  // YT1212-NOBUCKET (YouTube series ep 1): this line had no `--no-bucket`, and it was the one copied into the app's plan.
+  "`npx @nodegx/backend deploy cloudflare <the app's folder> --no-bucket`, after `npx @nodegx/backend sign-in cloudflare`",
+  'once. Leave `--no-bucket` out only when the app takes uploads.',
   // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line, and every new
   // conversation found a newer Node again.
   'That sign-in needs Node.js 22.12 or newer. On an older one it says so; run it on a newer Node.js.',

@@ -166,7 +166,8 @@ page is served however they like beside it.
 
 ## 5. Putting it online
 
-`npx @nodegx/backend deploy cloudflare <the project's folder>` (the `nodegx-putting-it-online` skill has the steps).
+`npx @nodegx/backend deploy cloudflare <the project's folder> --no-bucket` (the `nodegx-putting-it-online` skill has
+the steps, and says when to leave `--no-bucket` out).
 For a project with no pages it builds no site and runs no bundler. The Worker answers the API, and `/_admin` is the
 back office there too. Point the client's `url` at the address the deploy prints. The person's own code is hosted
 wherever they like.
