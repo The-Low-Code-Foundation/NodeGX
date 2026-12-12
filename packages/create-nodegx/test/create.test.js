@@ -867,10 +867,16 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   assert.equal(spawnSync(process.execPath, [BIN, dir], { encoding: 'utf8' }).status, 0);
   const text = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'), 'utf8');
   assert.match(text, /^---\nname: nodegx-putting-it-online\ndescription: "[^"]*LOAD when/);
-  // the one command and the sign-in it needs (wrangler's: NodeGX's own sign-in cannot create a Worker yet)
+  // the one command and the sign-in it needs
   assert.match(text, /npx @nodegx\/backend sign-in cloudflare/);
   assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder>/);
-  assert.match(text, /don't use it for this/);
+  // YT1212-SKILLWRANGLER (YouTube series ep 2): the skill said NodeGX's own sign-in "can't put a Worker up yet", on a
+  // computer whose deploy then printed "Up to Cloudflare, through its API, with your NodeGX sign-in". The deploy takes
+  // either sign-in; the skill says how to tell which this computer has, and that step 2 is for when it has none.
+  assert.doesNotMatch(text, /don't use it for this|can't put a Worker up/);
+  assert.match(text, /`cloudflare_sign_in` tool, call it with\s+`action: "status"`/);
+  assert.match(text, /goes up through Cloudflare's\s+API with that sign-in and starts no wrangler/);
+  assert.match(text, /isn't switched on\s+yet, do step 2/);
   // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line. The skill and the notes say the Node it needs.
   assert.match(text, /Both need Node\.js 22\.12 or newer, because wrangler refuses anything\s+older/);
   assert.match(AGENT_NOTE, /That sign-in needs Node\.js 22\.12 or newer\. On an older one it says so; run it on a newer Node\.js\./);

@@ -58,8 +58,10 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
 - Their own domain name is optional and costs money every year. `npx @nodegx/backend domain find <words>` lists the
   names that are free, and what each costs. Buy one only when the person says yes to the exact name and price. Buying needs
   Cloudflare's other command line (`cf`) signed in, because wrangler's sign-in cannot buy names.
-- If the nodegx server offers a `cloudflare_sign_in` tool, don't use it for this. Its sign-in can't put a Worker up
-  yet. The sign-in in step 2 can.
+- The deploy takes either sign-in. If the nodegx server offers a `cloudflare_sign_in` tool, call it with
+  `action: "status"`. If it says this computer is signed in, skip step 2: the deploy then goes up through Cloudflare's
+  API with that sign-in and starts no wrangler. If it says it isn't, or that signing in from there isn't switched on
+  yet, do step 2.
 
 ## A link the app sends by email
 
