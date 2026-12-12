@@ -50,7 +50,7 @@ const clpShape = z
 
 const scopeList = z
   .array(z.string())
-  .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
+  .describe('API-key scopes: classes:read | classes:write | classes:* (every collection) | classes:<Collection>:read|write|* (one collection, e.g. classes:Score:write) | functions:<name> | functions:*');
 
 export function registerBackendReadTools(server: McpServer): void {
   server.registerTool(

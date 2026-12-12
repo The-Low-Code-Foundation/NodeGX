@@ -80,7 +80,9 @@ still set an explicit ACL when you need something other than private.
 - **API keys** are for server-to-server callers (a cron job, a webhook sender).
   Scopes: `functions:<name>` / `functions:*` (call those functions),
   `classes:read` / `classes:write` / `classes:*` (data access, all
-  collections). No scope reaches `/admin` — keys can never administer or mint
+  collections), and `classes:<Collection>:read` / `classes:<Collection>:write` /
+  `classes:<Collection>:*` (one collection only: a game server that posts
+  scores gets `classes:Score:write` and reaches nothing else). No scope reaches `/admin` — keys can never administer or mint
   keys, and no key of any scope reaches a system collection (`_User`,
   `_Session`, `_ApiKey`, `_Audit`…); those are admin-only. The secret is shown
   **once** at creation and is unrecoverable; store it then.
