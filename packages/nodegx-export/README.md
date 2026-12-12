@@ -74,4 +74,5 @@ nobody to notice.
 
 ## Licence
 
-GPL-3.0.
+The exporter is GPL-3.0. The code it writes isn't: it is yours. Where that code imports `@nodegx/core`, that library
+is MIT. An app deployed from NodeGX rather than exported runs on the NodeGX runtime, which is MIT too.

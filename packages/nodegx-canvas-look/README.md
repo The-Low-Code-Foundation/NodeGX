@@ -23,3 +23,8 @@ look.lane.eyebrowLabel;             // 'STRUCTURE'
 Not projected: the glyph inside the header chip is drawn with strokes by the painter (code, not data). An editor
 that wants its own look ignores this package; one that wants NodeGX's reads it and draws nothing from memory.
 In this repository, `npm run canvas-look` regenerates, `npm run canvas-look:check` grades.
+
+## Licence
+
+MIT. An app built with NodeGX runs on the NodeGX runtime, which is MIT too; the app's own pages, data and assets
+belong to whoever built it. The NodeGX tools (the editor, `@nodegx/mcp`, `@nodegx/preview`) are GPL-3.0.

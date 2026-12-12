@@ -29,3 +29,5 @@ root does. A version spec does NOT route round it: `npx -y @nodegx/preview@0.2.8
 same way (measured). Workaround: run it from outside the checkout (`cd <the app's parent> && npx @nodegx/preview
 <app> --open`). Fix candidate: `npm install` in the checkout relinks the bins (re-measure after; a shared checkout, so
 not mid-session).
+
+2026-12-11 (n3-kit-packaging): re-measured, still red in the primary: its `node_modules/.bin` has `noodl-preview` and `nodegx-deploy` but no `preview` (links dated 2026-10-26). Not a code fix: the checkout needs its install re-run (`npm install` at the root) at a quiet moment, which no overnight session may do in the shared checkout.

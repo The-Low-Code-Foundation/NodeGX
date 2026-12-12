@@ -32,9 +32,8 @@ run(Counter, { startValue: 5 }, ['settle', { signal: 'increase' }, 'settle']);
   generated sequences (200 in CI, 10,000 locally), shrinking to the shortest failing sequence written as a replay
   file, and mutants — one per reducer branch the suite reaches — that must all be killed.
 - `src/nodes/` — the specs, one file per node, written **from the runtime source** with line
-  citations (R3 (a): the runtime wins by default; a disagreement is a row and a ruling). 18 so far: the pilot five
-  (NSP-004) and the first batch (NSP-011: the four Variables, Boolean To String, Color Blend, Inverter, Log, Number
-  Remapper, Or, String Mapper, Substring, Value Changed).
+  citations (R3 (a): the runtime wins by default; a disagreement is a row and a ruling). The `specs` export holds
+  them all, by node type: `Object.keys(specs)` is the list, so no count here can go stale.
 - `src/honesty.ts` — the honesty number (phase 111, SEE-001): `projectHonesty(components, { coreTypes })` sorts every
   node instance into known / script / unspecced (and instance, exempt) and returns known ÷ (known + script) per
   component and per project, with the script parts by name. The one definition: the MCP server and the templates'
@@ -88,3 +87,9 @@ npx tsc -p tsconfig.json --noEmit
 Rulings this package assumes (README §7 of the phase): **R1 (a)** — a new package, one file per
 node; **R2 (a)** — specs in TypeScript, scenarios and traces in JSON; **R3 (a)** — the runtime wins, a divergence
 is a row; **R5 (a)** — 200 generated sequences per node in CI.
+
+## Licence
+
+MIT (the `LICENSE` file). An app built with NodeGX runs on the NodeGX runtime, which is MIT too; the app's own pages,
+data and assets belong to whoever built it. The NodeGX tools (the editor, `@nodegx/mcp`, `@nodegx/preview`) are
+GPL-3.0.

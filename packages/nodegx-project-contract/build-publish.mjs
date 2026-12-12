@@ -25,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const stage = path.join(here, 'dist', 'stage');
 const out = path.join(here, 'dist', 'publish');
-const SKIP = new Set(['tests', 'node_modules', 'dist', 'jest.config.js', 'tsconfig.json', 'tsconfig.tests.json', 'build-publish.mjs', 'package.json']);
+const SKIP = new Set(['tests', 'node_modules', 'dist', 'jest.config.js', 'tsconfig.json', 'tsconfig.tests.json', 'build-publish.mjs', 'package.json', 'README.publish.md']);
 const NODE_SPEC_RELATIVE = "'../nodegx-node-spec/src'";
 const NODE_SPEC_PACKAGE = "'@nodegx/node-spec/node'";
 
@@ -91,7 +91,23 @@ fs.writeFileSync(formatTypes, formatText.replace(jsonReexport, 'export declare c
 
 // The schemas tsc did not copy (world.schema.json is read by tools, not imported) ship too.
 fs.cpSync(path.join(here, 'schemas'), path.join(out, 'schemas'), { recursive: true });
-fs.copyFileSync(path.join(here, 'README.md'), path.join(out, 'README.md'));
+// P112-OWN007-NOFIXTURES: something to run the command on before writing anything — the small project (two components,
+// every edit kind once in its script) and the reference adapter, which passes. `tests/` itself stays out.
+const examples = path.join(out, 'examples', 'editor-suite');
+fs.cpSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small'), path.join(examples, 'small'), { recursive: true });
+fs.copyFileSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small.edits.json'), path.join(examples, 'small.edits.json'));
+fs.writeFileSync(
+  path.join(examples, 'reference-adapter.js'),
+  [
+    '// The format\'s own reader and writer as an editor: it passes. Your adapter has the same shape — open, read, apply',
+    '// an edit, save — over your editor (see editor-suite.d.ts, `EditorAdapter`).',
+    "module.exports = { adapter: () => require('../../editor-suite').referenceAdapter() };",
+    ''
+  ].join('\n')
+);
+// P112-S16-CONTRACTREADME: npm's reader gets the README written for them (how to open, read, change and validate a
+// project); README.md is this folder's notes for the repository.
+fs.copyFileSync(path.join(here, 'README.publish.md'), path.join(out, 'README.md'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
 
 const own = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));
@@ -106,6 +122,19 @@ const manifest = {
   repository: { type: 'git', url: 'git+https://github.com/The-Low-Code-Foundation/NodeGX.git', directory: 'packages/nodegx-project-contract' },
   main: './index.js',
   types: './index.d.ts',
+  // P112-OWN007-ESMSUBPATH: Node's ES-module loader neither probes for `.js` nor reads a directory, so without a map
+  // `import '@nodegx/project-contract/format'` failed (ERR_UNSUPPORTED_DIR_IMPORT) where require() worked. The map
+  // keeps every path require() reached: `./x` and `./x/y` are `x.js` / `x/y.js`, the `.js` spelling still works (the
+  // longer key wins), `token-codecs` is its folder's index, and the schemas are files. In the published manifest only:
+  // inside the repository the package is TypeScript resolved by name (see the top of this file).
+  exports: {
+    '.': './index.js',
+    './package.json': './package.json',
+    './token-codecs': './token-codecs/index.js',
+    './schemas/*': './schemas/*',
+    './*.js': './*.js',
+    './*': './*.js'
+  },
   dependencies: { '@nodegx/node-spec': `^${nodeSpecVersion}`, ajv: version('ajv'), 'ajv-formats': version('ajv-formats') },
   publishConfig: { access: 'public' }
 };
