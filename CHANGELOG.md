@@ -90,9 +90,10 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 - **An Icon that shows an image is the height you set.** It was 4 px taller. The image sat 2 px high.
 - **Your AI coder's screenshots and page drives include your project's head code.** A font or a tag you added
   there was missing from what it checked.
-- **A page's new description in a build plan is kept.** A plan's update dropped it, so "for now a placeholder"
-  stayed on a page that was built.
+- **A page's new description in a build plan is kept.** A plan's update dropped it. "For now a placeholder" stayed
+  on a page that was built.
 - **A page-drive step written the wrong way is refused with the right way written out.**
+- **`npx @nodegx/export --version` names the version you installed.** 0.2.7 answered 0.2.6.
 
 ### Good to know
 
