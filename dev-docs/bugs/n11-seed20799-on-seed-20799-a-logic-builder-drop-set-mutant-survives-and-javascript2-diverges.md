@@ -20,3 +20,7 @@ The day-seed class (P107-S95-SEED20738, CI1203-UNREACHED's "survive on some UTC 
   the shape of CI1203-JS2UNSAVEDSIGNAL (open), drawn again.
 
 Not caused by any overnight branch: the same two arms are red at overnight-1211 before n10, on the same seed.
+
+**2026-12-12, landing prep (backend-first plus origin/cline-dev, seed 20799 again):** Javascript2 conforms now. The
+0.4.7 cut's 22b9749be made it a narrow known row with a hand scenario (CI1203-JS2UNSAVEDSIGNAL). Logic Builder is
+still red on this seed, the same `drop-set` mutant; 131 of 132 arms pass. It still needs its hand scenario.
