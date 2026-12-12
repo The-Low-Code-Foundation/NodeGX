@@ -14,13 +14,18 @@ const SCRIPT = path.join(ROOT, 'scripts', 'own', 'publishable.js');
 
 const LICENCE_OK = '# x\n\n## Licence\n\nMIT. An app runs on the NodeGX runtime, which is MIT.\n';
 
-function check(dependencies: Record<string, string>, readme: string | null = LICENCE_OK): { status: number | null; out: string } {
+function check(
+  dependencies: Record<string, string>,
+  readme: string | null = LICENCE_OK,
+  extra: { description?: string; licenceFile?: boolean } = {}
+): { status: number | null; out: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publishable-'));
   fs.writeFileSync(
     path.join(dir, 'package.json'),
-    JSON.stringify({ name: '@nodegx/stand-in', version: '0.0.1', license: 'MIT', publishConfig: { access: 'public' }, dependencies })
+    JSON.stringify({ name: '@nodegx/stand-in', version: '0.0.1', description: extra.description, license: 'MIT', publishConfig: { access: 'public' }, dependencies })
   );
   if (readme !== null) fs.writeFileSync(path.join(dir, 'README.md'), readme);
+  if (extra.licenceFile !== false) fs.writeFileSync(path.join(dir, 'LICENSE'), 'MIT License\n');
   // The script reads each folder relative to the repository root.
   const r = spawnSync(process.execPath, [SCRIPT, path.relative(ROOT, dir)], { cwd: ROOT, encoding: 'utf8' });
   fs.rmSync(dir, { recursive: true, force: true });
@@ -79,5 +84,23 @@ describe('NPMAUDIT-COUNTS — no kit README states a count that drifts', () => {
     const r = spawnSync(process.execPath, [SCRIPT, ...kit.map((d) => `packages/${d}`)], { cwd: ROOT, encoding: 'utf8' });
     expect(r.stdout).not.toContain('NPMAUDIT-COUNTS');
     expect(check({}, fs.readFileSync(path.join(__dirname, '..', 'README.publish.md'), 'utf8')).out).not.toContain('NPMAUDIT-COUNTS');
+  });
+});
+
+describe('N3-PACKDESCRIPTION — what npm shows a stranger first carries no task id, and the licence text ships', () => {
+  it('refuses a description citing a task id or a phase, and passes a plain one', () => {
+    expect(check({}, LICENCE_OK, { description: 'The canvas look (OWN-005).' }).out).toContain('cites "OWN-005"');
+    expect(check({}, LICENCE_OK, { description: 'Specs, since phase 112.' }).out).toContain('cites "phase 112"');
+    expect(check({}, LICENCE_OK, { description: 'Each NodeGX node written once, as a spec.' }).status).toBe(0);
+  });
+
+  it('refuses a package with no LICENSE file beside its package.json', () => {
+    expect(check({}, LICENCE_OK, { licenceFile: false }).out).toContain('has no LICENSE file');
+  });
+
+  it('every kit package passes both', () => {
+    const kit = ['noodl-mcp', 'noodl-preview', 'create-nodegx', 'nodegx-node-spec', 'nodegx-canvas-look', 'nodegx-export', 'nodegx-backend-npm'];
+    const r = spawnSync(process.execPath, [SCRIPT, ...kit.map((d) => `packages/${d}`)], { cwd: ROOT, encoding: 'utf8' });
+    expect(r.stdout).not.toContain('N3-PACKDESCRIPTION');
   });
 });

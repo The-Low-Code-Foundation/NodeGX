@@ -74,6 +74,14 @@ for (const dir of dirs) {
   else if (!/runtime/i.test(licence[1]) || !/\bMIT\b/.test(licence[1])) {
     problems.push(`${pkg.name}'s README Licence section doesn't say an app's runtime is MIT (NPMAUDIT-LICENCE)`);
   }
+  // N3-PACKDESCRIPTION: the description is the first thing npm shows a stranger; an internal task id there
+  // ("Phase 112 (OWN-005)") means nothing to them. And npm always packs a LICENSE beside package.json, so every kit
+  // package keeps one there: the licence field alone is a word, not the text.
+  const taskId = /\b(?:[A-Z]{2,5}-\d{3}|[Pp]hase \d{2,3})\b|§\s?\d/.exec(pkg.description || '');
+  if (taskId) problems.push(`${pkg.name}'s description cites "${taskId[0]}", an internal task id (N3-PACKDESCRIPTION)`);
+  if (!fs.readdirSync(path.join(ROOT, dir)).some((f) => /^LICEN[CS]E(\.|$)/i.test(f))) {
+    problems.push(`${pkg.name} has no LICENSE file beside its package.json (N3-PACKDESCRIPTION)`);
+  }
   // NPMAUDIT-COUNTS: a count of node types, specs or tools written into a README goes stale with the next node or tool
   // (the audit found five different node counts across the kit). Say where the number comes from instead, or date
   // it as a measurement ("Measured 2026-10-03, 86 specs").
