@@ -162,10 +162,10 @@ export type OperatorAndValue = {
 /**
  * A filter node.
  *
- * Exactly one key per node — `convertFilterOp` errors on more, and has since
- * before this contract existed, so the constraint is load-bearing rather than
- * aspirational. It cannot be expressed in TypeScript without making the type
- * unusable, so it is stated here and enforced by the translators.
+ * One key per node is the canonical shape. A node with more keys is read as
+ * `{ and: [ … ] }`, one child per key in the order written (OVN1212-RECORDSFILTERONEKEY:
+ * the Parse `where` every model writes, which has one reading). Two OPERATORS on one
+ * field are still refused (`walk.ts`, the second-operator rule).
  */
 export type Filter =
   | { and: Filter[] }

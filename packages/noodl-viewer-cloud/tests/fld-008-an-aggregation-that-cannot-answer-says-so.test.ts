@@ -73,6 +73,10 @@ const CloudStore = require('@noodl/runtime/src/api/cloudstore');
 /** The reporter's filter, verbatim in shape: two top-level keys, which the language forbids. */
 const TWO_KEY_FILTER = "where({ campaignId: { equalTo: 'c-1' }, status: { equalTo: 'approved' } })\n";
 
+// OVN1212-RECORDSFILTERONEKEY (2026-12-12): two keys are now read as `and`, so the filter a translator cannot answer
+// is two operators on one field, the case where the old chain kept the first and lost the bound.
+const UNTRANSLATABLE_FILTER = "where({ amount: { greaterThan: 1, lessThan: 5 } })\n";
+
 /** The same intent, written the way the translator's own message tells them to write it. */
 const AND_FILTER =
   "where({ and: [ { campaignId: { equalTo: 'c-1' } }, { status: { equalTo: 'approved' } } ] })\n";
@@ -161,16 +165,16 @@ function withReverted<T>(body: (mod: AggregateModuleShape) => T): T {
 
 describe('FLD-008 — Aggregate Records, in the shape a cloud function has', () => {
   it('AC1: a filter it cannot translate fails the node and issues NO aggregation', () => {
-    const arm = makeAggregate(FixedModule, TWO_KEY_FILTER);
+    const arm = makeAggregate(FixedModule, UNTRANSLATABLE_FILTER);
     try {
       arm.fetch();
 
       expect(arm.signals).toContain('failure');
       expect(arm.signals).not.toContain('fetched');
-      // The translator's own sentence, naming both offending keys — not a house error string.
+      // The translator's own sentence, naming the field and both operators — not a house error string.
       expect(String(arm.readErrorPort())).toBe(
-        'A filter must have exactly one key, found 2: campaignId, status. ' +
-          'Combine conditions with { and: [ … ] } or { or: [ … ] }.'
+        'The condition on "amount" has 2 operators (greaterThan, lessThan), and only one can be applied. ' +
+          'Use "between", or combine two conditions with { and: [ … ] }.'
       );
       expect(arm.raised.map((r) => r.code)).toEqual(['aggregate-records/aggregate-failed']);
       // 🔴 The half that is the defect: it must not answer. Issue #14's 250 is this call
@@ -202,9 +206,24 @@ describe('FLD-008 — Aggregate Records, in the shape a cloud function has', () 
     }
   });
 
+  it('OVN1212-RECORDSFILTERONEKEY: two keys aggregate FILTERED, exactly as the `and:` form does', () => {
+    const arm = makeAggregate(FixedModule, TWO_KEY_FILTER);
+    try {
+      arm.fetch();
+
+      expect(arm.signals).not.toContain('failure');
+      expect(arm.aggregates).toHaveLength(1);
+      expect(arm.aggregates[0].where).toEqual({
+        $and: [{ campaignId: { $eq: 'c-1' } }, { status: { $eq: 'approved' } }]
+      });
+    } finally {
+      arm.restore();
+    }
+  });
+
   it('AC4 (reverted): the node before the fix aggregates the WHOLE class and says nothing', () => {
     withReverted((RevertedModule) => {
-      const arm = makeAggregate(RevertedModule, TWO_KEY_FILTER);
+      const arm = makeAggregate(RevertedModule, UNTRANSLATABLE_FILTER);
       try {
         arm.fetch();
 
@@ -244,7 +263,7 @@ describe('FLD-008 — Aggregate Records, in the shape a cloud function has', () 
     // produced can come from a connection that is present and throwing, and then the guard
     // does not fire — so what actually saves the refusal is that it is captured **before**
     // the warning is attempted. This arm grades that ordering; the guard arms above cannot.
-    const arm = makeAggregate(FixedModule, TWO_KEY_FILTER);
+    const arm = makeAggregate(FixedModule, UNTRANSLATABLE_FILTER);
     // Named aggregates so `fetch`'s editor-only precheck reaches `clearWarning` and the only
     // `sendWarning` in the pass is the filter one — the line under test.
     (arm.instance._internal as Record<string, unknown>).aggregatesList = 'total';
@@ -260,7 +279,7 @@ describe('FLD-008 — Aggregate Records, in the shape a cloud function has', () 
 
       expect(arm.signals).toContain('failure');
       expect(arm.aggregates).toHaveLength(0);
-      expect(String(arm.readErrorPort())).toMatch(/exactly one key, found 2/);
+      expect(String(arm.readErrorPort())).toMatch(/only one can be applied/);
     } finally {
       arm.restore();
     }

@@ -39,6 +39,10 @@ const NODE_SOURCE = path.join(__dirname, '..', '..', 'src', 'nodes', 'std-librar
 /** The reporter's shape: two top-level keys, which the filter language forbids. */
 const TWO_KEY_FILTER = "where({ campaignId: { equalTo: 'c-1' }, status: { equalTo: 'approved' } })\n";
 
+// OVN1212-RECORDSFILTERONEKEY (2026-12-12): two keys are now read as `and`, so the filter a translator cannot answer
+// is two operators on one field, the case where the old chain kept the first and lost the bound.
+const UNTRANSLATABLE_FILTER = "where({ amount: { greaterThan: 1, lessThan: 5 } })\n";
+
 /** The rewrite the translator's own message tells them to use. */
 const AND_FILTER =
   "where({ and: [ { campaignId: { equalTo: 'c-1' } }, { status: { equalTo: 'approved' } } ] })\n";
@@ -137,12 +141,12 @@ function withReverted<T>(body: (mod: unknown) => T): T {
 }
 
 const REFUSAL =
-  'A filter must have exactly one key, found 2: campaignId, status. ' +
-  'Combine conditions with { and: [ … ] } or { or: [ … ] }.';
+  'The condition on "amount" has 2 operators (greaterThan, lessThan), and only one can be applied. ' +
+  'Use "between", or combine two conditions with { and: [ … ] }.';
 
 describe('FLD-008 — Query Records, outside the editor', () => {
   it('AC1/AC4: a filter it cannot translate fails the node and issues NO query', () => {
-    const { node, calls } = armed(FixedModule, TWO_KEY_FILTER);
+    const { node, calls } = armed(FixedModule, UNTRANSLATABLE_FILTER);
 
     node.fetch();
 
@@ -169,9 +173,21 @@ describe('FLD-008 — Query Records, outside the editor', () => {
     expect(node.getOutput('count').value).toBe(2);
   });
 
+  it('OVN1212-RECORDSFILTERONEKEY: two keys query FILTERED, exactly as the `and:` form does', () => {
+    const { node, calls } = armed(FixedModule, TWO_KEY_FILTER);
+
+    node.fetch();
+
+    expect(node.getOutput('error').value).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].where).toEqual({
+      $and: [{ campaignId: { $eq: 'c-1' } }, { status: { $eq: 'approved' } }]
+    });
+  });
+
   it('AC4 (reverted): the node before the fix queries the WHOLE collection and says nothing', () => {
     withReverted((RevertedModule) => {
-      const { node, calls } = armed(RevertedModule, TWO_KEY_FILTER);
+      const { node, calls } = armed(RevertedModule, UNTRANSLATABLE_FILTER);
 
       node.fetch();
 
@@ -182,9 +198,9 @@ describe('FLD-008 — Query Records, outside the editor', () => {
 
       calls[0].success([{ objectId: 'r-1' }, { objectId: 'r-2' }, { objectId: 'r-3' }]);
       expect(
-        `reverted, two-key filter — count: ${node.getOutput('count').value}, ` +
+        `reverted, untranslatable filter — count: ${node.getOutput('count').value}, ` +
           `error: ${String(node.getOutput('error').value)}`
-      ).toBe('reverted, two-key filter — count: 3, error: undefined');
+      ).toBe('reverted, untranslatable filter — count: 3, error: undefined');
     });
   });
 
