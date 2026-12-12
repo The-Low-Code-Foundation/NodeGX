@@ -52,7 +52,8 @@ import {
   DeployedFunction,
   UnresolvedFunction,
   unresolvedFunctionRules,
-  proposedFunctionsBlock
+  proposedFunctionsBlock,
+  keyCoversData
 } from './model';
 import { writeDataJSON } from '../config/dataDirStore';
 import { ACCESS_PREFIX as CONNECTOR_ACCESS_PREFIX, keyScopesFor } from '../connector/model';
@@ -613,7 +614,7 @@ export class SecurityState {
     narrow?: AclOption['only'],
     collection?: string
   ): AclOption | undefined {
-    const base = this.aclKeysFor(principal, access);
+    const base = this.aclKeysFor(principal, access, collection);
     // P116 ONT-004: a path rule's narrowing rides in the ACL option, scoped to
     // its collection. It arises only for a signed-in caller (or a key acting as
     // one), for whom `base` is always an option — a bypass never narrows.
@@ -653,13 +654,13 @@ export class SecurityState {
     return fieldMask(this.config, principal);
   }
 
-  private aclKeysFor(principal: Principal, access: 'read' | 'write'): AclOption | undefined {
+  private aclKeysFor(principal: Principal, access: 'read' | 'write', collection?: string): AclOption | undefined {
     if (this.devOpenActive) return undefined;
     if (principal.kind === 'admin') return undefined;
     if (principal.kind === 'apiKey') {
-      const covered =
-        principal.scopes.includes('classes:*') ||
-        principal.scopes.includes(access === 'read' ? 'classes:read' : 'classes:write');
+      // A key scoped to one collection (`classes:Score:write`) covers that collection only; with no collection named,
+      // only the all-collection scopes count (audit 2026-12 item 10).
+      const covered = keyCoversData(principal.scopes, access, collection);
       if (!covered) return { access, keys: [] };
       // 🔴 FED-005 §3.3 — a BOUND key stops bypassing. This one line is what
       // makes "whose rows does a key see?" have an answer other than "all of

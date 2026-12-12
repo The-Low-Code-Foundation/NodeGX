@@ -50,7 +50,7 @@ const clpShape = z
 
 const scopeList = z
   .array(z.string())
-  .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
+  .describe('API-key scopes: classes:read | classes:write | classes:* (every collection) | classes:<Collection>:read|write|* (one collection, e.g. classes:Score:write) | functions:<name> | functions:*');
 
 /**
  * Backend audit item 12 (backend-audit-2026-12 §6): the agent reads and writes ONE row at a time, to seed an app and
@@ -1604,7 +1604,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     ref: z
       .string()
       .optional()
-      .describe('The cloud function to invoke. Required for call-function and for-each; invalid on the others.'),
+      .describe('The cloud function to invoke. Required for call-function, and for for-each unless params.workflow names a workflow to run per item; invalid on the others.'),
     params: z
       .record(z.unknown())
       .optional()

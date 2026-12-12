@@ -237,6 +237,10 @@ const AUTH_PATTERNS = new Set([
   // SRK-001: asking for a six-digit code, and typing one.
   'auth/email-code',
   'auth/email-code/verify',
+  // Backend audit 2026-12 item 9: a guest account and its upgrade each hand out a session, so the auth budget; the
+  // handlers add their own per-address buckets (10 guests an hour; an upgrade a sign-in's budget).
+  'auth/guest',
+  'auth/guest/upgrade',
   'oauth/:provider/start',
   'oauth/:provider/callback',
   'oauth/exchange'

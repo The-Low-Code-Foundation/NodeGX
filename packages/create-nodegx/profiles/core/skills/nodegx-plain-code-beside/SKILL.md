@@ -54,7 +54,9 @@ own booking, and nobody else does. To share one, give the step an `ACL` field (`
 **When the person must approve what the app does** (a price change, an email, a refund), the workflow asks them with a
 `propose` step and does the thing on its `approved` route. Don't build a table of suggestions and an approve button:
 the backend's inbox already does that. A run waits on one proposal, so when a review suggests many things, ask about
-each one in its own run. The review writes one row per suggestion. A row-change trigger
+each one in its own run. The review writes one row per suggestion: to go through every record it found, a `find-records`
+step then a `for-each` with `"workflow": "<piece>"` runs that piece once per record (it reads `body.item`), however many
+there are, so never write one step per record. A row-change trigger
 (`create_backend_trigger`, `type: "db-change"`) on that table's `create` starts a small workflow for each row:
 
 ```json
@@ -70,7 +72,7 @@ each one in its own run. The review writes one row per suggestion. A row-change 
 ```
 
 The trigger: `dbChange: { collection: "PriceSuggestion", actions: ["create"] }`, `target: { kind: "workflow", name:
-"decide-price" }`. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
+"decide-price" }`. Either route reads `previous.values.<name>`: on `rejected`, the proposed values, unchanged. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
 (`assign_role_user`) so they sign in with their own account, not the admin key.
 
 ## 4. The client in their code
@@ -88,6 +90,10 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 - **Sign-in:** `auth.logIn`, `auth.signUp`, `auth.requestMagicLink(email)` (an email link), `auth.requestEmailCode`
   then `auth.verifyEmailCode`, or `auth.signInWith('google')`. A magic link and a provider both come back to the page
   with the session in its address: call `auth.completeSignIn()` when that page loads.
+- **A game that saves before anyone signs up:** `auth.signInAsGuest()` on the first screen. The guest's records are
+  theirs, as any account's are. Later, `auth.keepGuest({ email, password })` keeps the same account (the same id, so
+  the saves stay) and from then on `auth.logIn(email, password)` reaches it on any device. Only the session reaches a
+  guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up.
 - **Records:** `find`, `first`, `get`, `create`, `update` (`ifMatch` refuses the write if the row changed under you),
   `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs a unique index on that
   field, declared with the table (`indexes: [{ name, fields: ['player'], unique: true }]`).
@@ -95,7 +101,8 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   prefix to the one you gave. `files.url(storedName)` gives a signed address for a private file. `readers` names roles
   (`'role:crew'`), never a person's id.
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
-  scoped to the one function or table the script needs.
+  scoped to the one function or table the script needs (`functions:submit-score`, or `classes:Score:write` for one
+  table).
 - **A plain HTML page with no bundler** can't resolve `'@nodegx/client'`. Install the package anywhere, copy its
   one file, `node_modules/@nodegx/client/dist/index.js`, next to the page as `nodegx-client.js`, and import it with
   `<script type="module">import { createClient } from './nodegx-client.js'`. Delete the install afterwards: the page

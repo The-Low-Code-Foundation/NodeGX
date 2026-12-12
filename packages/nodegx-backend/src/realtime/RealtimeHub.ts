@@ -393,7 +393,7 @@ export class RealtimeHub {
         // Delivery-time row-level permission — the twin of the query ACL filter.
         // In dev-open the query routes bypass row ACLs (aclFor → undefined), so
         // realtime must bypass them too or the twin property breaks locally.
-        if (!this.security.devOpenActive && !canReadRecord(conn.principal, event.record)) continue;
+        if (!this.security.devOpenActive && !canReadRecord(conn.principal, event.record, event.collection)) continue;
         // P116 ONT-012 (R-a): the details this subscriber may not read are not in the frame. Only
         // "hidden on every row" can reach here; "shown on some" was refused at subscribe.
         const hidden = this.security.devOpenActive ? [] : (this.security.hiddenFor?.(conn.principal)[event.collection] ?? []);

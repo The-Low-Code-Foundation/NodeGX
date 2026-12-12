@@ -632,13 +632,22 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     displayName: 'For Each',
     category: 'Workflow Logic',
     source: 'CF11-001',
-    summary: 'Invokes a cloud function once per item of an array and collects the results.',
+    summary: 'Runs a cloud function, or another workflow, once per item of an array and collects the results.',
     whenToUse:
-      'Fan a list out over a per-item function — charge every line of an order, notify every subscriber. The ' +
-      'per-item unit is a function (a real node graph), which keeps the "a workflow node is a node" rule intact.',
+      'Fan a list out over a per-item unit: charge every line of an order, notify every subscriber, review every ' +
+      'product a Find Records step found. The unit is a cloud function (`ref`) or a workflow (`workflow`, a piece that ' +
+      'reads `body.item` and `body.index`, and may write records, call an API, or run anything a workflow can, except ' +
+      'Propose).',
     invokesFunction: true,
     params: [
-      REF_PARAM,
+      { ...REF_PARAM, required: false, description: 'The cloud function to run per item (a step field, not a param). Name this or `workflow`.' },
+      {
+        name: 'workflow',
+        type: 'string',
+        description:
+          'The workflow to run per item instead of a function: each item runs it as its own recorded run, the item and ' +
+          'its index arriving as its `body` (under `itemKey` and `indexKey`). `results` holds what each run answered.'
+      },
       {
         name: 'items',
         type: 'any',
@@ -686,7 +695,12 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
       'collects return values; there is nothing to render server-side.',
     notes: [
       'CF11-001 sketched a `triggerOutputAndWait` sub-graph per item. WF-001 has no signal ports and no nested ' +
-        'scheduler, so the per-item unit is a function invocation. Iterating an arbitrary SUB-DAG is deferred.'
+        'scheduler, so the per-item unit is a function invocation, or (OVN1211-REVIEWUNROLLED) a whole workflow run ' +
+        'per item through the same path as Run a workflow.',
+      'PER RECORD: `{ "kind": "find-records", "params": { "table": "Product" } }` then `{ "kind": "for-each", "params": ' +
+        '{ "items": { "$path": "previous.items" }, "workflow": "review-product" } }`; review-product reads `body.item`. ' +
+        'To ask a person about each, let the piece write a row per suggestion and a row-change trigger start a workflow ' +
+        'that proposes: a piece cannot wait for a person.'
     ]
   },
 
@@ -1497,7 +1511,8 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     output:
       'While waiting: `{ proposalId, status: "waiting" }` (the run ends here). Once decided, in the run that finishes it: ' +
       '`{ proposalId, decision: "approved" | "rejected", values, proposed, edited, note?, decidedBy: { kind, userId? }, ' +
-      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits).',
+      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits), and on a rejection ' +
+      'the proposed ones unchanged, so either route reads `previous.values.<name>`.',
     clientEquivalent: 'None.',
     notes: [
       'NOTHING WAITS IN MEMORY: the run ends `waiting` and its state is kept in the proposal, in the same store as the ' +
@@ -1700,8 +1715,17 @@ export function validateStepShape(step: WorkflowStep): string[] {
     return errors;
   }
 
-  if (spec.invokesFunction && (typeof step.ref !== 'string' || !step.ref)) {
-    errors.push(`${at}: kind "${step.kind}" needs a ref (the cloud function name)`);
+  // OVN1211-REVIEWUNROLLED: a for-each runs a function (`ref`) or a workflow (`params.workflow`), exactly one of them.
+  const eachWorkflow = step.kind === 'for-each' ? step.params?.workflow : undefined;
+  if (eachWorkflow !== undefined) {
+    if (typeof eachWorkflow !== 'string' || !eachWorkflow) errors.push(`${at}.params.workflow must be a workflow id`);
+    if (step.ref) errors.push(`${at}: a for-each runs a function (ref) or a workflow (params.workflow), not both`);
+  } else if (spec.invokesFunction && (typeof step.ref !== 'string' || !step.ref)) {
+    errors.push(
+      step.kind === 'for-each'
+        ? `${at}: kind "for-each" needs a ref (the cloud function name) or params.workflow (a workflow to run per item)`
+        : `${at}: kind "${step.kind}" needs a ref (the cloud function name)`
+    );
   }
   if (!spec.invokesFunction && step.ref) {
     errors.push(`${at}: kind "${step.kind}" does not invoke a function — remove "ref"`);

@@ -313,6 +313,18 @@ export class UserRoutes {
     delete body.roles;
     // BMG-004: account flags an administrator sets, never the account itself.
     for (const field of ADMIN_ONLY_USER_FIELDS) delete body[field];
+    // OVN1211-PUTUSERNAMECLASH (n6, 2026-12-12): `_User.username` has no unique index, so each door that writes it
+    // checks. Signup, the admin Users page and the guest upgrade did; this one let a person (a guest, with no signup)
+    // take another account's name, and `/login` then signed in whichever row came first.
+    for (const [field, code, words] of [
+      ['username', 202, 'Account already exists for this username.'],
+      ['email', 203, 'Account already exists for this email address.']
+    ] as const) {
+      const value = body[field];
+      if (value === undefined || value === null || value === user[field]) continue;
+      const { results } = await this.facade.rawQuery('_User', { where: { [field]: value }, limit: 2 });
+      if (results.some((r) => r.objectId !== objectId)) throw new HttpError(400, words, code);
+    }
     const passwordChanged = typeof body.password === 'string' && body.password;
     if (passwordChanged) {
       body._hashed_password = hashPassword(body.password as string);

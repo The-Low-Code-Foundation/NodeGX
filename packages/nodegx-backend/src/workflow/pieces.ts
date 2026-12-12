@@ -22,9 +22,12 @@ import type { WorkflowDefinition, WorkflowStep } from './types';
 /** How many pieces deep a run may go (a runs b runs c … counts each run once). */
 export const MAX_PIECE_DEPTH = 8;
 
-/** The piece a `run-workflow` step names, when it names one by a plain id (not a value read from the run). */
+/**
+ * The piece a `run-workflow` step names, or a `for-each` that runs a workflow per item (OVN1211-REVIEWUNROLLED), when
+ * it names one by a plain id (not a value read from the run).
+ */
 export function pieceOf(step: WorkflowStep): string | null {
-  if (step.kind !== 'run-workflow' || !step.params) return null;
+  if ((step.kind !== 'run-workflow' && step.kind !== 'for-each') || !step.params) return null;
   const w = step.params.workflow;
   return typeof w === 'string' && w ? w : null;
 }

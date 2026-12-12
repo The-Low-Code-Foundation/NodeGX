@@ -12,7 +12,7 @@ import { Drawer, EmptyState, Picker } from '../composers';
 import { ago, when } from '../format';
 import { navigate } from '../router';
 import { ActionCell, Btn, Check, Chip, Field, Gap, Hint, Notice, Page, Row, Table, WriteBtn, confirmDestructive, copyText, fail, toast } from '../ui';
-import { ScopeChoice, NOTHING, fromScopes, isEmptyChoice, describeScopes, toScopes } from '../scopes';
+import { ScopeChoice, NOTHING, fromScopes, isEmptyChoice, describeScopes, tableScopeWords, toScopes } from '../scopes';
 import type { ViewProps } from './index';
 import { ConnectionsSection } from './connections';
 
@@ -363,6 +363,11 @@ export function ScopePicker({ choice, onChange, functions, disabled }: ScopePick
           <Check checked={choice.write} disabled={disabled} onChange={(on) => onChange({ ...choice, write: on })}>
             Write records
           </Check>
+          {(choice.tables || []).map((scope) => (
+            <Check key={scope} checked={true} disabled={disabled} onChange={() => onChange({ ...choice, tables: (choice.tables || []).filter((t) => t !== scope) })}>
+              Only: {tableScopeWords(scope)} records
+            </Check>
+          ))}
         </div>
       </div>
       <div class="scope-group">

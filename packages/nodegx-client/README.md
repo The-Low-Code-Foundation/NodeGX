@@ -33,7 +33,7 @@ await hub.functions.call('collect', { visits: 12 });
 
 | | |
 |---|---|
-| `auth` | `user`, `signUp`, `logIn`, `logOut`, `me`, `updateMe`, `requestMagicLink`, `requestEmailCode` / `verifyEmailCode`, `signInWith(provider)` then `completeSignIn()` on the page it comes back to (a magic link comes back the same way), `onChange` |
+| `auth` | `user`, `signUp`, `logIn`, `logOut`, `me`, `updateMe`, `signInAsGuest` then `keepGuest({ email, password })` (a guest keeps its records when it becomes an account), `requestMagicLink`, `requestEmailCode` / `verifyEmailCode`, `signInWith(provider)` then `completeSignIn()` on the page it comes back to (a magic link comes back the same way), `onChange` |
 | `records(name)` | `find`, `first`, `get`, `create`, `update` (with `ifMatch` for a guarded write), `remove`, `upsert(field, row)`, `all` (every page), `count`, `relate` / `unrelate` |
 | `functions.call(name, params)` | a cloud function, or a workflow the backend marks callable, as whoever is signed in |
 | `files` | `upload(name, data, { private, readers })`, `url(name)` (a signed address), `remove(name)` |

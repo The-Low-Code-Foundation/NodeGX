@@ -41,7 +41,8 @@ export const ACCOUNT_COLUMNS: Readonly<Record<string, string>> = Object.freeze({
   password: 'Never stored as text. Set a new one from the person’s Sign-in section.',
   authData: 'Written by sign-in providers.',
   disabled: 'Set by the Disable sign-in switch, which also signs the person out everywhere.',
-  adminAccess: 'Whether this person can open the backend manager. Set in the person’s Backend access section, by a full admin.'
+  adminAccess: 'Whether this person can open the backend manager. Set in the person’s Backend access section, by a full admin.',
+  guest: 'A guest account, made by POST /auth/guest with no password. It stops being one when the person keeps it with an address and a password (POST /auth/guest/upgrade).'
 });
 
 /**
@@ -95,7 +96,9 @@ export const ACCOUNT_DISABLED_MESSAGE = 'This account is disabled.';
  * BMG-014 also made `signup` strip this list — it used to spread every field
  * it was sent into the row.
  */
-export const ADMIN_ONLY_USER_FIELDS: readonly string[] = ['disabled', 'emailVerified', 'adminAccess'];
+// `guest` (audit 2026-12 item 9): set by the guest door and cleared by its upgrade, never by the person: a guest that
+// cleared it would look like an account with no way to sign in, and an account that set it could be "upgraded" again.
+export const ADMIN_ONLY_USER_FIELDS: readonly string[] = ['disabled', 'emailVerified', 'adminAccess', 'guest'];
 
 /** True only for an explicit `true`. Absent, null and false are all "enabled". */
 export function isAccountDisabled(user: Record<string, unknown> | null | undefined): boolean {

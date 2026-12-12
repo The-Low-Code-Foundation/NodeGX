@@ -107,6 +107,14 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   assert.match(plain, /one row per suggestion[\s\S]*`type: "db-change"`[\s\S]*actions: \["create"\]/);
   const first = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-first-project', 'SKILL.md'), 'utf8');
   assert.match(first, /## When the app acts for the person, it asks first[\s\S]*`propose`[\s\S]*one row per suggestion/);
+  // Backend audit 2026-12 item 9: the guest account (nodegx-backend tests/audit-2026-12-item9-guest.test.ts).
+  assert.match(plain, /`auth\.signInAsGuest\(\)`[\s\S]*`auth\.keepGuest\(\{ email, password \}\)` keeps the same account/);
+  // Backend audit 2026-12 item 10: a key for one table (tests/audit-2026-12-item10-collection-key.test.ts).
+  assert.match(plain, /`classes:Score:write` for one\s+table/);
+  // OVN1211-REVIEWUNROLLED: a for-each runs a piece per found record (nodegx-backend tests/ovn1211-for-each-workflow.test.ts).
+  assert.match(plain, /`for-each` with `"workflow": "<piece>"` runs that piece once per record/);
+  // OVN1211-REJECTNOVALUES: a rejected route reads the proposed values (nodegx-backend tests/ovn1211-reject-values.test.ts).
+  assert.match(plain, /Either route reads `previous\.values\.<name>`: on `rejected`, the proposed values, unchanged/);
   // OVN1211-ADMINFORAPERSON: the person reaches their back office with their own account and a role's pages.
   assert.match(plain, /sign in there with their own account[\s\S]*`set_backoffice_access`[\s\S]*`approver`/);
   assert.doesNotMatch(plain, /Open `<address>\/_admin` and show the person their back office/);
