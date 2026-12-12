@@ -156,6 +156,12 @@ test('P127 BKO-009: the folder gets the backend editor brief beside the editor o
     const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
     assert.match(made, /unique: \[\["court", "date", "hour"\]\]/, name);
   }
+  // OVN1212-GUESTPAGESUNTAUGHT: an app with pages finds the guests (Noodl.Users), in the first project's skill and the game's
+  for (const name of ['nodegx-first-project', 'nodegx-making-a-game']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /Noodl\.Users\.signInAsGuest\(\)/, name);
+    assert.match(made, /Noodl\.Users\.keepGuest\(\{ email, password \}\)/, name);
+  }
   // OVN1212-EDITORFORROWS: an editor of one table's rows holds a key for that table, not the admin credential
   assert.match(text, /rows of one table[^\n]*\n?[^\n]*`classes:<Table>:\*`/);
   assert.match(AGENT_NOTE, /`nodegx-your-own-backend-editor` \(`\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md`\)/);

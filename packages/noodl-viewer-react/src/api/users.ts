@@ -1,4 +1,7 @@
 import UserService from '../nodes/std-library/user/userservice';
+import { _makeRequest } from './cloudfunctions';
+
+const NoodlRuntime = require('@noodl/runtime');
 
 export interface LogInOptions {
   username: string;
@@ -34,6 +37,14 @@ export interface UsersApi {
   logIn(options: LogInOptions): Promise<void>;
   signUp(options: SignUpOptions): Promise<void>;
   become(sessionToken: string): Promise<void>;
+  /**
+   * OVN1212-GUESTPAGESUNTAUGHT — sign in as a new guest: an account with no name or password of its own, whose records
+   * are its own like any account's. Only the session reaches it, so offer {@link keepGuest} before it matters. The
+   * NodeGX backend makes guests where its sign-up rule lets anyone sign up.
+   */
+  signInAsGuest(): Promise<void>;
+  /** Keep the signed-in guest's account: the same account (its records stay its own) gets an address and a password. */
+  keepGuest(fields: { email: string; password: string; username?: string }): Promise<void>;
   on(event: string, cb: (...args: any[]) => void): void;
   off(event: string, cb: (...args: any[]) => void): void;
   /** Undefined when nobody is signed in. */
@@ -87,6 +98,18 @@ const users = {
     });
   },
 
+  async signInAsGuest(): Promise<void> {
+    const answer = await guestRoute('/auth/guest', {});
+    await users.become(answer.sessionToken);
+  },
+
+  async keepGuest(fields: { email: string; password: string; username?: string }): Promise<void> {
+    if (UserService.instance.current === undefined) throw 'Nobody is signed in: sign in as a guest first.';
+    const answer = await guestRoute('/auth/guest/upgrade', fields);
+    // The session stays the same; reading the account again shows its address here.
+    await users.become(answer.sessionToken);
+  },
+
   // Deprecated, use cloud functions instead. `requestPasswordReset`,
   // `resetPassword`, `sendEmailVerification` and `verifyEmail` were commented out
   // here long before this conversion; the corresponding nodes still exist.
@@ -99,6 +122,37 @@ const users = {
     UserService.instance.off(event, cb);
   }
 };
+
+/** POST one of the backend's guest routes, with this page's session; rejects with the backend's own sentence. */
+function guestRoute(path: string, content: unknown): Promise<{ sessionToken: string }> {
+  return new Promise((resolve, reject) => {
+    const cloudServices = NoodlRuntime.instance.getMetaData('cloudservices');
+    if (cloudServices === undefined) {
+      reject('No backend is set for this project.');
+      return;
+    }
+    _makeRequest(path, {
+      appId: cloudServices.appId,
+      endpoint: cloudServices.endpoint,
+      content,
+      method: 'POST',
+      success: (res) => {
+        if (res && typeof res.sessionToken === 'string') resolve(res);
+        else reject('The backend answered without a session.');
+      },
+      error: (err, status) =>
+        reject(
+          err && typeof err.error === 'string'
+            ? err.error
+            : status === 0
+            ? 'Could not reach the backend at ' + cloudServices.endpoint
+            : status === 404
+            ? 'This backend has no guests (a NodeGX backend does).'
+            : 'The backend refused it (' + status + ').'
+        )
+    });
+  });
+}
 
 const _currentUser: CurrentUser = {
   async logOut(): Promise<void> {
