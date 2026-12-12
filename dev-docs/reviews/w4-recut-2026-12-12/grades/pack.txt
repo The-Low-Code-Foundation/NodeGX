@@ -1,0 +1,33 @@
+== runtime-types 00:32:38
+== core 00:32:41
+== canvas-look 00:32:41
+== node-spec 00:32:41
+== export 00:32:45
+== backend 00:32:49
+== contract 00:32:50
+== pack packages/nodegx-backend-npm 00:32:55
+== pack packages/noodl-mcp 00:32:56
+== pack packages/noodl-preview 00:33:15
+== pack packages/nodegx-export 00:33:32
+== pack packages/nodegx-node-spec 00:33:33
+== pack packages/nodegx-project-contract/dist/publish 00:33:39
+== pack packages/nodegx-canvas-look 00:33:39
+== pack packages/nodegx-client 00:33:40
+== pack packages/create-nodegx 00:33:40
+== pack packages/create-nodegx/vibe 00:33:40
+== pack packages/create-nodegx/cline 00:33:41
+== pack dev-docs/tasks/phase-127-the-backend-in-the-open/kit 00:33:41
+-rw-r--r--@ 1 user  staff     82628 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/create-nodegx-0.2.19.tgz
+-rw-r--r--@ 1 user  staff     14105 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/create-nodegx-cline-0.2.19.tgz
+-rw-r--r--@ 1 user  staff     13817 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/create-nodegx-vibe-0.2.19.tgz
+-rw-r--r--@ 1 user  staff   2475312 Dec 13 00:32 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-backend-0.1.8.tgz
+-rw-r--r--@ 1 user  staff     58010 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-backend-kit-0.2.0.tgz
+-rw-r--r--@ 1 user  staff      7643 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-canvas-look-0.1.1.tgz
+-rw-r--r--@ 1 user  staff     17429 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-client-0.1.0.tgz
+-rw-r--r--@ 1 user  staff   7498362 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-export-0.2.8.tgz
+-rw-r--r--@ 1 user  staff  14039744 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-mcp-0.2.16.tgz
+-rw-r--r--@ 1 user  staff   6498473 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-node-spec-0.2.4.tgz
+-rw-r--r--@ 1 user  staff   6401527 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-preview-0.2.11.tgz
+-rw-r--r--@ 1 user  staff    258162 Dec 13 00:33 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs/nodegx-project-contract-0.2.3.tgz
+DONE
+pack exit=0

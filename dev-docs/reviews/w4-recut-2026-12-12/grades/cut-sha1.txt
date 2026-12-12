@@ -1,0 +1,12 @@
+651b4e734790c6648e3376d9457a186b54fe9e66  create-nodegx-0.2.19.tgz
+9586b300aec8e4e95a9c31671cac697b59b8104d  create-nodegx-cline-0.2.19.tgz
+23163ba8605608c0e37cc38eceef1a525e346395  create-nodegx-vibe-0.2.19.tgz
+9e131d9ee4935529ea53ce9730d544b83b3276da  nodegx-backend-0.1.8.tgz
+36ac9d8190294b734e29e4667d9a10f2cef3dde5  nodegx-backend-kit-0.2.0.tgz
+a761553194287bc284d6bd51e9eeefa6512c7fcb  nodegx-canvas-look-0.1.1.tgz
+fb38d63c2ecc8090d91c745a6c5c53fc1f79fa31  nodegx-client-0.1.0.tgz
+070f675510c7e09ac8a7db6f17a77d3147072aa9  nodegx-export-0.2.8.tgz
+b43d0c70a344eb5774e5a97cd3e725c97ed79be1  nodegx-mcp-0.2.16.tgz
+0d0a77c9b77dfa28f69d9096eeab7874b632d4c5  nodegx-node-spec-0.2.4.tgz
+f98ec75464b5a992621757e46d4f0ab4674d2be8  nodegx-preview-0.2.11.tgz
+963342156d10ac075fb4c99de6dc1ce3b156c7ee  nodegx-project-contract-0.2.3.tgz

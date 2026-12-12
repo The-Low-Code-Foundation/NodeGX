@@ -1,0 +1,30 @@
+ABSENT YT1212-NODE22: @nodegx/backend bin/wrangler-node.js
+ABSENT YT1212-NODE22: @nodegx/backend bin/nodegx-online.js
+ABSENT YT1212-NODE22: @nodegx/backend README.md
+ABSENT YT1212-NODE22: @nodegx/backend dist/cloudflare-deploy.cjs
+ABSENT YT1212-NODE22: @nodegx/mcp dist/cloudflare/deploy.cjs
+ABSENT YT1212-NODE22: create-nodegx bin/create-nodegx.js (the notes)
+ABSENT YT1212-NOBUCKET: create-nodegx bin/create-nodegx.js (the notes)
+ABSENT YT1212-NOBUCKET: create-nodegx nodegx-plain-code-beside
+ABSENT YT1212-SECURITYASK: create-nodegx nodegx-putting-it-online
+ABSENT YT1212-SKILLWRANGLER: create-nodegx nodegx-putting-it-online
+ABSENT harvest: the restart: create-nodegx nodegx-first-project
+ABSENT harvest: small shapes: create-nodegx nodegx-first-project
+ABSENT harvest: one field: create-nodegx nodegx-plain-code-beside
+ABSENT harvest: upsert: create-nodegx nodegx-plain-code-beside
+ABSENT YT1212-PLANDESC: @nodegx/mcp dist/noodl-mcp.cjs
+ABSENT YT1212-NOCLOCK: @nodegx/mcp dist/noodl-mcp.cjs (the tool's description)
+ABSENT YT1212-NOCLOCK: @nodegx/mcp dist/render-harness/drive-steps.js
+ABSENT YT1212-DRIVESTEPHINT: @nodegx/mcp dist/render-harness/drive-steps.js
+ABSENT YT1212-HEADLESSHEAD: @nodegx/mcp dist/render-harness/drive-steps.js (color_scheme)
+ABSENT YT1212-HEADLESSHEAD: @nodegx/mcp dist/render-harness/render-from-disk.js (head code)
+ABSENT YT1212-STATUSBAR: @nodegx/mcp dist/src/external/viewer/index.html
+ABSENT YT1212-STATUSBAR: @nodegx/preview dist/external/deploy/index.html
+ABSENT YT1212-ICONIMAGE: @nodegx/mcp dist/src/external/viewer/noodl.viewer.js
+ABSENT YT1212-ICONIMAGE: @nodegx/preview dist/external/deploy/noodl.deploy.js
+ABSENT YT1212-HOMENAME: @nodegx/preview dist/nodegx-deploy.cjs
+ABSENT W4YT-DOLLARHEAD: @nodegx/preview dist/nodegx-deploy.cjs
+ABSENT W4RC-EXPORTVERSIONCONST: @nodegx/export dist/cli.mjs and dist/index.cjs say 0.2.8
+in     the pin: create-nodegx pins @nodegx/mcp 0.2.16
+in     the runtimes are production builds: @nodegx/mcp viewer and @nodegx/preview deploy under 3 MB
+2/29 in ~/vscode_projects/OpenNoodl-worktrees/w3-cut-packs
