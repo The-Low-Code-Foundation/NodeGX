@@ -21,3 +21,10 @@ functions).
 
 Fix (not done): one line in `nodegx-first-project`'s backend part ("a page runs a callable workflow with a Cloud
 Function node named after it"), after a page drive proves it, and the node's doc to say the same.
+
+**n10 (2026-12-12): not taught, because it isn't true in the editor yet.** The Cloud Function node's `function` port
+is an enum of the project's graph cloud functions (`CloudFunctionAdapter.ts` 59-76: components with a
+`noodl.cloud.request` node). Its `in-`/`out-` ports come from that component's Request and Response nodes. A callable
+workflow is neither listed nor given ports. The runtime would post `/functions/<id>` with whatever name it holds, but
+an agent or a person can't aim the node at it, or wire its values, without editor work: list callable workflows in
+the picker, and draw ports from the workflow's declared inputs and answer. That work comes before the skill line.
