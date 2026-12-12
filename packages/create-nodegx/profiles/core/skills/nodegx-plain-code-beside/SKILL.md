@@ -123,7 +123,9 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   of the workflow, finished. The backend shows and takes a decision only from someone in the step's `deciders` (the
   `approver` role unless the step names others), so the page checks nothing itself: anyone else gets an empty list and
   a 403. A 409 means someone decided it first, so read the list again. Never keep your own table of what was decided:
-  `proposals.list({ status: 'all' })` has it, with who and when.
+  `proposals.list({ status: 'all' })` has it, with who and when. A call that reaches a `propose` step answers its
+  caller at once with nothing (`functions.call` resolves `null`), because the rest runs after the decision. So the
+  page says "waiting for approval" itself, and shows the outcome from a record the two routes update.
 
   ```js
   for (const p of await ngx.proposals.list()) {
@@ -138,6 +140,14 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
   scoped to the one function or table the script needs (`functions:submit-score`, or `classes:Score:write` for one
   table).
+- **A script in another language** (Python, a shell with `curl`) speaks HTTP to the same address, with the key as
+  `Authorization: Bearer <key>` and JSON bodies. `POST /classes/Visit` with the row creates one. `POST /classes/Visit`
+  with `{ "_method": "GET", "where": { "site": "north" }, "order": "-createdAt", "limit": 10 }` reads, and answers
+  `{ "results": [...] }`. `PUT /classes/Visit/<objectId>` changes one, and `POST /functions/<name>` calls a function
+  and answers `{ "result": ... }`. A date is sent as `{ "__type": "Date", "iso": "2026-12-12T10:00:00.000Z" }`. A
+  refusal is a 4xx status with `{ "error": "<the backend's words>" }`.
+- **A record's id** is `id` in the client and `objectId` everywhere else: in a workflow step
+  (`upstream.<step>.record.objectId`), over HTTP, and in `/_admin`. They are the same value.
 - **A plain HTML page with no bundler** can't resolve `'@nodegx/client'`. Install the package anywhere, copy its
   one file, `node_modules/@nodegx/client/dist/index.js`, next to the page as `nodegx-client.js`, and import it with
   `<script type="module">import { createClient } from './nodegx-client.js'`. Delete the install afterwards: the page

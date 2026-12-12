@@ -121,6 +121,14 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   // OVN1211-SYSTEMRUNOWNER: what a system-run workflow creates is the caller's (nodegx-backend
   // tests/ovn1211-system-run-owner.test.ts), and the skill says how to share one instead.
   assert.match(plain, /A record it creates is still the caller's[\s\S]*give the step an `ACL` field/);
+  // W3SC-CALLTHATWAITS (w3 stranger round, 2026-12-12): the recipe-site stranger's page got `null` from a call that
+  // reached `propose` and had to work out why. Graded live by the round's site-worker-arm ("the answer says it waits").
+  assert.match(plain, /A call that reaches a `propose` step answers its\s+caller at once with nothing \(`functions\.call` resolves `null`\)/);
+  // W3SC-NONJSWIRE: the visit-dashboard stranger wrote its sender in Python and read the client's source for the wire.
+  // Each fact here is one its script used and the round graded (13/13, and 12/12 on workerd).
+  assert.match(plain, /A script in another language[\s\S]*`Authorization: Bearer <key>`[\s\S]*"_method": "GET"[\s\S]*"__type": "Date"/);
+  // W3SC-OBJECTIDVSID: the refunds stranger's "I have paid this" broke on `objectId` where the client says `id`.
+  assert.match(plain, /A record's id\*\* is `id` in the client and `objectId` everywhere else/);
   // OVN1211-PLAINHTMLCLIENT: a page with no bundler gets the one-file form, not a bare specifier it can't resolve.
   assert.match(plain, /A plain HTML page with no bundler[\s\S]*`node_modules\/@nodegx\/client\/dist\/index\.js`[\s\S]*from '\.\/nodegx-client\.js'/);
   // OVN1211-BACKENDONLYSTART: the note and the skill name the start command for an app with no pages
