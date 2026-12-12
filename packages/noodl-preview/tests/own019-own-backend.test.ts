@@ -118,3 +118,61 @@ describe("P112-OWN019-BACKENDSESSION — the preview starts the app's own backen
     }
   }, 120_000);
 });
+
+/**
+ * W3SC-PREVIEWFOREIGNBACKEND (w3 stranger round, 2026-12-12): a stopped backend leaves its port free, and another
+ * app's backend took it. The preview said "the app's backend is already running" about that one, and the person's
+ * page would have signed readers up on the wrong app. The port now says who it is on /health before it is believed.
+ */
+describe('W3SC-PREVIEWFOREIGNBACKEND — a port held by something else is not the app\'s backend', () => {
+  const holder = (port: number, answer: (res: import('http').ServerResponse) => void) =>
+    new Promise<import('http').Server>((resolve) => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const s = (require('http') as typeof import('http')).createServer((_req, res) => answer(res));
+      s.listen(port, '127.0.0.1', () => resolve(s));
+    });
+
+  it("another app's backend on the port: said by name, never \"already running\"", async () => {
+    const app = await appWithBackend();
+    const other = await holder(app.port, (res) =>
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, service: 'nodegx-backend', backendId: 'backend_someoneelse', backendName: 'Visit counter' }))
+    );
+    const preview = await startPreview(app.dir, ['--no-watch'], app.env);
+    try {
+      expect(preview.stdout).toContain(`the app's backend (${ID}) is not running, and its port ${app.port} is held by another app's backend ("Visit counter", backend_someoneelse)`);
+      expect(preview.stdout).not.toContain('already running');
+      expect(preview.stdout).not.toContain('started the app');
+    } finally {
+      await preview.stop();
+      await new Promise((r) => other.close(r));
+      fs.rmSync(app.dir, { recursive: true, force: true });
+      fs.rmSync(app.root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('a program that is no NodeGX backend: "another program"; the same backend id: still "already running"', async () => {
+    const app = await appWithBackend();
+    const web = await holder(app.port, (res) => res.writeHead(404, { 'content-type': 'text/html' }).end('<h1>Not found</h1>'));
+    const p = await startPreview(app.dir, ['--no-watch'], app.env);
+    try {
+      expect(p.stdout).toContain(`its port ${app.port} is held by another program`);
+      expect(p.stdout).not.toContain('already running');
+    } finally {
+      await p.stop();
+      await new Promise((r) => web.close(r));
+    }
+    // Control: the app's own backend, started by something else, answers with this id and is used.
+    const own = await holder(app.port, (res) =>
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, service: 'nodegx-backend', backendId: ID, backendName: 'Own019 test backend' }))
+    );
+    const q = await startPreview(app.dir, ['--no-watch'], app.env);
+    try {
+      expect(q.stdout).toContain(`the app's backend (${ID}) is already running on http://127.0.0.1:${app.port}`);
+    } finally {
+      await q.stop();
+      await new Promise((r) => own.close(r));
+      fs.rmSync(app.dir, { recursive: true, force: true });
+      fs.rmSync(app.root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

@@ -161,7 +161,7 @@ async function runBackendOnly(dir: string, open: boolean, startBackend: boolean)
   }
   const backend: OwnBackend | null = startBackend ? await keepOwnBackend(dir, log) : null;
   const first = backend?.first.state;
-  if (first === 'failed' || first === 'missing' || first === 'no-service') {
+  if (first === 'failed' || first === 'missing' || first === 'no-service' || first === 'port-taken') {
     process.exitCode = 1;
     backend?.stop();
     return;
