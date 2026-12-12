@@ -1,12 +1,14 @@
 ---
 id: GUILD-MCPLOCALONLY
 title: "The MCP backend tools can't reach a deployed backend, so a record, the accounts' roles and an access check reach the online app only through the dashboard by hand"
-status: needs-ruling
+status: fixed
+commit: 78a801c8c
 severity: medium
 kit: mcp
 area: mcp / backend tools (`packages/noodl-mcp/src/backend/client.ts` :11, :35, :98)
 found: the guild course's questions (week 3, Q3 and Q4), OpenNoodl session 2026-12-08
 evidence: dev-docs/reviews/guild-course-answers-2026-12.md §3, §4 (read; the client only knows `~/.noodl/backends` and `http://127.0.0.1:<port>`)
+regression: packages/noodl-mcp/tests/guildMcpLocalOnly.test.ts
 ---
 
 A person puts their app on Cloudflare with `npx @nodegx/backend deploy cloudflare`. The deploy carries collections,
