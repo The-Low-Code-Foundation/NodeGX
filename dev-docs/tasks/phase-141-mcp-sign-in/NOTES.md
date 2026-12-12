@@ -51,7 +51,7 @@ admin-app keys view and the new connections view (2/2). In `@nodegx/mcp`: backen
 primary checkout's built backend, which has no connector, so it also proves an older backend lists with an empty
 `connections`), toolDisclosure, tvw009Vocabulary, and the new p141Connections (3/3).
 
-## A finding on the Worker (pre-existing, filed, not fixed here)
+## A finding on the Worker (pre-existing, filed, not fixed here; fixed after, see the last section)
 
 `dev-docs/bugs/p141-historytools-on-a-worker-an-api-key-reads-the-execution-history-through-mcp.md`. On a Worker,
 the execution history's tables sit in the Durable Object's one database. `/mcp` builds tools for them. An unbound
@@ -75,7 +75,8 @@ cause low.
   sends a request to the Durable Object by its first path segment (`cloudflare/routing.ts` `routeFamilies`), and
   `.well-known` is now a backend family. So an app's own `.well-known` files (`assetlinks.json`, `security.txt`)
   would no longer be served from its assets. This comes from reading the code and was not measured. Fix if it
-  matters: route only the three OAuth paths to the object. On Node with `--serve-app` it was not checked either.
+  matters: route only the three OAuth paths to the object. On Node with `--serve-app` it was not checked either. **Measured and fixed
+  2026-12-11 (P141-WELLKNOWN): true on both, see the last section.**
 - **Disabling an account** refuses its connections at once (graded). The rows stay open, so enabling the account
   again restores them. An unused `revokeAllFor` was removed rather than left looking wired in.
 - **The magic link** on the sign-in page needs Email → Base URL on a deployed backend, as it already did.
@@ -87,3 +88,62 @@ cause low.
   Nothing in the code is known to be missing for this. The SDK client follows the same spec, but claude.ai's own
   client has not been tried.
 - Rulings R1–R3 in the README.
+
+## After P141: the two findings, fixed (stream w2-leak-wellknown, 2026-12-11)
+
+Branch `w2-leak-wellknown`, off `backend-first` at `b5241e958`. Not merged, not pushed. Commits `ae06b8c92` (both
+fixes and their tests), `6ff8e16c1` (the Node half of `/.well-known` and the test hardening), then the docs commit.
+
+**P141-HISTORYTOOLS (with P115-HST014-HISTORYTABLES): fixed.** Reproduced on workerd before fixing, with a public
+`subscribe` workflow run once and a `classes:read` key: six history tools offered on `/mcp`, the subscriber's email
+returned by `workflow_executions_find`, and the same row from plain `GET /classes/workflow_executions` (so every data
+door, not only `/mcp`). The history's three table names are now system collections (`src/security/historyTables.ts`
+behind `isSystemCollection`), refused to every principal but the admin credential; the Worker's `node:sqlite` shim
+reserves any table the history creates later; the Data Browser and `/api/_schema` drop them; `createTable`,
+`renameTable` and back-office roles refuse the names. **Ruling owed (recommended, built): the history is the owner's,
+admin credential only, no `executions:read` scope until an app asks.** See the bug file for why.
+
+**P141-WELLKNOWN: fixed.** Measured: an app's `/.well-known/security.txt` answered the backend's JSON 404 on workerd and
+on Node with `--serve-app`. Under `.well-known` a route family is now the route's whole path, matched exactly
+(`cloudflare/routing.ts`, `HttpServer.appFamilies`), and `serve.js` serves the site's root `.well-known/` (it refused
+every dot segment, which also affected a self-hosted `nodegx deploy`). No route was added, moved or removed: the
+`tests/ops-rate-limit.test.ts` tally is unchanged; what changed is which half of a Worker answers an unrouted
+`/.well-known/*` path.
+
+**Graded** (Node 22.22.0; workerd through wrangler 4.171.1, the Worker bundled from source by `buildWorker`):
+
+| Suite | Result |
+|---|---|
+| `tests/p141-historytools.test.ts` (Node: the gate, the router, the HTTP cases, `--serve-app`) | 18/18; 10 of the first 14 red on the unfixed code |
+| `tests/p141-history-wellknown-workerd.test.ts` (`NODEGX_P141_WORKERD=1`) | 14/14; 9 red on the unfixed code, the red run showing `"body":{"email":"subscriber-7f3a@example.test"}` through `/mcp` and `/classes` |
+| `noodl-viewer-react` `dep-002-serve-hostile-paths` | 13/13 (4 new rows) |
+| 27 neighbouring backend suites (fed-005 ×3, security-enforcement, p141-mcp-sign-in, p140-staff-backoffice, dep-002 ×2, ops-rate-limit, ops-audit, admin-dashboard, ont-007/012, bmg-003/011, search-http, realtime, bos-002, backend-first-merge-seams, p115-hst014 ×2, isl040-sessions, backup-schema, p121-r12) | 510/510 |
+| `npm run typecheck` (backend and admin app) | exit 0 |
+
+**Mutants:** eleven, each one piece of a fix undone by hand and restored: the gate, the Data Browser filter, the
+`createTable` and `renameTable` refusals, the back-office refusal, the Worker's family set and its lookup, the shim's
+reservation, its DDL expression, `serve.js`, `appFamilies`. Each turns a test red. Two were caught surviving and
+fixed: the back-office case was 400 for an invalid field list, not for the name (now a valid grant on `Task` stands
+beside it), and a second `appFamilies` edit was redundant (removed).
+
+**Not run:** `noodl-preview`'s `dep-002-full-stack-deploy` refuses in a worktree (its `dist/`, linked from the
+primary checkout, is older than the checked-out sources; rebuilding would write into the primary's `dist`). Run it on
+the primary after the merge. The specs' own tsconfig (`tsconfig.tests.json`) reports 6 errors, all in
+`bos-001`/`bos-002` (not touched here).
+
+**The audit of the other `/mcp` tools for the same pattern** (a narrow key reading something wider):
+
+- Collection tools are derived from `checkClp`, so the gate closes the surface. Every table the backend makes in the
+  records' database is `_`-prefixed (`_User`, `_Session`, `_ApiKey`, `_Audit`, `_Files`, `_UserIdentity`, `_HttpCache`,
+  `_Proposal`, `_Mcp*`, `_Join_*`, `_nodegx_*`, `_Schema`, `__nodegx_*`) except the history's (fixed) and **a search
+  index's: filed as P141-SEARCHTABLES** (low: `<Collection>_fts*`, ten tools per searchable collection, a 500 for a
+  person, `_create` offered on the index to a write key; an unbound key reads nothing it could not already).
+- Field rules are applied in the shared facade (`AdapterFacade.stripped`), the same for `/mcp` and `/classes`. An
+  unbound key is not held to them, by design (`fieldRules.ts`).
+- No cross-collection query operator reaches the adapter (`$inQuery`, `$select`, `$relatedTo` do not exist in the
+  local SQL query builder), and `/mcp`'s `_find` passes no `include`, so a tool cannot join into a system table.
+- Function tools come from `checkFunctionCall`; what a function reads is its author's choice.
+- The back office: a role could name a history table (an admin's grant, but a narrower person reading wider data);
+  now refused.
+- Dev-open (loopback only) returns before the data gate (`checkAccess`, `assertDataAccess`), so on a dev-open backend
+  the history's names are no more closed than `_Session` is. Read from the code, not measured; not changed.

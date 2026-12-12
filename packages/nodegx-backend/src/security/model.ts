@@ -17,6 +17,7 @@
 
 import { pathProblem, type CollectionReach, type OnlyWhileMove, type OnlyWhileRule, type PathHop, type Reach, type StorageTableSchema } from '@noodl/backend-contract';
 import type { RateLimitPolicy } from '../ops/model';
+import { isHistoryTable } from './historyTables';
 
 // ============================================================================
 // Principals
@@ -996,9 +997,12 @@ export function validateSecurityConfig(raw: unknown): string[] {
 // CLP resolution
 // ============================================================================
 
+// P141-HISTORYTOOLS: the execution history's table names are system collections too (see `historyTables.ts`).
+export { HISTORY_TABLES, isHistoryTable, reserveHistoryTable } from './historyTables';
+
 /** System collections are never reachable through the data routes. */
 export function isSystemCollection(collection: string): boolean {
-  return collection.startsWith('_');
+  return collection.startsWith('_') || isHistoryTable(collection);
 }
 
 /**
