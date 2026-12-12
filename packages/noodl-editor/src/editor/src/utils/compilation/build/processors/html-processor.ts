@@ -78,9 +78,12 @@ export class HtmlProcessor {
 
     // Inject modules, title, head code
     let injected = await this.injectIntoHtml(content, baseUrl);
-    injected = injected.replace('{{#title#}}', title);
-    injected = injected.replace('{{#customHeadCode#}}', headCode);
-    injected = injected.replace(/%baseUrl%/g, baseUrl);
+    // W4YT-DOLLARHEAD: each replacement is a function, because in a replacement *string* `$$`, `$&`, `` $` `` and
+    // `$'` are patterns: a title of "Cash $$ and $& Co" came out as "Cash $ and {{#title#}} Co", and head code
+    // holding "$$5" came out holding "$5". A function's answer goes in as written.
+    injected = injected.replace('{{#title#}}', () => title);
+    injected = injected.replace('{{#customHeadCode#}}', () => headCode);
+    injected = injected.replace(/%baseUrl%/g, () => baseUrl);
 
     // Inject path to index.js
     const indexJsPath = parameters.indexJsPath || 'index.js';
@@ -104,7 +107,7 @@ export class HtmlProcessor {
 })();
 </script>`;
 
-    injected = injected.replace('<%index_js%>', indexCode);
+    injected = injected.replace('<%index_js%>', () => indexCode);
 
     return injected;
   }
