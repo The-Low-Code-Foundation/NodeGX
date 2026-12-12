@@ -265,7 +265,16 @@ async function call(
   };
   const runner = asApp ? getRunner() : null;
   if (!runner) return send();
-  return runner.functionRuns.within(`workflow:${ctx.workflow.id}/${ctx.step.id}`, () => send(runner.functionRuns.currentRunId()));
+  // OVN1211-SYSTEMRUNOWNER (n1-kit-stranger, 2026-12-11): a called workflow with `runAs: "system"` made the member's
+  // booking with no ACL, so under the locked defaults the member who booked couldn't see it. The run carries the
+  // signed-in caller, the way a cloud function's does (P112-OWN026-OPENSTAT, Richard 2026-10-25: the caller owns it),
+  // so a record it creates in a creator-owned table is the caller's. A step shares one by saying so: an `ACL` field of
+  // its own, or a table whose rules set `creatorOwns: false`.
+  return runner.functionRuns.within(
+    `workflow:${ctx.workflow.id}/${ctx.step.id}`,
+    () => send(runner.functionRuns.currentRunId()),
+    ctx.caller?.userId || undefined
+  );
 }
 
 /** A non-2xx answer as a step failure, in the backend's own words, saying who the step acted as. */

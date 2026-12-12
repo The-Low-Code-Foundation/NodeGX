@@ -94,6 +94,18 @@ too detailed to change as nodes and wires.
   that CSS file, imports the function and calls it with the element to show the menus in. When the person changes the
   menus in NodeGX, the same command updates them and leaves the world's own files alone.
 
+## When the app acts for the person, it asks first
+
+When the app would send, spend, publish or change something on someone's behalf (a price, an email, a refund), a
+backend workflow asks with a `propose` step and acts on its `approved` route. The person approves, edits or rejects in
+the back office (`/_admin`, *Waiting for you*), signed in with their own account in the built-in `approver` role.
+Don't build your own suggestions table and approve button for this.
+
+A run waits on one proposal. When one job suggests many things, like a weekly review with a new price for each
+product, it writes one row per suggestion. A row-change trigger on that table's `create` then starts a small
+workflow for each row, and that workflow's first step is `propose`. `nodegx-plain-code-beside` (section 3) has
+the example. It works the same for an app with pages.
+
 ## Look, don't trust a count
 
 A check that passes can be a picture of the wrong thing. One game passed 21 of 21 checks on a screenshot of a grey

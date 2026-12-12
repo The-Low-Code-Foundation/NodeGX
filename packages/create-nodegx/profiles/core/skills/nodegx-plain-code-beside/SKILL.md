@@ -20,7 +20,10 @@ Ask the person first: "pages, or a backend for your own code?" For their own cod
 router. Its rules are locked from the start: nobody reads or writes anything until a rule allows it.
 
 Then call `provision_backend`. The tables already declared are made on it. The result gives the backend's address.
-Open `<address>/_admin` and show the person their back office.
+The person's back office is `<address>/_admin`, and they sign in there with their own account, never the admin key.
+Once they have an account, give a role the pages and tables they work in with `set_backoffice_access` (`addMembers`
+names them by email). Then tell them: open `<address>/_admin` and sign in with your email and password. Someone who
+approves what a workflow proposes goes in the built-in `approver` role, and sees *Waiting for you*.
 
 ## 2. Open what each table needs, and no more
 
@@ -45,7 +48,30 @@ person's own requests would get. `params` arrive as `body.*`, and the person as 
 Who may call it is the `functions.<id>` rule in `nodegx.security.json` (`call`, and `rateLimit` for a limit per caller,
 applied when the backend's rate limiting is on). A workflow that must write what the caller may not, like the best score
 on a board nobody writes directly, needs `"runAs": "system"` in that same rule. Say so to the person: it is the one
-place the rules step aside.
+place the rules step aside. A record it creates is still the caller's, as if their page had made it: they see their
+own booking, and nobody else does. To share one, give the step an `ACL` field (`{ "*": { "read": true } }`).
+
+**When the person must approve what the app does** (a price change, an email, a refund), the workflow asks them with a
+`propose` step and does the thing on its `approved` route. Don't build a table of suggestions and an approve button:
+the backend's inbox already does that. A run waits on one proposal, so when a review suggests many things, ask about
+each one in its own run. The review writes one row per suggestion. A row-change trigger
+(`create_backend_trigger`, `type: "db-change"`) on that table's `create` starts a small workflow for each row:
+
+```json
+{ "id": "decide-price", "entry": "ask", "steps": [
+  { "id": "ask", "kind": "propose", "params": {
+      "title": { "$path": "body.productName" }, "reason": { "$path": "body.reason" },
+      "values": { "price": { "$path": "body.suggestedPrice" }, "productId": { "$path": "body.productId" } },
+      "editable": ["price"] },
+    "routes": { "approved": ["apply"], "rejected": ["skip"] } },
+  { "id": "apply", "kind": "update-record", "params": { "table": "Product",
+      "record": { "$path": "previous.values.productId" }, "fields": { "price": { "$path": "previous.values.price" } } } },
+  { "id": "skip", "kind": "transform", "params": { "output": { "rejected": true } } } ] }
+```
+
+The trigger: `dbChange: { collection: "PriceSuggestion", actions: ["create"] }`, `target: { kind: "workflow", name:
+"decide-price" }`. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
+(`assign_role_user`) so they sign in with their own account, not the admin key.
 
 ## 4. The client in their code
 
@@ -70,11 +96,19 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   (`'role:crew'`), never a person's id.
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
   scoped to the one function or table the script needs.
+- **A plain HTML page with no bundler** can't resolve `'@nodegx/client'`. Install the package anywhere, copy its
+  one file, `node_modules/@nodegx/client/dist/index.js`, next to the page as `nodegx-client.js`, and import it with
+  `<script type="module">import { createClient } from './nodegx-client.js'`. Delete the install afterwards: the page
+  needs only the copied file.
 - **Two clients in one page** share the browser's stored session. Give the second its own:
   `createClient({ url, session: memorySession() })`.
 
 When a call is refused, the client throws a `NodegxError` with the backend's own words, its `status`, and `signedOut`
 when the session has ended. Show the person's user that message rather than a guess.
+
+To start it again another day (the backend stops with the agent's session): `npx @nodegx/preview <the project's
+folder>`. For a project with no pages it starts the backend and prints its address and `/_admin`. The person's own
+page is served however they like beside it.
 
 ## 5. Putting it online
 

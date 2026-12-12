@@ -191,6 +191,19 @@ describe('P139 PIL-005 — the inbox from MCP (live backend, this checkout)', ()
     expect(JSON.stringify(res.data)).toContain('already approved');
   });
 
+  // OVN1211-RUNWORKFLOWPAYLOAD (n1-kit-stranger, 2026-12-11): the club stranger tested its callable workflow with
+  // `payload: { body: { … } }`, the call's shape, and every rule failed. The answer says the payload is body.
+  it('a payload wrapped in { body } is run as asked, and the answer says the payload is body', async () => {
+    const echo = { id: 'ovn1211-echo', entry: 'r', steps: [{ id: 'r', kind: 'return', params: { value: { court: { $path: 'body.court' } } } }] };
+    expect((await call(session, 'create_backend_workflow', { backendId: BACKEND_ID, ...echo })).isError).toBe(false);
+    const wrapped = await call<{ note?: string }>(session, 'run_backend_workflow', { backendId: BACKEND_ID, id: 'ovn1211-echo', payload: { body: { court: 1 } } });
+    expect(wrapped.data.note).toMatch(/The payload is what the workflow reads as body/);
+    const plain = await call<{ note?: string; run: { output?: unknown } }>(session, 'run_backend_workflow', { backendId: BACKEND_ID, id: 'ovn1211-echo', payload: { court: 1 } });
+    expect(plain.data.note).toBeUndefined();
+    expect(JSON.stringify(plain.data)).toContain('"court":1');
+    expect((await call(session, 'delete_backend_workflow', { backendId: BACKEND_ID, id: 'ovn1211-echo' })).isError).toBe(false);
+  });
+
   it('read-only MCP lists the inbox and has no decision tool', async () => {
     const ro = await connect(projectDir, false);
     try {

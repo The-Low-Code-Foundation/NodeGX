@@ -220,7 +220,7 @@ export interface WorkflowRunResult {
    * P132-RUNERRORNOREASON: the step that halted the run with no error route, and its own message. `error` alone said
    * "a step failed", and an agent testing a workflow through the MCP has no tool that reads the per-step record.
    */
-  failedStep?: { id: string; name?: string; message: string };
+  failedStep?: { id: string; name?: string; message: string; forPerson?: string[] };
   /** True when a per-workflow (or the abort) timeout tripped. */
   timedOut: boolean;
   /** Steps actually executed (excludes skipped). */

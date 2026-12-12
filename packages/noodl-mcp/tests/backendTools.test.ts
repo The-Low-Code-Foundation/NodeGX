@@ -190,11 +190,15 @@ describeOrSkip('MCP backend permission tools (live backend)', () => {
     expect(data.sections.permissions).toBe(true);
     // P127-BKO006-ADMINTERMINAL: the agent sent a person here, and the first sign-in needed a terminal. The answer says
     // where a person goes instead, and the description no longer calls the URL the one to send a human to
-    expect((data as unknown as { forAPerson: string }).forAPerson).toMatch(/Do not send a person here.*Data → Privacy.*App data → User/s);
+    // OVN1211-ADMINFORAPERSON: since P140 the way in is the person's own account, given pages by a role; the answer
+    // names that step (and the inbox's role), and no longer tells the agent to keep the person out.
+    const forAPerson = (data as unknown as { forAPerson: string }).forAPerson;
+    expect(forAPerson).toMatch(/OWN account.*set_backoffice_access.*sign in with your email and password.*`approver`.*Waiting for you/s);
+    expect(forAPerson).not.toMatch(/Do not send a person/);
     const listed = await session.client.listTools();
     const described = listed.tools.find((t) => t.name === 'get_backend_admin_dashboard')?.description ?? '';
     expect(described).not.toMatch(/send a human/);
-    expect(described).toMatch(/Data → Privacy/);
+    expect(described).toMatch(/OWN account.*set_backoffice_access.*`approver`/s);
   });
 
   it('the full agent flow: lock a collection to a role, create it, assign a user, verify the effect', async () => {

@@ -14,7 +14,7 @@ export type FunctionTarget =
   | { kind: 'ambiguous'; matches: string[]; message: string }
   | { kind: 'unknown'; name: string; warning: string };
 
-export function resolveFunctionName(asked: string, served: readonly string[]): FunctionTarget {
+export function resolveFunctionName(asked: string, served: readonly string[], purpose: 'trigger' | 'rule' = 'trigger'): FunctionTarget {
   if (served.includes(asked)) return { kind: 'served', name: asked };
   const bare = asked.replace(/^\/?#__cloud__\//, '').replace(/^\//, '');
   const matches = served.filter((n) => n === bare || n.endsWith('/' + bare));
@@ -28,8 +28,12 @@ export function resolveFunctionName(asked: string, served: readonly string[]): F
     kind: 'unknown',
     name: asked,
     warning:
-      `No function called "${asked}" is on this backend yet, so this trigger fails every time it fires until one is. ` +
+      (purpose === 'rule'
+        ? `No function or callable workflow called "${asked}" is on this backend yet: the rule is kept, and applies once one is. `
+        : `No function called "${asked}" is on this backend yet, so this trigger fails every time it fires until one is. `) +
       (served.length ? `It serves: ${served.map((n) => `"${n}"`).join(', ')}. ` : '') +
-      'A function is named by its folder too ("Cloud Functions/<name>"); deploy it with deploy_cloud_functions, or update the trigger to a served name.'
+      (purpose === 'rule'
+        ? 'A function is named by its folder too ("Cloud Functions/<name>"); a workflow answers here once it is callable: true.'
+        : 'A function is named by its folder too ("Cloud Functions/<name>"); deploy it with deploy_cloud_functions, or update the trigger to a served name.')
   };
 }

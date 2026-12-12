@@ -36,5 +36,9 @@ describe('P127-BKO006-TRIGGERNAME — resolveFunctionName', () => {
     expect((found as { warning: string }).warning).toMatch(/fails every time it fires/);
     expect((found as { warning: string }).warning).toContain('"Cloud Functions/Weekly Digest"');
     expect((resolveFunctionName('Anything', []) as { warning: string }).warning).not.toMatch(/It serves/);
+    // OVN1211-FNPERMWARNWORKFLOW: for a rule (no trigger), the warning says the rule waits, not that a trigger fails.
+    const forRule = (resolveFunctionName('Monthly Digest', served, 'rule') as { warning: string }).warning;
+    expect(forRule).toMatch(/No function or callable workflow called "Monthly Digest".*the rule is kept/);
+    expect(forRule).not.toMatch(/trigger|deploy_cloud_functions/);
   });
 });

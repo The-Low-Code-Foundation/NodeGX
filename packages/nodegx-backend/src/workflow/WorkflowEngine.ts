@@ -777,7 +777,13 @@ export class WorkflowEngine {
           } else {
             // Unrouted: halt loudly, saying which step and why.
             unroutedError = true;
-            failedStep = { id: step.id, ...(step.name ? { name: step.name } : {}), message: err.message };
+            const forPerson = (err as { forPerson?: unknown }).forPerson;
+            failedStep = {
+              id: step.id,
+              ...(step.name ? { name: step.name } : {}),
+              message: err.message,
+              ...(Array.isArray(forPerson) && forPerson.length ? { forPerson: forPerson as string[] } : {})
+            };
             break;
           }
         }

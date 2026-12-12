@@ -204,7 +204,9 @@ describeOrSkip('P127 BKO-001 — the agent’s backend writes reach the project�
     });
     expect(set.isError).toBe(false);
     expect(set.data.project).toEqual({ file: 'nodegx.security.json', written: true });
-    expect(set.data.warning).toMatch(/No function called "Send Reminder" is on this backend yet/);
+    // OVN1211-FNPERMWARNWORKFLOW: a rule is not a trigger, so its warning does not say one fails.
+    expect(set.data.warning).toMatch(/No function or callable workflow called "Send Reminder" is on this backend yet: the rule is kept/);
+    expect(set.data.warning).not.toMatch(/trigger/);
     expect(await onBackend()).toEqual({ rateLimit: { ratePerMinute: 120, burst: 60 } });
     // what the backend's limiter resolves for it, not only what its config holds
     const listed = (await client.request('GET', '/admin/permissions/functions')).json as {

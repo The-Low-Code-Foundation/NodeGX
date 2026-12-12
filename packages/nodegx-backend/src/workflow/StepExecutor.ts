@@ -191,7 +191,12 @@ export interface StepExecutor {
 export class StepExecutionError extends Error {
   constructor(
     message: string,
-    readonly statusCode?: number
+    readonly statusCode?: number,
+    /**
+     * OVN1211-VALIDATEPREFIX: the words fit to show the person who called the run, when the step has them (a
+     * validate step's own rule messages). `message` keeps the whole account for the run record and the agent.
+     */
+    readonly forPerson?: string[]
   ) {
     super(message);
     this.name = 'StepExecutionError';

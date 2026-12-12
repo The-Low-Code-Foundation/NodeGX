@@ -353,9 +353,8 @@ export function registerBackendReadTools(server: McpServer): void {
       title: 'Get the backend admin dashboard status',
       description:
         'Whether a running backend serves its own web admin dashboard (BAK-005), where it is, and what it exposes. ' +
-        'A developer\'s page, not where a person changes groups or who may do what: do that yourself (create_backend_role, ' +
-        'assign_role_user, set_collection_permissions), or point them to NodeGX Studio\'s Data → Privacy. The dashboard\'s ' +
-        'first sign-in needs the admin credential, a file on disk (P127-BKO006-ADMINTERMINAL). ' +
+        'A person signs in here with their OWN account once a role gives them pages (set_backoffice_access; the ' +
+        '`approver` role sees the inbox); the admin credential is a file on disk, never theirs (P127-BKO006-ADMINTERMINAL). ' +
         'Answers: its URL, whether the credential in use is the FULL admin tier or the ' +
         'read-only one, whether a read-only tier is provisioned at all, whether enforcement is active or the ' +
         'backend is in dev-open (in which case the dashboard is reachable with no credential), and which sections ' +
@@ -384,12 +383,17 @@ export function registerBackendReadTools(server: McpServer): void {
         security: data.security,
         firstRun: data.firstRun,
         sections: data.features,
-        // P127-BKO006-ADMINTERMINAL: a person was sent here, and its first sign-in needs the credential from a file
+        // P127-BKO006-ADMINTERMINAL: a person was sent here with the admin credential, which only a terminal reads.
+        // OVN1211-ADMINFORAPERSON (n1-kit-stranger, 2026-12-11): "do not send a person here" outlived P140, which lets a
+        // person in with their own account, and contradicted the backend-only skill that says to show them this page.
         forAPerson:
-          'Do not send a person here: signing in needs the admin credential, which only a terminal reads. Change groups and ' +
-          'rules yourself (create_backend_role, assign_role_user, set_collection_permissions) and say what you did, or point ' +
-          'them to NodeGX Studio: Data → Privacy (groups, and ticks for who may list, open, create, change and delete) and ' +
-          'App data → User (a person\'s groups). Studio\'s Privacy also opens this dashboard already signed in.',
+          'Send a person here with their OWN account, never the admin credential. Give a role what they need with ' +
+          'set_backoffice_access (pages, and the tables they work in and the fields they may change; addMembers names ' +
+          'them by email), then tell them: open this URL and sign in with your email and password. Someone who approves ' +
+          'what a workflow proposes goes in the built-in `approver` role (assign_role_user): they see *Waiting for you*. ' +
+          'They need an account first: the one they made signing up in the app, or one made on the Users page here. ' +
+          'Rules (who may list, open, create, change, delete) are yours to change: set_collection_permissions, and say ' +
+          'what you did.',
         note: data.readonly
           ? 'The credential this server holds is the READ-ONLY tier: it can read everything and change nothing.'
           : undefined
@@ -787,7 +791,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     },
     guarded(async ({ backendId, function: asked, call, rateLimit, timeoutMs, runAs, reset }) => {
       const client = await requireBackend(backendId);
-      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked });
+      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked }, 'rule');
       const name = target.name;
       const body: Record<string, unknown> = {};
       if (call !== undefined) body.call = call;
@@ -1627,12 +1631,22 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
   /** P127-BKO006-TRIGGERNAME: a function target read against what the backend serves (`resolveFunctionName`). */
   async function resolveFunctionTarget(
     client: BackendClient,
-    target: { kind: 'function' | 'workflow'; name: string }
+    target: { kind: 'function' | 'workflow'; name: string },
+    purpose: 'trigger' | 'rule' = 'trigger'
   ): Promise<{ target: { kind: 'function' | 'workflow'; name: string }; note?: string; warning?: string }> {
     if (target.kind !== 'function') return { target };
     const { json } = await client.request('GET', '/admin/permissions/functions');
     const served = ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
-    const found = resolveFunctionName(target.name, served);
+    // OVN1211-FNPERMWARNWORKFLOW (n1-kit-stranger, 2026-12-11): a callable workflow answers `POST /functions/<id>` too,
+    // and its rule is a function rule, but only graph functions were counted: "No function called book-court … this
+    // trigger fails every time it fires", said of a working workflow and a rule with no trigger. A rule only: a
+    // trigger aimed at a function runs a graph function (a workflow is its own target kind).
+    if (purpose === 'rule' && !served.includes(target.name)) {
+      const listed = await client.request('GET', '/admin/workflow-defs', undefined, [404]);
+      const defs = ((listed.json as { workflows?: { id?: unknown; callable?: unknown }[] })?.workflows ?? []);
+      if (defs.some((w) => w.id === target.name && w.callable === true)) return { target };
+    }
+    const found = resolveFunctionName(target.name, served, purpose);
     if (found.kind === 'ambiguous') throw new ToolError('invalid-argument', found.message, { asked: target.name, matches: found.matches });
     if (found.kind === 'resolved') return { target: { ...target, name: found.name }, note: found.note };
     if (found.kind === 'unknown') return { target, warning: found.warning };
@@ -1968,13 +1982,23 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       inputSchema: {
         backendId: z.string().optional(),
         id: z.string().describe('The workflow id to run'),
-        payload: z.record(z.unknown()).optional().describe('The run payload (becomes each step\'s base input)')
+        payload: z.record(z.unknown()).optional().describe('What the workflow reads as body (a caller\'s params), not wrapped in { body }')
       }
     },
     guarded(async ({ backendId, id, payload }) => {
       const client = await requireBackend(backendId);
       const { json } = await client.request('POST', `/admin/workflow-defs/${encodeURIComponent(id)}/run`, { payload: payload || {} });
-      return jsonResult(json);
+      // OVN1211-RUNWORKFLOWPAYLOAD (n1-kit-stranger, 2026-12-11): the club stranger sent `{ body: { court, … } }`, the
+      // call's shape, and every rule failed on `body.court`. The payload IS body; a payload that is only `body` says so.
+      const wrapped = payload && Object.keys(payload).length === 1 && payload.body && typeof payload.body === 'object';
+      return jsonResult(
+        wrapped
+          ? {
+              ...(json as object),
+              note: 'The payload is what the workflow reads as body, so this run read body.body.<field>. Send the fields themselves: payload: { … }, as a caller\'s params arrive.'
+            }
+          : json
+      );
     })
   );
 
