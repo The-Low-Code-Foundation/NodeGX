@@ -147,10 +147,13 @@ done
 # Its parent `src/external` is itself ignored, so the link's parent is made first.
 # ⚠️ P109 s46: `nodegx-node-spec` and `nodegx-canvas-look` gained a `dist/` build in P112 (their `main` points there), and
 # without the link every template generator in a worktree died on `Cannot find module '@nodegx/node-spec'`.
+# ⚠️ N4-WTNODEPLOYRUNTIME (2026-12-12): `src/external/deploy` is the deployed viewer runtime, `viewer`'s sibling, which
+# `noodl-preview` serves every app from (the CLI and the in-page preview alike). Without it the preview refuses every
+# project, and `own019PreviewOwnedBackend` timed out on a line the preview never printed.
 for artifact in packages/nodegx-backend/dist packages/noodl-runtime/dist-types \
   packages/noodl-preview/dist packages/nodegx-export/dist packages/nodegx-core/dist \
   packages/nodegx-node-spec/dist packages/nodegx-canvas-look/dist \
-  packages/noodl-editor/src/external/viewer \
+  packages/noodl-editor/src/external/viewer packages/noodl-editor/src/external/deploy \
   dev-docs/tasks/phase-105-the-coding-garden/garden-desktop/shell/node_modules; do
   if [ -d "$PRIMARY/$artifact" ] && [ ! -e "$WT/$artifact" ]; then
     mkdir -p "$(dirname "$WT/$artifact")"
