@@ -1,6 +1,6 @@
 {
   "name": "@nodegx/canvas-look",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The NodeGX canvas look as data — category colour schemes, wire colours, card metrics, the structure lane, fonts — for a home-made editor that wants to look like NodeGX. Generated from the NodeGX editor's own theme, with no dependency on the editor at run time.",
   "license": "MIT",
   "homepage": "https://nodegx.io",

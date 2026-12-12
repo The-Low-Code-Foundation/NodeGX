@@ -17,6 +17,65 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## npm 0.2.19 · 2026-12-12
+
+**A backend you can use from your own code, and an app that asks a person before it acts.**
+
+This release is npm only: `@nodegx/mcp` 0.2.16, `@nodegx/backend` 0.1.8, `@nodegx/preview` 0.2.11, `@nodegx/export`
+0.2.8, `@nodegx/node-spec` 0.2.4, `@nodegx/project-contract` 0.2.3, `@nodegx/canvas-look` 0.1.1, `@nodegx/backend-kit`
+0.2.0, and `create-nodegx`, `create-nodegx-vibe` and `create-nodegx-cline` at 0.2.19. `@nodegx/client` 0.1.0 is new.
+The editor stays at 0.4.7 and Studio at 0.2.1.
+
+### New
+
+- **`@nodegx/client`: your own page, game or script talks to a NodeGX backend.** Sign-in (password, email link,
+  email code, Google and the like, or a guest who keeps their saves), records, files, live updates, and calls to your
+  workflows. One file with no dependencies, so a plain HTML page can copy it in.
+- **A project can be a backend with no pages.** Ask your AI coder for "a backend for my own code". It makes the
+  tables, the rules and the workflows; `npx @nodegx/preview` starts it, and the Cloudflare deploy puts it online
+  without building a site.
+- **A workflow can stop and ask a person.** A `propose` step waits for a yes, a change or a no. The person decides
+  in the back office under *Waiting for you*, or on a page of their own through `client.proposals`. A run that waits
+  survives a restart.
+- **A workflow a signed-in person can call.** Mark it callable and it answers `functions.call` as the person who
+  called it, under your rules.
+- **Back-office access by role.** "Give Marie access to orders only" is one request to your AI coder. She signs in at
+  `/_admin` with her own account and sees those pages.
+- **Where people get stuck.** The back office has a Journeys page: where visitors give up, which form fails twice,
+  what they click in frustration. Your AI coder can read the same summary.
+- **Claude on the web or a phone can connect to your deployed backend** by signing in, with no key to copy. The API
+  keys page lists the connected apps, and you can end one.
+- **"Never twice" is declared with the table.** One vote each, one booking per court per hour: the backend refuses
+  the second one even when two arrive at the same moment.
+- **A key for one table**, so an hourly script can write its numbers and nothing else.
+- **Guests in an app with pages.** `Noodl.Users.signInAsGuest()` saves a player's progress before they sign up, and
+  `keepGuest()` turns the guest into a real account with the same saves.
+
+### Changed
+
+- **Your AI coder is told the name each cloud function is called by** when it deploys them, and who may call it.
+- **Dates in a workflow take a time zone**, and a workflow formula can take a remainder.
+- **A `for-each` step can run a workflow per record**, so a review goes through everything it found.
+
+### Fixed
+
+- **A first deploy to Cloudflare keeps your "never twice" rules.** A new table arrived without them, so the same
+  site and hour could be saved twice.
+- **A field your AI coder typed as `string` is kept.** It was left off the table without a word, and the table's
+  "never twice" rule was refused.
+- **The preview no longer takes another app's backend for yours** when that one holds the port. It says which app
+  holds it and stops.
+- **An approver who signs in to the back office before anyone made an admin account gets their pages**, not the
+  "Create your admin account" form.
+- **The sign-in link's email can be reworded** by your AI coder. Only two of the four emails could be.
+- **Your AI coder is no longer sent to a parts shelf that the npm server does not have.**
+
+### Good to know
+
+- `@nodegx/client` is MIT, so your own code can ship with it under any licence.
+- Update `@nodegx/mcp` and `@nodegx/backend` together. `create-nodegx` 0.2.19 pins `@nodegx/mcp` 0.2.16.
+- Studio 0.2.1 carries its own copy of `@nodegx/mcp` 0.2.11 and does not get these changes until it is cut again.
+
 ## 0.4.7 · 2026-12-04
 
 **Fixes from a long bug hunt, and a briefing that keeps your backend in NodeGX.**
