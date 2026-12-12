@@ -116,6 +116,15 @@
  *                                        one sent (parsed when it is JSON)
  *   { "reduced_motion": true }           the page's `prefers-reduced-motion` reads `reduce` from here on (false: no
  *                                        preference), across later navigations too
+ *   { "clock": "2026-12-31T23:59:50" }   the page's clock reads that date and time from here on and runs on from it
+ *                                        (local time unless the text names a zone), across later reloads and
+ *                                        navigations too; { "clock": { "advance_ms": 86400000 } } moves it on from
+ *                                        where it is. `new Date()` and `Date.now()` read it; timers still take the
+ *                                        real time they ask for, as when a computer's clock is changed. At the START
+ *                                        of the list it is set before the page first loads, so an app that works out
+ *                                        "today" as it mounts meets it; later in the list, the app sees it when it
+ *                                        next reads the time (YT1212-NOCLOCK: a habit tracker's day change could not
+ *                                        be tested "across a real midnight" by any step)
  *
  *   T (a target) is { "text": "New player" } (exact, after trimming; a field's placeholder or aria-label counts), { "text_contains": "player" } (the
  *   opt-in substring form), { "testid": "plot-card" } (a `data-testid`, ISL-009) or { "selector": "css" };
@@ -142,7 +151,8 @@ const VERBS = [
   'stub_route',
   'reduced_motion',
   'reload',
-  'watch'
+  'watch',
+  'clock'
 ];
 
 /** The keys `key` understands, as CDP wants them. */
@@ -531,6 +541,55 @@ function watchShape(step, n) {
 }
 
 /**
+ * YT1212-NOCLOCK — a `clock` step as `{ at: ms }` or `{ advance: ms }`, or a usage error.
+ */
+function parseClock(step, n) {
+  const c = step.clock;
+  if (typeof c === 'string' && !Number.isNaN(Date.parse(c))) return { at: Date.parse(c) };
+  if (c && typeof c === 'object' && !Array.isArray(c) && Number.isFinite(c.advance_ms)) return { advance: c.advance_ms };
+  throw new UsageError(
+    `Step ${n}: clock takes a date and time ("2026-12-31T23:59:50", local unless it names a zone) or { advance_ms: n }; got ${JSON.stringify(c)}.`
+  );
+}
+
+/**
+ * The page's `Date`, moved by `offset` ms: `new Date()`, `Date()` and `Date.now()` read the moved clock; a date built
+ * from arguments, `Date.parse` and `Date.UTC` are untouched. The real `Date` is kept on the window, so setting the
+ * clock twice moves it from the real time, not from the last setting. `instanceof Date` and a class that extends
+ * `Date` keep working (one shared prototype; `Reflect.construct` keeps `new.target`).
+ */
+function clockSource(offset) {
+  return `(() => {
+    const Real = window.__nodegxRealDate || Date;
+    window.__nodegxRealDate = Real;
+    const offset = ${Number(offset)};
+    function Clock(...a) {
+      if (!new.target) return new Clock().toString();
+      return Reflect.construct(Real, a.length ? a : [Real.now() + offset], new.target);
+    }
+    Clock.prototype = Real.prototype;
+    Clock.prototype.constructor = Clock;
+    Clock.now = () => Real.now() + offset;
+    Clock.parse = Real.parse;
+    Clock.UTC = Real.UTC;
+    window.Date = Clock;
+    return new Clock().toString();
+  })()`;
+}
+
+/**
+ * Moves the run's clock: every later document gets it before its own scripts (`clock.identifier` is the one script
+ * registered for that, replaced each time). Answers what the page's clock reads now. The caller sets it on the
+ * document that is already open, when there is one.
+ */
+async function moveClock(client, clock, target) {
+  clock.offset = 'at' in target ? target.at - Date.now() : clock.offset + target.advance;
+  if (clock.identifier) await client.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: clock.identifier }).catch(() => {});
+  ({ identifier: clock.identifier } = await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `${clockSource(clock.offset)};` }));
+  return new Date(Date.now() + clock.offset).toString();
+}
+
+/**
  * Bug P127-BKO006-DRIVEHALFRUN — a step's shape, checked before the run starts.
  *
  * Every check here used to happen when the run reached the step, so a drive refused at step 13 (`read: { text_contains }`)
@@ -574,11 +633,11 @@ function checkStep(step, n, { outDir } = {}) {
   } else if (verb === 'stub_route') parseStub(step, n);
   else if (verb === 'reduced_motion') {
     if (typeof step.reduced_motion !== 'boolean') throw new UsageError(`Step ${n}: reduced_motion takes true or false.`);
-  }
+  } else if (verb === 'clock') parseClock(step, n);
   return verb;
 }
 
-async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network, beforeBoot = 0 }) {
+async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network, beforeBoot = 0, clock = { offset: 0, identifier: null } }) {
   const rows = [];
   const pendingSeeds = [];
   const { client, evaluate } = page;
@@ -802,6 +861,14 @@ async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network
         });
         await frames();
         row.value = await evaluate(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
+      } else if (verb === 'clock') {
+        // A leading clock was set before the page first loaded (main's beforeBoot); say so, and what it reads now.
+        if (i < beforeBoot) row.before_boot = true;
+        else {
+          await moveClock(client, clock, parseClock(step, i + 1));
+          await evaluate(clockSource(clock.offset));
+        }
+        row.value = await evaluate('new Date().toString()');
       }
     } catch (error) {
       if (error.usage) throw error;
@@ -873,22 +940,28 @@ async function main() {
   const outDir = flag('--out-dir');
 
   // The stubs at the head of the list meet the page's first load (see stub_route above).
+  // So does a clock there: an app that works out "today" as it mounts meets it (YT1212-NOCLOCK).
+  const BEFORE_BOOT = ['stub_route', 'clock'];
   let leading = 0;
-  while (leading < steps.length && verbOf(steps[leading], leading + 1) === 'stub_route') leading++;
+  while (leading < steps.length && BEFORE_BOOT.includes(verbOf(steps[leading], leading + 1))) leading++;
   let stubs;
   let network;
+  const clock = { offset: 0, identifier: null };
   const beforeBoot = async (tab) => {
     network = networkLog(tab);
     await network.start();
     stubs = routeStubs(tab);
-    for (let i = 0; i < leading; i++) await stubs.add(parseStub(steps[i], i + 1));
+    for (let i = 0; i < leading; i++) {
+      if (verbOf(steps[i], i + 1) === 'stub_route') await stubs.add(parseStub(steps[i], i + 1));
+      else await moveClock(tab.client, clock, parseClock(steps[i], i + 1));
+    }
   };
 
   try {
     const result = await withRenderedPage({ projectDir, backendPort, beforeBoot }, async (page) => {
       await page.setViewport(viewport);
       if (start && !start.isStart) await page.navigate(start.url);
-      const rows = await runSteps(page, steps, { outDir, stubs, network, beforeBoot: leading });
+      const rows = await runSteps(page, steps, { outDir, stubs, network, beforeBoot: leading, clock });
       const pageState = await page.evaluate(`(() => {
         let webgl2 = false;
         try { webgl2 = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
