@@ -26,8 +26,17 @@ Where: the spec builds a temporary checkout and copies the runtime folder into i
 `fs.cpSync(REAL_DEPLOY_DIR, externalDeploy, { recursive: true })`, then deletes the LICENSE and writes four fixture
 builds into "the copy". `fs.cpSync` copies a link as a link, so in a worktree the copy was the other checkout's
 folder. `own011-installed-runtime.test.ts` copies the same folder the same way; it only reads its copy.
-`make-worktree.sh` does not link this folder itself; a session that links it by hand, to give a worktree a runtime
-to test against, arms the spec.
+
+Who is exposed: any worktree where that folder is a link. On `cline-dev` today `make-worktree.sh` does not link it
+(only `external/viewer`), so it takes a session linking it by hand, as this one did. On `w3-integration` the script
+does link it (c18de352d, N4-WTNODEPLOYRUNTIME, 2026-12-12), so once that lands every new worktree is armed, and the
+whole preview suite run from one, on a branch without this fix, overwrites the primary's runtime.
+
+How to tell, in any worktree: `test -L packages/noodl-editor/src/external/deploy && readlink
+packages/noodl-editor/src/external/deploy` prints where a link points; no output means no link. Measured 2026-12-12:
+`w4-harvest` and `w4-rulings` have no `external/deploy` at all (they were made with `cline-dev`'s script), so neither
+can have done this. How to tell a checkout was hit: its `noodl.deploy.js` is 14,953,525 bytes and begins
+`var __webpack_module_0__ = xxxxxxx`.
 
 **Fixed 2026-12-12 (w4-yt1212).** Both specs copy through `copyBuildFolder` (`tests/helpers.ts`), which follows the
 link first and every link inside, so the copy is always the spec's own files. Graded on a folder that is a link and
@@ -36,4 +45,14 @@ on a folder with a link inside: four tests, two red with the old call. Written b
 second arm is what showed it. `scripts/devtools/own-build-output.js` uses that same call for the links it replaces,
 and was not changed or measured here.
 
-Not in this fix: the two overwritten files. Putting them back is the report's §0, not a code change.
+Not in this fix:
+
+- `make-worktree.sh` still links `src/external/deploy` on this branch. Recommended: copy it instead (`cp -R`, 34 MB).
+  N4-WTNODEPLOYRUNTIME's need is that a worktree has a runtime, and a copy meets it; a link is a write path into the
+  primary for every spec and build that follows links. The same holds for `external/viewer`. Not changed here: how
+  worktrees are made is shared tooling, and the spec fix removes the one known writer.
+- The two overwritten files. The primary's was put back on 2026-12-12 at 21:51 from the copy in
+  `OpenNoodl-worktrees/w3-landing-prep` (sha-256 `0fe9e4513db858085a12850107c1b1f939cc800f72c251687a958a3b6e991e18`,
+  17,336,782 bytes, the same on both sides after the copy), and the stray 23-byte LICENSE.txt removed.
+  `w3-integration`'s is still the fixture, with its stray LICENSE.txt: that worktree belongs to the cut, whose next
+  session rebuilds the viewer (`npm run build:editor:_viewer`).
