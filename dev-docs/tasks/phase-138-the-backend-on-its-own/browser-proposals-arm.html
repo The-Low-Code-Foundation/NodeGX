@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>browser proposals arm</title></head><body>
+<!-- OVN1212-PROPOSEPAGELESS, the browser arm: @nodegx/client's proposals from a page on another origin than the
+     backend (so every call goes through a real preflight). Serve a folder holding this page, the client's
+     dist/index.js as client.js, and the proposals-arm.json that `proposals-arm.mjs <dep> --for-page <folder>` leaves
+     (an invented approver and three proposals waiting). Open it; the title becomes PASSED or FAILED. -->
+<pre id="out">running…</pre>
+<script type="module">
+import { createClient, NodegxError, memorySession } from './client.js';
+const stage = await (await fetch('./proposals-arm.json')).json();
+const base = stage.backend;
+const lines = []; let failed = 0;
+const say = (ok, what, said) => { if (!ok) failed++; lines.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${said ? ': ' + said : ''}`); };
+const expect = (cond, said) => { if (!cond) throw new Error(`not as expected: ${said}`); return said; };
+// A failed preflight is a TypeError in a page, never a NodegxError: so a NodegxError proves the backend answered.
+const refused = async (p) => { try { await p; } catch (e) { if (e instanceof NodegxError) return e; throw e; } throw new Error('was not refused'); };
+async function check(what, fn) { try { say(true, what, String(await fn() ?? '')); } catch (e) { say(false, what, `${e.name}: ${e.message}`); } }
+const cafe = createClient({ url: base, session: memorySession() });
+const visitor = createClient({ url: base, session: memorySession() });
+await check('the approver signs in across origins', async () => (await cafe.auth.logIn(stage.username, stage.password)).username);
+await check('list (a GET with the session header, preflighted)', async () => {
+  const mine = (await cafe.proposals.list({ limit: 1000 })).filter((p) => Object.values(stage.waiting).includes(p.id));
+  return expect(mine.length === 3 && mine.every((p) => p.status === 'waiting'), `${mine.length} of the page's 3 waiting`);
+});
+await check('list with status, limit and skip (a query string)', async () => {
+  const a = await cafe.proposals.list({ status: 'waiting', limit: 1 });
+  const b = await cafe.proposals.list({ status: 'waiting', limit: 1, skip: 1 });
+  return expect(a.length === 1 && b.length === 1 && a[0].id !== b[0].id, `${a[0]?.values.item}, then ${b[0]?.values.item}`);
+});
+await check('get', async () => { const p = await cafe.proposals.get(stage.waiting.edit); return expect(p.values.item === 'scone', JSON.stringify(p.values)); });
+await check('edit (a POST with a JSON body, preflighted)', async () => {
+  const d = await cafe.proposals.edit(stage.waiting.edit, { price: 2.8 }, { note: 'From a page' });
+  return expect(d.run?.status === 'success' && d.run.output?.price === 2.8 && d.proposal.decision?.edited === true, JSON.stringify(d.run?.output));
+});
+await check('approve', async () => { const d = await cafe.proposals.approve(stage.waiting.approve); return expect(d.run?.output?.item === 'bun', JSON.stringify(d.run?.output)); });
+await check('reject', async () => { const d = await cafe.proposals.reject(stage.waiting.reject, { note: 'Too dear' }); return expect(d.run?.output?.kept === true && d.proposal.status === 'rejected', d.proposal.status); });
+await check('a second decision is the backend\'s 409, read by the page', async () => { const e = await refused(cafe.proposals.approve(stage.waiting.reject)); return expect(e.status === 409, `${e.status} ${e.message}`); });
+await check('a visitor is refused 401 in the backend\'s words', async () => { const e = await refused(visitor.proposals.list()); return expect(e.status === 401, `${e.status} ${e.message}`); });
+await check('all() from a page', async () => { const n = (await cafe.proposals.all({ status: 'all' }, 2)).filter((p) => Object.values(stage.waiting).includes(p.id)); return expect(n.length === 3 && n.every((p) => p.status !== 'waiting'), `${n.length} of the page's 3, all decided`); });
+lines.push(`\n${lines.length - failed}/${lines.length} from ${location.origin} against ${base}`);
+document.getElementById('out').textContent = lines.join('\n');
+document.title = failed ? 'FAILED' : 'PASSED';
+</script></body></html>

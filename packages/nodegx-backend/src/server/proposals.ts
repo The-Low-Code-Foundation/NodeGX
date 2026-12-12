@@ -2,7 +2,8 @@
  * P139 PIL-002 / PIL-004 — the proposal routes: one API for the dashboard's inbox, an editor made for the person
  * (`@nodegx/backend-kit`), the AI coder (MCP) and plain code.
  *
- *   GET  /proposals?status=waiting|approved|rejected|all&limit=   the proposals the caller may see (default waiting)
+ *   GET  /proposals?status=waiting|approved|rejected|all&limit=&skip=   the proposals the caller may see (default
+ *                                                 waiting), newest first; `limit` and `skip` count what the caller may see
  *   GET  /proposals/:id                                           one
  *   POST /proposals/:id/decide   { decision: approve|edit|reject, values?, note?, wait? }
  *
@@ -43,9 +44,17 @@ export class ProposalRoutes {
   }
 
   async list(ctx: RequestContext): Promise<void> {
-    const limit = ctx.query.limit ? Number(ctx.query.limit) : undefined;
+    const number = (name: 'limit' | 'skip'): number | undefined => {
+      const raw = ctx.query[name];
+      if (raw === undefined || raw === '') return undefined;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0) throw new HttpError(400, `"${name}" is a whole number, not "${raw}".`);
+      return n;
+    };
+    const limit = number('limit');
+    const skip = number('skip');
     const proposals = await this.answer(() =>
-      this.service().list(ctx.principal, { status: ctx.query.status, ...(limit && Number.isFinite(limit) ? { limit } : {}) })
+      this.service().list(ctx.principal, { status: ctx.query.status, ...(limit ? { limit } : {}), ...(skip ? { skip } : {}) })
     );
     sendJSON(ctx.res, 200, { proposals });
   }

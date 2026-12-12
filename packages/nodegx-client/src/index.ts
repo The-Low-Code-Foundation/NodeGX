@@ -21,6 +21,13 @@
  * shape a query answers; `leave`: a row that stops matching), and holds the matching rows so it can say `enter` and
  * mend itself after a dropped stream or a change of session (BOS-001 §8).
  *
+ * ## A person in the loop
+ *
+ * `proposals` is the inbox a `propose` workflow step fills (P139): the things the app wants to do and is waiting for a
+ * person to approve, edit or reject. The signed-in person sees the ones their roles may decide; the backend refuses
+ * the rest. It is the same three routes the back office's "Waiting for you" page uses, so a page made for one app can
+ * hold its own inbox (OVN1212-PROPOSEPAGELESS).
+ *
  * ## The rules stay in the backend
  *
  * This file never decides who may do what. A browser signs a person in and sends their session; a server-side script
@@ -200,6 +207,8 @@ export interface Client {
   readonly files: Files;
   /** Live updates: a query's rows kept current, under the backend's rules. */
   readonly realtime: Realtime;
+  /** What the app is waiting for a person to decide (a workflow's `propose` step), for the signed-in person. */
+  readonly proposals: Proposals;
   /** One request on the wire, for what this client does not cover yet. Throws {@link NodegxError}. */
   request<T = unknown>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
 }
@@ -333,6 +342,89 @@ export interface Realtime {
   record<T extends NodegxRecord = NodegxRecord>(collection: string, id: string, onEvent: (event: LiveEvent<T>) => void): Subscription<T>;
   /** End every subscription and stream. */
   close(): void;
+}
+
+/** Who decided a proposal: a signed-in person (`user`), or someone with admin access (`admin`). */
+export interface ProposalDecision {
+  decision: 'approved' | 'rejected';
+  /** True when the person changed a proposed value. */
+  edited: boolean;
+  /** The values the rest of the workflow was given: the proposed ones with the person's edits. Absent on a rejection. */
+  values?: Record<string, unknown>;
+  note?: string;
+  decidedBy: { kind: 'user' | 'admin'; userId?: string };
+  /** An ISO string. */
+  decidedAt: string;
+}
+
+/** Something the app proposes to do and will only do once a person has decided. */
+export interface Proposal {
+  id: string;
+  status: 'waiting' | 'approved' | 'rejected';
+  /** What the app proposes, in a sentence. */
+  title: string;
+  /** Why, when the workflow said. */
+  reason?: string;
+  /** The values it proposes (what `edit` changes). */
+  values: Record<string, unknown>;
+  /** The roles whose members may decide it. */
+  deciders: string[];
+  /** The values a person may change; absent means all of them. */
+  editable?: string[];
+  workflowId: string;
+  workflowName: string;
+  stepId: string;
+  /** An ISO string. */
+  createdAt: string;
+  /** A test run from an editor proposed it. */
+  test?: boolean;
+  /** Present once decided. */
+  decision?: ProposalDecision;
+  /** Why the rest of the workflow could not start after the decision, when it could not. */
+  resumeError?: string;
+  [field: string]: unknown;
+}
+
+/** Which proposals: `status` defaults to `'waiting'`; newest first. */
+export interface ProposalQuery {
+  status?: 'waiting' | 'approved' | 'rejected' | 'all';
+  /** At most this many (the backend's default is 200, its most 1000). */
+  limit?: number;
+  skip?: number;
+}
+
+export interface DecideOptions {
+  /** A sentence kept with the decision. */
+  note?: string;
+  /** `false`: answer once the rest of the workflow has started, not when it ends (`run` is then `{ executionId, started }`). */
+  wait?: boolean;
+}
+
+/** A decision's answer: the proposal as decided, and the rest of the workflow's run (null when it could not start: see `proposal.resumeError`). */
+export interface Decided {
+  proposal: Proposal;
+  run: { status?: string; output?: unknown; error?: string; executionId?: string; started?: boolean; [field: string]: unknown } | null;
+}
+
+export interface Proposals {
+  /**
+   * The proposals the signed-in person may decide (someone with admin access: all of them), newest first. `limit`
+   * and `skip` count the ones this person may see. Nobody signed in: a {@link NodegxError} with status 401.
+   */
+  list(query?: ProposalQuery): Promise<Proposal[]>;
+  /** Every one of them, page by page (`pageSize`, default 200). */
+  all(query?: Pick<ProposalQuery, 'status'>, pageSize?: number): Promise<Proposal[]>;
+  /** One proposal. 403 when this person's roles may not see it, 404 when there is none. */
+  get(id: string): Promise<Proposal>;
+  /** Approve it as proposed: the rest of the workflow runs with the proposed values. */
+  approve(id: string, options?: DecideOptions): Promise<Decided>;
+  /**
+   * Approve it with these values changed (`{ price: 15 }`; the others stay as proposed). The backend refuses a value
+   * the proposal does not have, or one its `editable` list does not open (400).
+   */
+  edit(id: string, values: Record<string, unknown>, options?: DecideOptions): Promise<Decided>;
+  /** Reject it: the workflow takes its `rejected` route and what was proposed is not done. */
+  reject(id: string, options?: DecideOptions): Promise<Decided>;
 }
 
 export function createClient(options: ClientOptions): Client {
@@ -632,6 +724,55 @@ export function createClient(options: ClientOptions): Client {
     }
   };
 
+  // ---- A person in the loop (P139's routes; OVN1212-PROPOSEPAGELESS) -------------------------------------------
+  const proposalPath = (id: string) => {
+    if (typeof id !== 'string' || !id) throw new Error('A proposal is named by its id.');
+    return `/proposals/${encodeURIComponent(id)}`;
+  };
+
+  async function listProposals(q: ProposalQuery = {}): Promise<Proposal[]> {
+    const params: string[] = [];
+    if (q.status) params.push(`status=${encodeURIComponent(q.status)}`);
+    if (q.limit !== undefined) params.push(`limit=${Math.floor(q.limit)}`);
+    if (q.skip) params.push(`skip=${Math.floor(q.skip)}`);
+    const answer = await request<{ proposals?: Proposal[] }>('GET', `/proposals${params.length ? `?${params.join('&')}` : ''}`);
+    return answer?.proposals ?? [];
+  }
+
+  async function decide(id: string, decision: 'approve' | 'edit' | 'reject', values: Record<string, unknown> | undefined, opts: DecideOptions = {}): Promise<Decided> {
+    const body: Record<string, unknown> = { decision };
+    if (values !== undefined) body.values = values;
+    if (opts.note !== undefined) body.note = opts.note;
+    if (opts.wait === false) body.wait = false;
+    return request<Decided>('POST', `${proposalPath(id)}/decide`, body);
+  }
+
+  const proposals: Proposals = {
+    list: listProposals,
+    async all(q = {}, pageSize = 200) {
+      // Newest first, so one that arrives between two pages pushes a row onto the next page: say each id once.
+      const seen = new Map<string, Proposal>();
+      for (let skip = 0; ; skip += pageSize) {
+        const page = await listProposals({ status: q.status, limit: pageSize, skip });
+        const before = seen.size;
+        for (const p of page) if (!seen.has(p.id)) seen.set(p.id, p);
+        // A page that brings nothing new ends it too: a backend older than `skip` answers the first page every time.
+        if (page.length < pageSize || seen.size === before) return [...seen.values()];
+      }
+    },
+    async get(id) {
+      return (await request<{ proposal: Proposal }>('GET', proposalPath(id))).proposal;
+    },
+    approve: (id, opts) => decide(id, 'approve', undefined, opts),
+    async edit(id, values, opts) {
+      if (!values || typeof values !== 'object' || Array.isArray(values)) {
+        throw new Error('edit needs the values you changed, by name: proposals.edit(id, { price: 15 }).');
+      }
+      return decide(id, 'edit', values, opts);
+    },
+    reject: (id, opts) => decide(id, 'reject', undefined, opts)
+  };
+
   // ---- Live updates (BOS-001 §8) -------------------------------------------------------------------------------
   // One stream holds at most one filter per collection: a frame names its collection and not its subscription, so a
   // second filter on the same collection gets a stream of its own (the export's D46, generalised).
@@ -926,7 +1067,7 @@ export function createClient(options: ClientOptions): Client {
     }
   };
 
-  return { url: base, auth, records, functions, files, realtime, request: (m, p, b, h) => request(m, p, b, h) };
+  return { url: base, auth, records, functions, files, realtime, proposals, request: (m, p, b, h) => request(m, p, b, h) };
 }
 
 /** The parameters a provider or a magic link comes back with (the backend's `HANDOFF_PARAM` / `ERROR_PARAM`). */

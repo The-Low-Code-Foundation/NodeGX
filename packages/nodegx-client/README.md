@@ -38,6 +38,7 @@ await hub.functions.call('collect', { visits: 12 });
 | `functions.call(name, params)` | a cloud function, or a workflow the backend marks callable, as whoever is signed in; dates in the answer are `Date`s, as in records |
 | `files` | `upload(name, data, { private, readers })`, `url(name)` (a signed address), `remove(name)` |
 | `realtime` | `subscribe(collection, { where, load }, onEvent)`, `record(collection, id, onEvent)`, `close()` |
+| `proposals` | what the app is waiting for a person to decide: `list({ status, limit, skip })`, `all()` (every page), `get(id)`, `approve(id)`, `edit(id, values)`, `reject(id)` |
 | `request(method, path, body)` | one request on the wire, for what is not covered yet |
 
 The session is kept in `localStorage` in a browser and in memory elsewhere; pass `session: { get, set }` to keep it
@@ -85,6 +86,41 @@ It uses `fetch` and reads the backend's event stream, so it needs no WebSocket a
 and later (Node 20 included) and Workers all have what it needs. On Cloudflare, an open stream keeps the backend's
 Durable Object awake, and that time counts towards the plan. A backend with no live updates makes `ready` reject with a
 `NodegxError` that says so.
+
+## A person in the loop
+
+A workflow with a `propose` step stops and asks a person before it acts: before it changes a price, sends an email or
+refunds an order. What it asks waits in the backend. `proposals` is that list for whoever is signed in, so a page made
+for one shop or one team can hold its own "waiting for you" and the person never has to open the back office.
+
+```js
+const waiting = await ngx.proposals.list(); // newest first
+for (const p of waiting) show(p.title, p.reason, p.values, p.editable);
+
+await ngx.proposals.approve(id); // do it as proposed
+await ngx.proposals.edit(id, { price: 15 }, { note: 'Rounded up' }); // do it with this value changed
+await ngx.proposals.reject(id, { note: 'Not this week' }); // don't
+```
+
+Each decision answers `{ proposal, run }`. `run` is the rest of the workflow, finished: its `status` and its `output`.
+Pass `{ wait: false }` to get the answer as soon as the run has started. If the run could not start, `run` is `null`
+and `proposal.resumeError` says why.
+
+`list` takes `status` (`'waiting'` by default, or `'approved'`, `'rejected'`, `'all'`), `limit` and `skip`. `all()`
+reads every page. `get(id)` reads one, and once it is decided, `decision` says who decided, when, and with which values.
+
+The backend decides who sees and decides what:
+
+| who | what they get |
+|---|---|
+| someone in one of the step's `deciders` roles (`approver` unless the step names others) | their proposals, and may decide them |
+| someone signed in with none of those roles | an empty list; 403 for `get` and for a decision |
+| nobody signed in | 401 |
+| a value the step did not list in `editable`, or one the proposal does not have | 400, and it still waits |
+| a proposal already decided (someone else got there first) | 409: read the list again |
+
+`limit` and `skip` count the proposals this person may see. A script on a server decides with a key bound to a person
+(a key made in the back office with a person it acts as). A key with no person decides nothing.
 
 ## The rules stay in the backend
 

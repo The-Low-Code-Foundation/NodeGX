@@ -204,12 +204,13 @@ export class ProposalStore {
     return row ? toPublic(row) : null;
   }
 
-  /** Newest first. `status` absent = every status. */
-  async list(opts: { status?: ProposalStatus; limit?: number } = {}): Promise<Proposal[]> {
+  /** Newest first (ties by id, so a page boundary is stable). `status` absent = every status. */
+  async list(opts: { status?: ProposalStatus; limit?: number; skip?: number } = {}): Promise<Proposal[]> {
     const { results } = await this.facade.rawQuery(PROPOSAL_CLASS, {
       ...(opts.status ? { where: { status: opts.status } } : {}),
-      sort: '-createdAt',
-      limit: Math.min(Math.max(opts.limit ?? 200, 1), 1000)
+      sort: ['-createdAt', 'objectId'],
+      limit: Math.min(Math.max(opts.limit ?? 200, 1), 1000),
+      ...(opts.skip && opts.skip > 0 ? { skip: Math.floor(opts.skip) } : {})
     });
     return results.map(toPublic);
   }
