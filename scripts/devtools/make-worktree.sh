@@ -150,10 +150,13 @@ done
 # ⚠️ N2-WTADMINBUILD (2026-12-11): `nodegx-backend/build` holds the admin dashboard's tokens.css and app.js.txt, which
 # the backend requires at start. Without it every spec that serves the backend FROM SOURCE (p139InboxTools) fails to
 # start it: 5 of 5 red in a worktree. A `build` symlink is not matched by `build/` in .gitignore, so it shows untracked.
+# ⚠️ N4-WTNODEPLOYRUNTIME (2026-12-12): `src/external/deploy` is the deployed viewer runtime, `viewer`'s sibling, which
+# `noodl-preview` serves every app from (the CLI and the in-page preview alike). Without it the preview refuses every
+# project, and `own019PreviewOwnedBackend` timed out on a line the preview never printed.
 for artifact in packages/nodegx-backend/dist packages/nodegx-backend/build packages/noodl-runtime/dist-types \
   packages/noodl-preview/dist packages/nodegx-export/dist packages/nodegx-core/dist \
   packages/nodegx-node-spec/dist packages/nodegx-canvas-look/dist \
-  packages/noodl-editor/src/external/viewer \
+  packages/noodl-editor/src/external/viewer packages/noodl-editor/src/external/deploy \
   dev-docs/tasks/phase-105-the-coding-garden/garden-desktop/shell/node_modules; do
   if [ -d "$PRIMARY/$artifact" ] && [ ! -e "$WT/$artifact" ]; then
     mkdir -p "$(dirname "$WT/$artifact")"

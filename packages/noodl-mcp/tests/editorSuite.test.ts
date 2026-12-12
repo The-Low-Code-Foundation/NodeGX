@@ -22,6 +22,7 @@ import {
   type Fixture
 } from '@nodegx/project-contract/editor-suite';
 import { readProjectTree } from '@nodegx/project-contract/editor-suite-node';
+import type { ComponentFiles } from '@nodegx/project-contract/format';
 
 import { applyOperations, type UpdateOperation } from '../src/graph';
 import { ProjectStore } from '../src/project/ProjectStore';
@@ -38,7 +39,11 @@ function fixture(name: string, projectDir: string): Fixture {
 }
 
 /** The operation an agent sends for each edit of the suite's vocabulary. */
-export function operationFor(edit: Edit, mint: () => string): { op: UpdateOperation; id?: string } {
+export function operationFor(edit: Edit, mint: () => string, current?: ComponentFiles): { op: UpdateOperation; id?: string; then?: UpdateOperation[] } {
+  // P112-OWN008-EDITGAPS: the visual roots and a node's ports are whole lists in the MCP's operations, so the edits that
+  // change one read the component as it stands.
+  const roots = current?.nodes.visualRoots ?? [];
+  const nodeNow = (id: string) => current?.nodes.nodes.find((n) => n.id === id);
   switch (edit.edit) {
     case 'add_node': {
       const id = edit.id ?? mint();
@@ -56,7 +61,8 @@ export function operationFor(edit: Edit, mint: () => string): { op: UpdateOperat
             ...(edit.parameters ? { parameters: { ...edit.parameters } } : {}),
             ...(edit.parent !== undefined ? { parent: edit.parent } : {})
           }
-        }
+        },
+        ...(edit.root ? { then: [{ op: 'set_visual_roots', visualRoots: [...roots, id] } as UpdateOperation] } : {})
       };
     }
     case 'remove_node':
@@ -83,8 +89,30 @@ export function operationFor(edit: Edit, mint: () => string): { op: UpdateOperat
           op: 'update_node',
           id: edit.id,
           set: { parent: edit.parent, ...(edit.index !== undefined ? { index: edit.index } : {}) }
-        }
+        },
+        ...(roots.includes(edit.id) ? { then: [{ op: 'set_visual_roots', visualRoots: roots.filter((r) => r !== edit.id) } as UpdateOperation] } : {})
       };
+    case 'detach':
+      return {
+        op: { op: 'update_node', id: edit.id, set: { parent: null } },
+        then: [{ op: 'set_visual_roots', visualRoots: roots.includes(edit.id) ? roots : [...roots, edit.id] }]
+      };
+    case 'unset':
+      // `undefined` in `set` is assigned, and the store's JSON leaves it out: the field is gone.
+      return { op: { op: 'update_node', id: edit.id, set: edit.field === 'label' ? { label: undefined } : { x: undefined, y: undefined } } };
+    case 'add_port': {
+      const plug = nodeNow(edit.id)?.type === 'Component Inputs' ? 'output' : 'input';
+      return { op: { op: 'update_node', id: edit.id, ports: [...(nodeNow(edit.id)?.ports ?? []), { ...edit.port, plug: edit.port.plug ?? plug }] } };
+    }
+    case 'remove_port': {
+      const wires = (current?.connections.connections ?? []).filter(
+        (c) => (c.fromId === edit.id && c.fromProperty === edit.name) || (c.toId === edit.id && c.toProperty === edit.name)
+      );
+      return {
+        op: { op: 'update_node', id: edit.id, ports: (nodeNow(edit.id)?.ports ?? []).filter((p) => p.name !== edit.name) },
+        then: wires.map((connection) => ({ op: 'remove_connection', connection }) as UpdateOperation)
+      };
+    }
   }
 }
 
@@ -113,8 +141,8 @@ export function mcpAdapter(): EditorAdapter & { dir(): string; dispose(): void }
     apply(edit: Edit) {
       if (!store) throw new Error('open() first');
       const stored = store.readComponent(edit.component);
-      const { op, id } = operationFor(edit, () => `mcp-${n++}`);
-      const result = applyOperations(stored.files, [op]);
+      const { op, id, then = [] } = operationFor(edit, () => `mcp-${n++}`, stored.files);
+      const result = applyOperations(stored.files, [op, ...then]);
       if (result.errors.length > 0) throw new Error(result.errors.join('; '));
       store.writeComponent(stored.key, result.files, { ifRevision: stored.revision });
       return id !== undefined ? { id } : undefined;
@@ -127,10 +155,11 @@ export function mcpAdapter(): EditorAdapter & { dir(): string; dispose(): void }
 
 describe('OWN-006 AC3 — the MCP as an adapter', () => {
   // `reading-list` is the project the one install made (OWN-011 AC4): a fixture, like `small`.
-  test.each(['small', 'todo-list', 'planning', 'reading-list'])('%s: the MCP saves what the reference saves', async (name) => {
+  // `small.structure` (P112-OWN008-EDITGAPS): the same project, through detach, unset, ports and a visual root.
+  test.each(['small', 'small.structure', 'todo-list', 'planning', 'reading-list'])('%s: the MCP saves what the reference saves', async (name) => {
     const f =
-      name === 'small' || name === 'reading-list'
-        ? fixture(name, path.join(FIXTURES, name))
+      name === 'small' || name === 'reading-list' || name === 'small.structure'
+        ? fixture(name, path.join(FIXTURES, name === 'small.structure' ? 'small' : name))
         : fixture(name, path.join(TEMPLATES, name));
     const adapter = mcpAdapter();
     try {

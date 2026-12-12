@@ -28,7 +28,7 @@
 import { injectIntoTemplate } from '@nodegx/module-inject';
 
 import type { PreviewReport } from '../validate';
-import { pageFromFiles, type DeployTemplate, type InPagePage } from './exportInPage';
+import { pageFromFiles, type DeployTemplate, type InPagePage, type ShowOptions } from './exportInPage';
 import { armed, TRACE_OWNER } from './armTrace';
 import { drawnElements } from './drawnElements';
 import { kitTags } from './kits';
@@ -36,7 +36,11 @@ import { kitTags } from './kits';
 export { exportInPage, importInputFromFiles, pageFromFiles } from './exportInPage';
 // The format's store and in-memory files (OWN-001), so one script holds, writes and shows a project.
 export { V2ProjectStore, memoryFiles, FormatRefusal } from '@nodegx/project-contract/format';
-export type { DeployTemplate, InPageLoad, InPagePage } from './exportInPage';
+// The editor suite's edits and their reference meaning, so a page's editor changes a project the way the suite grades
+// (`applyEdit(files, { edit: 'set_parameter', … })`, then `store.writeComponent`). Made-editor proof: `examples/made-editor.html`.
+export { applyEdit, EDIT_KINDS, EditRefusal } from '@nodegx/project-contract/editor-suite/edits';
+export type { Edit } from '@nodegx/project-contract/editor-suite/edits';
+export type { DeployTemplate, InPageLoad, InPagePage, ShowOptions } from './exportInPage';
 
 /** One value or signal crossing one wire — `TraceBuffer`'s event, unchanged. */
 export interface TraceEvent {
@@ -83,16 +87,30 @@ export interface PreviewOptions {
 }
 
 export interface Preview {
-  /** Renders this snapshot. Resolves once it is on screen, or with why it is not (the last good one stays). */
-  update(files: Record<string, string>): Promise<PreviewStatus>;
+  /**
+   * Renders this snapshot. Resolves once it is on screen, or with why it is not (the last good one stays).
+   * `show.component` starts it at that page or component instead of the app's start (P112-OWN008-PREVIEWPAGE).
+   */
+  update(files: Record<string, string>, show?: ShowOptions): Promise<PreviewStatus>;
+  /**
+   * The node library with no app on screen: the same hidden boot page `update` uses, with these files' kits (none
+   * when omitted). What fills an editor's node picker before the person's app has run (P112-OWN008-LIBRARYFIRST).
+   */
+  loadNodeLibrary(files?: Record<string, string>): Promise<unknown>;
+  /**
+   * The value an output of a node on screen holds now, wired or not; with no `port`, every output's. The trace
+   * reports values crossing wires, so an output nobody is wired to is only ever seen here (P117-S1-UNWIREDOUT).
+   * `undefined` when no such node is mounted. A node inside a component placed several times: its first copy.
+   */
+  read(nodeId: string, port?: string): unknown;
   /** Every batch of live values from now on. Returns the unsubscribe. */
   onTrace(listener: (batch: TraceBatch) => void): () => void;
   /** The frame on screen, for a test or a screenshot. */
   readonly frame: HTMLIFrameElement | null;
   /**
    * What the runtime says every node type is — its ports, types and docs, the JSON `getNodeLibrary()`
-   * sends the editor, with the last update's kits loaded (`undefined` before the first update). The export
-   * reads it; a home-made editor's node picker can too.
+   * sends the editor, with the last update's kits loaded (`undefined` before the first update or
+   * `loadNodeLibrary`). The export reads it; a home-made editor's node picker can too.
    */
   readonly nodeLibrary: unknown;
   /**
@@ -256,7 +274,7 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
     }, traceIntervalMs);
   }
 
-  async function show(files: Record<string, string>): Promise<PreviewStatus> {
+  async function show(files: Record<string, string>, chosen?: ShowOptions): Promise<PreviewStatus> {
     let library: unknown;
     try {
       library = await libraryFor(files);
@@ -264,7 +282,7 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
       return { status: 'error', message: err instanceof Error ? err.message : String(err) };
     }
     const t0 = performance.now();
-    const page = await pageFromFiles(files, library, template);
+    const page = await pageFromFiles(files, library, template, chosen);
     const exportMs = performance.now() - t0;
     if (page.status !== 'ok') return page;
 
@@ -298,11 +316,24 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
   }
 
   return {
-    update(files) {
+    update(files, chosen) {
       // One at a time, in order: a slow export must not land after a newer one.
-      const run = pending.then(() => show(files));
+      const run = pending.then(() => show(files, chosen));
       pending = run.catch(() => undefined);
       return run;
+    },
+    loadNodeLibrary(files = {}) {
+      // In the same queue: a boot page and an update's boot page must not race for `nodeLibrary`.
+      const run = pending.then(() => libraryFor(files));
+      pending = run.catch(() => undefined);
+      return run;
+    },
+    read(nodeId, port) {
+      const root = current ? runtimeOf(current)?.context?.rootComponent : undefined;
+      const node = root?.nodeScope.getNodesWithIdRecursive(nodeId)?.[0] as TSFixme;
+      if (!node) return undefined;
+      if (port !== undefined) return node.hasOutput(port) ? node.getOutput(port).value : undefined;
+      return Object.fromEntries((node._outputList as { name: string; value: unknown }[]).map((o) => [o.name, o.value]));
     },
     onTrace(listener) {
       listeners.add(listener);

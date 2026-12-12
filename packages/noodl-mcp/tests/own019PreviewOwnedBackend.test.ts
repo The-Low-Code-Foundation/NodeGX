@@ -61,8 +61,15 @@ describe('P112-OWN019-BACKENDSESSION — provision_backend and a preview-started
 
     preview = spawn(process.execPath, [PREVIEW, dir, '--port', '0', '--no-watch'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODEGX_BACKENDS_DIR: root } });
     let out = '';
+    let err = '';
     await new Promise<void>((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error(`preview did not start its backend:\n${out}`)), 60_000);
+      const t = setTimeout(() => reject(new Error(`preview did not start its backend:\n${out}\n${err}`)), 60_000);
+      // N4-WTNODEPLOYRUNTIME: a preview that refuses to start says why on stderr and exits; fail on that, with its words.
+      preview!.stderr!.on('data', (c) => (err += c));
+      preview!.once('exit', (code) => {
+        clearTimeout(t);
+        reject(new Error(`the preview exited (${code}) before starting its backend:\n${err || out}`));
+      });
       preview!.stdout!.on('data', (c) => {
         out += c;
         if (out.includes("started the app's backend")) {

@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>A made editor</title>
+<style>body{margin:0;display:flex;height:100vh;font:14px system-ui}nav{width:230px;padding:12px;border-right:1px solid #ccc}#app{flex:1}</style>
+<!-- An editor made for one app, on @nodegx/preview's in-page bundle alone: its pages, the app beside them, and a
+     text changed through the editor suite's own edit. Serve the deploy runtime at /runtime/, dist/browser/
+     noodl-preview-in-page.js at /preview.js and the project's files (path → text, one JSON map) at ?project=. -->
+<nav><b>Pages</b><ul id="pages"></ul><b>Texts</b><br><select id="texts"></select><br>
+<input id="value" placeholder="New text"><button id="change">Change</button><p id="status">Loading…</p></nav>
+<div id="app"></div>
+<script src="/preview.js"></script>
+<script>
+const { mountPreview, memoryFiles, V2ProjectStore, applyEdit } = NodegxPreview;
+const $ = (id) => document.getElementById(id);
+let files, store, preview, page;
+
+async function show(key) {
+  page = key;
+  const result = await preview.update(files.entries(), { component: key });
+  $('status').textContent = result.status === 'ok' ? 'Showing ' + key : result.status + ': ' + (result.message || '');
+  $('texts').replaceChildren(...store.readComponent(key).files.nodes.nodes.filter((n) => n.type === 'Text')
+    .map((n) => new Option(`${n.label || n.id}: ${n.parameters?.text ?? ''}`, n.id)));
+}
+
+$('change').onclick = async () => {
+  const { files: now, revision } = store.readComponent(page);
+  const edit = { edit: 'set_parameter', component: page, id: $('texts').value, name: 'text', value: $('value').value };
+  store.writeComponent(page, applyEdit(now, edit).files, { ifRevision: revision });
+  await show(page);
+};
+
+(async () => {
+  files = memoryFiles(await (await fetch(new URLSearchParams(location.search).get('project'))).json());
+  store = new V2ProjectStore(files);
+  preview = await mountPreview($('app'), { runtimeBase: '/runtime/' });
+  const pages = Object.entries(store.readRegistry().components).filter(([, c]) => c.type === 'page').map(([key]) => key);
+  $('pages').replaceChildren(...pages.map((key) =>
+    Object.assign(document.createElement('li'), { textContent: key.replace('__page__/', ''), onclick: () => show(key) })));
+  await show(pages[0]);
+})();
+</script>

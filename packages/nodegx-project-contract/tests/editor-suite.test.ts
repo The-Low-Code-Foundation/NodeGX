@@ -38,10 +38,12 @@ function fixture(name: string, projectDir: string): Fixture {
 }
 
 const small = () => fixture('small', path.join(FIXTURES, 'small'));
+/** P112-OWN008-EDITGAPS: the same project, edited the way a structure editor does. */
+const smallStructure = () => fixture('small.structure', path.join(FIXTURES, 'small'));
 
 describe('the fixtures', () => {
-  test('the small fixture touches every edit kind at least once', () => {
-    const kinds = new Set(small().edits.map((e) => e.edit));
+  test('the small fixture\'s two scripts together touch every edit kind at least once', () => {
+    const kinds = new Set([...small().edits, ...smallStructure().edits].map((e) => e.edit));
     expect([...EDIT_KINDS].filter((k) => !kinds.has(k))).toEqual([]);
   });
 
