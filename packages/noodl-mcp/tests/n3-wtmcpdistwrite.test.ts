@@ -142,10 +142,12 @@ describe('every script that writes build output owns it first', () => {
     const script = fs.readFileSync(path.join(ROOT, 'scripts', 'devtools', 'make-worktree.sh'), 'utf8');
     const linked = (script.match(/for artifact in ([^;]+);/) || ['', ''])[1].replace(/\\\n/g, ' ').split(/\s+/).filter(Boolean);
     expect(linked.length).toBeGreaterThan(3);
-    // What writes each linked folder: its own package's build, except the editor's viewer (the viewer's webpack) and
-    // the garden shell's node_modules (an install, not a build: nothing in a worktree writes it).
+    // What writes each linked folder: its own package's build, except the editor's `src/external/viewer` and
+    // `src/external/deploy` (both the viewer's webpack, which owns all of `src/external` first: N4-WTNODEPLOYRUNTIME
+    // added `deploy` beside `viewer`) and the garden shell's node_modules (an install, not a build: nothing in a
+    // worktree writes it).
     const writerOf = (a: string) =>
-      a === 'packages/noodl-editor/src/external/viewer' ? 'packages/noodl-viewer-react' : a.split('/').slice(0, 2).join('/');
+      a.startsWith('packages/noodl-editor/src/external/') ? 'packages/noodl-viewer-react' : a.split('/').slice(0, 2).join('/');
     const covered = WRITERS.map(([f]) => f.split('/').slice(0, 2).join('/'));
     for (const artifact of linked.filter((a) => !a.endsWith('/node_modules'))) expect(covered).toContain(writerOf(artifact));
   });
