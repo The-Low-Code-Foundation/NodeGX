@@ -100,3 +100,38 @@ mask touches the same code), and `w2-stuck-s2` in `nodegx-backend/tests/ops-rate
 the rate-limit groups). The worktrees are under
 `~/vscode_projects/OpenNoodl-worktrees/` (n1–n11, overnight-1211). Each needs a fresh build (`make-worktree.sh` links
 `dist/` to the primary's build from 12-03; N8-STALEINPAGEBUNDLE).
+
+## Landed, 2026-12-12 morning (Richard: "Yes, land both")
+
+`backend-first` is at `0975254b1`: `overnight-1211` fast-forwarded, then the five `w2-*` branches merged (durable-runs,
+leak-wellknown, pil007-printer cleanly; client-realtime and stuck-s2 by hand), then one fix commit. Nothing is pushed,
+and `cline-dev` is untouched.
+
+**The two conflicts.**
+- `RealtimeHub.ts`: wave 2 moved the delivery gates into a new `deliver()`, and tonight's work had added the collection
+  to `canReadRecord(principal, record, collection)`. I kept wave 2's structure and passed the collection in `deliver()`.
+- `ops-rate-limit.test.ts`: both sides' counts combined, giving admin 121, analytics 1, auth 22.
+
+**The gates on the result** (a `make-worktree.sh` worktree off `backend-first`, the backend built inside it):
+- Typechecks: backend, client, mcp and where-contract are all 0. That needs `node_modules/@nodegx/where-contract`, which
+  the primary doesn't have yet (LAND1212-WHERECONTRACTLINK: one `npm install` when this reaches cline-dev).
+- Backend suite: 4469 tests, 7 red on the first run.
+  - 3 were already red (ac2, deploy-assets, community-cfsecrets). deploy-assets' missing list now also names wave 2's
+    `analytics`, `analytics.js`, `.well-known`, `connector` and `proposals`.
+  - 1 flake: dep-002 passes alone.
+  - 2 came with wave 2 and are fixed in `0975254b1`:
+    - LAND1212-FIRSTWAKENULL (hst016): P142's `runs` scheduler told the host clock "nothing" first, so an evicted object
+      deleted its alarm and set it again.
+    - LAND1212-INGESTWALK (security-enforcement): the route walk had no case for STK S2's `ingest` access.
+  - 1 open, and it needs your ruling: **LAND1212-RUNSWRITEAPPDB (BRG-006 AC7).** Since durable runs, every workflow run
+    writes a `_RunCheckpoint` row into the app's own database, so the SQLite file changes on the way back. It's red on
+    `w2-durable-runs` alone. Either the runs belong in the app's database (then the test should hash before its probe),
+    or they go beside `executions.sqlite` (then it's a P142 storage change).
+- Other suites: client 18/18, where-contract 62/62, viewer-cloud 275/275, viewer-react dep-002 13/13, and mcp's
+  backendTools plus p139Pil007PrinterMcp 36/36. The full mcp and editor suites were not re-run on the landing.
+
+**A slip of mine, repaired.** To attribute the failures I built `w2-durable-runs` in a throwaway worktree. That branch
+predates n4's guard (`own-build-output.js`), so its build wrote through the `dist/` link into the primary's
+`packages/nodegx-backend/dist` and `build/admin` at 10:38. I rebuilt both from the primary's own source at 10:38 (no
+P142 code in it), and no process was running from them. The guard protects only branches that contain it, so any
+worktree made from a branch older than `overnight-1211` can still do this, until `backend-first` reaches `cline-dev`.
