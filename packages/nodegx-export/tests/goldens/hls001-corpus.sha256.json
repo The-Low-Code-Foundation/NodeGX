@@ -575,7 +575,7 @@
     "src/App.tsx": "4c325498bb21e3a755517c43c2cb6ff7cdac33ff379edce259bd89453b1d14f2",
     "src/api/client.ts": "659c7d59bba3c477f46161edc8dfa47ef05e99a054bb4940901251dbe55d6e0e",
     "src/lib/errors.ts": "6b0f6e33c557f58aa939db4bb74a2abf6af3a5b33ce0dbb28efd7e9bfa286b66",
-    "src/lib/realtime.ts": "1d81eecfb23c6134d6c4f9b4ff9c7279143121305ee1c77c39bc1c046f3409e6",
+    "src/lib/realtime.ts": "3137bdf1fb4b816d78e1983828e2f6f804a94dad73c0bdf22f8d1d227537b651",
     "src/main.tsx": "505969740deeb6eafacd9c9f802c287fe2dcbd3a1db237b5ebfcae8696dc4cd8",
     "src/pages/Home.module.css": "bfd2bdf5001400c7c9a59b1ae39ab0f6c60c890a7b91585dfa696a3a84f0e75e",
     "src/pages/Home.tsx": "ce072002be97094678c02b43dd040f0a4198ffcb8381a554567bd9c509950c03",

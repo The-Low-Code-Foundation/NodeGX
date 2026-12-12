@@ -17,7 +17,8 @@
  *
  * Kept as a quoted line array like the other libs: the specs pin lines of it, and mutation arms anchor on them.
  * Generated from a plain source (realtime-lib-source.ts + gen-rtlib.py, session 90's scratchpad) — regenerate, never
- * hand-edit the array.
+ * hand-edit the array. (P138-EXPORTLIVEANON, 2026-12-12: that scratchpad is gone, so the `subscribeRequest` lines were
+ * edited here by hand, as `SseTransport.ts` was in a9aee6711.)
  */
 
 /** Where the module lands in the exported app. */
@@ -560,13 +561,16 @@ export function realtimeLibSource(): string {
     '  helloEvent: \'connected\',',
     '  changeEvents: () => [\'change\'],',
     '  resyncEvent: \'resync\',',
-    '  subscribeRequest(base, token, clientId, subscriptions) {',
+    '  subscribeRequest(base, _token, clientId, subscriptions) {',
     '    // ⚠️ `where` is the Parse-style `$` grammar; the hub fails CLOSED on an operator it cannot evaluate.',
     '    const body = subscriptions.map((subscription) =>',
     '      subscription.where === undefined ? { collection: subscription.collection } : { collection: subscription.collection, filter: subscription.where }',
     '    );',
+    '    // 🔴 P138-EXPORTLIVEANON (the runtime\'s P121-TWO005-LIVEANON): no credential. The backend checks each collection',
+    '    // against the principal the STREAM opened with (`?token=` above), and the `clientId` it minted is the capability.',
+    '    // A session sent here as `Authorization: Bearer` was read as an admin token, then an API key, and refused 401',
+    '    // before the route ran, so every signed-in person\'s subscription came back rejected with no reason.',
     '    const headers: Record<string, string> = { \'content-type\': \'application/json\' };',
-    '    if (token) headers[\'authorization\'] = \'Bearer \' + token;',
     '    return {',
     '      url: base + \'/realtime/subscriptions\',',
     '      init: {',
