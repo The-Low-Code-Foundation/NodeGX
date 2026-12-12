@@ -20,7 +20,8 @@ anything written to disk from outside.
 ```
 noodl-preview <project-dir> [options]
 
-  --port <n>        Port to listen on (default 8575, 0 for any free port)
+  --port <n>        Port to listen on (0 for any free port). By default each app gets its own
+                    port, the same every time, so two apps never share the browser's saved data
   --host <addr>     Address to bind (default 127.0.0.1)
   --debounce <ms>   Quiet period before rebuilding after a change (default 120)
   --no-watch        Render once and serve; do not watch
@@ -70,8 +71,8 @@ project dir ──watch──> read ──> SUB-006 validate ──> ProjectMode
 - **Reloads on change.** Chokidar watches the directory with a debounce (one
   rebuild per burst of writes), and an injected SSE client reloads the page.
 - **Touches nothing.** The harness only ever reads. It is safe to run against a
-  project the editor has open — it binds port 8575, clear of the editor's viewer
-  server on 8574.
+  project the editor has open — it binds the app's own port (47300–47799, from its project id),
+  clear of the editor's viewer server on 8574.
 
 ---
 

@@ -124,7 +124,7 @@ The simplest Screen is the published preview in a frame. It watches the project 
 changes. Every save your editor makes shows in the app a second later:
 
 ```
-npx @nodegx/preview /path/to/the/app         # serves it on http://127.0.0.1:8575
+npx @nodegx/preview /path/to/the/app         # prints the app's address: its own port, the same every time
 ```
 
 Your editor may live in a page and want the app's live values. Then load the preview into the page instead. The
