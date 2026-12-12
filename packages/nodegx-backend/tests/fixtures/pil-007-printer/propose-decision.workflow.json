@@ -1,0 +1,143 @@
+{
+  "id": "propose-decision",
+  "name": "Propose a decision for a venture",
+  "description": "An agent proposes stopping a venture, extending its shelf date, or a spend. Nothing happens until a person in \"owner\" approves (perhaps after editing the text, the amount or the date) or rejects it. The approved route does the thing, as the app; the agent cannot do it itself.",
+  "callable": true,
+  "entry": "check",
+  "steps": [
+    {
+      "id": "check",
+      "kind": "validate",
+      "params": {
+        "rules": [
+          { "path": "body.venture", "type": "string", "message": "Say which venture (its slug)." },
+          {
+            "when": { "left": { "$path": "body.kind" }, "op": "in", "right": ["stop", "extend", "spend"] },
+            "message": "\"kind\" is stop, extend or spend."
+          },
+          { "path": "body.proposal", "type": "string", "message": "Say what you propose, in a sentence." },
+          { "path": "body.why", "type": "string", "message": "Say why." },
+          { "path": "body.evidence", "type": "string", "message": "Give the evidence." },
+          { "path": "body.amount", "type": "number", "required": false },
+          { "path": "body.until", "type": "string", "required": false }
+        ]
+      },
+      "next": ["venture"]
+    },
+    {
+      "id": "venture",
+      "kind": "find-records",
+      "params": { "table": "Venture", "where": [{ "field": "slug", "op": "eq", "value": { "$path": "body.venture" } }], "limit": 1 },
+      "routes": { "empty": ["unknown"], "nonempty": ["ask"] }
+    },
+    { "id": "unknown", "kind": "stop", "params": { "message": "There is no venture with that slug. Nothing was proposed." } },
+    {
+      "id": "ask",
+      "kind": "propose",
+      "params": {
+        "title": { "$path": "body.proposal" },
+        "reason": { "$path": "body.why" },
+        "values": {
+          "venture": { "$path": "body.venture" },
+          "kind": { "$path": "body.kind" },
+          "proposal": { "$path": "body.proposal" },
+          "evidence": { "$path": "body.evidence" },
+          "amount": { "$path": "body.amount" },
+          "until": { "$path": "body.until" }
+        },
+        "editable": ["proposal", "amount", "until"],
+        "deciders": ["owner"]
+      },
+      "routes": { "approved": ["log-done"], "rejected": ["log-rejected"] }
+    },
+    {
+      "id": "log-done",
+      "kind": "create-record",
+      "params": {
+        "table": "DecisionLog",
+        "fields": {
+          "venture": { "$path": "upstream.ask.values.venture" },
+          "kind": { "$path": "upstream.ask.values.kind" },
+          "proposal": { "$path": "upstream.ask.values.proposal" },
+          "evidence": { "$path": "upstream.ask.values.evidence" },
+          "outcome": "done",
+          "edited": { "$path": "upstream.ask.edited" },
+          "note": { "$path": "upstream.ask.note" },
+          "proposal_id": { "$path": "upstream.ask.proposalId" },
+          "decided_by": { "$path": "upstream.ask.decidedBy.userId" }
+        }
+      },
+      "next": ["act"]
+    },
+    {
+      "id": "act",
+      "kind": "switch",
+      "params": {
+        "value": { "$path": "upstream.ask.values.kind" },
+        "cases": [
+          { "label": "stop", "equals": "stop" },
+          { "label": "extend", "equals": "extend" },
+          { "label": "spend", "equals": "spend" }
+        ]
+      },
+      "routes": { "stop": ["stop-venture"], "extend": ["extend-venture"], "spend": ["record-spend"] }
+    },
+    {
+      "id": "stop-venture",
+      "kind": "update-record",
+      "params": { "table": "Venture", "record": { "$path": "upstream.venture.first" }, "fields": { "status": "stopped" } },
+      "next": ["did-stop"]
+    },
+    { "id": "did-stop", "kind": "return", "params": { "value": { "outcome": "done", "did": "stopped", "venture": { "$path": "upstream.ask.values.venture" } } } },
+    {
+      "id": "extend-venture",
+      "kind": "update-record",
+      "params": { "table": "Venture", "record": { "$path": "upstream.venture.first" }, "fields": { "shelf_date": { "$path": "upstream.ask.values.until" } } },
+      "next": ["did-extend"]
+    },
+    {
+      "id": "did-extend",
+      "kind": "return",
+      "params": { "value": { "outcome": "done", "did": "extended", "venture": { "$path": "upstream.ask.values.venture" }, "until": { "$path": "upstream.ask.values.until" } } }
+    },
+    {
+      "id": "record-spend",
+      "kind": "create-record",
+      "params": {
+        "table": "Spend",
+        "fields": {
+          "venture": { "$path": "upstream.ask.values.venture" },
+          "amount": { "$path": "upstream.ask.values.amount" },
+          "what": { "$path": "upstream.ask.values.proposal" },
+          "proposal_id": { "$path": "upstream.ask.proposalId" }
+        }
+      },
+      "next": ["did-spend"]
+    },
+    {
+      "id": "did-spend",
+      "kind": "return",
+      "params": { "value": { "outcome": "done", "did": "spent", "venture": { "$path": "upstream.ask.values.venture" }, "amount": { "$path": "upstream.ask.values.amount" } } }
+    },
+    {
+      "id": "log-rejected",
+      "kind": "create-record",
+      "params": {
+        "table": "DecisionLog",
+        "fields": {
+          "venture": { "$path": "upstream.ask.proposed.venture" },
+          "kind": { "$path": "upstream.ask.proposed.kind" },
+          "proposal": { "$path": "upstream.ask.proposed.proposal" },
+          "evidence": { "$path": "upstream.ask.proposed.evidence" },
+          "outcome": "rejected",
+          "edited": false,
+          "note": { "$path": "upstream.ask.note" },
+          "proposal_id": { "$path": "upstream.ask.proposalId" },
+          "decided_by": { "$path": "upstream.ask.decidedBy.userId" }
+        }
+      },
+      "next": ["said-no"]
+    },
+    { "id": "said-no", "kind": "return", "params": { "value": { "outcome": "rejected", "venture": { "$path": "upstream.ask.proposed.venture" } } } }
+  ]
+}

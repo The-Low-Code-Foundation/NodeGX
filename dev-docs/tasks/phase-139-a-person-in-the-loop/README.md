@@ -2,7 +2,7 @@
 
 **Scoped:** 2026-12-11, from the backend audit's ranked item 1 ([`dev-docs/reviews/backend-audit-2026-12.md`](../../reviews/backend-audit-2026-12.md)
 §5 "A person in the loop", §6 row 1), on branch `s1-propose-inbox` (off `backend-first`). Richard: *"launch all five"*
-(2026-12-11). **State:** 🟡 building (session 1). **Prefix: `PIL`.** **Lane:** 9 (the backend), beside P138.
+(2026-12-11). **State:** 🟡 building (session 1; session 2 built PIL-007). **Prefix: `PIL`.** **Lane:** 9 (the backend), beside P138.
 **Read first:** this page, then the audit's §5–§6.
 
 ## 1. Why
@@ -68,7 +68,7 @@ every backend has from its first start, with no other power: it is not an admin.
 | PIL-004 | **The inbox**: a *Waiting for you* page in the dashboard (last in the nav for now, ruling PR7), listing proposals with Approve / Edit… / Reject…; the nav entry is the back-office page `inbox` (s3's contract) and the server declares who sees it (`INBOX_PAGE`, roles `approver`), so s3's role-scoped dashboard admits an approver with one `registerOfficePage(INBOX_PAGE)` | built s1 (an admin sees it; an approver's way into `/_admin` arrives with s3) |
 | PIL-005 | **The kit and MCP**: `makeProposals({ be, session })` in `@nodegx/backend-kit` (`list`, `waiting`, `get`, `approve`, `edit`, `reject`), as a person with their session or as the operator; MCP tools `list_backend_inbox` (read) and `decide_backend_inbox` (write, absent in read-only MCP) | built s1 |
 | PIL-006 | **Graded on Node and workerd**: tests that start the real service over HTTP, and the same flow on the Worker under `wrangler dev --local`, including a restart between the proposal and the decision | built s1: Node by jest; workerd by `workerd/grade-on-workerd.mjs`, run by hand (readings in `workerd/READINGS.md`), not in CI |
-| PIL-007 | **Money Printer's decision flow as a fixture** (nice to have): the hand-built status/`moves`/two-pages pattern rebuilt as one workflow with a `propose` step, in this repo only | not started |
+| PIL-007 | **Money Printer's decision flow as a fixture** (nice to have): the hand-built status/`moves`/two-pages pattern rebuilt as one workflow with a `propose` step, in this repo only | built s2 (§8): graded on Node and workerd; 10 gaps sized, 2 rulings owed |
 | PIL-008 | **Later, not this phase:** an expiry on a proposal (*decide by*), an email to the deciders when one arrives, a `propose` step inside a reusable piece, Studio drawing the step | follow-ups |
 
 ## 5. Acceptance criteria
@@ -102,6 +102,41 @@ every backend has from its first start, with no other power: it is not an admin.
 ## 7. Where it stands
 
 Written by each session; the newest first.
+
+### Session 2, 2026-12-11: PIL-007, Money Printer's decision flow on `propose`, graded on Node and workerd
+
+Branch `w2-pil007-printer` (worktree `OpenNoodl-worktrees/w2-pil007-printer`, cut from `backend-first` at
+`b5241e958`, after the five-stream merge), not merged, not pushed. No source changed: a fixture, three graders, this
+page, one bug file. Money Printer was read as evidence and not edited; nothing from it is in this repo but the shape of
+its flow (the fixture's ventures, people, amounts and dates are invented).
+
+| commit | what |
+|---|---|
+| `0d3ae5f77` | the fixture `nodegx-backend/tests/fixtures/pil-007-printer/` and `tests/p139-pil-007-printer.test.ts` |
+| `7a0dabfa4` | `noodl-mcp/tests/p139Pil007PrinterMcp.test.ts`: decided from MCP after a backend restart |
+| `01a161854` | `workerd/grade-pil007-on-workerd.mjs`; the MCP suite's `PIL007_EXTERNAL` mode; bug P138-BOS-SPECSTYPECHECK |
+| (this one) | this section, §8, the workerd readings |
+
+**What grades it** (package-local, `nice -n 19`, `--runInBand`, Node 22):
+
+- `nodegx-backend` `p139-pil-007-printer`: **10 tests pass**. It covers the agent proposing with its key (202), the agent refused
+  a write, a decision and a read, a bad proposal refused in words, a **restart** with three proposals waiting, the
+  owner's edit through the route (a frozen value refused), the kit's edit, a rejection, a stranger, an anonymous caller,
+  an unbound key and a second decision refused, a key bound to the owner deciding, and gap G4 with its control. **Mutant:** without
+  `runAs: "system"` in the fixture's rules, 4 of the 10 go red (the approved run acts as the agent and the rules refuse
+  it), so the suite grades "only an approved run can do the thing".
+- `noodl-mcp` `p139Pil007PrinterMcp`: **4 tests pass** on Node (the agent proposes, the backend is stopped and started again,
+  then `list_backend_inbox` / `decide_backend_inbox` run: a frozen edit is refused, an edit is approved, a stop is rejected).
+- **workerd** (`deploy.mjs --local`, a backend-only scratch project carrying the fixture's `nodegx.security.json`,
+  `durable-object-sqlite`, enforcement on): `--propose` **13/13**, `wrangler dev` stopped and started on the same
+  `--persist-to` (`/health` `uptimeMs: 43`), `--decide` **19/19**, then the MCP suite with `PIL007_EXTERNAL` against
+  the same Worker **4/4**. Readings: `workerd/READINGS.md` (PIL-007 section). As in session 1, this is a script run by hand,
+  not CI.
+- Not run here: the neighbours (no source changed). The spec type-check `tsc -p tsconfig.tests.json` has none of
+  PIL-007's errors. It is red on `backend-first` with 6 errors in P138's `bos-001` / `bos-002` specs, filed as
+  `dev-docs/bugs/p138-bos-specstypecheck-…` (owner: none).
+
+**Done:** PIL-007. **Owed by Richard:** PR9 and PR10 (§8.5). **Next:** the gaps in §8.3, in rank order. G1 and G3 are PIL-008's.
 
 ### Session 1, 2026-12-11: all of it built and graded on Node and workerd; PIL-007 not started
 
@@ -148,3 +183,101 @@ browser drive was made, to keep within one heavy job on a shared Mac.
    answer anyone. A deployed backend refuses to start with dev-open on, so it is local only.
 5. **Rulings PR1–PR8** (§6): each built as recommended and reversible. PR7 (inbox first, and the landing page when
    something waits) is the one with a visible effect if Richard says yes.
+
+## 8. PIL-007: Money Printer's decisions, by hand and on `propose`
+
+Read from `~/vscode_projects/the-money-printer` on 2026-12-11 (`hub/nodegx.security.json`, `hub/functions/propose_*.js`,
+`hub/components/Components/DecisionCard`, `portfolio/post.py` and `review.py`, `telegram/decisions.py` and its README).
+Nothing there was changed. The fixture that rebuilds it is `packages/nodegx-backend/tests/fixtures/pil-007-printer/` (its data is invented).
+
+### 8.1 The flow today (hand-built)
+
+1. **Propose.** The daily review (Claude, run by a script) calls `portfolio/post.py propose-decision`. That first
+   applies a gate of its own (at most one proposal a week per venture, and no second `kill`/`pivot`/`extend` while one
+   waits), then calls the hub's cloud function `propose_decision` with the agent's API key. The key is bound to an
+   agent user in `role:agent`. The function refuses stray fields and any `status` other than `proposed`, checks `kind`
+   and the venture, and creates a `decisions` row `{venture, kind, proposal, why, evidence, note, status: "proposed", proposed_at}`.
+   `propose_experiment` does the same for `experiments`.
+2. **Who may decide.** The security file's `decisions.onlyWhile.update.moves` lets `status` go
+   `proposed → approved | rejected` for `role:owner` only, and `approved → done` for owner or agent. `rejected` and
+   `done` are final. `frozen` fixes venture, kind, proposal, why, evidence and proposed_at once the row is no longer `proposed`.
+   The agent may create no decision directly (`create: role:owner`), only through the function.
+3. **Decide.** The owner signs in to the hub and presses Approve or Reject on a `DecisionCard`, placed on two pages
+   (*Today*: what waits, with a note field; *Decisions*: everything, with the evidence). The card writes
+   `status` and `decided_by` (and the note) to the row.
+4. **Act.** Nothing happens on approval. On a later run the review sees `approved` rows, carries them out, and marks
+   them `done`. The action itself is not gated: the agent's role may update `ventures` directly (only the ingest key
+   is frozen), so "approve first" was a convention the agent kept, not a rule the backend kept.
+5. **Telegram.** It does **not** reach hub decisions: its README says the daily summary shows "Decisions waiting" and
+   approving them "is still done in the hub dashboard". Telegram has its own decisions, kept in files
+   (`state/decisions/D*.json`, kinds spend, account, publish, contact, outreach, build, mail, letter), with Approve /
+   Reject / Ask buttons, only the owner's tap counting, `expired`, `superseded`, a 10-second Undo on mail, and an
+   approval bound to a hash of what he was shown (refused if it changed).
+
+### 8.2 The same flow on `propose` (the fixture)
+
+One callable workflow, `propose-decision`: `validate` (the function's checks) → `find-records` the venture (stop with a
+sentence when there is none) → **`propose`** (title, reason, the values, `editable: proposal, amount, until`,
+`deciders: ["owner"]`) → on `approved`: log it, then `switch` on the kind to stop the venture, move its shelf date or
+record a spend, each with the **final** values. On `rejected`: log it. The rules give `functions.propose-decision`
+`call: role:agent | role:owner` and `runAs: "system"`. They give the agent **no** write on `Venture`, `Spend` or
+`DecisionLog`, so the action can only happen in a run a person approved.
+
+| hand-built | on `propose` |
+|---|---|
+| `decisions` collection, `status` field | `_Proposal` (the system table) and the run that waits in it |
+| `moves`: only owner approves or rejects | `deciders: ["owner"]`; others get 403; a full admin may decide too (PR2) |
+| `frozen` fields once decided | the values are frozen when proposed; `editable` names what the person may change; "decided twice" is a 409 |
+| `propose_decision` cloud function | the same checks as `validate` and `find-records` steps; the agent's key calls the workflow and gets a **202** |
+| two pages with `DecisionCard` | the dashboard's *Waiting for you*, the kit's `makeProposals` for a page of the app's own, and MCP |
+| `approved → done`, carried out later by the agent | the approved route does it in the same run; there is no "approved, not done" state to forget |
+| the agent can change a venture itself | it cannot: the rules refuse it, and the run acts as the app only after a decision (graded with a mutant) |
+| the history is the `decisions` rows | the `_Proposal` rows (deciders only) **plus** a `DecisionLog` the workflow writes, for the app's pages and the agent |
+
+### 8.3 What the hand-built pattern had that `propose` lacks (ranked)
+
+Size: **S** is a day or less, **M** a few days, **L** a phase task or more. Each gap was measured with `propose` where a test can show it, and
+read from the code otherwise.
+
+| # | gap | evidence | size | the way round it today |
+|---|---|---|---|---|
+| **G4** | **The dashboard inbox opens to `approver` only, whatever the proposals' `deciders` say.** A person whose role is `owner` (the Money Printer's whole model) decides by route, kit and key, but `/_admin/login` refuses them (401) | measured: test and workerd, with a control (the same person added to `approver` gets in and sees the inbox) | S | put the owner in `approver` too, or name `approver` in `deciders` (ruling PR9) |
+| **G1** | **Nobody is told a proposal is waiting.** Money Printer pushes a card to Telegram and lists what waits in the daily summary. A run ends at `propose`, so no later step can send the proposal's id | read: the run ends at the step (`propose.ts` `suspend`). PIL-008 lists email | M | the caller has the id from the 202 and can send it itself. The kit can poll `waiting()` |
+| **G6** | **The proposer cannot read its own proposal's outcome.** The agent's key gets 403 on `GET /proposals/:id` (it is not a decider). Money Printer's agent reads `decisions` | measured: test and workerd | S | the workflow writes its own log (`DecisionLog`) on both routes, which the agent may read |
+| **G5** | **No "one waiting per subject", and no superseding.** Money Printer's gate refuses a second proposal of a kind for a venture while one waits, and Telegram marks an older card `superseded`. A workflow cannot list `_Proposal` (no step reads it), so it cannot refuse a duplicate | read | S–M | keep a "waiting" row in an app collection and check it before `propose` (racy without a unique index) |
+| **G3** | **No expiry.** Telegram decisions become `expired` (and settle when the thing was done elsewhere). A proposal waits forever | read. PIL-008's *decide by* | S–M | an admin rejects it from MCP or the dashboard |
+| **G2** | **No "Ask".** Telegram's third button opens a conversation (`asking → answered`), and the worker resumes with the answer. `propose` knows approve, edit and reject only | read | M | reject with a note, and the agent proposes again |
+| **G7** | **The inbox cannot be filtered by subject.** Money Printer's *Venture* page shows that venture's decisions. `/proposals` filters by status only, and `_Proposal` is closed to the data routes | read (`ProposalService.list`) | S | the app's `DecisionLog`, queried like any collection |
+| **G9** | **No batch decision.** One POST per proposal, and the dashboard has no multi-select. (Money Printer's *hub* decides one at a time too. Its outreach batches drafts into one decision, which `propose` already handles as a list value) | read | S | a loop over `decide` in the kit or MCP |
+| **G8** | **No Undo after Approve.** Telegram's mail gives 10 seconds to undo. The approved route runs at once | read | M–L | none. Put a second `propose` before anything irreversible |
+| **G10** | **Approving from a chat.** The *decide* half exists: a key bound to the owner decides as the owner (measured, test and workerd). What is missing is G1 plus a decide link a chat bot can carry | measured (the half that exists) | S, after G1 | a bot holding an owner-bound key, kept outside the app |
+
+What `propose` has that the hand-built pattern lacked: the action is gated, not only the record (the agent cannot act
+alone). There is no "approved but not done" state. Restarts are survived (the run's continuation is in the row). The
+decision finishes the definition it started with (PR1). Every decision and refusal is in the audit trail with the person's id. There is
+one inbox for the dashboard, the kit and MCP. And the binding Money Printer made with a hash, *approve what you were
+shown*, holds by construction: the values are frozen in the proposal when it is written.
+
+### 8.4 A migration note for Money Printer's own session (not done here)
+
+1. In `hub/`, write one callable workflow per proposing function (`propose-decision`, `propose-experiment`) shaped
+   like the fixture's `propose-decision.workflow.json`: the function's checks as `validate`, the venture as
+   `find-records`, then `propose` with `deciders: ["owner"]` and `editable` set to what Richard may change (for
+   example `proposal`; never `venture` or `evidence`). The approved route does what the review does today on
+   `approved` (pause or stop a venture, move a date) and writes a log row. The rejected route writes a log row only.
+2. In `nodegx.security.json`, give the new functions `call: ["role:agent", "role:owner"]` and `runAs: "system"`, and
+   take `update` on `ventures` (and any table an approved route writes) away from `role:agent`. Until then, the agent can still act without a decision.
+3. Put Richard in `approver` as well as `owner` (gap G4), or the dashboard inbox stays shut to him.
+4. Point `portfolio/post.py` at `POST /functions/propose-decision` and expect a 202 (`waiting.proposalId`). Keep its weekly gate (gap G5).
+   Have the review read outcomes from the log collection, not from `decisions.status` (gap G6).
+5. Replace `DecisionCard`'s writes with the kit's `makeProposals` (approve / edit / reject), or send Richard to the
+   dashboard's *Waiting for you*. Retire the `decisions.onlyWhile` rules once no page writes `status`.
+6. Telegram is unchanged by this: hub decisions were never approved there. Pushing them there is gap G1.
+7. Migrate the history once: existing `decisions` rows stay readable as the log. Only new proposals go through `propose`.
+
+### 8.5 Rulings Richard owes (PIL-007)
+
+| # | question | recommendation | why |
+|---|---|---|---|
+| PR9 | Who sees the dashboard's *Waiting for you*: `approver` only (today), or **anyone in a role some waiting proposal's `deciders` names**? | the second | an app that names its own deciders (`owner`, `editor`) otherwise has deciders who cannot open the inbox; G4 is S |
+| PR10 | May **the caller that started a run read** (not decide) the proposal it waits on? | yes | the agent that proposes has to learn the outcome; today it needs a log collection of the app's own (G6, S) |
