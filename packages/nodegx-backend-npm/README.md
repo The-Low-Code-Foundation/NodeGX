@@ -68,4 +68,5 @@ cannot buy names.
 ## Licence
 
 GPL-3.0-only (it carries the NodeGX editor's cloud-function bundler). The backend inside the Worker
-(`dist/worker/`) is MIT; its licence is beside it.
+(`dist/worker/`) is MIT; its licence is beside it. The app it serves isn't under the GPL: its pages, data and
+assets belong to whoever built it, and the NodeGX runtime the app runs on is MIT.

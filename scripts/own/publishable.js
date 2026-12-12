@@ -64,6 +64,16 @@ for (const dir of dirs) {
   else if (/GPL/.test(pkg.license) && !fs.readdirSync(path.join(ROOT, dir)).some((f) => /^LICEN[CS]E/i.test(f))) {
     problems.push(`${pkg.name} is ${pkg.license} and its folder has no LICENSE file: the licence text must ship with it`);
   }
+  // NPMAUDIT-LICENCE (ruled 2026-10-23): every package states the split where it ships — the tools are GPL-3.0, the
+  // runtime an app runs on is MIT, the app is its builder's. The README's Licence section names the runtime's MIT.
+  const readmeFile = path.join(ROOT, dir, 'README.md');
+  const readme = fs.existsSync(readmeFile) ? fs.readFileSync(readmeFile, 'utf8') : '';
+  const licence = /^##+\s*Licen[cs]e\b[^\n]*\n([\s\S]*?)(?=^##?\s|(?![\s\S]))/im.exec(readme);
+  if (!readme) problems.push(`${pkg.name} has no README.md`);
+  else if (!licence) problems.push(`${pkg.name}'s README has no Licence section`);
+  else if (!/runtime/i.test(licence[1]) || !/\bMIT\b/.test(licence[1])) {
+    problems.push(`${pkg.name}'s README Licence section doesn't say an app's runtime is MIT (NPMAUDIT-LICENCE)`);
+  }
   for (const dep of Object.keys(pkg.dependencies || {})) {
     const w = workspace.get(dep);
     if (w && w.private && !PUBLISHED_FROM_BUILD.has(w.dir)) {

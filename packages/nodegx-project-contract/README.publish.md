@@ -78,4 +78,5 @@ adapter (open, read, apply an edit, save, over your editor) and run it on the sa
 
 ## Licence
 
-GPL-3.0-only (the `LICENSE` file).
+GPL-3.0-only (the `LICENSE` file). The apps it reads and writes aren't under the GPL: their pages, data and assets
+belong to whoever built them, and the NodeGX runtime a deployed app runs on is MIT.

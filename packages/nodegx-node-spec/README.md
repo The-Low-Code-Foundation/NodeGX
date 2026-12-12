@@ -88,3 +88,9 @@ npx tsc -p tsconfig.json --noEmit
 Rulings this package assumes (README §7 of the phase): **R1 (a)** — a new package, one file per
 node; **R2 (a)** — specs in TypeScript, scenarios and traces in JSON; **R3 (a)** — the runtime wins, a divergence
 is a row; **R5 (a)** — 200 generated sequences per node in CI.
+
+## Licence
+
+MIT (the `LICENSE` file). An app built with NodeGX runs on the NodeGX runtime, which is MIT too; the app's own pages,
+data and assets belong to whoever built it. The NodeGX tools (the editor, `@nodegx/mcp`, `@nodegx/preview`) are
+GPL-3.0.

@@ -12,12 +12,15 @@ import * as path from 'path';
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'own', 'publishable.js');
 
-function check(dependencies: Record<string, string>): { status: number | null; out: string } {
+const LICENCE_OK = '# x\n\n## Licence\n\nMIT. An app runs on the NodeGX runtime, which is MIT.\n';
+
+function check(dependencies: Record<string, string>, readme: string | null = LICENCE_OK): { status: number | null; out: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publishable-'));
   fs.writeFileSync(
     path.join(dir, 'package.json'),
     JSON.stringify({ name: '@nodegx/stand-in', version: '0.0.1', license: 'MIT', publishConfig: { access: 'public' }, dependencies })
   );
+  if (readme !== null) fs.writeFileSync(path.join(dir, 'README.md'), readme);
   // The script reads each folder relative to the repository root.
   const r = spawnSync(process.execPath, [SCRIPT, path.relative(ROOT, dir)], { cwd: ROOT, encoding: 'utf8' });
   fs.rmSync(dir, { recursive: true, force: true });
@@ -37,5 +40,25 @@ describe('P124-S3-PUBLISHABLECONTRACT — the publish check knows this package i
     expect(r.out).toContain('depends on @nodegx/kit-catalog');
     expect(r.out).toContain('a private workspace package npm cannot fetch');
     expect(r.status).toBe(1);
+  });
+});
+
+describe('NPMAUDIT-LICENCE — every kit package says what licence an app\'s runtime is under', () => {
+  it('refuses a README whose Licence section does not name the runtime\'s MIT, or has none', () => {
+    expect(check({}, '# x\n\n## Licence\n\nGPL-3.0.\n').out).toContain("doesn't say an app's runtime is MIT");
+    expect(check({}, '# x\n\nNothing about it.\n').out).toContain('has no Licence section');
+    expect(check({}, null).out).toContain('has no README.md');
+  });
+
+  it('passes one that says it (the section ends at the next heading)', () => {
+    expect(check({}).status).toBe(0);
+    expect(check({}, '# x\n\n## Licence\n\nGPL-3.0.\n\n## Other\n\nThe runtime is MIT.\n').out).toContain("doesn't say");
+  });
+
+  it('every kit package README passes (the contract by its README.publish.md, what npm shows)', () => {
+    const kit = ['noodl-mcp', 'noodl-preview', 'create-nodegx', 'nodegx-node-spec', 'nodegx-canvas-look', 'nodegx-export', 'nodegx-backend-npm'];
+    const r = spawnSync(process.execPath, [SCRIPT, ...kit.map((d) => `packages/${d}`)], { cwd: ROOT, encoding: 'utf8' });
+    expect(r.stdout.trim()).toBe(`${kit.length} package(s), 0 problem(s)`);
+    expect(check({}, fs.readFileSync(path.join(__dirname, '..', 'README.publish.md'), 'utf8')).status).toBe(0);
   });
 });
