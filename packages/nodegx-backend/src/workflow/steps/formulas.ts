@@ -278,6 +278,45 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * OVN1212-ZONELESSDATES — a place's own time. `Intl` knows every IANA zone and its summer time (Node and Workers
+ * both); the offset is read at the instant itself, so a date either side of a change is right.
+ */
+function zoneOffsetMs(at: Date, zone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  }).formatToParts(at);
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+  return wall - Math.floor(at.getTime() / 1000) * 1000;
+}
+
+/** The zone, checked: an IANA name, or the step fails saying what a zone looks like. */
+function asZone(v: unknown, name: string, i: number): string {
+  const zone = asText(v, name, i);
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+  } catch {
+    fail(name, i, 'a time zone like "Europe/Paris" or "America/New_York"', v);
+  }
+  return zone;
+}
+
+/** The instant whose wall clock in `zone` reads as `wall` does in UTC (the place's midnight, say). */
+function instantOfWall(wall: Date, zone: string): Date {
+  let at = new Date(wall.getTime() - zoneOffsetMs(wall, zone));
+  // once more, for a wall time whose offset differs from the guess's (the night summer time starts or ends)
+  at = new Date(wall.getTime() - zoneOffsetMs(at, zone));
+  return at;
+}
+
 function formatDate(d: Date, format: string): string {
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth();
@@ -609,38 +648,53 @@ const FORMULA_DEFS: Record<string, FormulaDef> = {
   'format-date': {
     group: 'dates',
     label: 'Format a date',
-    sentence: '{date} written as {format}',
+    sentence: '{date} written as {format}, in {zone}',
     args: [
       { name: 'date', label: 'date', type: 'date' },
-      { name: 'format', label: 'written as', type: 'choice', oneOf: DATE_FORMATS }
+      { name: 'format', label: 'written as', type: 'choice', oneOf: DATE_FORMATS },
+      { name: 'zone', label: 'in the time zone', type: 'text', optional: true }
     ],
     returns: 'text',
     description:
       'The date as text in a named format: date (2026-11-03), date-time (2026-11-03 08:00), time (08:00), long ' +
-      '(3 November 2026), short (3 Nov 2026), weekday (Tuesday), month-year (November 2026), iso. In UTC.',
+      '(3 November 2026), short (3 Nov 2026), weekday (Tuesday), month-year (November 2026), iso. In UTC, or in ' +
+      'the time zone given ("Europe/Paris"), summer time included; iso is always UTC.',
     example: { $fn: 'format-date', args: [{ $path: 'body.due' }, 'long'] },
-    apply: ([d, format], name) => formatDate(asDate(d, name, 0), asChoice(format, name, 1))
+    apply: ([d, format, zone], name) => {
+      const date = asDate(d, name, 0);
+      const f = asChoice(format, name, 1);
+      if (zone === undefined || f === 'iso') return formatDate(date, f);
+      // the place's wall clock, read with the UTC getters
+      return formatDate(new Date(date.getTime() + zoneOffsetMs(date, asZone(zone, name, 2))), f);
+    }
   },
   'start-of': {
     group: 'dates',
     label: 'Start of',
-    sentence: 'start of the {unit} of {date}',
+    sentence: 'start of the {unit} of {date}, in {zone}',
     args: [
       { name: 'date', label: 'date', type: 'date' },
-      { name: 'unit', label: 'the', type: 'choice', oneOf: START_UNITS }
+      { name: 'unit', label: 'the', type: 'choice', oneOf: START_UNITS },
+      { name: 'zone', label: 'in the time zone', type: 'text', optional: true }
     ],
     returns: 'date',
-    description: "Midnight (UTC) at the start of the date's day, week (a Monday) or month.",
+    description:
+      "Midnight at the start of the date's day, week (a Monday) or month: in UTC, or in the time zone given " +
+      '("Europe/Paris"), as the instant it is there.',
     example: { $fn: 'start-of', args: [{ $fn: 'now' }, 'week'] },
-    apply: ([d, unit], name) => {
-      const date = asDate(d, name, 0);
+    apply: ([d, unit, zone], name) => {
+      const given = asDate(d, name, 0);
       const u = asChoice(unit, name, 1);
+      const z = zone === undefined ? null : asZone(zone, name, 2);
+      // in a zone: work on the place's wall clock, then turn its midnight back into an instant
+      const date = z ? new Date(given.getTime() + zoneOffsetMs(given, z)) : given;
+      const there = (wall: Date) => (z ? instantOfWall(wall, z) : wall).toISOString();
       const y = date.getUTCFullYear();
       const m = date.getUTCMonth();
-      if (u === 'month') return new Date(Date.UTC(y, m, 1)).toISOString();
+      if (u === 'month') return there(new Date(Date.UTC(y, m, 1)));
       const day = new Date(Date.UTC(y, m, date.getUTCDate()));
       if (u === 'week') day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-      return day.toISOString();
+      return there(day);
     }
   },
 
