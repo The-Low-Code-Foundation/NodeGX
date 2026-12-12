@@ -61,7 +61,10 @@ import {
 import { normalizeScriptPath } from '../scriptFiles';
 import { parseModuleDependencies, parseModules } from './parseModules';
 
-export const EXPORTER_VERSION = '0.2.6';
+// 🔴 The same string as `version` in this package's package.json: bump both in one commit. A release that moves only
+// the manifest ships a binary whose `--version` names an older release (0.2.7 printed 0.2.6: W4RC-EXPORTVERSIONCONST).
+// `tests/hls002-cli.test.ts` compares the two.
+export const EXPORTER_VERSION = '0.2.8';
 
 interface RawPort {
   name: string;
