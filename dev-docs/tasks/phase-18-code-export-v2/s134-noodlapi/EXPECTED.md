@@ -22,7 +22,7 @@ Steps: Count open, Add one, Count open, Who am I, Refused, Bad filter, Sign, Rem
 | Count open | n `3` and doneN `3` (the Cloud Function stored a fourth Task); first unchanged |
 | Who am I | who `Ann admin / ann@x.test ann u1 object` |
 | Refused | locked `refused: Not for you. (141) body` — the backend's error body itself, not an `Error` |
-| Bad filter | bad `string: A filter must have exactly one key / Error: Permission denied for Locked.` — the translator's words rejected as a string; the backend's refusal as an `Error` |
+| Bad filter | bad `string: The condition on "done" has 2 operators / Error: Permission denied for Locked.` — the translator's words rejected as a string; the backend's refusal as an `Error`. (Re-recorded 2026-12-12, OVN1212-EXPORTFILTERONEKEY: the bad filter was two fields, `string: A filter must have exactly one key`, until a filter with two fields came to mean both hold; it is now two operators on one field.) |
 | Sign | link `signed http://files.test/photo.png?exp=1&sig=abc 2026-10-22T00:00:00.000Z 3600 / refused 403 This file is private.` |
 | Remember | note `kept S1` (a Function writes a Variable a Variable node reads; it reads one a Variable node holds) |
 | Reseed | nothing drawn changes (the Set Variable writes `seed`) |
