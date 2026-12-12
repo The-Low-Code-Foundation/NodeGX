@@ -50,12 +50,26 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 - **A key for one table**, so an hourly script can write its numbers and nothing else.
 - **Guests in an app with pages.** `Noodl.Users.signInAsGuest()` saves a player's progress before they sign up, and
   `keepGuest()` turns the guest into a real account with the same saves.
+- **Your AI coder can test what a page does tomorrow.** When it drives a page it can set the date and time or move
+  the clock on. A habit tracker's change of day can now be checked. It can also switch the page to dark mode.
 
 ### Changed
 
 - **Your AI coder is told the name each cloud function is called by** when it deploys them, and who may call it.
 - **Dates in a workflow take a time zone**, and a workflow formula can take a remainder.
 - **A `for-each` step can run a workflow per record**, so a review goes through everything it found.
+- **Before your app goes online, your AI coder tells you who can see your data.** It says where each kind of data
+  is stored and who can read it. It says what someone gets who opens the backend's address without signing in. Then
+  it waits for your answer.
+- **The Cloudflare commands say when Node.js is too old.** `sign-in cloudflare`, `whoami` and a deploy that starts
+  wrangler need Node.js 22.12 or later. They now stop before wrangler starts and say how to run the command on a
+  newer Node.js.
+- **An app with no uploads gets no storage bucket.** The kit's notes give the deploy command with `--no-bucket`, and
+  say when to leave it out.
+- **Your AI coder is no longer sent to a second Cloudflare sign-in** when this computer is already signed in.
+- **Four more lessons in the kit's skills.** After a restart, `open_project` brings the tools back. Small shapes are
+  checked close up, not in a full-page screenshot. One field that a role may change goes through a callable
+  workflow. `upsert` takes one field.
 
 ### Fixed
 
@@ -69,9 +83,21 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
   "Create your admin account" form.
 - **The sign-in link's email can be reworded** by your AI coder. Only two of the four emails could be.
 - **Your AI coder is no longer sent to a parts shelf that the npm server does not have.**
+- **An app added to an iPhone home screen is named after the app.** It took the name of the page that was open.
+- **A deployed app no longer gets a see-through iPhone status bar that no project chose.** An app that wants one
+  sets the tag in its head code.
+- **A `$` in an app's title or head code goes online as written.** A title with `$$` lost one of them.
+- **An Icon that shows an image is the height you set.** It was 4 px taller. The image sat 2 px high.
+- **Your AI coder's screenshots and page drives include your project's head code.** A font or a tag you added
+  there was missing from what it checked.
+- **A page's new description in a build plan is kept.** A plan's update dropped it, so "for now a placeholder"
+  stayed on a page that was built.
+- **A page-drive step written the wrong way is refused with the right way written out.**
 
 ### Good to know
 
+- The Icon and status-bar fixes reach an app through `@nodegx/mcp` 0.2.16 and `@nodegx/preview` 0.2.11. The desktop
+  editor gets them with its next release.
 - `@nodegx/client` is MIT, so your own code can ship with it under any licence.
 - Update `@nodegx/mcp` and `@nodegx/backend` together. `create-nodegx` 0.2.19 pins `@nodegx/mcp` 0.2.16.
 - Studio 0.2.1 carries its own copy of `@nodegx/mcp` 0.2.11 and does not get these changes until it is cut again.
