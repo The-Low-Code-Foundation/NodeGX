@@ -752,11 +752,17 @@ export class WorkflowEngine {
           // catch branch could see THAT something failed but not WHAT — which
           // made CF11-002's error-handling designs unimplementable. The step is
           // still recorded `error`; nothing is softened.
+          // OVN1212-ROUTEDVALIDATEPREFIX: a refusal with words its author wrote for a person (`validate`'s rule
+          // messages) reaches the handler as those words, the same as the unrouted 400 does: `message` the first,
+          // `messages` all of them, `detail` the engine's whole account. Without them, `message` is the account.
+          const wordsForPerson = (err as { forPerson?: unknown }).forPerson;
+          const worded = Array.isArray(wordsForPerson) && wordsForPerson.length > 0 ? (wordsForPerson as string[]) : undefined;
           outcomes.set(step.id, {
             status: 'error',
             output: {
               error: {
-                message: err.message,
+                message: worded ? worded[0] : err.message,
+                ...(worded ? { messages: worded, detail: err.message } : {}),
                 name: err.name,
                 ...(err instanceof StepExecutionError && err.statusCode !== undefined
                   ? { statusCode: err.statusCode }
