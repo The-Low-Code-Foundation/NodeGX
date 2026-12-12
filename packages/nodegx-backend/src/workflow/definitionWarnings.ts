@@ -62,3 +62,52 @@ export function definitionWarnings(def: Pick<WorkflowDefinition, 'entry' | 'step
   }
   return warnings;
 }
+
+/** What a callable workflow's run may write, read from the backend's rules: just the parts this check needs. */
+export interface CallerRules {
+  defaults?: { permissions?: Partial<Record<string, unknown>> };
+  collections?: Record<string, { permissions?: Partial<Record<string, unknown>> } | undefined>;
+  functions?: Record<string, { runAs?: string } | undefined>;
+}
+
+/**
+ * OVN1212-CALLABLEWRITESDENIED — a callable workflow's run acts as its caller, so a record step (its own, or one of a
+ * piece it runs) that writes a table no caller may write fails every time a person calls it, though the same workflow
+ * works on its schedule. Only `nobody` is certain: a role rule may admit the person who calls, so it is not warned
+ * about. A table named by a value (`$path`) cannot be known before the run.
+ */
+export function callableWriteWarnings(
+  def: Pick<WorkflowDefinition, 'id' | 'steps'> & { callable?: boolean } | null | undefined,
+  rules: CallerRules | null | undefined,
+  getWorkflow: (id: string) => Pick<WorkflowDefinition, 'steps'> | null | undefined
+): string[] {
+  if (!def || !def.callable || !rules || !Array.isArray(def.steps)) return [];
+  if (rules.functions?.[def.id]?.runAs === 'system') return [];
+  const warnings: string[] = [];
+  const seen = new Set<string>([def.id]);
+  const walk = (steps: WorkflowStep[], via: string | null) => {
+    for (const step of steps) {
+      const op = step.kind === 'create-record' ? 'create' : step.kind === 'update-record' ? 'update' : null;
+      const table = (step.params as { table?: unknown } | undefined)?.table;
+      if (op && typeof table === 'string' && table) {
+        const rule = rules.collections?.[table]?.permissions?.[op] ?? rules.defaults?.permissions?.[op];
+        if (rule === 'nobody') {
+          warnings.push(
+            `"${def.id}" is callable, and its step "${step.id}"${via ? ` (in the workflow "${via}" it runs)` : ''} ` +
+              `${op === 'create' ? 'makes' : 'changes'} a "${table}" record, which nobody may ${op}. A called run acts as ` +
+              `the person who calls, so that step fails every time someone calls it (a schedule or trigger is not refused). ` +
+              `To act as the app, set the function's runAs: "system" (set_function_permissions); or let callers ${op} "${table}".`
+          );
+        }
+      }
+      const piece = pieceOf(step);
+      if (piece && !seen.has(piece)) {
+        seen.add(piece);
+        const inner = getWorkflow(piece);
+        if (inner && Array.isArray(inner.steps)) walk(inner.steps as WorkflowStep[], piece);
+      }
+    }
+  };
+  walk(def.steps as WorkflowStep[], null);
+  return warnings;
+}

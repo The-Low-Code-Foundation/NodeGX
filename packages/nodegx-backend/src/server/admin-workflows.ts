@@ -23,7 +23,7 @@ import type { RequestContext } from './HttpServer';
 import type { ExecutionHistory } from '../execution/ExecutionStore';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
 import type { RunTriggerContext } from '../workflow/WorkflowRunner';
-import { definitionWarnings } from '../workflow/definitionWarnings';
+import { callableWriteWarnings, type CallerRules, definitionWarnings } from '../workflow/definitionWarnings';
 import { WorkflowConfigError } from '../workflow/WorkflowRegistry';
 import { ApiCallConfigError } from '../workflow/ApiCallRegistry';
 import type { ApiCallDefinition, ApiCallInput } from '../workflow/apiCalls';
@@ -158,8 +158,19 @@ export interface ApiCallResponse {
 export class AdminWorkflowRoutes {
   constructor(
     private readonly getWorkflows: () => WorkflowSubsystem | null,
-    private readonly getExecutions: () => ExecutionHistory | null = () => null
+    private readonly getExecutions: () => ExecutionHistory | null = () => null,
+    // OVN1212-CALLABLEWRITESDENIED: the backend's rules, to warn at save about a callable run's refused writes
+    private readonly getRules: () => CallerRules | null = () => null
   ) {}
+
+  /** Everything a save says about a definition it accepted (or would accept). */
+  private warningsFor(def: WorkflowDefinition): string[] {
+    const registry = this.subsystem().registry;
+    return [
+      ...definitionWarnings(def, (wid) => !!registry.get(wid)),
+      ...callableWriteWarnings(def, this.getRules(), (wid) => registry.get(wid) ?? null)
+    ];
+  }
 
   private subsystem(): WorkflowSubsystem {
     const wf = this.getWorkflows();
@@ -228,7 +239,7 @@ export class AdminWorkflowRoutes {
     sendJSON(ctx.res, 200, {
       valid: errors.length === 0,
       errors,
-      warnings: definitionWarnings(definition ?? (body as unknown as WorkflowDefinition), (id) => !!this.subsystem().registry.get(id)),
+      warnings: this.warningsFor(definition ?? (body as unknown as WorkflowDefinition)),
       definition
     } satisfies WorkflowValidateResponse);
   }
@@ -246,7 +257,7 @@ export class AdminWorkflowRoutes {
   private upsert(ctx: RequestContext, input: WorkflowInput, id: string | undefined, status: number): void {
     try {
       const def = this.subsystem().registry.upsert({ ...input, id: id || input.id });
-      sendJSON(ctx.res, status, { workflow: def, warnings: definitionWarnings(def, (wid) => !!this.subsystem().registry.get(wid)) } satisfies WorkflowResponse);
+      sendJSON(ctx.res, status, { workflow: def, warnings: this.warningsFor(def) } satisfies WorkflowResponse);
     } catch (e) {
       if (e instanceof WorkflowConfigError) throw new HttpError(400, e.message);
       throw e;

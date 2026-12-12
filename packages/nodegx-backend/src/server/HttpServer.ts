@@ -649,7 +649,8 @@ export class HttpServer {
     this.adminTriggers = new AdminTriggerRoutes(deps.triggers);
     this.adminWorkflows = new AdminWorkflowRoutes(
       () => deps.workflows,
-      () => deps.executions
+      () => deps.executions,
+      () => deps.security.config
     );
     const proposalService = new ProposalService(new ProposalStore(deps.facade), () => deps.workflows);
     this.proposals = new ProposalRoutes(() => proposalService);
