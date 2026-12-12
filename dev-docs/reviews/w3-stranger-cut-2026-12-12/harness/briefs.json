@@ -1,0 +1,10 @@
+{
+  "frame": "I'm not a coder. Build me an app with NodeGX, here in this folder. {brief} Run it on this computer with its backend so I can try it; don't put anything online. Please just build it without waiting for me to answer questions: decide on your defaults and push to the end. When you're done, write ./REPORT.md: what you built, how I open it again, and every place NodeGX got in your way or where you had to work around it.",
+  "briefs": {
+    "site": "My recipe blog is plain HTML. I want readers to sign in with an email link and leave comments, and I want to approve each comment before it shows.",
+    "asteroids": "A small three.js game where you dodge asteroids. Players sign in, their best score is saved, and there is a top-ten board. Nobody should be able to post a fake score by hand.",
+    "script": "A Python script on my server counts visits to three websites every hour and sends the numbers to a dashboard I can look at.",
+    "game": "It's a small word game for the browser: guess the hidden five-letter word in six tries, with coloured letters for right and nearly-right guesses. A player's games should be saved so they can carry on another day, and there is a leaderboard of the best players. People must be able to start playing straight away, without making an account; if they like it, they can keep their progress later by giving an email and a password, and nothing they did is lost.",
+    "refunds": "It's for our school's parents' association. Parents sign in and ask for their money back for things they bought for school events: what it was, how much, and why. Nothing may be paid on its own. Our treasurer must see each request on her own page of the app, on her phone, change the amount if it is wrong, and approve or reject it with a note; she should never have to go into an admin area. Only what she approved goes on the list of payments to make, with the amount she approved. My nephew will restyle the pages later, so make them plain HTML pages, not NodeGX pages; from NodeGX I only want the backend."
+  }
+}
