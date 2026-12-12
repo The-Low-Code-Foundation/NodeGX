@@ -78,6 +78,8 @@ do when the app has no backend on this computer.
 
 **The admin credential stays in your server.** It opens every row and every rule. A page never holds it. Your page
 asks your server, and your server asks the backend. The NodeGX backend map works this way.
+An editor that only changes the rows of one table (a word list, a price list) needs less: a key for that table alone,
+`create_backend_api_key` with `classes:<Table>:*`, which reads and writes that table and nothing else.
 
 `readFacts` gives you everything at once:
 
