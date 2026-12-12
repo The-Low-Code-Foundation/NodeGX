@@ -106,6 +106,13 @@ product, it writes one row per suggestion. A row-change trigger on that table's 
 workflow for each row, and that workflow's first step is `propose`. `nodegx-plain-code-beside` (section 3) has
 the example. It works the same for an app with pages.
 
+## Never twice is the backend's job
+
+When something may never happen twice (a court at an hour, one vote each, an email used once), declare it unique
+when the table is made: `unique: [["court", "date", "hour"]]` on the collection in `provision_backend` (or
+`create_project`'s `backend.collections`). The backend then refuses the second one, even when two people press at
+the same moment. A check that looks first and then writes lets both through.
+
 ## Look, don't trust a count
 
 A check that passes can be a picture of the wrong thing. One game passed 21 of 21 checks on a screenshot of a grey

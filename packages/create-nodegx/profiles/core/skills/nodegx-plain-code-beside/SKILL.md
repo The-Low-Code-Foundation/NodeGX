@@ -16,7 +16,9 @@ client already handles the session, the errors, the retries and the paging.
 ## 1. Make the project
 
 Ask the person first: "pages, or a backend for your own code?" For their own code, call `create_project` with
-`backendOnly: true`. Name the tables in `backend.collections`, with their fields. The project then has no page and no
+`backendOnly: true`. Name the tables in `backend.collections`, with their fields. What may never happen twice (a
+court at an hour, one vote each) is `unique` on its table, `unique: [["court", "date", "hour"]]`: the backend refuses
+the second one even when two arrive at once, which a look-then-write check can't. The project then has no page and no
 router. Its rules are locked from the start: nobody reads or writes anything until a rule allows it.
 
 Then call `provision_backend`. The tables already declared are made on it. The result gives the backend's address.

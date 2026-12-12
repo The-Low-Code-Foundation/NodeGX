@@ -870,6 +870,12 @@ export interface ProvisionCollection {
    * backend's `setChecks` takes them), set once the table exists. The backend's own rules on other fields are kept.
    */
   checks?: { field: string; [rule: string]: unknown }[];
+  /**
+   * OVN1212-UNIQUEONLYVIAAPPLY — what may never repeat: a column name, or a list of columns that together never
+   * repeat (`["court", "date", "hour"]`: one booking per court per hour). Each is a unique index, set once the table
+   * exists; the table's other indexes are kept.
+   */
+  unique?: (string | string[])[];
 }
 
 export interface ProvisionRequest {
@@ -1097,6 +1103,41 @@ export async function provisionBackend(request: ProvisionRequest): Promise<Provi
         warnings.push(
           `"${collection.name}"'s rules for its values were not set (${error instanceof Error ? error.message : String(error)}), ` +
             'so it takes any value until they are.'
+        );
+      }
+    }
+  }
+
+  // ── OVN1212-UNIQUEONLYVIAAPPLY: "never twice" is a unique index, not a check before the write (two presses at the
+  // same moment both pass a check). `setIndexes` reconciles the WHOLE declaration, so the table's declared indexes
+  // are read first and kept; one the rows already break is refused by the backend (409) and said here.
+  const uniqued = request.collections.filter((c) => c.unique?.length && created.includes(c.name));
+  if (uniqued.length) {
+    type Decl = { fields: string[]; unique?: boolean; order?: 'asc' | 'desc'; where?: unknown };
+    let tables: { name?: string; indexes?: (Decl & { declared?: boolean })[] }[] = [];
+    try {
+      tables = ((await client.request('GET', '/admin/schema')).json as { tables?: typeof tables } | null)?.tables ?? [];
+    } catch {
+      /* each set below says so */
+    }
+    for (const collection of uniqued) {
+      const kept: Decl[] = (tables.find((t) => t.name === collection.name)?.indexes ?? [])
+        .filter((i) => i.declared !== false && Array.isArray(i.fields))
+        .map((i) => ({ fields: i.fields, ...(i.unique ? { unique: true } : {}), ...(i.order ? { order: i.order } : {}), ...(i.where ? { where: i.where } : {}) }));
+      const same = (a: string[], b: string[]) => a.length === b.length && a.every((f, n) => f === b[n]);
+      const wanted = collection.unique!.map((u) => (Array.isArray(u) ? u : [u])).filter((f) => f.length > 0);
+      const added = wanted.filter((fields) => !kept.some((k) => k.unique && same(k.fields, fields)));
+      if (!added.length) continue;
+      try {
+        await client.request('POST', '/admin/schema', {
+          action: 'setIndexes',
+          table: collection.name,
+          indexes: [...kept.filter((k) => !added.some((f) => same(k.fields, f))), ...added.map((fields) => ({ fields, unique: true }))]
+        });
+      } catch (error) {
+        warnings.push(
+          `"${collection.name}" could not be made unique on ${added.map((f) => f.join(' + ')).join(', ')} ` +
+            `(${error instanceof Error ? error.message : String(error)}), so those values can repeat until it is.`
         );
       }
     }
