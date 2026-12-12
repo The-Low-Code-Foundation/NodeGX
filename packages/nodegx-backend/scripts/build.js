@@ -58,6 +58,8 @@ const shared = {
 const SHARP_RUNTIME_DIR = 'sharp-runtime';
 
 async function main() {
+  // N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+  require('../../../scripts/devtools/own-build-output.js').ownBuildOutput(path.join(pkgRoot, 'dist'));
   // The browser half first: the service bundle inlines what this writes.
   await buildAdminApp();
   await esbuild.build({

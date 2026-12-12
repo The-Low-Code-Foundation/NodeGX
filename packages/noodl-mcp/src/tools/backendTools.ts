@@ -18,7 +18,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { BackendClient, boundBackendId, listBackends, requireBackend as requireBackendBy } from '../backend/client';
+import { BackendClient, boundBackendId, listBackends, listDeployedBackends, onlineWritesAllowed, requireBackend as requireBackendBy } from '../backend/client';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
@@ -52,6 +52,30 @@ const scopeList = z
   .array(z.string())
   .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
 
+/**
+ * Backend audit item 12 (backend-audit-2026-12 §6): the agent reads and writes ONE row at a time, to seed an app and
+ * to check what it wrote. The rows are the person's data, so: one row a call, never a sweep; accounts and the
+ * backend's own `_` tables are not reachable here (accounts have their own tools); a change answers what the row was
+ * and what it is now; and on an app that is online the write is refused until the person allows it (the client's
+ * rule, GUILD-MCPLOCALONLY).
+ */
+const RESERVED_RECORD_FIELDS = ['objectId', 'createdAt', 'updatedAt'];
+function recordRoute(collection: string, objectId?: string): string {
+  if (collection.startsWith('_')) {
+    throw new ToolError(
+      'invalid-argument',
+      `${collection} is one of the backend's own tables. Accounts are the person's users: list_user_identities, ` +
+        'assign_role_user and the sign-in tools are how they are reached, not as rows.'
+    );
+  }
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(collection)) throw new ToolError('invalid-argument', `"${collection}" is not a collection name.`);
+  return `/classes/${encodeURIComponent(collection)}` + (objectId ? `/${encodeURIComponent(objectId)}` : '');
+}
+function pick(row: unknown, keys: string[]): Record<string, unknown> {
+  const r = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
+  return Object.fromEntries(keys.map((k) => [k, k in r ? r[k] : null]));
+}
+
 export function registerBackendReadTools(server: McpServer, binding?: ProjectBinding): void {
   /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
   const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
@@ -61,7 +85,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       title: 'List backends',
       description:
         'List the local nodegx-backend services configured under ~/.noodl/backends (id, name, port, and whether ' +
-        "each is currently reachable). Use a backend's id as `backendId` in the other backend tools.",
+        "each is currently reachable), and the apps deployed online (`cloudflare:<app>`, read-only unless allowed). Use a backend's id as `backendId` in the other backend tools.",
       inputSchema: {}
     },
     guarded(async () => {
@@ -69,7 +93,9 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       const rows: {
         id: string;
         name: string;
-        port: number;
+        port?: number;
+        url?: string;
+        online?: { changes: 'read-only' | 'allowed' };
         reachable: boolean;
         hasAdminCredential: boolean;
       }[] = [];
@@ -77,6 +103,12 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
         // Reachability without throwing — a stopped backend still lists.
         const reachable = await new BackendClient(b).isReachable();
         rows.push({ id: b.id, name: b.name, port: b.port, reachable, hasAdminCredential: Boolean(b.adminToken) });
+      }
+      // GUILD-MCPLOCALONLY: the apps deployed from this computer, by name; their credential stays in their record.
+      for (const b of listDeployedBackends()) {
+        const reachable = await new BackendClient(b).isReachable();
+        const changes = onlineWritesAllowed(b.deployed!.name) ? 'allowed' : 'read-only';
+        rows.push({ id: b.id, name: b.name, url: b.deployed!.baseUrl, online: { changes }, reachable, hasAdminCredential: true });
       }
       return jsonResult({ backends: rows });
     })
@@ -379,7 +411,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       const backend = (data.backend || {}) as Record<string, unknown>;
       return jsonResult({
         enabled: true,
-        url: `http://127.0.0.1:${client.descriptor.port}/_admin`,
+        url: `${client.baseUrl}/_admin`,
         credentialTier: data.readonly ? 'read-only' : 'full-admin',
         backend,
         security: data.security,
@@ -674,6 +706,35 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
   );
 
   server.registerTool(
+    'get_backend_record',
+    {
+      title: 'Read one backend record',
+      description:
+        'One row of a collection, to check what the app wrote: by objectId, or the first row matching `where` ' +
+        '(field equals value) and how many match.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string(),
+        objectId: z.string().optional(),
+        where: z.record(z.string(), z.unknown()).optional()
+      }
+    },
+    guarded(async ({ backendId, collection, objectId, where }) => {
+      const route = recordRoute(collection, objectId);
+      const client = await requireBackend(backendId);
+      if (objectId) {
+        const { status, json } = await client.request('GET', route, undefined, [404]);
+        return jsonResult(status === 404 ? { collection, objectId, found: false } : { collection, found: true, record: json });
+      }
+      const q = new URLSearchParams({ limit: '1', count: '1' });
+      if (where) q.set('where', JSON.stringify(where));
+      const { json } = await client.request('GET', `${route}?${q}`);
+      const page = (json || {}) as { results?: unknown[]; count?: number };
+      return jsonResult({ collection, matching: page.count ?? page.results?.length ?? 0, first: page.results?.[0] ?? null });
+    })
+  );
+
+  server.registerTool(
     'list_user_identities',
     {
       title: "List a user's linked sign-in methods",
@@ -952,6 +1013,48 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       const client = await requireBackend(backendId);
       const { json } = await client.request('DELETE', `/admin/roles/${encodeURIComponent(name)}`);
       return jsonResult(json);
+    })
+  );
+
+  server.registerTool(
+    'set_backend_record',
+    {
+      title: 'Write one backend record',
+      description:
+        'Seed or fix one row: `set` fields on the row `objectId` names (answers what they were and are now), or with ' +
+        "no objectId create one. The data is the person's: change only what they asked for.",
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string(),
+        objectId: z.string().optional(),
+        set: z.record(z.string(), z.unknown())
+      }
+    },
+    guarded(async ({ backendId, collection, objectId, set }) => {
+      const route = recordRoute(collection, objectId);
+      const keys = Object.keys(set);
+      const reserved = keys.filter((k) => RESERVED_RECORD_FIELDS.includes(k));
+      if (!keys.length || reserved.length) {
+        throw new ToolError(
+          'invalid-argument',
+          reserved.length ? `${reserved.join(', ')} ${reserved.length > 1 ? 'are' : 'is'} the backend's to set.` : '`set` names no field.'
+        );
+      }
+      const client = await requireBackend(backendId);
+      if (objectId) {
+        const { status, json: before } = await client.request('GET', route, undefined, [404]);
+        if (status === 404) throw new ToolError('not-found', `No ${collection} row ${objectId}.`);
+        await client.request('PUT', route, set);
+        const { json: after } = await client.request('GET', route);
+        const was = pick(before, keys);
+        const now = pick(after, keys);
+        const changed = keys.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
+        return jsonResult({ collection, objectId, was, now, changed });
+      }
+      const { json: made } = await client.request('POST', route, set);
+      const id = (made as { objectId?: string })?.objectId;
+      const { json: created } = id ? await client.request('GET', recordRoute(collection, id)) : { json: made };
+      return jsonResult({ collection, created });
     })
   );
 

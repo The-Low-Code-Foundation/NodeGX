@@ -18,6 +18,11 @@ import path from 'node:path';
 import { buildCloudBundle } from './build-cloud-bundle.mjs';
 import { buildKitExtract } from './build-kit-extract.mjs';
 import { buildServer } from './build-server.mjs';
+import { createRequire as ownRequire } from 'node:module';
+import { fileURLToPath as ownPath } from 'node:url';
+// N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+const { ownBuildOutput } = ownRequire(import.meta.url)('../../scripts/devtools/own-build-output.js');
+ownBuildOutput(ownPath(new URL('./dist', import.meta.url)));
 
 // P109-S36-STALEMCPDIST — the server, and beside it `dist/noodl-mcp.inputs.json`: the files it was built from, which a
 // server started from a checkout compares itself with (`build-server.mjs`, `src/serverBundle.ts`).

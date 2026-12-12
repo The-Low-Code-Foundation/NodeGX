@@ -33,6 +33,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const outAt = process.argv.indexOf('--out');
 const OUT = outAt > 0 ? path.resolve(process.argv[outAt + 1]) : path.join(HERE, 'dist', 'backend');
 const BACKEND = path.resolve(HERE, '..', 'nodegx-backend');
+// N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+const { ownBuildOutput } = createRequire(import.meta.url)('../../scripts/devtools/own-build-output.js');
+ownBuildOutput(path.dirname(OUT));
+ownBuildOutput(OUT);
 
 if (process.argv.includes('--remove')) {
   rmSync(OUT, { recursive: true, force: true });

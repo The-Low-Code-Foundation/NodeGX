@@ -242,6 +242,9 @@ const BACKEND_TOOLS = [
   'assign_role_user',
   // P140 SBO-006: a role's back-office pages, one call ("give Marie access to orders only").
   'set_backoffice_access',
+  // Backend audit item 12: one row at a time, to seed an app and check what it wrote.
+  'get_backend_record',
+  'set_backend_record',
   'set_backend_email_config',
   'send_backend_test_email',
   'set_backend_email_template',
@@ -656,6 +659,7 @@ export const WRITE_ONLY_TOOLS: ReadonlySet<string> = new Set<string>([
   'assign_role_user',
   // P140 SBO-006: a role's back-office pages, one call ("give Marie access to orders only").
   'set_backoffice_access',
+  'set_backend_record',
   'set_backend_email_config',
   'send_backend_test_email',
   'set_backend_email_template',

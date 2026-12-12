@@ -26,6 +26,11 @@ import { createRequire, isBuiltin } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import esbuild from 'esbuild';
 import ts from 'typescript';
+import { createRequire as ownRequire } from 'node:module';
+import { fileURLToPath as ownPath } from 'node:url';
+// N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+const { ownBuildOutput } = ownRequire(import.meta.url)('../../scripts/devtools/own-build-output.js');
+ownBuildOutput(ownPath(new URL('./dist', import.meta.url)));
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
