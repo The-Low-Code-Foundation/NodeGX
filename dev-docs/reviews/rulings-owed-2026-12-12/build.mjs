@@ -49,6 +49,13 @@ md.push(
     '`build.mjs` beside it; the same content is the answer sheet `rulings-owed-2026-12-12.html`. Nothing was pushed, deployed or merged, and no package source was changed.'
 );
 md.push('');
+md.push(
+  'The answer sheet is published as a private artifact, visible to Richard only: <https://claude.ai/artifact/Xe68R7qjwcR6BjMyecws6G> ' +
+    '(slug `f81fd6e5-dfe8-47d7-b34e-b1b699a001f9`). His answers are saved in its database, one document per question id: ' +
+    '`rulings/<id>` = `{ choice, note, at }`. Read them with the artifact tools (`db_list`, collection `rulings`). ' +
+    'What is done with each answer belongs in a section added to this file, as §6 of `backend-first-canon-2026-12-03.md` did for the sheet of 3 December.'
+);
+md.push('');
 md.push(`**${SUMMARY}**`);
 md.push('');
 md.push(META.lede.replace('Your answers save as you click. ', ''));

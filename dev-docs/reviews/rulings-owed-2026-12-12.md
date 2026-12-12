@@ -2,6 +2,8 @@
 
 Branch `w3-integration` (worktree `w4-rulings`). Written from one source, `rulings-owed-2026-12-12/sheet.mjs`, by `build.mjs` beside it; the same content is the answer sheet `rulings-owed-2026-12-12.html`. Nothing was pushed, deployed or merged, and no package source was changed.
 
+The answer sheet is published as a private artifact, visible to Richard only: <https://claude.ai/artifact/Xe68R7qjwcR6BjMyecws6G> (slug `f81fd6e5-dfe8-47d7-b34e-b1b699a001f9`). His answers are saved in its database, one document per question id: `rulings/<id>` = `{ choice, note, at }`. Read them with the artifact tools (`db_list`, collection `rulings`). What is done with each answer belongs in a section added to this file, as §6 of `backend-first-canon-2026-12-03.md` did for the sheet of 3 December.
+
 **43 questions. 7 of them stop the landing or the publish of npm 0.2.19. 3 more are free to change today and a breaking change once 0.2.19 is public. 35 are single decisions; the other 8 each confirm, in one click, a group of choices already built as recommended (68 choices in all). 13 items that looked owed are listed at the end as dropped, each with the reason. 7 things are not decisions but actions only you can take.**
 
 One box per decision, in plain words, with my recommendation marked and what each answer means for a person using a NodeGX app. The first seven stop the new work landing or npm 0.2.19 going out; the next three are free to change today and a breaking change once 0.2.19 is public. After that the order is by how much built work each answer frees. The "built as recommended" boxes near the end take one click each.
