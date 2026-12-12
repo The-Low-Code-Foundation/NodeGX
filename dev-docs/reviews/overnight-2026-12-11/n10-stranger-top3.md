@@ -1,4 +1,4 @@
-# n10: the stranger round's top rows, fixed (2026-12-12, overnight)
+# n10: the stranger round's rows, fixed (2026-12-12, overnight)
 
 Branch `n10-stranger-top3`, cut from overnight-1211 716c070aa (n9 merged). Nothing pushed, merged, published or
 deployed. The 16 dist links were turned into real copies before anything ran (`scratchpad/n10-links.txt`).
@@ -90,6 +90,78 @@ rebuilt backend.
   keys as `and` too. That is graded for PostgREST in the new spec, and the others only through the contract suite.
   The stale-session fix is Parse-wire only.
 
+## Second round (04:24 to 04:35): the next rows that need no ruling
+
+The orchestrator asked for more on the same branch until 05:45, when n2 starts gating its tip. Ranked by what a person
+meets, one row per commit, each spec red then green.
+
+| Row | Result | Fix | Spec: red → green | Neighbours run |
+|---|---|---|---|---|
+| OVN1212-CLIENTFNDATES (medium) | **fixed** | 4e302a374 | client `test/ovn1212-fn-dates.test.mjs` 1 of 2 red → 2/2 | client package 18/18 (5 files) |
+| OVN1212-WORKFLOWFROMPAGEUNTAUGHT (medium) | **skipped, measured** | (row note 55fa7c2b9) | | |
+| OVN1212-LOGINPOSITIONAL (low) | **fixed** | b915e51be | viewer-react `ovn1212-guests-in-pages` +2 cases, red → 8/8 | viewer-react signinrace, nda-004, userservice-backend-resolution 64/64; core-ui scriptNodeApi 17/17 |
+| OVN1212-NOREMAINDER (low) | **fixed** | 80f61b1ab | backend `ovn1212-remainder` 3/3 red → 3/3 | workflow-formulas + workflow-steps 84/84 |
+| OVN1212-SIGNUPRULENOTOOL (low) | **fixed** | d5ef98007 | mcp `ovn1212SignupRule` red → green; create-nodegx BKO-009 red → green | mcp backendTools, toolDisclosure (budget), own026ProvisionEnforces 53/53; tsc clean |
+| OVN1212-CALLABLEWRITESDENIED (low) | **fixed** | 2f1a65ccc | backend `ovn1212-callable-writes-denied` 2 of 3 red (src diff reversed) → 3/3 | pieces, workflow-validate-http, both validate-says 25/25; tsc clean |
+| OVN1212-ZONELESSDATES (low) | **fixed** | a4b07fcc8 | backend `ovn1212-zoned-dates` 4 of 5 red → 5/5 | workflow-formulas + remainder 50/50; tsc clean |
+| OVN1212-NORECORDDELETE (low) | **skipped** | | | |
+| OVN1211-DRIVEPAGESELECT (low) | **skipped** | | | |
+| OVN1211-CLIENTUNPUBLISHED, OVN1212-PROPOSEPAGELESS, OVN1211-RESUMEUNBOUND | **skipped: Richard's** | | | |
+| OVN1212-EXPORTFILTERONEKEY | **skipped: lane 4 is paused** | | | |
+
+What each one does:
+
+- **Client dates.** `functions.call` decodes its answer deeply, so a date anywhere in it is a `Date`, as in
+  `records()`. The README says so.
+- **`logIn(email, password)`.** It signs in; the object form still works. `signUp` with something other than an
+  object says what it takes, and sends nothing.
+- **`remainder(number, by)`.** It works like a spreadsheet's MOD. With `date-difference` from `start-of(t, "day")`,
+  "every 15 minutes" and "on the hour" are checked without going through text.
+- **`set_backend_enforcement` takes `signup: "public" | "nobody"`.** It changes the backend and the project's
+  `nodegx.security.json`, the file a deploy carries. The guest lines of two skills name it.
+- **Saving a callable workflow can warn.** When the workflow doesn't run as the system and has a create or update
+  step whose table nobody may write, the save warns. That covers its own steps and those of a workflow it runs. The
+  warning names the step, the table and `runAs: "system"`. Rules that a role may meet get no warning.
+- **Time zones on `format-date` and `start-of`.** Both take an optional IANA zone, summer time included. That lets a
+  validate rule check opening hours in the club's own time.
+
+Why the rest were skipped:
+
+- **WORKFLOWFROMPAGEUNTAUGHT is not a skill line yet.** The Cloud Function node's picker lists only graph cloud
+  functions, and it draws its ports from their Request and Response nodes. A callable workflow is neither listed nor
+  given ports, so the editor has to change first. The row now says what that work is.
+- **NORECORDDELETE** would give agents a tool that deletes people's records and accounts. Who may delete what, and
+  with what confirmation, is a posture call, so it is Richard's.
+- **DRIVEPAGESELECT** can only be graded by driving a real Chrome. That wasn't safe beside the gates' Chrome, and in
+  a sandbox known to hang Chrome.
+
+Same caveats as the first round:
+
+- The guest and login specs need a `nodegx-backend/dist` built from this tree.
+- The noodl-mcp provision and sign-up specs also drive that build.
+- `tsc` was clean for nodegx-backend (checked with a probe file that it reads `src`) and for noodl-mcp.
+
+## Packages this branch touches (for the gates)
+
+From `git diff --name-only 716c070aa..HEAD`:
+
+| Package or folder | Files | Suite to run |
+|---|---|---|
+| `packages/nodegx-backend` | 10 | its jest suite, after a `node scripts/build.js` (the dist the MCP and viewer specs drive) |
+| `packages/noodl-mcp` | 7 | its jest suite, including `toolDisclosure` (the token budget) |
+| `packages/create-nodegx` | 4 | `node --test test/` (2 known wrapper failures) |
+| `packages/nodegx-backend-contract` | 4 | its jest suite |
+| `packages/noodl-runtime` | 3 | its jest suite |
+| `packages/noodl-viewer-react` | 3 | its jest suite |
+| `packages/nodegx-client` | 3 | `npm test` (build, then node --test) |
+| `packages/noodl-viewer-cloud` | 1 (a spec) | its jest suite |
+| `packages/noodl-core-ui` | 1 | its jest suite |
+| `docs/runtime/WORKFLOW-NODES.md` | 1 | read by nodegx-backend's `workflow-formulas` |
+| `dev-docs/bugs`, `dev-docs/reviews` | 14 | `node scripts/bugs.js check` |
+
+Also the editor's `test:ci`. Its webpack typechecks sibling packages, and viewer-react now exports `_makeRequest`
+and adds members to `UsersApi`.
+
 ## Needs Richard
 
 - **Fix 4 went past the brief.** The brief asked for a skill change. I added a runtime API (`Noodl.Users.signInAsGuest`
@@ -99,4 +171,6 @@ rebuilt backend.
   to stop a silent, unfiltered answer; reading both keys as conditions also prevents that answer, and it is the reading
   everyone expects. The two-operator refusal, which caught the actual lost-bound bug, stays. To go back to refusing,
   revert 9c466e13f.
+- **A tool that deletes records and accounts (NORECORDDELETE)?** If yes: who may it delete, and must the person
+  confirm each time?
 - **Unchanged:** RESUMEUNBOUND and PROPOSEPAGELESS, as n9 listed them.
