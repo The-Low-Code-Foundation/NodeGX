@@ -871,6 +871,9 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   assert.match(text, /npx @nodegx\/backend sign-in cloudflare/);
   assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder>/);
   assert.match(text, /don't use it for this/);
+  // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line. The skill and the notes say the Node it needs.
+  assert.match(text, /Both need Node\.js 22\.12 or newer, because wrangler refuses anything\s+older/);
+  assert.match(AGENT_NOTE, /That sign-in needs Node\.js 22\.12 or newer\. On an older one it says so; run it on a newer Node\.js\./);
   // the phone check, and the admin credential never shown
   assert.match(text, /on their phone/);
   assert.match(text, /Never paste it into the\s+chat/);

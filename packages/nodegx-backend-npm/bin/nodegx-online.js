@@ -17,6 +17,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+const { wranglerNodeRefusal } = require('./wrangler-node.js');
+
 const DIST = path.join(__dirname, '..', 'dist');
 const PKG = require(path.join(__dirname, '..', 'package.json'));
 
@@ -26,6 +28,7 @@ const HELP = `@nodegx/backend ${PKG.version} — put a NodeGX app online on your
       Signs this computer in to Cloudflare (wrangler's sign-in): a Cloudflare page opens, you click Allow.
   npx @nodegx/backend whoami cloudflare
       Says which Cloudflare account this computer is signed in to.
+      Both run wrangler, which needs Node.js 22.12 or newer.
   npx @nodegx/backend deploy cloudflare <app folder> [--no-bucket] [--name <worker>] [--dry-run] [--local] …
       Puts the app online: its pages, its backend, its rules and its functions, on one Worker, at
       https://<name>.<your subdomain>.workers.dev. Run it again after a change: same address, nothing wiped.
@@ -73,7 +76,13 @@ function provider(word, verb) {
 }
 
 /** wrangler, as the deploy itself runs it (one installed nearby, else `npx wrangler@4`), with the terminal attached. */
-function wrangler(args) {
+function wrangler(args, typed) {
+  // YT1212-NODE22: on a Node.js wrangler refuses, say which one is needed and how, before anything is fetched.
+  const tooOld = wranglerNodeRefusal(typed);
+  if (tooOld) {
+    process.stderr.write(tooOld);
+    return 1;
+  }
   deployEnvironment();
   const { wranglerCommand } = require(need(path.join(DIST, 'cloudflare-deploy.cjs'), 'The deploy (dist/cloudflare-deploy.cjs)'));
   const [cmd, ...pre] = wranglerCommand();
@@ -94,11 +103,11 @@ async function main(argv) {
   }
   if (verb === 'sign-in' || verb === 'login') {
     provider(rest[0], 'sign in to');
-    return wrangler(['login']);
+    return wrangler(['login'], 'npx @nodegx/backend sign-in cloudflare');
   }
   if (verb === 'whoami') {
     provider(rest[0], 'say the account of');
-    return wrangler(['whoami']);
+    return wrangler(['whoami'], 'npx @nodegx/backend whoami cloudflare');
   }
   if (verb === 'deploy') {
     provider(rest[0], 'deploy to');

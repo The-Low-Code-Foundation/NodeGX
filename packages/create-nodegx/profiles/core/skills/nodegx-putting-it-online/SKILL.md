@@ -26,7 +26,8 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
    sign in, or make a free account there, and click Allow. Tell them that before you run it. The command waits until
    they have clicked. If it can't open a browser from your shell, ask them to run it themselves: in Claude Code they
    type `! npx @nodegx/backend sign-in cloudflare` in the chat. `npx @nodegx/backend whoami cloudflare` says
-   which account this computer is signed in to.
+   which account this computer is signed in to. Both need Node.js 22.12 or newer, because wrangler refuses anything
+   older. On an older one the command says so; run it again on a newer Node.js and nothing else changes.
 3. **Put it online:**
    ```sh
    npx @nodegx/backend deploy cloudflare <the app's folder> --no-bucket

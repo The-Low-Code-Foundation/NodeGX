@@ -123,6 +123,9 @@ const AGENT_NOTE = [
   'If I ask to put an app online, read `nodegx-putting-it-online` (`.claude/skills/nodegx-putting-it-online/SKILL.md`)',
   "first. On a free Cloudflare account, one command puts the whole app online, its data and accounts included:",
   "`npx @nodegx/backend deploy cloudflare <the app's folder>`, after `npx @nodegx/backend sign-in cloudflare` once.",
+  // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line, and every new
+  // conversation found a newer Node again.
+  'That sign-in needs Node.js 22.12 or newer. On an older one it says so; run it on a newer Node.js.',
   '',
   // P112 OWN-007 (R3): the method for building an editor of one's own is a skill in this folder, not a server tool.
   'If I ask for an editor, a viewer or a tool of my own that reads or changes an app here, the guide is the skill',
