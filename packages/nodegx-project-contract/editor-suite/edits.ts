@@ -1,7 +1,7 @@
 /**
  * P112 OWN-006 — the edit vocabulary an editor is graded on, and the reference way to apply it.
  *
- * Eight edits, closed, each one JSON. They are the *intent* of the MCP's `update_component` operations
+ * Twelve edits, closed, each one JSON (eight since OWN-006, four more for P112-OWN008-EDITGAPS). They are the *intent* of the MCP's `update_component` operations
  * (`packages/noodl-mcp/src/graph.ts`), not their wire format: a stranger's editor speaks these, and the
  * MCP is one more adapter graded against them. Every edit names the component it touches (registry
  * key, path form: `Pages/Home`), so one script can cross components.
@@ -12,7 +12,7 @@
  */
 
 import type { ComponentFiles } from '../format/store';
-import type { ConnectionV2, NodeV2 } from '../format/types';
+import type { ConnectionV2, NodePort, NodeV2 } from '../format/types';
 
 export interface WireEnd {
   node: string;
@@ -28,6 +28,11 @@ export type Edit =
       type: string;
       /** Parent node id for a visual child; absent for a root or a logic node. */
       parent?: string;
+      /**
+       * P112-OWN008-EDITGAPS — a visual node with no parent is drawn only when it is one of the component's
+       * `visualRoots`: `root: true` makes it one. Refused with `parent`. A logic node leaves it out.
+       */
+      root?: boolean;
       /** Position among the parent's children; appended when absent. */
       index?: number;
       parameters?: Record<string, unknown>;
@@ -42,8 +47,22 @@ export type Edit =
   | { edit: 'set_parameter'; component: string; id: string; name: string; value?: unknown }
   | { edit: 'move'; component: string; id: string; x: number; y: number }
   | { edit: 'rename'; component: string; id: string; label: string }
-  /** Makes `id` a child of `parent` (detaching it from its old parent first), at `index` or last. */
-  | { edit: 'add_child'; component: string; id: string; parent: string; index?: number };
+  /**
+   * Makes `id` a child of `parent` (detaching it from its old parent first), at `index` or last. A node that was a
+   * visual root stops being one (P112-OWN008-EDITGAPS).
+   */
+  | { edit: 'add_child'; component: string; id: string; parent: string; index?: number }
+  /** P112-OWN008-EDITGAPS: takes `id` out of its parent; it stays drawn, as one of the component's visual roots. */
+  | { edit: 'detach'; component: string; id: string }
+  /** P112-OWN008-EDITGAPS: removes the node's label (it shows its type's name again) or its position (laid out anew). */
+  | { edit: 'unset'; component: string; id: string; field: 'label' | 'position' }
+  /**
+   * P112-OWN008-EDITGAPS: a port on a Component Inputs or Component Outputs node, i.e. on the component's interface.
+   * `plug` defaults to what that node offers inside the component: `output` on Component Inputs, `input` on Outputs.
+   */
+  | { edit: 'add_port'; component: string; id: string; port: NodePort }
+  /** P112-OWN008-EDITGAPS: removes that port, and every wire on it inside the component. */
+  | { edit: 'remove_port'; component: string; id: string; name: string };
 
 export type EditKind = Edit['edit'];
 export const EDIT_KINDS: readonly EditKind[] = [
@@ -54,8 +73,15 @@ export const EDIT_KINDS: readonly EditKind[] = [
   'set_parameter',
   'move',
   'rename',
-  'add_child'
+  'add_child',
+  'detach',
+  'unset',
+  'add_port',
+  'remove_port'
 ];
+
+/** The two node types whose ports are the component's interface. */
+export const INTERFACE_NODE_TYPES = ['Component Inputs', 'Component Outputs'] as const;
 
 /** An edit the reference refuses, in one sentence. The suite reports it as the fixture's fault, not the editor's. */
 export class EditRefusal extends Error {
@@ -79,6 +105,27 @@ export function wireLabel(c: ConnectionV2): string {
   return `${c.fromId}.${c.fromProperty} → ${c.toId}.${c.toProperty}`;
 }
 
+function addRoot(out: ComponentFiles, id: string): void {
+  const roots = out.nodes.visualRoots ?? [];
+  if (!roots.includes(id)) out.nodes.visualRoots = [...roots, id];
+}
+
+function dropRoot(out: ComponentFiles, id: string): void {
+  if (!out.nodes.visualRoots) return;
+  out.nodes.visualRoots = out.nodes.visualRoots.filter((r) => r !== id);
+  if (out.nodes.visualRoots.length === 0) delete out.nodes.visualRoots;
+}
+
+function leaveParent(byId: Map<string, NodeV2>, node: NodeV2): void {
+  if (node.parent === undefined) return;
+  const old = byId.get(node.parent);
+  if (old?.children) {
+    old.children = old.children.filter((c) => c !== node.id);
+    if (old.children.length === 0) delete old.children;
+  }
+  delete node.parent;
+}
+
 function attach(
   byId: Map<string, NodeV2>,
   child: NodeV2,
@@ -94,6 +141,13 @@ function attach(
     parent.children.splice(at, 0, child.id);
   }
   child.parent = parentId;
+}
+
+function interfaceNode(node: NodeV2, what: string): NodeV2 {
+  if (!(INTERFACE_NODE_TYPES as readonly string[]).includes(node.type)) {
+    throw new EditRefusal(`${what}: "${node.id}" is a ${node.type}; a component's ports are on its Component Inputs or Component Outputs node.`);
+  }
+  return node;
 }
 
 /**
@@ -123,8 +177,10 @@ export function applyEdit(
       if (edit.x !== undefined) node.x = edit.x;
       if (edit.y !== undefined) node.y = edit.y;
       if (edit.parameters) node.parameters = { ...edit.parameters };
+      if (edit.root && edit.parent !== undefined) throw new EditRefusal(`add_node: "${id}" cannot be a visual root and a child of "${edit.parent}".`);
       if (edit.parent !== undefined) attach(byId, node, edit.parent, edit.index, 'add_node');
       nodes.push(node);
+      if (edit.root) addRoot(out, id);
       return { files: out, id };
     }
     case 'remove_node': {
@@ -204,14 +260,45 @@ export function applyEdit(
         if (cur.id === edit.id)
           throw new EditRefusal(`add_child: "${edit.parent}" is inside "${edit.id}"'s own subtree.`);
       }
-      if (node.parent !== undefined) {
-        const old = byId.get(node.parent);
-        if (old?.children) {
-          old.children = old.children.filter((c) => c !== node.id);
-          if (old.children.length === 0) delete old.children;
-        }
-      }
+      leaveParent(byId, node);
       attach(byId, node, edit.parent, edit.index, 'add_child');
+      dropRoot(out, node.id);
+      return { files: out };
+    }
+    case 'detach': {
+      const node = must(edit.id, 'detach');
+      if (node.parent === undefined) throw new EditRefusal(`detach: "${edit.id}" has no parent in ${edit.component}.`);
+      leaveParent(byId, node);
+      addRoot(out, node.id);
+      return { files: out };
+    }
+    case 'unset': {
+      const node = must(edit.id, 'unset');
+      if (edit.field === 'label') delete node.label;
+      else if (edit.field === 'position') {
+        delete node.x;
+        delete node.y;
+      } else throw new EditRefusal(`unset: "${String(edit.field)}" is not label or position.`);
+      return { files: out };
+    }
+    case 'add_port': {
+      const node = interfaceNode(must(edit.id, 'add_port'), 'add_port');
+      if (!edit.port?.name) throw new EditRefusal('add_port: the port has no name.');
+      if ((node.ports ?? []).some((p) => p.name === edit.port.name)) {
+        throw new EditRefusal(`add_port: "${edit.id}" already has a port "${edit.port.name}".`);
+      }
+      const plug = node.type === 'Component Inputs' ? 'output' : 'input';
+      node.ports = [...(node.ports ?? []), { ...edit.port, plug: edit.port.plug ?? plug }];
+      return { files: out };
+    }
+    case 'remove_port': {
+      const node = interfaceNode(must(edit.id, 'remove_port'), 'remove_port');
+      if (!(node.ports ?? []).some((p) => p.name === edit.name)) throw new EditRefusal(`remove_port: "${edit.id}" has no port "${edit.name}".`);
+      node.ports = (node.ports ?? []).filter((p) => p.name !== edit.name);
+      if (node.ports.length === 0) delete node.ports;
+      out.connections.connections = out.connections.connections.filter(
+        (c) => !((c.fromId === node.id && c.fromProperty === edit.name) || (c.toId === node.id && c.toProperty === edit.name))
+      );
       return { files: out };
     }
     default: {

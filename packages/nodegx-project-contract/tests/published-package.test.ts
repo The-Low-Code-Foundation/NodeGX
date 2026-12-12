@@ -79,9 +79,10 @@ describe('P112-OWN007-NOFIXTURES — the published editor suite carries somethin
     expect(r.status).toBe(0);
   });
 
-  it('the shipped script touches every edit kind (the fixture test, on the published copy)', () => {
+  it('the shipped scripts touch every edit kind (the fixture test, on the published copy)', () => {
     const { EDIT_KINDS } = require(path.join(PUBLISH, 'editor-suite')) as { EDIT_KINDS: readonly string[] };
-    const edits = JSON.parse(fs.readFileSync(path.join(PUBLISH, 'examples', 'editor-suite', 'small.edits.json'), 'utf8')) as Array<{ edit: string }>;
+    const read = (f: string) => JSON.parse(fs.readFileSync(path.join(PUBLISH, 'examples', 'editor-suite', f), 'utf8')) as Array<{ edit: string }>;
+    const edits = [...read('small.edits.json'), ...read('small.structure.edits.json')];
     const kinds = new Set(edits.map((e) => e.edit));
     expect(EDIT_KINDS.length).toBeGreaterThan(0);
     expect(EDIT_KINDS.filter((k) => !kinds.has(k))).toEqual([]);

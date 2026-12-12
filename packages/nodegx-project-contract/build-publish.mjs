@@ -96,6 +96,8 @@ fs.cpSync(path.join(here, 'schemas'), path.join(out, 'schemas'), { recursive: tr
 const examples = path.join(out, 'examples', 'editor-suite');
 fs.cpSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small'), path.join(examples, 'small'), { recursive: true });
 fs.copyFileSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small.edits.json'), path.join(examples, 'small.edits.json'));
+// P112-OWN008-EDITGAPS: the four edits a structure editor makes (detach, unset, a component's ports, a visual root).
+fs.copyFileSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small.structure.edits.json'), path.join(examples, 'small.structure.edits.json'));
 fs.writeFileSync(
   path.join(examples, 'reference-adapter.js'),
   [
