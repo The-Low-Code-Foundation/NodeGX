@@ -98,6 +98,12 @@ export interface Edition {
    * English word lists are French ↔ English: for a child whose school is in English, they are French words.
    */
   moveTopics: Readonly<Record<string, { subject: string; name: { en: string; fr: string } }>>;
+  /**
+   * English is the only interface language (Richard, 2026-10-15: the French option "needs to be removed"). The language rows go
+   * (`removeNodes`), and the saved player is read as English, so a player made in French, or brought in by a Rocket School save
+   * code, plays in English too: no row is left to switch it back.
+   */
+  englishOnly: boolean;
   /** Nodes to take out, per component: a setting that only served a dropped subject. Their wires and places go with them. */
   removeNodes: Readonly<Record<string, ReadonlyArray<string>>>;
   /** Nodes and wires to add, per component; a visual node is placed under a parent the component has (see `Graft`). */
@@ -225,7 +231,13 @@ export const AFRICA_EDITION: Edition = {
     { id: 'french', name: { en: 'French', fr: 'Français' }, glyph: '📝' }
   ],
   moveTopics: { 'en-vocab': { subject: 'french', name: { en: 'French words', fr: 'Mots anglais' } } },
-  removeNodes: { 'Game/Header': ['hdKeys', 'hdKeyItems'] },
+  englishOnly: true,
+  // The keyboard layout only ever served typing; the language rows go with englishOnly (the new-player form's language resets to
+  // English each time it opens, so its draft needs no other change).
+  removeNodes: {
+    'Game/Header': ['hdKeys', 'hdKeyItems', 'hdLang', 'hdLangItems'],
+    'Profiles/New player form': ['nfLangWrap', 'nfLang', 'nfLangItems', 'nfSetLang']
+  },
   // SC-2: a pile of things on an answer button is counted, so it is drawn bigger than a number (measured: 8 bananas at the
   // number size touch each other on a 390 px phone).
   addNodes: {
@@ -596,6 +608,9 @@ function skinInScript(script: string, edition: Edition, where: string): string {
   return swapTable(script, 'SKIN_DEFAULT', SKIN_DEFAULT, edition.skinDefault, where);
 }
 
+/** The line where the saved player's language reaches every page (Logic/Active profile). */
+export const ACTIVE_LANG_LINE = 'Outputs.lang = p.lang;';
+
 function withScripts(component: Tpl007Component, edition: Edition): Tpl007Component {
   const nodes = component.nodes.map((n) => {
     const node = n as { parameters?: { functionScript?: string } };
@@ -605,6 +620,7 @@ function withScripts(component: Tpl007Component, edition: Edition): Tpl007Compon
     script = subjectsInScript(script, edition, component.path);
     script = classesInScript(script, edition, component.path);
     script = skinInScript(script, edition, component.path);
+    if (edition.englishOnly && component.path === 'Logic/Active profile') script = replaceCounted(script, ACTIVE_LANG_LINE, "Outputs.lang = 'en';", 1, component.path);
     return script === node.parameters?.functionScript ? n : { ...node, parameters: { ...node.parameters, functionScript: script } };
   });
   return { ...component, nodes };
