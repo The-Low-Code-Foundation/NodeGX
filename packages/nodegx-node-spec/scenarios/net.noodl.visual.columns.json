@@ -1309,5 +1309,170 @@
    },
    "settle"
   ]
- }
+ },
+  {
+    "name": "pinned: kills the swap-branch mutant of person.resize (set band, container, measured, observer, onPage, out, width), which some day seeds never draw — generated sequence 183 of day seed 20716",
+    "params": {
+      "layoutString": 3,
+      "marginX": "wide",
+      "mediumBreakpoint": {
+        "unit": "px",
+        "value": 700
+      },
+      "mediumLayout": -1,
+      "smallBreakpoint": "5",
+      "smallLayout": "ünï",
+      "cssClassName": " ",
+      "direction": "row",
+      "marginY": "",
+      "minWidth": [
+        1,
+        2
+      ],
+      "packing": "rows"
+    },
+    "steps": [
+      {
+        "set": "scrollIntoViewAlign",
+        "value": "center"
+      },
+      "settle",
+      {
+        "set": "sizing",
+        "value": "autoFit"
+      },
+      {
+        "advance": 30000
+      },
+      {
+        "advance": 100
+      },
+      {
+        "act": "resize",
+        "value": 480
+      },
+      {
+        "set": "sizing",
+        "value": "masonry"
+      },
+      {
+        "advance": 0
+      },
+      {
+        "act": "resize",
+        "value": 0
+      },
+      {
+        "set": "smallBreakpoint",
+        "value": {
+          "$num": "Infinity"
+        }
+      },
+      {
+        "act": "resize",
+        "value": 320
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 633140328
+    }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of person.resize (set band, container, measured, observer, onPage, out, width), which some day seeds never draw — generated sequence 185 of day seed 20700",
+    "params": {
+      "mounted": "3",
+      "marginX": "1e3",
+      "mediumBreakpoint": {
+        "unit": "px",
+        "value": 700
+      },
+      "smallBreakpoint": 3,
+      "smallLayout": null,
+      "cssClassName": "undefined",
+      "marginY": 100,
+      "packing": null,
+      "variant": 1
+    },
+    "steps": [
+      {
+        "advance": 1000
+      },
+      "settle",
+      {
+        "set": "mediumLayout",
+        "value": "abc"
+      },
+      {
+        "set": "smallLayout",
+        "value": "abc"
+      },
+      {
+        "signal": "scrollIntoView"
+      },
+      {
+        "act": "resize",
+        "value": 500
+      },
+      {
+        "advance": 0
+      },
+      {
+        "signal": "scrollIntoView"
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 4240778562
+    }
+  },
+  {
+    "name": "pinned: kills the drop-set mutant of afterInputs (set band, container, measured, observer, onPage, out, width), which some day seeds never draw — generated sequence 11 of day seed 20700",
+    "params": {
+      "mounted": null,
+      "smallLayout": "a",
+      "cssClassName": "undefined",
+      "direction": "column"
+    },
+    "steps": [
+      {
+        "advance": 1000
+      },
+      {
+        "signal": "scrollIntoView"
+      },
+      {
+        "advance": 1000
+      },
+      "settle",
+      {
+        "advance": 0
+      },
+      "settle",
+      {
+        "set": "sizing",
+        "value": "not-a-declared-value"
+      },
+      {
+        "signal": "scrollIntoView"
+      },
+      "settle",
+      {
+        "act": "resize",
+        "value": 700
+      },
+      {
+        "act": "resize",
+        "value": 479
+      },
+      {
+        "set": "mounted",
+        "value": "false"
+      },
+      "settle"
+    ],
+    "world": {
+      "seed": 4103343082
+    }
+  }
 ]

@@ -19,22 +19,35 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { loadCatalog } from '../src/catalog';
-import { parseProject } from '../src/parse/parseProject';
 import { emitApp } from '../src/emit/emitApp';
 import { emitHtmlApp } from '../src/emit/html/emitHtml';
 import { KITS_JS } from '../src/emit/html/kitsJs';
 import { reactGlobalsDir } from '../src/emit/html/reactGlobals';
+import { parseProject } from '../src/parse/parseProject';
 import { htmlArm } from './helpers/export-html-arm';
 import { htmlKitsJs } from './helpers/html-core-js';
 import { openHtmlExport } from './helpers/html-in-jsdom';
+
+// CI1204-NIGHTBOOKUNTRACKED: a template a row reads must be committed, or the row is skipped by name. A folder that
+// exists only in one working tree (another session's work in progress) would pass here and fail on every clone.
+const isCommittedTemplate = (name: string): boolean =>
+  execFileSync('git', ['ls-files', '--', `templates/${name}/nodegx.project.json`], {
+    cwd: path.join(__dirname, '..', '..', '..'),
+    encoding: 'utf8'
+  }).trim() !== '';
+const NOT_COMMITTED = (name: string) => `SKIPPED, templates/${name} is not committed (CI1204-NIGHTBOOKUNTRACKED)`;
 
 const catalog = loadCatalog();
 const TEMPLATES = path.join(__dirname, '..', '..', '..', 'templates');
 
 /** The export's text files with its copies read in (a kit's script is a copy, as written): the folder as it lands. */
-const landed = (out: { files: Record<string, string>; copies: Array<{ from: string; to: string }> }, project: string): Record<string, string> => {
+const landed = (
+  out: { files: Record<string, string>; copies: Array<{ from: string; to: string }> },
+  project: string
+): Record<string, string> => {
   const files = { ...out.files };
-  for (const c of out.copies) if (/\.(js|mjs|css|json)$/.test(c.to)) files[c.to] = fs.readFileSync(path.join(project, c.from), 'utf8');
+  for (const c of out.copies)
+    if (/\.(js|mjs|css|json)$/.test(c.to)) files[c.to] = fs.readFileSync(path.join(project, c.from), 'utf8');
   return files;
 };
 
@@ -79,12 +92,22 @@ describe('§A the kit desk, in both exports', () => {
     fromHtml = (await htmlArm(landed(html, desk), [STEPS], { cells: CELLS }))[0];
   }, 300000);
 
-  it('A0. no kit node is left out; the app carries the bridge, React\'s two builds, the kit\'s module and its script as written', () => {
+  it("A0. no kit node is left out; the app carries the bridge, React's two builds, the kit's module and its script as written", () => {
     expect(html.preflight.htmlLosses.filter((l) => !/app shell's own Group/.test(l.what))).toEqual([]);
-    for (const f of ['lib/kits.js', 'lib/vendor/react.production.min.js', 'lib/vendor/react-dom.production.min.js', 'kits/gam017-kit.js']) expect(Object.keys(html.files)).toContain(f);
+    for (const f of [
+      'lib/kits.js',
+      'lib/vendor/react.production.min.js',
+      'lib/vendor/react-dom.production.min.js',
+      'kits/gam017-kit.js'
+    ])
+      expect(Object.keys(html.files)).toContain(f);
     expect(html.copies.map((c) => c.to)).toContain('noodl_modules/gam017-kit/index.js');
-    expect(html.files['index.html']).toMatch(/<script src="lib\/vendor\/react\.production\.min\.js"><\/script>\n\s*<script src="lib\/vendor\/react-dom\.production\.min\.js"><\/script>\n\s*<script type="module" src="app\.js"><\/script>/);
-    expect(html.files['kits/gam017-kit.js']).toMatch(/import '\.\.\/lib\/kits\.js';\nimport '\.\.\/noodl_modules\/gam017-kit\/index\.js';/);
+    expect(html.files['index.html']).toMatch(
+      /<script src="lib\/vendor\/react\.production\.min\.js"><\/script>\n\s*<script src="lib\/vendor\/react-dom\.production\.min\.js"><\/script>\n\s*<script type="module" src="app\.js"><\/script>/
+    );
+    expect(html.files['kits/gam017-kit.js']).toMatch(
+      /import '\.\.\/lib\/kits\.js';\nimport '\.\.\/noodl_modules\/gam017-kit\/index\.js';/
+    );
   });
 
   it('A1. the React export reads the prediction at every press', () => {
@@ -95,20 +118,30 @@ describe('§A the kit desk, in both exports', () => {
     expect(fromHtml).toEqual(fromReact);
   });
 
-  it('A3. lib/kits.js is the React export\'s kit bridge with its types out, made again from its source; React is the deploy\'s own build', () => {
+  it("A3. lib/kits.js is the React export's kit bridge with its types out, made again from its source; React is the deploy's own build", () => {
     expect(KITS_JS).toBe(htmlKitsJs());
     expect(KITS_JS).not.toMatch(/from 'react'|: KitDefinition|interface /);
     const viewer = path.join(__dirname, '..', '..', 'noodl-viewer-react', 'static', 'shared-react19');
-    expect(html.files['lib/vendor/react.production.min.js']).toBe(fs.readFileSync(path.join(viewer, 'react.production.min.js'), 'utf8'));
-    expect(html.files['lib/vendor/react-dom.production.min.js']).toBe(fs.readFileSync(path.join(viewer, 'react-dom.production.min.js'), 'utf8'));
+    expect(html.files['lib/vendor/react.production.min.js']).toBe(
+      fs.readFileSync(path.join(viewer, 'react.production.min.js'), 'utf8')
+    );
+    expect(html.files['lib/vendor/react-dom.production.min.js']).toBe(
+      fs.readFileSync(path.join(viewer, 'react-dom.production.min.js'), 'utf8')
+    );
     expect(fs.existsSync(reactGlobalsDir())).toBe(true);
   });
 
   it('A4. a mutant that renders the node once, not again when its inputs change, never hears Fire (killed)', async () => {
-    const again = /l\.run\(function \(\) \{\n\s*root\.render\(React\.createElement\(KitNode, \{ type: type, params: params\(\), signals: signals, values: values \}\)\);\n\s*\}\);/;
+    const again =
+      /l\.run\(function \(\) \{\n\s*root\.render\(React\.createElement\(KitNode, \{ type: type, params: params\(\), signals: signals, values: values \}\)\);\n\s*\}\);/;
     expect(KITS_JS).toMatch(again);
-    const once = KITS_JS.replace(again, 'root.render(React.createElement(KitNode, { type: type, params: params(), signals: signals, values: values }));');
-    const readings = (await htmlArm({ ...landed(html, desk), 'lib/kits.js': once }, [STEPS.slice(0, 1)], { cells: CELLS }))[0];
+    const once = KITS_JS.replace(
+      again,
+      'root.render(React.createElement(KitNode, { type: type, params: params(), signals: signals, values: values }));'
+    );
+    const readings = (
+      await htmlArm({ ...landed(html, desk), 'lib/kits.js': once }, [STEPS.slice(0, 1)], { cells: CELLS })
+    )[0];
     expect(readings[1]).toEqual(EXPECTED[0]);
   }, 120000);
 
@@ -120,7 +153,10 @@ describe('§A the kit desk, in both exports', () => {
 });
 
 describe('§B the templates that use kits', () => {
-  const APPS = ['rocket-school', 'star-class', 'digital-bricks-training', 'nightbook'];
+  const APPS = ['rocket-school', 'star-class', 'digital-bricks-training', 'nightbook'].filter(isCommittedTemplate);
+  const UNCOMMITTED = ['nightbook'].filter((app) => !isCommittedTemplate(app));
+
+  for (const app of UNCOMMITTED) it.skip(`B1. ${app}: ${NOT_COMMITTED(app)}`, () => undefined);
 
   it.each(APPS)('B1. %s: every kit node is drawn by its kit, none left out', (app) => {
     const out = emitHtmlApp(parseProject(path.join(TEMPLATES, app), catalog), catalog);
@@ -128,7 +164,7 @@ describe('§B the templates that use kits', () => {
     expect(out.files['lib/kits.js']).toBe(KITS_JS);
   });
 
-  it('B2. rocket-school\'s HTML export loads in jsdom with the game kit\'s own script, and its start page draws', async () => {
+  it("B2. rocket-school's HTML export loads in jsdom with the game kit's own script, and its start page draws", async () => {
     const project = path.join(TEMPLATES, 'rocket-school');
     const out = emitHtmlApp(parseProject(project, catalog), catalog);
     const page = await openHtmlExport(landed(out, project));

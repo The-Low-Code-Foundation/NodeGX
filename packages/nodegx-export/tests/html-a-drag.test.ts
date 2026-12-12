@@ -19,13 +19,22 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { loadCatalog } from '../src/catalog';
-import { parseProject } from '../src/parse/parseProject';
 import { emitApp } from '../src/emit/emitApp';
-import { emitHtmlApp } from '../src/emit/html/emitHtml';
 import { DRAG_JS } from '../src/emit/html/dragJs';
+import { emitHtmlApp } from '../src/emit/html/emitHtml';
 import { REPEAT_JS } from '../src/emit/html/repeatJs';
+import { parseProject } from '../src/parse/parseProject';
 import { htmlArm } from './helpers/export-html-arm';
 import { htmlDragJs, htmlRepeatJs } from './helpers/html-core-js';
+
+// CI1204-NIGHTBOOKUNTRACKED: a template a row reads must be committed, or the row is skipped by name. A folder that
+// exists only in one working tree (another session's work in progress) would pass here and fail on every clone.
+const isCommittedTemplate = (name: string): boolean =>
+  execFileSync('git', ['ls-files', '--', `templates/${name}/nodegx.project.json`], {
+    cwd: path.join(__dirname, '..', '..', '..'),
+    encoding: 'utf8'
+  }).trim() !== '';
+const NOT_COMMITTED = (name: string) => `SKIPPED, templates/${name} is not committed (CI1204-NIGHTBOOKUNTRACKED)`;
 
 const catalog = loadCatalog();
 const ir = parseProject(path.join(__dirname, 'fixtures', 'board-desk'), catalog);
@@ -104,7 +113,14 @@ describe('§A a Drag on the Board Desk, in both exports', () => {
 
   it('A0. nothing on the desk is left out, and the page carries the drag machine, the tween and the error channel', () => {
     expect(html.preflight.htmlLosses).toEqual([]);
-    expect(Object.keys(html.files).filter((f) => f.startsWith('lib/'))).toEqual(['lib/animate.js', 'lib/core.js', 'lib/dom.js', 'lib/drag.js', 'lib/errors.js', 'lib/router.js']);
+    expect(Object.keys(html.files).filter((f) => f.startsWith('lib/'))).toEqual([
+      'lib/animate.js',
+      'lib/core.js',
+      'lib/dom.js',
+      'lib/drag.js',
+      'lib/errors.js',
+      'lib/router.js'
+    ]);
   });
 
   it('A1. the React export reads the prediction at every step', () => {
@@ -126,17 +142,21 @@ describe('§A a Drag on the Board Desk, in both exports', () => {
 describe('§B the printed page and its library', () => {
   const home = html.files['pages/Home.js'];
 
-  it('B1. lib/drag.js is React\'s drag.ts with its types out and the hook cut off, made again from its source', () => {
+  it("B1. lib/drag.js is React's drag.ts with its types out and the hook cut off, made again from its source", () => {
     expect(DRAG_JS).toBe(htmlDragJs());
     expect(DRAG_JS).not.toMatch(/from 'react'|useRef|useState|useEffect\(/);
     expect(html.files['lib/drag.js']).toBe(DRAG_JS);
   });
 
   it('B2. the handle is made above the drawing, as React calls the hook above its render; the options are read again, the listeners are its chains', () => {
-    const made = home.indexOf("const card = dragNode(l, cardElement, { label: 'Card', nodeId: 'drag', componentName: '/Pages/Home' }, function () {");
+    const made = home.indexOf(
+      "const card = dragNode(l, cardElement, { label: 'Card', nodeId: 'drag', componentName: '/Pages/Home' }, function () {"
+    );
     expect(made).toBeGreaterThan(0);
     expect(made).toBeLessThan(home.indexOf("const page = el(element, 'div'"));
-    expect(home).toContain("return { axis: 'both', startX: 20, startY: 20, snapX: variables.homeX.get(), snapXDuration: 200, snapY: 0 };");
+    expect(home).toContain(
+      "return { axis: 'both', startX: 20, startY: 20, snapX: variables.homeX.get(), snapXDuration: 200, snapY: 0 };"
+    );
     expect(home).toMatch(/onStart: function \(\) \{\n\s+variables\.status\.set\('dragging'\);/);
   });
 
@@ -177,7 +197,10 @@ const writeBeatHomeDesk = (): string => {
         fs.mkdirSync(path.join(to, name), { recursive: true });
         copy(path.join(src, entry.name), path.join(to, name));
       } else {
-        const text = fs.readFileSync(path.join(src, entry.name), 'utf-8').replace(/Pages\/Beat/g, 'Pages/Home').replace(/"interval": 1000/g, '"interval": 200');
+        const text = fs
+          .readFileSync(path.join(src, entry.name), 'utf-8')
+          .replace(/Pages\/Beat/g, 'Pages/Home')
+          .replace(/"interval": 1000/g, '"interval": 200');
         fs.writeFileSync(path.join(to, name), text);
       }
     }
@@ -229,7 +252,13 @@ describe('§D a Repeat on the Beat Desk, in both exports', () => {
 
   it('D0. nothing on the desk is left out; the page carries the beat and the error channel, not the timer', () => {
     expect(beatHtml.preflight.htmlLosses).toEqual([]);
-    expect(Object.keys(beatHtml.files).filter((f) => f.startsWith('lib/'))).toEqual(['lib/core.js', 'lib/dom.js', 'lib/errors.js', 'lib/repeat.js', 'lib/router.js']);
+    expect(Object.keys(beatHtml.files).filter((f) => f.startsWith('lib/'))).toEqual([
+      'lib/core.js',
+      'lib/dom.js',
+      'lib/errors.js',
+      'lib/repeat.js',
+      'lib/router.js'
+    ]);
   });
 
   it('D1. the React export reads the prediction at every step', () => {
@@ -240,7 +269,7 @@ describe('§D a Repeat on the Beat Desk, in both exports', () => {
     expect(fromHtml).toEqual(fromReact);
   });
 
-  it('D3. lib/repeat.js is React\'s repeat.ts with its types out and the hook cut off, made again from its source', () => {
+  it("D3. lib/repeat.js is React's repeat.ts with its types out and the hook cut off, made again from its source", () => {
     expect(REPEAT_JS).toBe(htmlRepeatJs());
     expect(REPEAT_JS).not.toMatch(/from 'react'|useReducer|useRef|useEffect\(/);
   });
@@ -272,14 +301,19 @@ describe('§E Close Popup, an unkept Fetch, a skipped row', () => {
     const entry = [
       "import { mountCaseStudy } from './components/CaseStudy.js';",
       'window.__calls = [];',
-      `mountCaseStudy(document.getElementById('app'), ${withClose ? '{ onClose: function (how) { window.__calls.push(how); } }' : '{}'});`
+      `mountCaseStudy(document.getElementById('app'), ${
+        withClose ? '{ onClose: function (how) { window.__calls.push(how); } }' : '{}'
+      });`
     ].join('\n');
-    const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
+    const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
+      runScripts: 'outside-only',
+      pretendToBeVisual: true
+    });
     dom.window.eval(await bundleApp({ ...landing.files, '__entry.js': entry }, '__entry.js'));
     return { calls: dom.window.__calls, window: dom.window };
   };
 
-  it('E1. shown by a host that hands it a close, Close and the backdrop call it with "close", as React\'s onClose?.(\'close\')', async () => {
+  it("E1. shown by a host that hands it a close, Close and the backdrop call it with \"close\", as React's onClose?.('close')", async () => {
     const { calls, window } = await mountCaseStudy(true);
     const close = [...window.document.querySelectorAll('button')].find((b: any) => b.textContent.trim() === 'Close');
     close.click();
@@ -296,14 +330,23 @@ describe('§E Close Popup, an unkept Fetch, a skipped row', () => {
     expect(calls).toEqual([]);
   });
 
-  it('E3. nightbook: the load chains print, the Fetch into an unkept query no step, and nothing is left out for it', () => {
-    const night = emitHtmlApp(parseProject(path.join(TEMPLATES, 'nightbook'), catalog), catalog);
-    expect(night.preflight.htmlLosses.filter((l) => /Fetch/.test(l.what))).toEqual([]);
-    expect(night.files['components/Keep.js']).toContain('// the Fetch of "Everything she kept": nothing here reads its rows, so it asks for nothing (as in the React export).');
-  });
+  (isCommittedTemplate('nightbook') ? it : it.skip)(
+    `E3. nightbook: the load chains print, the Fetch into an unkept query no step, and nothing is left out for it${
+      isCommittedTemplate('nightbook') ? '' : ` (${NOT_COMMITTED('nightbook')})`
+    }`,
+    () => {
+      const night = emitHtmlApp(parseProject(path.join(TEMPLATES, 'nightbook'), catalog), catalog);
+      expect(night.preflight.htmlLosses.filter((l) => /Fetch/.test(l.what))).toEqual([]);
+      expect(night.files['components/Keep.js']).toContain(
+        '// the Fetch of "Everything she kept": nothing here reads its rows, so it asks for nothing (as in the React export).'
+      );
+    }
+  );
 
-  it('E4. a For Each whose row the plan skips names the row and the plan\'s reason', () => {
+  it("E4. a For Each whose row the plan skips names the row and the plan's reason", () => {
     const market = emitHtmlApp(parseProject(path.join(TEMPLATES, 'marketplace'), catalog), catalog);
-    expect(market.preflight.htmlLosses.map((l) => l.what)).toContain('a For Each not drawn: its row /Admin/WayToggle exports no component (no visual root — logic-only components defer to EXP-003), as in the React export');
+    expect(market.preflight.htmlLosses.map((l) => l.what)).toContain(
+      'a For Each not drawn: its row /Admin/WayToggle exports no component (no visual root — logic-only components defer to EXP-003), as in the React export'
+    );
   });
 });
