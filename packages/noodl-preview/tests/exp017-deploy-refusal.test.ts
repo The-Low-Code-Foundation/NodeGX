@@ -28,6 +28,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { copyBuildFolder } from './helpers';
+
 const PKG_ROOT = path.resolve(__dirname, '..');
 const ENGINE_BUNDLE = path.join(PKG_ROOT, 'dist/nodegx-deploy.cjs');
 const REAL_DEPLOY_DIR = path.resolve(PKG_ROOT, '../noodl-editor/src/external/deploy');
@@ -157,7 +159,9 @@ beforeAll(() => {
   fs.mkdirSync(dist, { recursive: true });
   fs.cpSync(ENGINE_BUNDLE, path.join(dist, 'nodegx-deploy.cjs'));
   // Everything except the viewer bundle is the real runtime, so each arm differs by one file.
-  fs.cpSync(REAL_DEPLOY_DIR, externalDeploy, { recursive: true });
+  // W4YT-FIXTURETHROUGHLINK: never `fs.cpSync` here. Where REAL_DEPLOY_DIR is a link it copied the link, and the
+  // arms below then wrote their fixtures over another checkout's runtime.
+  copyBuildFolder(REAL_DEPLOY_DIR, externalDeploy);
   // ⚠️ And the LICENSE sibling goes, because whether it is there is a fact about the build this
   // checkout happens to hold. Arm 1 writes its own; the arms that must not see one get none.
   fs.rmSync(path.join(externalDeploy, 'noodl.deploy.js.LICENSE.txt'), { force: true });
