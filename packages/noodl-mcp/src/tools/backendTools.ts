@@ -18,7 +18,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { BackendClient, boundBackendId, listBackends, requireBackend as requireBackendBy } from '../backend/client';
+import { BackendClient, boundBackendId, listBackends, listDeployedBackends, onlineWritesAllowed, requireBackend as requireBackendBy } from '../backend/client';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
@@ -85,7 +85,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       title: 'List backends',
       description:
         'List the local nodegx-backend services configured under ~/.noodl/backends (id, name, port, and whether ' +
-        "each is currently reachable). Use a backend's id as `backendId` in the other backend tools.",
+        "each is currently reachable), and the apps deployed online (`cloudflare:<app>`, read-only unless allowed). Use a backend's id as `backendId` in the other backend tools.",
       inputSchema: {}
     },
     guarded(async () => {
@@ -93,7 +93,9 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       const rows: {
         id: string;
         name: string;
-        port: number;
+        port?: number;
+        url?: string;
+        online?: { changes: 'read-only' | 'allowed' };
         reachable: boolean;
         hasAdminCredential: boolean;
       }[] = [];
@@ -101,6 +103,12 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
         // Reachability without throwing — a stopped backend still lists.
         const reachable = await new BackendClient(b).isReachable();
         rows.push({ id: b.id, name: b.name, port: b.port, reachable, hasAdminCredential: Boolean(b.adminToken) });
+      }
+      // GUILD-MCPLOCALONLY: the apps deployed from this computer, by name; their credential stays in their record.
+      for (const b of listDeployedBackends()) {
+        const reachable = await new BackendClient(b).isReachable();
+        const changes = onlineWritesAllowed(b.deployed!.name) ? 'allowed' : 'read-only';
+        rows.push({ id: b.id, name: b.name, url: b.deployed!.baseUrl, online: { changes }, reachable, hasAdminCredential: true });
       }
       return jsonResult({ backends: rows });
     })
@@ -404,7 +412,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       const backend = (data.backend || {}) as Record<string, unknown>;
       return jsonResult({
         enabled: true,
-        url: `http://127.0.0.1:${client.descriptor.port}/_admin`,
+        url: `${client.baseUrl}/_admin`,
         credentialTier: data.readonly ? 'read-only' : 'full-admin',
         backend,
         security: data.security,
