@@ -135,6 +135,24 @@ Behaviour worth stating explicitly, because it looks like a bug otherwise:
 - Whoever presses the button is signed in, so the shipped email template still
   says not to forward the link.
 
+## Guests
+
+A game can save from its first screen, before anyone gives an address.
+`POST /auth/guest` makes an account with no password and no address
+(`guest: true`) and answers a session. What the guest makes is theirs, as any
+account's records are. Later, `POST /auth/guest/upgrade { email, password }`,
+sent with that session, keeps the **same** account (the same id, so every
+record it made stays its own): it gets the address and the password, stops
+being a guest, and signs in with them from then on. In `@nodegx/client`:
+`auth.signInAsGuest()` and `auth.keepGuest({ email, password })`.
+
+- Guests are made only where the backend's sign-up rule lets anyone make an
+  account (`signup: "nobody"` makes none), at most 10 an hour from one address.
+- Only the session reaches a guest account. A device that loses it loses the
+  guest, so offer to keep the account before it matters.
+- `guest` is the server's column: neither a signup nor `PUT /users/:id` can
+  set or clear it. An address or a name another account has is refused.
+
 ## Wiring it into your app
 
 Two nodes, in the **Cloud Services** group:
@@ -295,6 +313,8 @@ Design points that are load-bearing rather than incidental:
 | `GET /oauth/:provider/start?redirect=` | Begins a sign-in. Navigates. |
 | `GET /oauth/:provider/callback` | Where the provider returns the browser. |
 | `POST /oauth/exchange` | Trade the one-time code for a session. |
+| `POST /auth/guest` | Public. A guest account and its session. |
+| `POST /auth/guest/upgrade` | With a guest's session: keep it with an address and a password. |
 | `POST /auth/magic-link` | Request a link. Always 200. |
 | `GET /auth/magic-link/callback?token=` | The click. |
 | `GET /users/me/identities` | What this account can sign in with. |

@@ -50,6 +50,7 @@
  * @module nodegx-backend/server/oauth-routes
  */
 
+import * as crypto from 'crypto';
 import type * as http from 'http';
 
 import type { IStorageFacade } from '@noodl/backend-contract';
@@ -81,6 +82,8 @@ import type { RateLimitPolicy } from '../ops/model';
 import type { AuditLog } from '../ops/audit';
 import { AUDIT_AUTH_CREDENTIALS_REVOKED, AUDIT_AUTH_SIGN_IN } from '../ops/audit-actions';
 import { HttpError, readJSONBody, readRawBody, sendJSON } from './http-util';
+import { hashPassword } from './users';
+import { isAccountDisabled } from '../users/accountColumns';
 import { escapeHtml, page, sendErrorPage, sendHTML } from './mini-page';
 import type { RequestContext } from './HttpServer';
 
@@ -156,6 +159,10 @@ export class OAuthRoutes {
    */
   private static readonly START_POLICY: RateLimitPolicy = { ratePerMinute: 20, burst: 20 };
   private static readonly MAGIC_SEND_POLICY: RateLimitPolicy = { ratePerMinute: 5 / 15, burst: 5 };
+  /** Audit item 9: guests made from one address, 10 an hour. A game asks once per device, not per page load. */
+  private static readonly GUEST_POLICY: RateLimitPolicy = { ratePerMinute: 10 / 60, burst: 10 };
+  /** Turning a guest into an account: the password-guessing budget of a sign-in. */
+  private static readonly GUEST_UPGRADE_POLICY: RateLimitPolicy = { ratePerMinute: 20 / 15, burst: 20 };
   private static readonly EXCHANGE_POLICY: RateLimitPolicy = { ratePerMinute: 30, burst: 30 };
   /** Redeeming a link — the step that mints a session. */
   private static readonly MAGIC_CONSUME_POLICY: RateLimitPolicy = { ratePerMinute: 20 / 15, burst: 20 };
@@ -586,6 +593,92 @@ export class OAuthRoutes {
   // ==========================================================================
   // Magic links
   // ==========================================================================
+
+  // ==========================================================================
+  // Guests (backend audit 2026-12, item 9)
+  // ==========================================================================
+
+  /**
+   * `POST /auth/guest` — a game's first screen signs a person in with nothing: an account with no password and no
+   * address, `guest: true`, and a session. The records they make are theirs, by the same owner and ACL every account
+   * has, and {@link upgradeGuest} later gives the SAME account an address and a password, so the saves stay.
+   *
+   * Gated by the backend's signup rule, as the other doors that make an account are (`signup: "nobody"` means no
+   * guests either), and by an address budget ({@link OAuthRoutes.GUEST_POLICY}). The session is the only way back into a
+   * guest account: a device that loses it loses the guest, which is what the upgrade is for.
+   */
+  async guest(ctx: RequestContext): Promise<void> {
+    this.enforce(ctx, 'auth:guest', OAuthRoutes.GUEST_POLICY);
+    if (!this.deps.signupAllowedForAnonymous()) {
+      throw new HttpError(403, 'This app does not let people make an account here, so it does not make guests either.', 119);
+    }
+    const username = `guest-${crypto.randomBytes(8).toString('hex')}`;
+    const user = await this.deps.facade.rawCreate('_User', { username, guest: true, emailVerified: false });
+    const userId = user.objectId as string;
+    const sessionToken = await this.deps.sessions.mint(userId);
+    void this.deps.audit.record({
+      action: AUDIT_AUTH_SIGN_IN,
+      actorKind: 'user',
+      actor: userId,
+      target: { provider: 'guest' },
+      detail: { outcome: 'guest' },
+      outcome: 'success',
+      status: 201,
+      ip: ctx.clientIp,
+      requestId: ctx.requestId,
+      method: 'POST',
+      route: 'auth/guest'
+    });
+    ctx.res.setHeader('Cache-Control', 'no-store');
+    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, sessionToken });
+  }
+
+  /**
+   * `POST /auth/guest/upgrade { email, password, username? }`, with the guest's session — the same account (the same
+   * `objectId`, so every record it owns stays its own) gets an address and a password, and stops being a guest. The
+   * username is the address unless one is given. A name or an address another account has is refused (202, 203), as
+   * a signup refuses it; an account that is not a guest is refused (it already signs in some other way). The session
+   * that asked stays signed in.
+   */
+  async upgradeGuest(ctx: RequestContext): Promise<void> {
+    this.enforce(ctx, 'auth:guest-upgrade', OAuthRoutes.GUEST_UPGRADE_POLICY);
+    const token = ctx.req.headers['x-parse-session-token'] as string | undefined;
+    const session = await this.deps.sessions.resolve(token);
+    if (!session) throw new HttpError(400, 'Invalid session token', 209);
+    let user: Record<string, unknown>;
+    try {
+      user = await this.deps.facade.rawFetch('_User', session.userId as string);
+    } catch {
+      throw new HttpError(400, 'Invalid session token', 209);
+    }
+    if (isAccountDisabled(user)) throw new HttpError(400, 'Invalid session token', 209);
+    if (!isFlagSet(user.guest)) {
+      throw new HttpError(400, 'This account is not a guest: it already signs in with its own name or address.', 141);
+    }
+
+    const body = await readJSONBody(ctx.req);
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const username = typeof body.username === 'string' && body.username.trim() ? body.username.trim() : email;
+    if (!email || !/^[^\s@]+@[^\s@]+$/.test(email)) throw new HttpError(400, 'An address is needed to keep this account, like name@example.com.', 125);
+    if (!password) throw new HttpError(400, 'password is required', 201);
+
+    const taken = async (where: Record<string, unknown>) =>
+      (await this.deps.facade.rawQuery('_User', { where, limit: 2 })).results.some((r) => r.objectId !== user.objectId);
+    if (await taken({ username })) throw new HttpError(400, 'Account already exists for this username.', 202);
+    if (await taken({ email })) throw new HttpError(400, 'Account already exists for this email address.', 203);
+
+    const saved = await this.deps.facade.rawSave('_User', user.objectId as string, {
+      username,
+      email,
+      emailVerified: false,
+      guest: false,
+      _hashed_password: hashPassword(password)
+    });
+    const wire = await this.deps.facade.wireRecord('_User', { ...user, ...saved, username, email, guest: false, emailVerified: false });
+    ctx.res.setHeader('Cache-Control', 'no-store');
+    sendJSON(ctx.res, 200, { ...wire, sessionToken: token });
+  }
 
   /**
    * `POST /auth/magic-link { email, redirect }` — ALWAYS 200/{}.

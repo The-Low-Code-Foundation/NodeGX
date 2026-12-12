@@ -34,6 +34,8 @@ export interface NodegxRecord {
 export interface NodegxUser extends NodegxRecord {
   username?: string;
   email?: string;
+  /** True for an account made by {@link Auth.signInAsGuest}, until {@link Auth.keepGuest} gives it an address. */
+  guest?: boolean;
 }
 
 export interface NodegxSession {
@@ -184,6 +186,17 @@ export interface Auth {
   /** Make an account and sign in as it. The backend's sign-up rule decides whether that is allowed. */
   signUp(fields: { username: string; password: string; email?: string; [field: string]: unknown }): Promise<NodegxUser>;
   logIn(username: string, password: string): Promise<NodegxUser>;
+  /**
+   * Sign in as a guest: an account with no password and no address, so a game can save from its first screen. What
+   * the guest makes is theirs, as any account's is. Only this session reaches the account, so offer
+   * {@link Auth.keepGuest} before it matters. The backend makes guests where its sign-up rule lets anyone sign up.
+   */
+  signInAsGuest(): Promise<NodegxUser>;
+  /**
+   * Keep the signed-in guest's account: the same account (the same id, so every record it made stays its own) gets an
+   * address and a password, and signs in with them from then on. The username is the address unless one is given.
+   */
+  keepGuest(fields: { email: string; password: string; username?: string }): Promise<NodegxUser>;
   /** Sign out here and end the session on the backend. Never throws for a session that had already ended. */
   logOut(): Promise<void>;
   /** The signed-in person as the backend has them now (null when signed out); refreshes the stored copy. */
@@ -421,6 +434,17 @@ export function createClient(options: ClientOptions): Client {
     async logIn(username, password) {
       // `_method: 'GET'`: the login tunnel the wire has always used.
       const s = sessionFrom(await request<Record<string, unknown>>('POST', '/login', { username, password, _method: 'GET' }));
+      setSession(s);
+      return s.user;
+    },
+    async signInAsGuest() {
+      const s = sessionFrom(await request<Record<string, unknown>>('POST', '/auth/guest', {}));
+      setSession(s);
+      return s.user;
+    },
+    async keepGuest(fields) {
+      if (!store.get()) throw new NodegxError('Nobody is signed in.', { status: 401, signedOut: true });
+      const s = sessionFrom(await request<Record<string, unknown>>('POST', '/auth/guest/upgrade', fields));
       setSession(s);
       return s.user;
     },

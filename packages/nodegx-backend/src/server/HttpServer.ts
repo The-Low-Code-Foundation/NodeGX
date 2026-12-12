@@ -1020,6 +1020,10 @@ export class HttpServer {
         handler: (ctx) => this.oauth.callback(ctx)
       },
       { method: 'POST', pattern: 'oauth/exchange', access: { kind: 'public' }, handler: (ctx) => this.oauth.exchange(ctx) },
+      // Backend audit 2026-12 item 9: a guest account, and the same account kept with an address and a password.
+      // Public and self-governing, as the other sign-in doors here: the handlers ask the signup rule and the budget.
+      { method: 'POST', pattern: 'auth/guest', access: { kind: 'public' }, handler: (ctx) => this.oauth.guest(ctx) },
+      { method: 'POST', pattern: 'auth/guest/upgrade', access: { kind: 'public' }, handler: (ctx) => this.oauth.upgradeGuest(ctx) },
       {
         method: 'POST',
         pattern: 'auth/magic-link',
