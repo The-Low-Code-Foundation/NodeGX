@@ -34,6 +34,12 @@ const KIT = [
   'packages/nodegx-backend-npm'
 ];
 
+/**
+ * A workspace package published from the folder its build writes (a KIT entry ending in `dist/publish`) is on npm though
+ * its own manifest is private, so depending on it is fine (P124-S3-PUBLISHABLECONTRACT).
+ */
+const PUBLISHED_FROM_BUILD = new Set(KIT.filter((d) => d.endsWith('/dist/publish')).map((d) => d.slice(0, -'/dist/publish'.length)));
+
 const workspace = new Map();
 for (const dir of fs.readdirSync(path.join(ROOT, 'packages'))) {
   const file = path.join(ROOT, 'packages', dir, 'package.json');
@@ -60,7 +66,7 @@ for (const dir of dirs) {
   }
   for (const dep of Object.keys(pkg.dependencies || {})) {
     const w = workspace.get(dep);
-    if (w && w.private) {
+    if (w && w.private && !PUBLISHED_FROM_BUILD.has(w.dir)) {
       problems.push(`${pkg.name} depends on ${dep} (${w.dir}), a private workspace package npm cannot fetch — bundle it and list it under devDependencies`);
     }
   }
