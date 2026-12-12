@@ -382,7 +382,7 @@ export function writeBackendOnlySkeleton(
     .filter((c) => c.name.trim() && !c.name.startsWith('_'))
     .map((c) => ({
       name: c.name.trim(),
-      columns: (c.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type?.trim() || 'String' })),
+      columns: (c.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: columnTypeAsNamed(f.type) })),
       // OVN1212-UNIQUEONLYVIAAPPLY: what may never repeat, in the shape the backend reports its indexes in
       ...(c.unique?.length ? { indexes: c.unique.map((u) => ({ fields: typeof u === 'string' ? [u] : [...u], unique: true })) } : {})
     }));
@@ -500,7 +500,9 @@ const scopeSchema = {
           .array(
             z.object({
               name: z.string(),
-              fields: z.array(z.object({ name: z.string(), type: z.string().optional() })).optional(),
+              fields: z
+                .array(z.object({ name: z.string(), type: z.string().optional().describe('String (default), Number, Boolean, Date, Object, Array, Pointer or File') }))
+                .optional(),
               unique: z
                 .array(z.union([z.string(), z.array(z.string())]))
                 .optional()
@@ -921,4 +923,16 @@ export function registerCreateProjectTools(server: McpServer, bind?: CreateProje
       return jsonResult(payload);
     })
   );
+}
+
+/**
+ * W3SC-LOWERCASETYPEDROPSCOLUMN: the scope's field type in the backend's spelling. An agent writes "string"; the
+ * backend matches "String" exactly, and a column whose type it does not know was left off the table, so the
+ * project's `unique` on it was refused ("the collection has no such property").
+ */
+const COLUMN_TYPE_NAMES = ['String', 'Number', 'Boolean', 'Date', 'Object', 'Array', 'Pointer', 'Relation', 'GeoPoint', 'File'];
+export function columnTypeAsNamed(type: string | undefined): string {
+  const written = type?.trim();
+  if (!written) return 'String';
+  return COLUMN_TYPE_NAMES.find((name) => name.toLowerCase() === written.toLowerCase()) ?? written;
 }

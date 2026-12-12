@@ -24,6 +24,7 @@ import type { WorkflowRunner } from '../workflow/WorkflowRunner';
 import type { RequestContext } from './HttpServer';
 import { assertSeriesWrite } from './series-door';
 import { seriesProblem } from '@noodl/runtime/src/api/adapters/series';
+import { TYPE_MAP } from '@noodl/runtime/src/api/adapters/local-sql/schemaCommon';
 import { unprintedCodeOnThisHost, type PrintableComponent } from '@noodl/runtime/src/printcode';
 import { dropCallerOwner, isHistoryTable, type ClpOp } from '../security/model';
 import type {
@@ -543,6 +544,9 @@ export class ByobAdminRoutes {
     switch (body.action) {
       case 'createTable': {
         refuseHistoryName(table);
+        // W3SC-LOWERCASETYPEDROPSCOLUMN: a type is matched by its exact name further down, and a column whose type
+        // is not one is left off the new table without a word. An agent writes "string" as readily as "String".
+        if (Array.isArray(body.columns)) body.columns = (body.columns as StorageColumn[]).map(typedAsNamed);
         // FED-002: `indexes` rides along with the columns, because that is how
         // a schema is pushed — one declaration per collection, not a table
         // created here and its unique constraints remembered somewhere else.
@@ -601,6 +605,7 @@ export class ByobAdminRoutes {
         // and either refusal is the person's to act on — so it is 400 in words,
         // and the queue is awaited here so it reaches the person who added the
         // field rather than whoever writes the next record.
+        if (body.column) body.column = typedAsNamed(body.column as StorageColumn);
         refuseUnkeptLinkRules(table, body.column ? [body.column as StorageColumn] : []);
         try {
           sm.addColumn(table, body.column as StorageColumn);
@@ -1176,4 +1181,15 @@ function refuseHistoryName(name: unknown): void {
   if (typeof name === 'string' && isHistoryTable(name)) {
     throw new HttpError(400, `"${name}" is the name of one of the backend's own tables (the history of its runs). Call the collection something else.`);
   }
+}
+
+/**
+ * W3SC-LOWERCASETYPEDROPSCOLUMN: a column's type in the backend's own spelling ("String"), whatever case it came in
+ * ("string", "NUMBER"). A type that is not one of the backend's is returned as written, for the code below to judge.
+ */
+const TYPE_NAMES = new Map(Object.keys(TYPE_MAP).map((name) => [name.toLowerCase(), name]));
+export function typedAsNamed<T extends { type?: unknown }>(column: T): T {
+  if (!column || typeof column.type !== 'string') return column;
+  const named = TYPE_NAMES.get(column.type.trim().toLowerCase());
+  return named && named !== column.type ? { ...column, type: named } : column;
 }
