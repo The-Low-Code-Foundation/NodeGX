@@ -44,7 +44,7 @@ timestamps. The editor's viewer and deploy bundles were not rebuilt (they are th
 | nodegx-client | 18/18 | 0 | |
 | where-contract | 62/62 | 0 | |
 | viewer-cloud | 275/275 | 0 | |
-| backend-contract | passes (exit 0) | 0 | |
+| backend-contract | 10 files, 237/237 | 0 | |
 | node-spec, without `stranger.test` | 42 files, 2,078/2,078 | 0 | |
 | export, the three spec files the merge changed | 36 passed, 2 skipped (the nightbook rows, skipped by name) | 0 | |
 | runtime `conformance.test.ts` (seed 20799) | 257 tests: 131 passed, 1 failed, 125 skipped | 1 | Logic Builder: already red on this seed (N11-SEED20799). Javascript2, red this morning, now passes: the release's 22b9749be fixed it |
