@@ -1,12 +1,14 @@
 ---
 id: OVN1212-GUESTPAGESUNTAUGHT
 title: A NodeGX app with pages can't find the backend's guests: `/auth/guest` and `/auth/guest/upgrade` are taught only in `nodegx-plain-code-beside` and `@nodegx/client`; no node, no `Noodl.Users` call, no MCP description and no other skill names them, so the agent builds a guest of its own
-status: open
+status: fixed
 severity: high
 kit: create-nodegx
 area: create-nodegx / skills `nodegx-making-a-game`, `nodegx-first-project`; runtime `Noodl.Users` (`packages/noodl-viewer-react/src/api/users.ts`: logIn, signUp, become, on, off) and the user nodes; mcp backend guidance
 found: overnight 2026-12-12 n9-final-stranger (the final stranger round, from packs of overnight-1211 5eb87fbc3)
 evidence: dev-docs/reviews/overnight-2026-12-11/n9-final-stranger.md
+commit: ce4f43d17
+regression: packages/noodl-viewer-react/tests/ovn1212-guests-in-pages.test.ts "OVN1212-GUESTPAGESUNTAUGHT"
 ---
 
 What a person sees: a game that works, built on a guest the agent made up. The game stranger (REPORT point 2): "No
@@ -27,3 +29,9 @@ Fix (not done): the smallest is a pages recipe in `nodegx-making-a-game`, a Func
 and calls `Noodl.Users.become(sessionToken)`, and `/auth/guest/upgrade` the same way. It must be driven in a page
 before it is taught. Better: `Noodl.Users.signInAsGuest()` / `keepGuest()` beside `logIn`, and a mention in the
 backend group's guidance.
+
+**Fixed in n10-stranger-top3 (ce4f43d17, 2026-12-12), the better fix the row names.** `Noodl.Users.signInAsGuest()` and
+`Noodl.Users.keepGuest({ email, password })` sit beside `logIn`. The spec drives them on the real wire against the
+built backend. `nodegx-first-project` teaches them (*Play first, sign up later*), `nodegx-making-a-game` names them,
+and the code editor offers them. Not done: no User node for it (a Function calls it), and no drive in a real page; a
+stranger round should try it. Not covered: the backend group's MCP guidance (the token-budget gate).
