@@ -507,7 +507,9 @@ export class BackendService {
         const acl = security.aclFor(principal, 'read', { collection, where: narrow }, collection);
         const found = await facade.rawQuery(collection, { where: { objectId: id }, limit: 1, acl });
         return found.results.length > 0;
-      }
+      },
+      // P138 BOS-001: a subscription that asks `wire: true` gets each record in the shape a query answers.
+      serialize: (collection, record) => (facade as AdapterFacade).wireShape(collection, record)
     });
 
     // 2.6 Triggers (WF-005): the registry loads triggers.json (loud on invalid).

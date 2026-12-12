@@ -13,6 +13,14 @@
  * `objectId` is `id`, a query is a POST that says `_method: 'GET'`, a Date arrives as `{ __type: 'Date', iso }`, error
  * 209 means the session is gone, an upsert is the `X-NodeGX-Upsert` header.
  *
+ * ## Live updates
+ *
+ * `realtime` reads the backend's Server-Sent Events stream (`GET /realtime`, then `POST /realtime/subscriptions`) with
+ * `fetch` and a body reader, so it needs no `EventSource` and no WebSocket: the session rides in its header as on every
+ * other call, and Node 18+ and Workers need nothing more. It asks the backend for two opt-ins (`wire`: records in the
+ * shape a query answers; `leave`: a row that stops matching), and holds the matching rows so it can say `enter` and
+ * mend itself after a dropped stream or a change of session (BOS-001 §8).
+ *
  * ## The rules stay in the backend
  *
  * This file never decides who may do what. A browser signs a person in and sends their session; a server-side script
@@ -190,6 +198,8 @@ export interface Client {
   records<T extends NodegxRecord = NodegxRecord>(collection: string): Records<T>;
   readonly functions: Functions;
   readonly files: Files;
+  /** Live updates: a query's rows kept current, under the backend's rules. */
+  readonly realtime: Realtime;
   /** One request on the wire, for what this client does not cover yet. Throws {@link NodegxError}. */
   request<T = unknown>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
 }
@@ -290,6 +300,41 @@ export interface Functions {
   call<R = unknown>(name: string, params?: Record<string, unknown>): Promise<R>;
 }
 
+/** What happened to one record, as a subscription sees it. `enter` / `leave`: it started / stopped matching the filter. */
+export type LiveEvent<T> =
+  | { type: 'create' | 'update' | 'delete' | 'enter' | 'leave'; record: T }
+  /** Only with `load: false`: the stream was down or the backend could not keep up; query again. */
+  | { type: 'resync'; reason: string }
+  /** The subscription ended after it was ready (refused for the person now signed in, or realtime went away). */
+  | { type: 'error'; error: NodegxError };
+
+export interface LiveOptions {
+  /** The backend's filter, as for `find`. */
+  where?: Record<string, unknown>;
+  /**
+   * Read the matching rows first and keep them in `rows` (default). `false`: read nothing, hold nothing, and pass on
+   * every change as it comes: for a script that reacts to what happens next. Then `enter` cannot be known.
+   */
+  load?: boolean;
+}
+
+export interface Subscription<T> {
+  /** The rows that match once the backend has accepted it; rejects with a {@link NodegxError} when refused or when the backend has no live updates. */
+  readonly ready: Promise<T[]>;
+  /** The rows that match now (with `load`), kept current by the events. Unordered. */
+  readonly rows: T[];
+  close(): void;
+}
+
+export interface Realtime {
+  /** Changes to the records of `collection` that match `where`, as the signed-in person (or the key) may read them. */
+  subscribe<T extends NodegxRecord = NodegxRecord>(collection: string, options: LiveOptions | undefined, onEvent: (event: LiveEvent<T>) => void): Subscription<T>;
+  /** Changes to one record. */
+  record<T extends NodegxRecord = NodegxRecord>(collection: string, id: string, onEvent: (event: LiveEvent<T>) => void): Subscription<T>;
+  /** End every subscription and stream. */
+  close(): void;
+}
+
 export function createClient(options: ClientOptions): Client {
   if (!options || typeof options.url !== 'string' || !/^https?:\/\//.test(options.url)) {
     throw new Error('createClient needs the backend\'s address: createClient({ url: "https://…" }).');
@@ -300,51 +345,81 @@ export function createClient(options: ClientOptions): Client {
   const doFetch = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const listeners = new Set<(u: NodegxUser | null) => void>();
 
+  let sessionChanged = () => {};
+
   function setSession(s: NodegxSession | null): void {
     const before = store.get();
     store.set(s);
-    if ((before?.token ?? null) !== (s?.token ?? null)) for (const l of listeners) l(s ? s.user : null);
+    if ((before?.token ?? null) !== (s?.token ?? null)) {
+      for (const l of listeners) l(s ? s.user : null);
+      sessionChanged();
+    }
   }
 
-  async function request<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}, raw?: BodyInit): Promise<T> {
+  function headersFor(extra: Record<string, string>): Record<string, string> {
     const headers: Record<string, string> = { ...(options.headers ?? {}), ...extra };
     if (options.appId) headers['X-Parse-Application-Id'] = options.appId;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.key) headers.Authorization = `Bearer ${options.key}`;
     const session = store.get();
     if (session) headers['X-Parse-Session-Token'] = session.token;
+    return headers;
+  }
+
+  /** The error a failed answer means, in the backend's words; 209 clears the session it was sent with. */
+  function failure(res: Response, text: string, session: NodegxSession | null): NodegxError {
+    let json: Record<string, unknown> | undefined;
+    try {
+      json = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
+    } catch {
+      json = undefined;
+    }
+    const code = typeof json?.code === 'number' ? json.code : undefined;
+    const message = typeof json?.error === 'string' ? json.error : `The backend answered ${res.status}.`;
+    if (code === 209) {
+      if (session && store.get()?.token === session.token) setSession(null);
+      return new NodegxError(message, { status: res.status, code, signedOut: true });
+    }
+    if (PLAN_LIMIT.test(text.trim())) {
+      return new NodegxError('The app is past its Cloudflare plan\'s limit for now; try again later.', { status: res.status, overPlanLimit: true });
+    }
+    return new NodegxError(message, { status: res.status, code });
+  }
+
+  /** A failed `fetch`, with the reason Node hides in `cause` ("fetch failed (ECONNREFUSED)"). */
+  function unreachable(e: unknown): NodegxError {
+    const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
+    const why = cause?.code ?? cause?.message;
+    return new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}${why ? ` (${why})` : ''}`, { status: 0 });
+  }
+
+  /** Seconds the backend asked to wait, or NaN. */
+  const retryAfter = (res: Response) => Number(res.headers.get('retry-after'));
+
+  async function request<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}, raw?: BodyInit): Promise<T> {
+    const headers = headersFor(body !== undefined ? { ...extra, 'Content-Type': 'application/json' } : extra);
+    const session = store.get();
 
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
         res = await doFetch(base + path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body) });
       } catch (e) {
-        throw new NodegxError(`Could not reach the backend at ${base}: ${(e as Error)?.message ?? e}`, { status: 0 });
+        throw unreachable(e);
       }
       const text = await res.text();
-      let json: Record<string, unknown> | undefined;
-      try {
-        json = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
-      } catch {
-        json = undefined;
+      if (res.ok) {
+        try {
+          return (text ? JSON.parse(text) : undefined) as T;
+        } catch {
+          return undefined as T;
+        }
       }
-      if (res.ok) return json as T;
-
       if ((res.status === 429 || res.status === 503) && attempt < retries && !PLAN_LIMIT.test(text.trim())) {
-        const after = Number(res.headers.get('retry-after'));
-        await new Promise((r) => setTimeout(r, Number.isFinite(after) && after > 0 ? Math.min(after, 30) * 1000 : 250 * 2 ** attempt));
+        const after = retryAfter(res);
+        await new Promise((r) => setTimeout(r, after > 0 ? Math.min(after, 30) * 1000 : 250 * 2 ** attempt));
         continue;
       }
-      const code = typeof json?.code === 'number' ? json.code : undefined;
-      const message = typeof json?.error === 'string' ? json.error : `The backend answered ${res.status}.`;
-      if (code === 209) {
-        if (session) setSession(null);
-        throw new NodegxError(message, { status: res.status, code, signedOut: true });
-      }
-      if (PLAN_LIMIT.test(text.trim())) {
-        throw new NodegxError('The app is past its Cloudflare plan\'s limit for now; try again later.', { status: res.status, overPlanLimit: true });
-      }
-      throw new NodegxError(message, { status: res.status, code });
+      throw failure(res, text, session);
     }
   }
 
@@ -557,7 +632,301 @@ export function createClient(options: ClientOptions): Client {
     }
   };
 
-  return { url: base, auth, records, functions, files, request: (m, p, b, h) => request(m, p, b, h) };
+  // ---- Live updates (BOS-001 §8) -------------------------------------------------------------------------------
+  // One stream holds at most one filter per collection: a frame names its collection and not its subscription, so a
+  // second filter on the same collection gets a stream of its own (the export's D46, generalised).
+
+  interface Live {
+    c: string;
+    where?: Record<string, unknown>;
+    key: string;
+    on: (e: LiveEvent<NodegxRecord>) => void;
+    /** The matching rows (with `load`), else null. */
+    held: Map<string, NodegxRecord> | null;
+    load: boolean;
+    /** Frames that arrive while the rows are read, applied after. */
+    buffer: [string, NodegxRecord][] | null;
+    /** The stream generation this subscription was last synced on. */
+    gen: number;
+    ready: boolean;
+    done: boolean;
+    resolve(rows: NodegxRecord[]): void;
+    reject(e: NodegxError): void;
+    stream?: Stream;
+  }
+  interface Stream {
+    subs: Set<Live>;
+    ctl?: AbortController;
+    id?: string;
+    gen: number;
+    tries: number;
+    timer?: ReturnType<typeof setTimeout>;
+    posting: Promise<void>;
+  }
+  const streams = new Set<Stream>();
+  const OFF = 'This backend has no live updates';
+
+  const emit = (sub: Live, e: LiveEvent<NodegxRecord>) => {
+    if (sub.done && e.type !== 'error') return;
+    try {
+      sub.on(e);
+    } catch (err) {
+      console.error('[@nodegx/client] a live update handler threw', err);
+    }
+  };
+
+  /** End one subscription: before it was ready its `ready` rejects; after, it hears an `error`. */
+  function end(sub: Live, error?: NodegxError): void {
+    if (sub.done) return;
+    sub.done = true;
+    const s = sub.stream;
+    if (s) {
+      s.subs.delete(sub);
+      if (!s.subs.size) stop(s);
+      else post(s);
+    }
+    if (!sub.ready) sub.reject(error ?? new NodegxError('The subscription was closed before it was ready.', { status: 0 }));
+    else if (error) emit(sub, { type: 'error', error });
+  }
+
+  function stop(s: Stream): void {
+    s.gen++;
+    s.id = undefined;
+    clearTimeout(s.timer);
+    s.ctl?.abort();
+    streams.delete(s);
+  }
+
+  /** The stream went down: subscriptions not yet ready fail; the rest wait 1 s, 2 s, 4 s … 30 s and reopen. */
+  function drop(s: Stream, gen: number, error: NodegxError, waitSeconds = NaN): void {
+    if (gen !== s.gen) return;
+    s.gen++;
+    s.id = undefined;
+    s.ctl?.abort();
+    for (const sub of [...s.subs]) if (!sub.ready) end(sub, error);
+    if (!s.subs.size) return stop(s);
+    s.timer = setTimeout(() => open(s), waitSeconds > 0 ? waitSeconds * 1000 : Math.min(30000, 1000 * 2 ** s.tries++));
+  }
+
+  /** Nothing to retry (no realtime here, refused): every subscription on the stream ends. */
+  function fatal(s: Stream, gen: number, error: NodegxError): void {
+    if (gen !== s.gen) return;
+    stop(s);
+    for (const sub of [...s.subs]) end(sub, error);
+  }
+
+  async function open(s: Stream): Promise<void> {
+    const gen = ++s.gen;
+    const ctl = (s.ctl = new AbortController());
+    s.id = undefined;
+    const session = store.get();
+    const hello = setTimeout(() => drop(s, gen, new NodegxError(`${OFF}: no live stream opened within 15 s.`, { status: 0 })), 15000);
+    try {
+      const res = await doFetch(base + '/realtime', { headers: headersFor({ Accept: 'text/event-stream' }), signal: ctl.signal });
+      if (gen !== s.gen) return;
+      if (!res.ok) {
+        const text = await res.text();
+        const error = res.status === 404 ? new NodegxError(`${OFF} (GET /realtime answered 404).`, { status: 404 }) : failure(res, text, session);
+        // A 209 has cleared the session, which reopens every stream as nobody; the rest wait and retry, or end.
+        if (res.status === 429 || res.status === 503) drop(s, gen, error, retryAfter(res));
+        else if (!error.signedOut) fatal(s, gen, error);
+        return;
+      }
+      if (!/text\/event-stream/.test(res.headers.get('content-type') ?? '') || !res.body) {
+        return fatal(s, gen, new NodegxError(`${OFF}: GET /realtime did not answer a stream.`, { status: res.status }));
+      }
+      const reader = res.body.getReader();
+      const text = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done || gen !== s.gen) break;
+        buf += text.decode(value, { stream: true }).replace(/\r/g, '');
+        for (let i; (i = buf.indexOf('\n\n')) >= 0; ) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          let event = '';
+          let data = '';
+          for (const line of block.split('\n')) {
+            const at = line.indexOf(':');
+            if (at <= 0) continue;
+            const v = line.slice(at + 1).replace(/^ /, '');
+            if (line.startsWith('event:')) event = v;
+            else if (line.startsWith('data:')) data += v;
+          }
+          if (gen !== s.gen) return;
+          if (event === 'connected') {
+            clearTimeout(hello);
+            s.id = (JSON.parse(data) as { clientId: string }).clientId;
+            post(s);
+          } else if (event === 'change') {
+            const f = JSON.parse(data) as { action: string; collection: string; record: Record<string, unknown> };
+            const row = fromWire<NodegxRecord>(f.record);
+            for (const sub of s.subs) if (sub.c === f.collection) apply(sub, f.action, row);
+          } else if (event === 'resync') {
+            for (const sub of s.subs) if (sub.ready) sync(sub, (JSON.parse(data) as { reason?: string }).reason ?? 'resync');
+          }
+        }
+      }
+      drop(s, gen, new NodegxError('The live stream ended.', { status: 0 }));
+    } catch (e) {
+      drop(s, gen, unreachable(e));
+    } finally {
+      clearTimeout(hello);
+    }
+  }
+
+  /** Send the stream's whole set (the backend replaces it), one POST at a time, then sync what it accepted. */
+  function post(s: Stream): void {
+    s.posting = s.posting.then(async () => {
+      const gen = s.gen;
+      const clientId = s.id;
+      if (!clientId || !s.subs.size) return;
+      const byCollection = new Map<string, Live>();
+      for (const sub of s.subs) byCollection.set(sub.c, sub);
+      let answer: { accepted?: { collection: string }[]; rejected?: { collection: string; reason: string }[] };
+      try {
+        answer = await request('POST', '/realtime/subscriptions', {
+          clientId,
+          subscriptions: [...byCollection.values()].map((sub) => ({ collection: sub.c, filter: sub.where, leave: true, wire: true }))
+        });
+      } catch (e) {
+        // A 404: the backend no longer knows this stream (it restarted); open a new one.
+        return drop(s, gen, e as NodegxError);
+      }
+      if (gen !== s.gen) return;
+      s.tries = 0;
+      for (const r of answer.rejected ?? []) {
+        for (const sub of [...s.subs]) if (sub.c === r.collection) end(sub, new NodegxError(`Live updates on "${r.collection}" were refused: ${r.reason}`, { status: 403 }));
+      }
+      const accepted = new Set((answer.accepted ?? []).map((a) => a.collection));
+      for (const sub of [...s.subs]) {
+        if (accepted.has(sub.c) && sub.gen !== gen) {
+          sub.gen = gen;
+          void sync(sub, 'reconnect');
+        }
+      }
+    }).catch((e) => console.error('[@nodegx/client] a live subscription could not be registered', e));
+  }
+
+  /** Read the rows again (or, without `load`, say `resync`), and say what changed since the rows it held. */
+  async function sync(sub: Live, reason: string): Promise<void> {
+    if (!sub.load) {
+      if (sub.ready) return emit(sub, { type: 'resync', reason });
+      sub.ready = true;
+      return sub.resolve([]);
+    }
+    if (sub.buffer) return;
+    sub.buffer = [];
+    let rows: NodegxRecord[];
+    try {
+      rows = await records(sub.c).all({ where: sub.where });
+    } catch (e) {
+      sub.buffer = null;
+      // A read that could not reach the backend (a socket the restart reset) is a drop: the stream reopens and syncs
+      // again. Only a refusal, or a first read, ends the subscription.
+      const s = sub.stream;
+      if ((e as NodegxError).status === 0 && sub.ready && s) return drop(s, s.gen, e as NodegxError);
+      return end(sub, e as NodegxError);
+    }
+    const now = new Map(rows.map((r) => [r.id, r]));
+    // What arrived while the rows were read, by age: a frame never takes a row back to an older version.
+    for (const [action, row] of sub.buffer) {
+      const had = now.get(row.id);
+      if (action === 'delete' || action === 'leave') now.delete(row.id);
+      else if (!had || !((row.updatedAt ?? '') < (had.updatedAt ?? ''))) now.set(row.id, row);
+    }
+    sub.buffer = null;
+    if (sub.done) return;
+    const before = sub.held;
+    sub.held = now;
+    if (!sub.ready) {
+      sub.ready = true;
+      return sub.resolve([...now.values()]);
+    }
+    for (const [id, row] of now) {
+      const had = before?.get(id);
+      if (!had) emit(sub, { type: 'enter', record: row });
+      else if (had.updatedAt !== row.updatedAt) emit(sub, { type: 'update', record: row });
+    }
+    for (const [id, row] of before ?? []) if (!now.has(id)) emit(sub, { type: 'leave', record: row });
+  }
+
+  function apply(sub: Live, action: string, row: NodegxRecord): void {
+    if (sub.buffer) return void sub.buffer.push([action, row]);
+    if (!sub.ready) return;
+    const held = sub.held;
+    const type = action as 'create' | 'update' | 'delete' | 'leave';
+    if (!held) return emit(sub, { type, record: row });
+    const had = held.has(row.id);
+    if (type === 'delete' || type === 'leave') {
+      if (held.delete(row.id)) emit(sub, { type, record: row });
+      return;
+    }
+    held.set(row.id, row);
+    emit(sub, { type: had ? 'update' : type === 'create' ? 'create' : 'enter', record: row });
+  }
+
+  // The person changed: every stream reopens with the new session, and each subscription says what that changed.
+  sessionChanged = () => {
+    for (const s of streams) {
+      s.tries = 0;
+      clearTimeout(s.timer);
+      s.ctl?.abort();
+      void open(s);
+    }
+  };
+
+  const realtime: Realtime = {
+    subscribe<T extends NodegxRecord>(collection: string, opts: LiveOptions = {}, onEvent: (e: LiveEvent<T>) => void): Subscription<T> {
+      records(collection); // the same name check
+      let resolve!: (rows: NodegxRecord[]) => void;
+      let reject!: (e: NodegxError) => void;
+      const ready = new Promise<NodegxRecord[]>((y, n) => ((resolve = y), (reject = n)));
+      ready.catch(() => {}); // the caller may never await it; `error` events and `close` still work
+      const sub: Live = {
+        c: collection,
+        where: opts.where,
+        key: JSON.stringify(opts.where ?? null),
+        on: onEvent as (e: LiveEvent<NodegxRecord>) => void,
+        held: null,
+        load: opts.load !== false,
+        buffer: null,
+        gen: -1,
+        ready: false,
+        done: false,
+        resolve,
+        reject
+      };
+      let s = [...streams].find((x) => [...x.subs].every((o) => o.c !== collection || o.key === sub.key));
+      if (!s) {
+        s = { subs: new Set(), gen: 0, tries: 0, posting: Promise.resolve() };
+        streams.add(s);
+        s.subs.add(sub);
+        sub.stream = s;
+        void open(s);
+      } else {
+        s.subs.add(sub);
+        sub.stream = s;
+        post(s);
+      }
+      return {
+        ready: ready as Promise<T[]>,
+        get rows() {
+          return [...(sub.held?.values() ?? [])] as T[];
+        },
+        close: () => end(sub)
+      };
+    },
+    record(collection, id, onEvent) {
+      return realtime.subscribe(collection, { where: { objectId: id } }, onEvent);
+    },
+    close() {
+      for (const s of [...streams]) for (const sub of [...s.subs]) end(sub);
+    }
+  };
+
+  return { url: base, auth, records, functions, files, realtime, request: (m, p, b, h) => request(m, p, b, h) };
 }
 
 /** The parameters a provider or a magic link comes back with (the backend's `HANDOFF_PARAM` / `ERROR_PARAM`). */

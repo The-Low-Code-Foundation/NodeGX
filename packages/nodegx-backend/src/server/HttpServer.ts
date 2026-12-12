@@ -3156,7 +3156,10 @@ export class HttpServer {
       const sub = (s || {}) as Record<string, unknown>;
       return {
         collection: typeof sub.collection === 'string' ? sub.collection : '',
-        filter: sub.filter && typeof sub.filter === 'object' ? (sub.filter as Record<string, unknown>) : undefined
+        filter: sub.filter && typeof sub.filter === 'object' ? (sub.filter as Record<string, unknown>) : undefined,
+        // P138 BOS-001: the two opt-ins `@nodegx/client` asks for; anything but `true` is not asking.
+        ...(sub.leave === true ? { leave: true } : {}),
+        ...(sub.wire === true ? { wire: true } : {})
       };
     });
 
