@@ -155,6 +155,8 @@ test('P127 BKO-009: the folder gets the backend editor brief beside the editor o
   for (const name of ['nodegx-first-project', 'nodegx-plain-code-beside']) {
     const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
     assert.match(made, /unique: \[\["court", "date", "hour"\]\]/, name);
+    // and no other shape for it, which no tool takes
+    assert.doesNotMatch(made, /indexes: \[\{ name/, name);
   }
   // OVN1212-GUESTPAGESUNTAUGHT: an app with pages finds the guests (Noodl.Users), in the first project's skill and the game's
   for (const name of ['nodegx-first-project', 'nodegx-making-a-game']) {

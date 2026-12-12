@@ -97,8 +97,8 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   the saves stay) and from then on `auth.logIn(email, password)` reaches it on any device. Only the session reaches a
   guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up.
 - **Records:** `find`, `first`, `get`, `create`, `update` (`ifMatch` refuses the write if the row changed under you),
-  `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs a unique index on that
-  field, declared with the table (`indexes: [{ name, fields: ['player'], unique: true }]`).
+  `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs that field unique,
+  declared with the table (`unique: ["player"]`, section 1).
 - **Files:** `files.upload(name, data, { private: true })` returns the stored file. Keep its `name`: the backend adds a
   prefix to the one you gave. `files.url(storedName)` gives a signed address for a private file. `readers` names roles
   (`'role:crew'`), never a person's id.
