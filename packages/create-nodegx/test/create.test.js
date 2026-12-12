@@ -151,6 +151,8 @@ test('P127 BKO-009: the folder gets the backend editor brief beside the editor o
   assert.match(text, /npm install @nodegx\/backend-kit/);
   assert.match(text, /\*\*`handed\(person\)`\*\*/);
   assert.match(text, /\*\*`apply\(edit\)`\*\*/);
+  // OVN1212-EDITORFORROWS: an editor of one table's rows holds a key for that table, not the admin credential
+  assert.match(text, /rows of one table[^\n]*\n?[^\n]*`classes:<Table>:\*`/);
   assert.match(AGENT_NOTE, /`nodegx-your-own-backend-editor` \(`\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md`\)/);
   assert.match(run.stdout, /Wrote [^\n]*\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md/);
 });
