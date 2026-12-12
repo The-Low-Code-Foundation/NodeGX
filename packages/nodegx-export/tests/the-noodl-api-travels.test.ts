@@ -101,7 +101,7 @@ const expected = (signedIn: boolean): Readings => {
   const c2 = row({ n: '3', doneN: '3' }, a1);
   const w1 = row({ who: signedIn ? 'Ann admin / ann@x.test ann u1 object' : 'nobody / signed out' }, c2);
   const l1 = row({ locked: 'refused: Not for you. (141) body' }, w1);
-  const b1 = row({ bad: 'string: A filter must have exactly one key / Error: Permission denied for Locked.' }, l1);
+  const b1 = row({ bad: 'string: The condition on "done" has 2 operators / Error: Permission denied for Locked.' }, l1);
   const s1 = row({ link: 'signed http://files.test/photo.png?exp=1&sig=abc 2026-10-22T00:00:00.000Z 3600 / refused 403 This file is private.' }, b1);
   const r1 = row({ note: 'kept S1' }, s1);
   return [L0, c1, a1, c2, w1, l1, b1, s1, r1, r1, row({ note: 'kept S2' }, r1)];
@@ -131,7 +131,7 @@ const out = (arm: ArmOut[] | { error: string }): ArmOut => {
 /** The two requests the runtime sends and the export does not (EXPECTED.md, "The wire"). */
 const isUsersMe = (r: Request) => r.method === 'GET' && r.path === '/users/me';
 const isEmptyQuery = (r: Request) => r.path.startsWith('/classes/') && JSON.stringify(r.body) === JSON.stringify({ _method: 'GET', where: {} });
-/** On the desk: the bad filter asked `Task` with two keys; the legitimate empty query (`Locked`) is both arms'. */
+/** On the desk: the bad filter asked `Task` with two operators on one field; the legitimate empty query (`Locked`) is both arms'. */
 const isRefusedFilterQuery = (r: Request) => isEmptyQuery(r) && r.path === '/classes/Task';
 
 describe('§A the emitted app runs the Noodl Desk as the runtime runs it, signed in and signed out', () => {
@@ -261,10 +261,23 @@ describe('§B the members, one call at a time: the running app\'s own against th
   it('B3 the refused filters, counted: each is rejected with the translator\'s words, and neither arm sends a query for it', () => {
     const arms = members['signed in'];
     const refused = mout(arms.runtime).outcomes.map((o, i) => ({ o: o as { string?: string }, i })).filter(({ o, i }) => o.string !== undefined && arms.calls[i].member === 'query');
-    expect(refused.length).toBe(12);
+    // 11, counted from the runtime arm: it was 12 until the two-field filter (call 42) stopped being refused in the
+    // runtime (OVN1212-RECORDSFILTERONEKEY) and then here (OVN1212-EXPORTFILTERONEKEY). B5 holds what it does now.
+    expect(refused.length).toBe(11);
     for (const { i } of refused) {
       expect(mout(arms.runtime).requests[i].filter(isEmptyQuery)).toHaveLength(0);
       expect(mout(arms.exported).requests[i]).toHaveLength(0);
+    }
+  });
+
+  it('B5 OVN1212-EXPORTFILTERONEKEY: a filter with two fields means both hold; the export asks the backend with $and, as the runtime does, and answers its rows', () => {
+    const arms = members['signed in'];
+    const i = arms.calls.findIndex((c) => c.member === 'query' && JSON.stringify(c.args[1]) === JSON.stringify({ done: { equalTo: false }, title: { equalTo: 'x' } }));
+    expect(i).toBeGreaterThan(-1);
+    const where = { $and: [{ done: { $eq: false } }, { title: { $eq: 'x' } }] };
+    for (const arm of [arms.exported, arms.runtime]) {
+      expect(mout(arm).outcomes[i]).toEqual({ ok: [] });
+      expect(mout(arm).requests[i].filter((r) => !isUsersMe(r)).map((r) => [r.path, (r.body as { where?: unknown }).where])).toEqual([['/classes/Task', where]]);
     }
   });
 

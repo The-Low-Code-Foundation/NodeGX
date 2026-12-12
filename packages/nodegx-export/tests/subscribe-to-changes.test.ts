@@ -567,7 +567,7 @@ describe('§D the pure cores run the way the contract and SseTransport.ts do (un
     });
   });
 
-  test('D3 the NodeGX dialect: the stream URL carries the token in the query (encoded) and nothing without one; the POST is one union body with a Bearer header only with a token, a filter field only with a where', () => {
+  test('D3 the NodeGX dialect: the stream URL carries the token in the query (encoded) and nothing without one; the POST is one union body with NO credential, token or not (P138-EXPORTLIVEANON), a filter field only with a where', () => {
     const d = lib.NODEGX_SSE;
     expect(d.name).toBe('nodegx');
     expect(d.helloEvent).toBe('connected');
@@ -582,7 +582,9 @@ describe('§D the pure cores run the way the contract and SseTransport.ts do (un
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ clientId: 'c1', subscriptions: [{ collection: 'Contact' }, { collection: 'Order', filter: { city: { $eq: 'Oslo' } } }] })
     });
-    expect(d.subscribeRequest('http://be', 'tok', 'c1', [{ collection: 'Contact' }]).init.headers).toEqual({ 'content-type': 'application/json', authorization: 'Bearer tok' });
+    // 🔴 P138-EXPORTLIVEANON: a session here as `Authorization: Bearer` is read by the backend as an admin token, then an
+    // API key, and refused 401 before the route runs (the real wire: nodegx-backend/tests/p138-export-liveanon.test.ts).
+    expect(d.subscribeRequest('http://be', 'tok', 'c1', [{ collection: 'Contact' }]).init.headers).toEqual({ 'content-type': 'application/json' });
   });
 
   test('D4 readVerdict reads the BODY, not the status: an accepted entry naming the collection (or naming nothing) confirms; a rejection carries its reason; an empty body is a rejection with none', () => {
@@ -686,11 +688,12 @@ describe('§E the hook under the harness — the stream, the registration, the f
     expect(m.harness.publishes).toBeGreaterThanOrEqual(2);
   });
 
-  test('E2 a signed-in session: the token rides the stream URL (encoded) and the POST’s Bearer header — the client’s session, read when the subscription opens', () => {
+  test('E2 a signed-in session: the token rides the stream URL (encoded), the client’s session, read when the subscription opens; 🔴 the registration POST carries no credential (P138-EXPORTLIVEANON)', () => {
     const m = mount({ collection: 'Contact' }, { session: { sessionToken: 'r:ab c' } });
     expect(m.es().url).toBe('http://be/realtime?token=r%3Aab%20c');
     m.es().fire('connected', { clientId: 'c1' });
-    expect(m.fetch.calls[0].init.headers).toEqual({ 'content-type': 'application/json', authorization: 'Bearer r:ab c' });
+    expect(m.fetch.calls[0].init.headers).toEqual({ 'content-type': 'application/json' });
+    expect(JSON.stringify(m.fetch.calls[0])).not.toContain('Bearer');
   });
 
   test('E3 the frames: create / update / delete each write the four values BEFORE their pulse and then Records Changed; a foreign collection, a foreign action and a bad JSON frame deliver nothing', async () => {

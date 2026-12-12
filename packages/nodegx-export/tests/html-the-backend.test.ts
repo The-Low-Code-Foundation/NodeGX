@@ -143,7 +143,7 @@ describe('§B the Noodl Desk: a Function reads Noodl and awaits, in plain files,
     const c2 = row({ n: '3', doneN: '3' }, a1);
     const w1 = row({ who: signedIn ? 'Ann admin / ann@x.test ann u1 object' : 'nobody / signed out' }, c2);
     const l1 = row({ locked: 'refused: Not for you. (141) body' }, w1);
-    const b1 = row({ bad: 'string: A filter must have exactly one key / Error: Permission denied for Locked.' }, l1);
+    const b1 = row({ bad: 'string: The condition on "done" has 2 operators / Error: Permission denied for Locked.' }, l1);
     const s1 = row({ link: 'signed http://files.test/photo.png?exp=1&sig=abc 2026-10-22T00:00:00.000Z 3600 / refused 403 This file is private.' }, b1);
     const r1 = row({ note: 'kept S1' }, s1);
     return [L0, c1, a1, c2, w1, l1, b1, s1, r1, r1, row({ note: 'kept S2' }, r1)];

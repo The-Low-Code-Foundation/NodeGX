@@ -75,7 +75,8 @@ there are, so never write one step per record. A row-change trigger
 
 The trigger: `dbChange: { collection: "PriceSuggestion", actions: ["create"] }`, `target: { kind: "workflow", name:
 "decide-price" }`. Either route reads `previous.values.<name>`: on `rejected`, the proposed values, unchanged. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
-(`assign_role_user`) so they sign in with their own account, not the admin key.
+(`assign_role_user`) so they sign in with their own account, not the admin key. Their own page can hold the same
+inbox: `proposals` in section 4.
 
 ## 4. The client in their code
 
@@ -113,6 +114,25 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
     draw(board.rows.sort((a, b) => b.points - a.points).slice(0, 10));
   });
   draw((await board.ready).sort((a, b) => b.points - a.points).slice(0, 10));
+  ```
+
+- **What waits for the person:** when the person should decide on their own page and not in `/_admin`, use
+  `proposals`. `proposals.list()` answers what the signed-in person may decide, newest first, each with its `title`,
+  `reason`, `values` and `editable` (the values they may change). `proposals.approve(id)`, `proposals.edit(id, {
+  price: 15 })` and `proposals.reject(id, { note })` decide one and answer `{ proposal, run }`, where `run` is the rest
+  of the workflow, finished. The backend shows and takes a decision only from someone in the step's `deciders` (the
+  `approver` role unless the step names others), so the page checks nothing itself: anyone else gets an empty list and
+  a 403. A 409 means someone decided it first, so read the list again. Never keep your own table of what was decided:
+  `proposals.list({ status: 'all' })` has it, with who and when.
+
+  ```js
+  for (const p of await ngx.proposals.list()) {
+    row(p.title, p.reason, p.values, {
+      approve: () => ngx.proposals.approve(p.id),
+      change: (price) => ngx.proposals.edit(p.id, { price }),
+      reject: (note) => ngx.proposals.reject(p.id, { note })
+    });
+  }
   ```
 
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),

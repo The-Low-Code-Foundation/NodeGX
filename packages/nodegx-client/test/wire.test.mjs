@@ -180,3 +180,82 @@ test('an address that cannot be reached is status 0; a missing address is refuse
   await assert.rejects(c.records('Score').find(), (e) => e.status === 0 && /Could not reach/.test(e.message));
   assert.throws(() => createClient({ url: 'app.example' }), /address/);
 });
+
+// ---- proposals (OVN1212-PROPOSEPAGELESS): the three routes of P139, with the person's session --------------------
+// Against a real backend: `packages/nodegx-backend/tests/w3-client-proposals.test.ts`.
+
+test('proposals: list, get, approve, edit, reject: each request pinned, the session on every one', async () => {
+  const store = memorySession();
+  store.set({ token: 'r:cafe', user: { id: 'u1' } });
+  const { c, sent } = recorded((r) => (r.method === 'GET' && !r.url.includes('/proposals/') ? { status: 200, body: { proposals: [{ id: 'p1', status: 'waiting' }] } } : { status: 200, body: { proposal: { id: 'p/1', status: 'approved' }, run: { status: 'success' } } }), { session: store });
+  assert.deepEqual(await c.proposals.list(), [{ id: 'p1', status: 'waiting' }]);
+  await c.proposals.list({ status: 'all', limit: 20, skip: 40 });
+  assert.deepEqual(await c.proposals.get('p/1'), { id: 'p/1', status: 'approved' });
+  assert.deepEqual(await c.proposals.approve('p/1'), { proposal: { id: 'p/1', status: 'approved' }, run: { status: 'success' } });
+  await c.proposals.edit('p1', { price: 15 }, { note: 'Milk went up' });
+  await c.proposals.reject('p1', { note: 'No', wait: false });
+  assert.deepEqual(
+    sent.map((r) => [r.method, r.url.replace('https://app.example', ''), r.headers, r.body]),
+    [
+      ['GET', '/proposals', { 'X-Parse-Session-Token': 'r:cafe' }, undefined],
+      ['GET', '/proposals?status=all&limit=20&skip=40', { 'X-Parse-Session-Token': 'r:cafe' }, undefined],
+      ['GET', '/proposals/p%2F1', { 'X-Parse-Session-Token': 'r:cafe' }, undefined],
+      ['POST', '/proposals/p%2F1/decide', { 'Content-Type': 'application/json', 'X-Parse-Session-Token': 'r:cafe' }, { decision: 'approve' }],
+      ['POST', '/proposals/p1/decide', { 'Content-Type': 'application/json', 'X-Parse-Session-Token': 'r:cafe' }, { decision: 'edit', values: { price: 15 }, note: 'Milk went up' }],
+      ['POST', '/proposals/p1/decide', { 'Content-Type': 'application/json', 'X-Parse-Session-Token': 'r:cafe' }, { decision: 'reject', note: 'No', wait: false }]
+    ]
+  );
+  await assert.rejects(c.proposals.edit('p1'), /values you changed/);
+  await assert.rejects(c.proposals.get(''), /id/);
+  await assert.rejects(c.proposals.approve(''), /id/);
+  assert.equal(sent.length, 6);
+});
+
+test('proposals.all pages until a short page and says each proposal once when one arrives between two pages', async () => {
+  // Newest first: p5 p4 p3 p2 p1. After the first page a new one (p6) arrives, so the second page starts with p4 again.
+  const rows = ['p5', 'p4', 'p3', 'p2', 'p1'].map((id) => ({ id }));
+  let calls = 0;
+  const { c, sent } = recorded((r) => {
+    if (calls++ === 1) rows.unshift({ id: 'p6' });
+    const q = new URL(r.url).searchParams;
+    const skip = Number(q.get('skip') ?? 0);
+    return { status: 200, body: { proposals: rows.slice(skip, skip + Number(q.get('limit'))) } };
+  });
+  const every = await c.proposals.all({ status: 'waiting' }, 2);
+  assert.deepEqual(every.map((p) => p.id), ['p5', 'p4', 'p3', 'p2', 'p1']);
+  assert.deepEqual(sent.map((r) => r.url.replace('https://app.example', '')), [
+    '/proposals?status=waiting&limit=2',
+    '/proposals?status=waiting&limit=2&skip=2',
+    '/proposals?status=waiting&limit=2&skip=4',
+    '/proposals?status=waiting&limit=2&skip=6'
+  ]);
+});
+
+test('proposals.all ends against a backend that ignores skip (the same page every time)', async () => {
+  const { c, sent } = recorded(() => ({ status: 200, body: { proposals: [{ id: 'p2' }, { id: 'p1' }] } }));
+  assert.deepEqual((await c.proposals.all({}, 2)).map((p) => p.id), ['p2', 'p1']);
+  assert.equal(sent.length, 2);
+});
+
+test('proposals.all never asks for a page larger than the backend answers (1000), so a full page is not read as the last', async () => {
+  const { c, sent } = recorded((r) => {
+    const q = new URL(r.url).searchParams;
+    const skip = Number(q.get('skip') ?? 0);
+    return { status: 200, body: { proposals: Array.from({ length: Math.max(0, Math.min(1000, Number(q.get('limit')), 1500 - skip)) }, (_, i) => ({ id: `p${skip + i}` })) } };
+  });
+  assert.equal((await c.proposals.all({}, 5000)).length, 1500);
+  assert.deepEqual(sent.map((r) => r.url.replace('https://app.example', '')), ['/proposals?limit=1000', '/proposals?limit=1000&skip=1000']);
+});
+
+test('proposals: a 429 on a decision is asked again; 209 is signed out and the session is cleared', async () => {
+  let calls = 0;
+  const { c } = recorded(() => (++calls < 3 ? { status: 429, body: { error: 'slow down' }, headers: { 'retry-after': '0' } } : { status: 200, body: { proposal: { id: 'p1', status: 'rejected' }, run: null } }));
+  assert.equal((await c.proposals.reject('p1')).proposal.status, 'rejected');
+  assert.equal(calls, 3);
+
+  const store = memorySession();
+  store.set({ token: 'r:old', user: { id: 'u' } });
+  const gone = createClient({ url: 'https://app.example', session: store, fetch: async () => new Response('{"code":209,"error":"Invalid session token"}', { status: 400 }) });
+  await assert.rejects(gone.proposals.list(), (e) => e instanceof NodegxError && e.signedOut === true && e.code === 209);
+  assert.equal(store.get(), null);
+});

@@ -136,10 +136,11 @@ function parseFilterNode(filter: unknown): FilterNode {
   const record = filter as Json;
   const keys = Object.keys(record);
   if (keys.length === 0) return { kind: 'empty' };
-  if (keys.length !== 1) {
-    throw new FilterTranslationError(
-      \`A filter must have exactly one key, found \${keys.length}: \${keys.join(', ')}. \` + 'Combine conditions with { and: [ … ] } or { or: [ … ] }.'
-    );
+  if (keys.length > 1) {
+    // OVN1212-EXPORTFILTERONEKEY (the contract's OVN1212-RECORDSFILTERONEKEY, 9c466e13f): { played: …, points: … } is the
+    // Parse where every model writes, and it has one reading, both hold. One child per key, in the order written; two
+    // operators on ONE field is still refused below.
+    return { kind: 'group', combinator: 'and', children: keys.map((k) => ({ [k]: record[k] })) };
   }
   const key = keys[0];
   const value = record[key];

@@ -85,6 +85,9 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** How many rows one read of the store takes while a decider's page is filled. */
+const LIST_SCAN = 500;
+
 export class ProposalService {
   constructor(
     private readonly store: ProposalStore,
@@ -104,14 +107,33 @@ export class ProposalService {
     return person.admin !== null || inDeciders(person, p);
   }
 
-  async list(principal: Principal, opts: { status?: string; limit?: number } = {}): Promise<Proposal[]> {
+  /**
+   * The proposals the caller may see, newest first. `limit` and `skip` count the proposals THE CALLER may see
+   * (W3-PROPOSALPAGEBLIND): the store is read in pages and filtered here, so a decider's page is never short, or
+   * empty, because other roles' proposals filled the page that was read.
+   */
+  async list(principal: Principal, opts: { status?: string; limit?: number; skip?: number } = {}): Promise<Proposal[]> {
     const person = this.person(principal);
     const status = opts.status === 'all' ? undefined : ((opts.status || 'waiting') as ProposalStatus);
     if (status && status !== 'waiting' && status !== 'approved' && status !== 'rejected') {
       throw new ProposalError(400, `"status" is "waiting", "approved", "rejected" or "all", not "${opts.status}".`);
     }
-    const all = await this.store.list({ ...(status ? { status } : {}), ...(opts.limit ? { limit: opts.limit } : {}) });
-    return all.filter((p) => this.visible(person, p));
+    const limit = Math.min(Math.max(Math.floor(opts.limit || 200), 1), 1000);
+    let skip = Math.max(Math.floor(opts.skip || 0), 0);
+    const of = status ? { status } : {};
+    // An admin sees every proposal, so the store's own page is the answer.
+    if (person.admin !== null) return this.store.list({ ...of, limit, skip });
+
+    const out: Proposal[] = [];
+    for (let at = 0; ; at += LIST_SCAN) {
+      const page = await this.store.list({ ...of, limit: LIST_SCAN, skip: at });
+      for (const p of page) {
+        if (!this.visible(person, p)) continue;
+        if (skip > 0) skip--;
+        else if (out.push(p) === limit) return out;
+      }
+      if (page.length < LIST_SCAN) return out;
+    }
   }
 
   async get(principal: Principal, id: string): Promise<Proposal> {
