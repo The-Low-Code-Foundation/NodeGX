@@ -25,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const stage = path.join(here, 'dist', 'stage');
 const out = path.join(here, 'dist', 'publish');
-const SKIP = new Set(['tests', 'node_modules', 'dist', 'jest.config.js', 'tsconfig.json', 'tsconfig.tests.json', 'build-publish.mjs', 'package.json']);
+const SKIP = new Set(['tests', 'node_modules', 'dist', 'jest.config.js', 'tsconfig.json', 'tsconfig.tests.json', 'build-publish.mjs', 'package.json', 'README.publish.md']);
 const NODE_SPEC_RELATIVE = "'../nodegx-node-spec/src'";
 const NODE_SPEC_PACKAGE = "'@nodegx/node-spec/node'";
 
@@ -105,6 +105,9 @@ fs.writeFileSync(
     ''
   ].join('\n')
 );
+// P112-S16-CONTRACTREADME: npm's reader gets the README written for them (how to open, read, change and validate a
+// project); README.md is this folder's notes for the repository.
+fs.copyFileSync(path.join(here, 'README.publish.md'), path.join(out, 'README.md'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
 
 const own = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));

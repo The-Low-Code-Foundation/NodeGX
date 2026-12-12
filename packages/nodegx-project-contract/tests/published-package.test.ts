@@ -98,3 +98,39 @@ describe('P112-OWN007-NOFIXTURES — the published editor suite carries somethin
     expect(fs.existsSync(path.join(PUBLISH, 'tests'))).toBe(false);
   });
 });
+
+describe('P112-S16-CONTRACTREADME — the README npm shows says how to open and edit a project, and its example runs', () => {
+  const readme = () => fs.readFileSync(path.join(project, 'node_modules', '@nodegx', 'project-contract', 'README.md'), 'utf8');
+
+  it('ships a README, and it is the one written for npm', () => {
+    const text = readme();
+    for (const name of ['V2ProjectStore', 'diskFiles', 'componentKeys', 'readComponent', 'writeComponent', 'ifRevision', 'validateSchema', 'SCHEMA_IDS']) {
+      expect(text).toContain(name);
+    }
+    // The repository's notes, which were what npm showed: untrue for an npm reader.
+    expect(text).not.toContain('private: true');
+    expect(text).not.toContain('webpack');
+  });
+
+  it('its first code block runs on a copy of the shipped project: it reads, writes once, and validates', () => {
+    const code = /```js\n([\s\S]*?)```/.exec(readme())?.[1];
+    expect(code).toBeDefined();
+    fs.cpSync(path.join(PUBLISH, 'examples', 'editor-suite', 'small'), path.join(project, 'my-app'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'readme-example.js'), code as string);
+    const r = node([path.join(project, 'readme-example.js')]);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("'Pages/Home'");
+    expect(r.out).toMatch(/^true \[\]$/m);
+    const written = JSON.parse(fs.readFileSync(path.join(project, 'my-app', 'components', 'Pages', 'Home', 'nodes.json'), 'utf8'));
+    expect(written.nodes[0].label).toBe('Start');
+  });
+
+  it('every import the README names resolves from the installed package', () => {
+    const named = [...new Set(readme().match(/@nodegx\/project-contract\/[\w./-]+/g) ?? [])].filter((p) => !p.endsWith('/')); // `schemas/*.schema.json` is a pattern, not a path
+    expect(named.length).toBeGreaterThanOrEqual(6);
+    for (const spec of named) {
+      const r = node(['-e', `require.resolve(${JSON.stringify(spec)}); console.log('ok')`]);
+      expect(`${spec}: ${r.out}`).toBe(`${spec}: ok`);
+    }
+  });
+});

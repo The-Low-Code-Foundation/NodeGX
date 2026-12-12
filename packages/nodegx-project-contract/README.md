@@ -41,7 +41,7 @@ means `@nodegx/project-contract/tokens` resolves under classic node resolution a
 resolution alike, with no `exports` map and no alias in any of the eight webpack, jest and tsconfig
 files that would otherwise have needed one.
 
-`private: true` for now: `@nodegx/export` bundles this package's source into its own `dist/` with
-esbuild, so the published exporter is self-contained and does not depend on an unpublished package.
-If it ever needs publishing in its own right, it is a manifest change and a `build.mjs` copied from
-`@nodegx/core` — nothing here has to move again.
+This folder's `package.json` stays `private`: the package is published from `dist/publish/`, which
+`build-publish.mjs` writes (compiled, with an `exports` map so Node's ES-module loader resolves every subpath, the
+examples the editor suite runs on, and `README.publish.md` as its README: what npm shows). Change what an outside
+reader is told there, not here.
