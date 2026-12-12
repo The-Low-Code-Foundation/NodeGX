@@ -412,7 +412,7 @@ export interface Proposals {
    * and `skip` count the ones this person may see. Nobody signed in: a {@link NodegxError} with status 401.
    */
   list(query?: ProposalQuery): Promise<Proposal[]>;
-  /** Every one of them, page by page (`pageSize`, default 200). */
+  /** Every one of them, page by page (`pageSize`, default 200, at most 1000). */
   all(query?: Pick<ProposalQuery, 'status'>, pageSize?: number): Promise<Proposal[]>;
   /** One proposal. 403 when this person's roles may not see it, 404 when there is none. */
   get(id: string): Promise<Proposal>;
@@ -752,6 +752,8 @@ export function createClient(options: ClientOptions): Client {
     async all(q = {}, pageSize = 200) {
       // Newest first, so one that arrives between two pages pushes a row onto the next page: say each id once.
       const seen = new Map<string, Proposal>();
+      // The backend answers at most 1000 a page: a larger page size would read one short page as the end.
+      pageSize = Math.min(Math.max(Math.floor(pageSize) || 200, 1), 1000);
       for (let skip = 0; ; skip += pageSize) {
         const page = await listProposals({ status: q.status, limit: pageSize, skip });
         const before = seen.size;

@@ -237,6 +237,16 @@ test('proposals.all ends against a backend that ignores skip (the same page ever
   assert.equal(sent.length, 2);
 });
 
+test('proposals.all never asks for a page larger than the backend answers (1000), so a full page is not read as the last', async () => {
+  const { c, sent } = recorded((r) => {
+    const q = new URL(r.url).searchParams;
+    const skip = Number(q.get('skip') ?? 0);
+    return { status: 200, body: { proposals: Array.from({ length: Math.max(0, Math.min(1000, Number(q.get('limit')), 1500 - skip)) }, (_, i) => ({ id: `p${skip + i}` })) } };
+  });
+  assert.equal((await c.proposals.all({}, 5000)).length, 1500);
+  assert.deepEqual(sent.map((r) => r.url.replace('https://app.example', '')), ['/proposals?limit=1000', '/proposals?limit=1000&skip=1000']);
+});
+
 test('proposals: a 429 on a decision is asked again; 209 is signed out and the session is cleared', async () => {
   let calls = 0;
   const { c } = recorded(() => (++calls < 3 ? { status: 429, body: { error: 'slow down' }, headers: { 'retry-after': '0' } } : { status: 200, body: { proposal: { id: 'p1', status: 'rejected' }, run: null } }));
