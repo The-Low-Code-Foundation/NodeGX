@@ -34,7 +34,9 @@ export interface CurrentUser {
 }
 
 export interface UsersApi {
+  /** `logIn({ username, password })`, or `logIn(username, password)` (OVN1212-LOGINPOSITIONAL). */
   logIn(options: LogInOptions): Promise<void>;
+  logIn(username: string, password: string): Promise<void>;
   signUp(options: SignUpOptions): Promise<void>;
   become(sessionToken: string): Promise<void>;
   /**
@@ -52,11 +54,15 @@ export interface UsersApi {
 }
 
 const users = {
-  async logIn(options: LogInOptions): Promise<void> {
+  async logIn(options: LogInOptions | string, password?: string): Promise<void> {
+    // OVN1212-LOGINPOSITIONAL: `logIn(email, password)` sent neither and was refused as a wrong password.
+    if (typeof options === 'string') options = { username: options, password: password as string };
+    if (!options || typeof options !== 'object') throw 'logIn takes { username, password }, or (username, password).';
+    const given = options;
     return new Promise<void>((resolve, reject) => {
       UserService.instance.logIn({
-        username: options.username,
-        password: options.password,
+        username: given.username,
+        password: given.password,
         success: () => {
           resolve();
         },
@@ -68,6 +74,7 @@ const users = {
   },
 
   async signUp(options: SignUpOptions): Promise<void> {
+    if (!options || typeof options !== 'object') throw 'signUp takes { username, password, email?, properties? }.';
     return new Promise<void>((resolve, reject) => {
       UserService.instance.signUp({
         username: options.username,

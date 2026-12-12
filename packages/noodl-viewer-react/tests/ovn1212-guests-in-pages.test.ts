@@ -195,4 +195,17 @@ describeOrSkip('OVN1212-GUESTPAGESUNTAUGHT: Noodl.Users signs a guest in and kee
     expect(users.Current).toBeUndefined();
     expect(token()).toBeUndefined();
   });
+
+  // OVN1212-LOGINPOSITIONAL: `logIn(email, password)`, the shape @nodegx/client and most libraries use, was refused as a
+  // wrong password because neither value was sent.
+  it('LOGINPOSITIONAL: logIn(email, password) signs in, as logIn({ username, password }) does', async () => {
+    await users.logIn('pip@example.com', 'pw-pip-123');
+    expect(users.Current?.id).toBe(guestId);
+    await users.Current.logOut();
+  });
+
+  it('LOGINPOSITIONAL: signUp with something other than an object says what it takes, and sends nothing', async () => {
+    await expect(users.signUp('kim@example.com', 'pw')).rejects.toMatch(/signUp takes \{ username, password/);
+    expect(users.Current).toBeUndefined();
+  });
 });
