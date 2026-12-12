@@ -134,6 +134,10 @@ wall. Look at the picture after every visual change. Go through the app the way 
 not a page opened on its own. Try a setting both off and on, try a limit at its edge, and try a confirmation by its
 cancel.
 
+A full-page screenshot hides a small shape that sits off-centre. One app had been tested and still showed a tick 11
+pixels off-centre in its circle. The tick was a text character, so it was lined up as text. Its owner saw it at once.
+Zoom in on the small shapes after a visual change: a tick in a circle, an icon in a chip.
+
 ## Notes for a long build
 
 You won't remember this conversation tomorrow. A new session will read these files:
@@ -159,6 +163,11 @@ session that reads a good `NEXT.md` starts with everything you learned and none 
 
 If an app shows a value that looks like it came from another app, check the address first. The preview gives each app
 its own port, so two apps don't share the browser's saved data, unless both were started with the same `--port`.
+
+After a restart or a resumed conversation, the `nodegx` server may list only a few tools, with `list_projects` and
+`open_project` among them. The other tools haven't gone. The server forgets its project when it restarts. Call
+`open_project` with the app's folder, and the tools return in the same conversation. Two builds stopped at this point
+and told their owners the tools had dropped out.
 
 ## When the person is stuck
 

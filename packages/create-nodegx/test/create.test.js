@@ -232,6 +232,24 @@ test('P112 OWN-036: the folder gets what our builds learned, as two skills the a
   }
 });
 
+test('kit learnings, harvest of 2026-12-12: four measured lessons are in the skills that teach their subject', () => {
+  const skill = (name) => fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', name, 'SKILL.md'), 'utf8');
+  const first = skill('nodegx-first-project');
+  // OVN1211-RESUMEUNBOUND: two strangers in two nights resumed with the bootstrap tools only, told the person the
+  // tools were gone and stopped. The server forgets its project on a restart; `open_project` brings the tools back.
+  assert.match(first, /the `nodegx` server may list only a few tools[\s\S]*The server forgets its project when it restarts\. Call\s+`open_project` with the app's folder/);
+  // An owner's verdict (2026-12-10) on a tested app: a tick 11 px off-centre, a text character lined up as text.
+  assert.match(first, /A full-page screenshot hides a small shape that sits off-centre[\s\S]*Zoom in on the small shapes after a visual change/);
+  const plain = skill('nodegx-plain-code-beside');
+  // W3SC-FIELDLEVELRULE: a table rule covers the whole row (the security model's `fields.<f>` holds `read` only), so
+  // the refunds stranger's approver could change an amount. One field changes through a system-run workflow.
+  assert.match(plain, /A row someone may change one field of\*\*[\s\S]*Set `update` to `"nobody"`\. A callable workflow with\s+`"runAs": "system"`/);
+  // W3SC-PAIRUPSERT: `upsert(field, row)` is keyed on one field (packages/nodegx-client/src/index.ts), and the same
+  // skill teaches a table unique on a pair. The visit-dashboard stranger's create, find, update is the way today.
+  assert.match(plain, /It takes one field\. For a table unique on a pair[\s\S]*`find` the first and\s+`update` it/);
+  for (const text of [first, plain]) assert.doesNotMatch(text, /W3SC-|OVN\d+-/);
+});
+
 test('P112 OWN-038: all three kits write the practice round, and each folder note offers it once to someone new', () => {
   const plain = path.join(tmp(), 'my-apps');
   assert.equal(spawnSync(process.execPath, [BIN, plain], { encoding: 'utf8' }).status, 0);
