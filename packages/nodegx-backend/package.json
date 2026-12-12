@@ -1,7 +1,7 @@
 {
   "name": "@noodl/nodegx-backend",
   "version": "0.1.0",
-  "description": "Standalone NodeGX backend service — runs headless (no Electron) as a child process in dev and as a plain Node service in deployment. WF-004.",
+  "description": "Standalone NodeGX backend service \u2014 runs headless (no Electron) as a child process in dev and as a plain Node service in deployment. WF-004.",
   "author": "The Low Code Foundation <contact@thelowcodefoundation.com>",
   "license": "MIT",
   "main": "dist/index.js",
@@ -22,6 +22,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "@nodegx/where-contract": "file:../nodegx-where-contract",
     "@noodl/backend-contract": "file:../nodegx-backend-contract",
     "@noodl/runtime": "file:../noodl-runtime",
     "nodemailer": "^9.0.3"

@@ -334,14 +334,19 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // All merged 2026-12-11 (backend-merge): admin 106 + 8 (P140) + 4 (P137) + 2 (P141) → 120. `data` 20 + 2 (P141) + 3
     // (P139's `GET proposals`, `GET proposals/:id`, `POST proposals/:id/decide`: session access, a person's own
     // inbox, which s1 never tallied) → 25.
+    // P137 STK S2 (w2-stuck-s2, 2026-12-11): `POST admin/analytics/settings` (the two switches, audited) — admin
+    // 120 → 121; `GET analytics.js` (the browser script, public like the page that loads it) — public 13 → 14; and
+    // `POST analytics/events`, the ingest route, in its OWN class `analytics` (a visitor's beacons, per address, in
+    // memory; refused still answers 204) — new, 1. Landed on backend-first 2026-12-12 beside n6's auth 22.
     expect(counts).toEqual({
-      admin: 120,
+      admin: 121,
+      analytics: 1,
       auth: 22,
       data: 25,
       files: 4,
       functions: 1,
       hooks: 1,
-      public: 13,
+      public: 14,
       realtime: 2
     });
 
@@ -354,6 +359,8 @@ describe('BAK-009 rate limiting over real sockets', () => {
       // removing its `case` from `classifyRoute` — which is a silent change,
       // since the switch has a `default`.
       if (route.access.kind === 'mcp') expect(cls).toBe('data');
+      // P137 STK S2: the ingest route never drifts into `public` (the switch has a `default`).
+      if (route.access.kind === 'ingest') expect(cls).toBe('analytics');
     }
   });
 });

@@ -174,7 +174,13 @@ export type RouteAccess =
    */
   | { kind: 'page'; page: string }
   /** The same gate for a collection's page (`collection:<name>`), the name captured from the path. */
-  | { kind: 'page'; collectionParam: string };
+  | { kind: 'page'; collectionParam: string }
+  /**
+   * P137 STK S2 — the analytics ingest route (`POST analytics/events`). SELF-ENFORCING like `webhook`: no credential
+   * is resolved (the caller is a visitor's beacon, anonymous by design), the contract's validator decides what is
+   * kept, and the answer is 204 whatever happened, a rate-limit refusal included. Its own rate class, `analytics`.
+   */
+  | { kind: 'ingest' };
 
 export interface RequestContext {
   req: http.IncomingMessage;
@@ -548,7 +554,7 @@ export class HttpServer {
     this.auditLog = deps.audit;
     this.idempotency = deps.idempotency;
     this.analytics = deps.analytics || null;
-    this.analyticsRoutes = new AnalyticsRoutes(() => this.analytics);
+    this.analyticsRoutes = new AnalyticsRoutes(() => this.analytics, deps.options.backendId || '');
 
     this.byob = new ByobAdminRoutes(deps.facade, deps.executions, deps.getRunner);
     this.parse = new ParseWireRoutes(deps.facade, deps.getConfigParams || (() => ({})));
@@ -1667,6 +1673,12 @@ export class HttpServer {
       { method: 'GET', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.listFunnels(ctx) },
       { method: 'POST', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.saveFunnel(ctx) },
       { method: 'DELETE', pattern: 'admin/analytics/funnels/:id', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.deleteFunnel(ctx) },
+      // P137 STK S2: the two switches (R7, R18), audited.
+      { method: 'POST', pattern: 'admin/analytics/settings', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.settings(ctx) },
+      // P137 STK S2: what a visitor's browser reaches. The ingest route answers 204 whatever it was sent (§3.1); the
+      // script is MIT and public, like the page that loads it.
+      { method: 'POST', pattern: 'analytics/events', access: { kind: 'ingest' }, handler: (ctx) => this.analyticsRoutes.ingest(ctx) },
+      { method: 'GET', pattern: 'analytics.js', access: { kind: 'public' }, handler: (ctx) => this.analyticsRoutes.script(ctx) },
       { method: 'GET', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.getOps(ctx) },
       { method: 'PUT', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.putOps(ctx) },
 
@@ -2140,7 +2152,9 @@ export class HttpServer {
     // An admin token gains nothing here. It arrives as an anonymous principal
     // like every other hook caller and is then compared against THAT hook's
     // secret, which it is not — so it is refused, with the webhook's message.
-    const selfAuthenticatingRoute = route.access.kind === 'webhook';
+    // P137 STK S2: the ingest route is a visitor's beacon, and asks for no credential either: one sent by mistake is
+    // never resolved, so it can neither be refused (the answer is always 204) nor charged to a bucket.
+    const selfAuthenticatingRoute = route.access.kind === 'webhook' || route.access.kind === 'ingest';
     let principal: Principal;
     if (selfAuthenticatingRoute) {
       principal = { kind: 'anonymous' };
@@ -2247,6 +2261,15 @@ export class HttpServer {
       }
     } else {
       const decision = this.rateLimiter.check(routeClass, limitKey);
+      if (!decision.allowed && route.access.kind === 'ingest') {
+        // P137 STK S2: still 204. A beacon cannot act on a 429, and the page must learn nothing from this route.
+        recordRateLimited(routeClass);
+        this.analytics?.noteDropped('rateLimited');
+        req.resume();
+        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       if (!decision.allowed) refuse(decision, routeClass, `${routeClass} requests`);
     }
 
@@ -2526,6 +2549,10 @@ export class HttpServer {
         // Self-enforcing: handleWebhook verifies the per-hook secret and rejects
         // loudly into the execution record. No CLP/session gate applies — the
         // secret is the credential.
+        return;
+
+      case 'ingest':
+        // P137 STK S2: self-enforcing. The contract's validator decides what is kept; nothing is gated on who.
         return;
     }
   }

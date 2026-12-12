@@ -20,3 +20,6 @@ Reproduce: the command in `evidence`, from a checkout whose `noodl.deploy.js` is
 Proposed fix (small): on `--local`, say the line as a note ("this is the development viewer; a live deploy will
 refuse it") and go on, keeping the refusal for live deploys. A ruling, because the refusal on `--local` may be meant
 as a rehearsal of the live refusal.
+
+Met again by P137 STK S2 (2026-12-11), on both local Workers of its drive (`--name p137-s2-shop`, `p137-s2-react`):
+the same refusal at step 2, and the same way past it (`--allow-development-engine`).

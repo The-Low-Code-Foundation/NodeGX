@@ -46,11 +46,29 @@ export type ServerEvent =
   | { kind: 'rule_refused'; target: string; op: string; rule: string }
   | { kind: 'server_error'; routeClass: string; status: number };
 
+/**
+ * S2: an event the browser script sent, as the contract's validator rebuilt it (`@nodegx/where-contract`). It keeps
+ * its `dt` (how long before the batch was sent it happened), which orders a visit's events without trusting the
+ * visitor's clock.
+ */
+export type { BrowserEvent } from '@nodegx/where-contract';
+import type { BrowserEvent } from '@nodegx/where-contract';
+
+export type AnyEvent = ServerEvent | BrowserEvent;
+
 /** One recorded event, as it lands in a batch row: the event, its time, and the visit it came from (if any). */
 export interface RecordedEvent {
+  /** When its row was written: the event's DAY is this one's, so a day is rolled up whole or not at all. */
   at: number;
   visit: string | null;
-  event: ServerEvent;
+  event: AnyEvent;
+  /** S2: the order within its visit (`at - dt` for a browser event). Defaults to `at`. */
+  order?: number;
+}
+
+/** The event's name, whichever sender recorded it. */
+export function eventName(ev: AnyEvent): string {
+  return 'kind' in ev ? ev.kind : ev.e;
 }
 
 /** A visit id is the browser's `crypto.randomUUID()`; anything else is dropped, so nothing else can ride in it. */
@@ -111,4 +129,19 @@ export function normalise(event: ServerEvent): ServerEvent {
     case 'server_error':
       return { kind: 'server_error', routeClass: cut(event.routeClass, 40), status: Math.trunc(Number(event.status)) || 500 };
   }
+}
+
+/** Why the ingest route kept a batch or not. Counted in memory, since the process started; never stored. */
+export interface IngestCounts {
+  kept: number;
+  /** The browser script is switched off on this backend (R7). */
+  off: number;
+  /** The contract's validator refused it (a sender's bug, or something that is not the script). */
+  invalid: number;
+  /** Over the analytics rate class, for one address (held in memory only, like every rate limit). */
+  rateLimited: number;
+  /** Past the day's share of the free plan's writes (R5). */
+  overCap: number;
+  /** Larger than 16 KB, or not JSON. */
+  unreadable: number;
 }

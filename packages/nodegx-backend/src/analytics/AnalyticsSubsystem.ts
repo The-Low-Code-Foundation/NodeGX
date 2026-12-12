@@ -16,6 +16,10 @@
  * Server signals are on by default (R7: they store nothing on the visitor's device). `analytics.json`'s
  * `serverSignals: false` turns them off.
  *
+ * S2: the browser script's batches arrive at `POST /analytics/events` ({@link AnalyticsSubsystem.ingest}). They are
+ * OFF by default (R7: not until the builder switches the script on), and `browserScript: true` turns them on; both
+ * switches are on the Journeys page (R18). What the route refused, and why, is counted in memory only.
+ *
  * @module nodegx-backend/analytics/AnalyticsSubsystem
  */
 import * as fs from 'fs';
@@ -26,8 +30,10 @@ import { writeDataJSON } from '../config/dataDirStore';
 import { CronScheduler, type SchedulerDispatcher, type SchedulerRegistry } from '../triggers/scheduler';
 import type { FireInput, FireOutcome, RejectionInput, TriggerResultShape } from '../triggers/dispatcher';
 import type { TriggerDef } from '../triggers/registry';
-import { AnalyticsStore, type SweepReport } from './AnalyticsStore';
-import { normalise, type ServerEvent } from './events';
+import { validateBatch } from '@nodegx/where-contract';
+
+import { AnalyticsStore, funnelSteps, type FunnelDef, type SweepReport } from './AnalyticsStore';
+import { normalise, type IngestCounts, type ServerEvent } from './events';
 import { readSummary, type ReadOptions, type Summary } from './reads';
 
 export const ANALYTICS_SWEEP_ID = '__analytics_sweep__';
@@ -44,12 +50,17 @@ export interface AnalyticsConfig {
   version: 1;
   /** R7: on by default. */
   serverSignals: boolean;
+  /** R7: OFF by default. The ingest route keeps nothing until the builder switches the browser script on. */
+  browserScript: boolean;
   sweep: { lastReport: SweepReport | null; nextRunAt: string | null };
 }
 
 function defaults(): AnalyticsConfig {
-  return { version: 1, serverSignals: true, sweep: { lastReport: null, nextRunAt: null } };
+  return { version: 1, serverSignals: true, browserScript: false, sweep: { lastReport: null, nextRunAt: null } };
 }
+
+// IngestCounts lives in events.ts (the readout and the admin app's typecheck read it without the subsystem).
+export type { IngestCounts } from './events';
 
 class AnalyticsConfigStore {
   private readonly file: string;
@@ -66,6 +77,7 @@ class AnalyticsConfigStore {
       return {
         version: 1,
         serverSignals: p.serverSignals !== false,
+        browserScript: p.browserScript === true,
         sweep: {
           lastReport: p.sweep?.lastReport ?? null,
           nextRunAt: typeof p.sweep?.nextRunAt === 'string' ? p.sweep.nextRunAt : d.sweep.nextRunAt
@@ -93,6 +105,11 @@ class AnalyticsConfigStore {
   }
   recordSweep(report: SweepReport): void {
     this.config.sweep.lastReport = report;
+    this.save();
+  }
+  setSwitches(next: { serverSignals?: boolean; browserScript?: boolean }): void {
+    if (typeof next.serverSignals === 'boolean') this.config.serverSignals = next.serverSignals;
+    if (typeof next.browserScript === 'boolean') this.config.browserScript = next.browserScript;
     this.save();
   }
 }
@@ -194,6 +211,8 @@ export interface AnalyticsSubsystemDeps {
   /** HST-016: the host keeps the clock. */
   wake?: (at: Date | null) => void;
   now?: () => number;
+  /** S2: the app id a browser batch must carry (the backend's own id). */
+  appId?: string;
 }
 
 export class AnalyticsSubsystem {
@@ -201,6 +220,7 @@ export class AnalyticsSubsystem {
   private readonly config: AnalyticsConfigStore;
   private readonly scheduler: CronScheduler;
   private readonly now: () => number;
+  private readonly counts: IngestCounts = { kept: 0, off: 0, invalid: 0, rateLimited: 0, overCap: 0, unreadable: 0 };
 
   constructor(private readonly deps: AnalyticsSubsystemDeps) {
     this.now = deps.now || (() => Date.now());
@@ -230,14 +250,61 @@ export class AnalyticsSubsystem {
     }
   }
 
+  /**
+   * S2: one body from the ingest route. Never throws and says nothing back: the route answers 204 whatever happens
+   * here (§3.1), so a visitor's page never waits on it or learns from it. The batch the store keeps is the one the
+   * contract's validator REBUILT from the fields it names, never the body as it came.
+   */
+  ingest(body: unknown): keyof IngestCounts {
+    const why = this.ingestWhy(body);
+    this.counts[why]++;
+    return why;
+  }
+
+  private ingestWhy(body: unknown): keyof IngestCounts {
+    if (!this.enabled || !this.config.get().browserScript) return 'off';
+    const checked = validateBatch(body, this.deps.appId ? { app: this.deps.appId } : {});
+    if (!checked.ok) return 'invalid';
+    try {
+      return this.store.appendBatch(checked.batch, this.now()) ? 'kept' : 'overCap';
+    } catch {
+      return 'overCap';
+    }
+  }
+
+  /** The route's own refusals that never reach {@link ingest} (too big, not JSON, rate limited). */
+  noteDropped(why: 'unreadable' | 'rateLimited'): void {
+    this.counts[why]++;
+  }
+
+  ingestCounts(): IngestCounts {
+    return { ...this.counts };
+  }
+
+  switches(): { serverSignals: boolean; browserScript: boolean } {
+    const c = this.config.get();
+    return { serverSignals: c.serverSignals, browserScript: c.browserScript };
+  }
+
+  setSwitches(next: { serverSignals?: boolean; browserScript?: boolean }): void {
+    this.config.setSwitches(next);
+  }
+
+  /** S2: save a funnel, and count it over the days already rolled up (the raw rows still kept). */
+  saveFunnel(f: FunnelDef): void {
+    const before = this.store.getFunnel(f.id);
+    this.store.saveFunnel(f);
+    if (!before || JSON.stringify(before.steps) !== JSON.stringify(f.steps)) this.store.rebuildFunnel(f, this.now());
+  }
+
   sweep(): SweepReport {
-    const report = this.store.sweep(this.now());
+    const report = this.store.sweep(this.now(), funnelSteps(this.store.listFunnels()));
     this.config.recordSweep(report);
     return report;
   }
 
   read(opts: ReadOptions = {}): Summary {
-    return readSummary(this.store, { now: this.now(), ...opts });
+    return readSummary(this.store, { now: this.now(), ...opts, switches: this.switches(), ingest: this.ingestCounts() });
   }
 
   lastSweep(): SweepReport | null {
