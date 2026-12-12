@@ -28,7 +28,7 @@
 import { injectIntoTemplate } from '@nodegx/module-inject';
 
 import type { PreviewReport } from '../validate';
-import { pageFromFiles, type DeployTemplate, type InPagePage } from './exportInPage';
+import { pageFromFiles, type DeployTemplate, type InPagePage, type ShowOptions } from './exportInPage';
 import { armed, TRACE_OWNER } from './armTrace';
 import { drawnElements } from './drawnElements';
 import { kitTags } from './kits';
@@ -36,7 +36,7 @@ import { kitTags } from './kits';
 export { exportInPage, importInputFromFiles, pageFromFiles } from './exportInPage';
 // The format's store and in-memory files (OWN-001), so one script holds, writes and shows a project.
 export { V2ProjectStore, memoryFiles, FormatRefusal } from '@nodegx/project-contract/format';
-export type { DeployTemplate, InPageLoad, InPagePage } from './exportInPage';
+export type { DeployTemplate, InPageLoad, InPagePage, ShowOptions } from './exportInPage';
 
 /** One value or signal crossing one wire — `TraceBuffer`'s event, unchanged. */
 export interface TraceEvent {
@@ -83,8 +83,11 @@ export interface PreviewOptions {
 }
 
 export interface Preview {
-  /** Renders this snapshot. Resolves once it is on screen, or with why it is not (the last good one stays). */
-  update(files: Record<string, string>): Promise<PreviewStatus>;
+  /**
+   * Renders this snapshot. Resolves once it is on screen, or with why it is not (the last good one stays).
+   * `show.component` starts it at that page or component instead of the app's start (P112-OWN008-PREVIEWPAGE).
+   */
+  update(files: Record<string, string>, show?: ShowOptions): Promise<PreviewStatus>;
   /**
    * The node library with no app on screen: the same hidden boot page `update` uses, with these files' kits (none
    * when omitted). What fills an editor's node picker before the person's app has run (P112-OWN008-LIBRARYFIRST).
@@ -261,7 +264,7 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
     }, traceIntervalMs);
   }
 
-  async function show(files: Record<string, string>): Promise<PreviewStatus> {
+  async function show(files: Record<string, string>, chosen?: ShowOptions): Promise<PreviewStatus> {
     let library: unknown;
     try {
       library = await libraryFor(files);
@@ -269,7 +272,7 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
       return { status: 'error', message: err instanceof Error ? err.message : String(err) };
     }
     const t0 = performance.now();
-    const page = await pageFromFiles(files, library, template);
+    const page = await pageFromFiles(files, library, template, chosen);
     const exportMs = performance.now() - t0;
     if (page.status !== 'ok') return page;
 
@@ -303,9 +306,9 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
   }
 
   return {
-    update(files) {
+    update(files, chosen) {
       // One at a time, in order: a slow export must not land after a newer one.
-      const run = pending.then(() => show(files));
+      const run = pending.then(() => show(files, chosen));
       pending = run.catch(() => undefined);
       return run;
     },

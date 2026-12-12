@@ -127,6 +127,23 @@ export type InPagePage =
   | { status: 'ok'; html: string; projectData: TSFixme; report: PreviewReport; warnings: string[] }
   | Exclude<InPageLoad, { status: 'ok' }>;
 
+/**
+ * P112-OWN008-PREVIEWPAGE — what an editor shows instead of the app's start: a page or a component, named as the export
+ * names it (`/#__page__/Home`, `/Todo/Header`) or as its folder (`__page__/Home`, `Todo/Header`). It becomes the app's
+ * root, so a page opens without its Router (no redirect to a sign-in page), and a component is drawn on its own.
+ */
+export interface ShowOptions {
+  component?: string;
+}
+
+/** The export's own name for `wanted`, or undefined: `/#__page__/Home` from `__page__/Home`, `/Todo/Header` from `Todo/Header`. */
+export function componentNamed(projectData: TSFixme, wanted: string): string | undefined {
+  const names = (projectData.components as { name: string }[]).map((c) => c.name);
+  const bare = wanted.replace(/^\/(#)?/, '');
+  const candidates = [wanted, '/' + bare, '/#' + bare];
+  return candidates.find((c) => names.includes(c));
+}
+
 /** `</script` inside an inline script ends it early; `<\/script` is the same string to the JS parser. */
 const inlineScript = (source: string) => `<script>${source.replace(/<\/(script)/gi, '<\\/$1')}</script>`;
 
@@ -138,11 +155,22 @@ const inlineScript = (source: string) => `<script>${source.replace(/<\/(script)/
 export async function pageFromFiles(
   files: Record<string, string>,
   nodeLibraryData: unknown,
-  template: DeployTemplate
+  template: DeployTemplate,
+  show: ShowOptions = {}
 ): Promise<InPagePage> {
   const loaded = load(files, nodeLibraryData);
   if (loaded.status !== 'ok') return loaded;
   const { project, projectData, report, warnings } = loaded;
+  if (show.component !== undefined) {
+    const chosen = componentNamed(projectData, show.component);
+    if (!chosen) {
+      project.dispose();
+      const names = (projectData.components as { name: string }[]).map((c) => c.name);
+      return { status: 'error', message: `No component "${show.component}" in this project. Its components: ${names.join(', ')}.` };
+    }
+    // The runtime starts from `rootComponent` and reads nothing else to choose (graphmodel `importComponentsFromExportData`).
+    projectData.rootComponent = chosen;
+  }
 
   // 🔴 Disposed when the page is made, whatever happens: a `ProjectModel` registers listeners on the one
   // `NodeLibrary` and its components with it, and nothing else ever removes them. Measured without this on the todo
