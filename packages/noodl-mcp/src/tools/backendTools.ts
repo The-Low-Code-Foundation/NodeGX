@@ -1497,7 +1497,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     ref: z
       .string()
       .optional()
-      .describe('The cloud function to invoke. Required for call-function and for-each; invalid on the others.'),
+      .describe('The cloud function to invoke. Required for call-function, and for for-each unless params.workflow names a workflow to run per item; invalid on the others.'),
     params: z
       .record(z.unknown())
       .optional()

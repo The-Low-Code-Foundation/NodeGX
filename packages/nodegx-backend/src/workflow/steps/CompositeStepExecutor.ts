@@ -64,7 +64,7 @@ export class CompositeStepExecutor implements StepExecutor {
       'call-function': new FunctionStepExecutor(getRunner),
       branch: new BranchStepExecutor(),
       switch: new SwitchStepExecutor(),
-      'for-each': new ForEachStepExecutor({ getRunner }),
+      'for-each': new ForEachStepExecutor({ getRunner, getPieceRunner: deps.getPieceRunner || (() => null) }),
       merge: new MergeStepExecutor(),
       transform: new TransformStepExecutor(),
       validate: new ValidateStepExecutor(),

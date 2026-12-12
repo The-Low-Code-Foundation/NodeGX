@@ -54,7 +54,9 @@ own booking, and nobody else does. To share one, give the step an `ACL` field (`
 **When the person must approve what the app does** (a price change, an email, a refund), the workflow asks them with a
 `propose` step and does the thing on its `approved` route. Don't build a table of suggestions and an approve button:
 the backend's inbox already does that. A run waits on one proposal, so when a review suggests many things, ask about
-each one in its own run. The review writes one row per suggestion. A row-change trigger
+each one in its own run. The review writes one row per suggestion: to go through every record it found, a `find-records`
+step then a `for-each` with `"workflow": "<piece>"` runs that piece once per record (it reads `body.item`), however many
+there are, so never write one step per record. A row-change trigger
 (`create_backend_trigger`, `type: "db-change"`) on that table's `create` starts a small workflow for each row:
 
 ```json

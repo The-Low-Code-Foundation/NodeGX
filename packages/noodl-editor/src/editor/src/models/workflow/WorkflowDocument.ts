@@ -320,6 +320,8 @@ export class WorkflowDocument extends Model {
     if (!kind) return null;
     const spec = this.specFor(kind);
     if (!spec?.invokesFunction) return null;
+    // OVN1211-REVIEWUNROLLED: a for-each that runs a workflow per item (`params.workflow`) has no function to point at.
+    if (kind === 'for-each' && !node.parameters?.ref && typeof node.parameters?.workflow === 'string' && node.parameters.workflow) return null;
 
     return resolveFunctionRef(node.parameters?.ref, {
       inProject: projectFunctionNames(),
