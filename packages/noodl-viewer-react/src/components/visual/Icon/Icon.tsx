@@ -24,7 +24,13 @@ export function Icon(props: IconProps) {
     if (props.iconSourceType === 'image' && props.iconImageSource !== undefined) {
       style.width = props.iconSize;
       style.height = props.iconSize;
-      return <img alt="" src={props.iconImageSource} style={style} />;
+      // YT1212-ICONIMAGE: a bare inline <img> stands on the text baseline and leaves room for descenders under it,
+      // so a 24px image made a 28px node and sat 2px above centre. The same zero-height line the glyph gets below.
+      return (
+        <div style={{ lineHeight: 0 }}>
+          <img alt="" src={props.iconImageSource} style={style} />
+        </div>
+      );
     } else if (props.iconSourceType === 'icon' && props.iconIconSource !== undefined) {
       style.fontSize = props.iconSize;
       style.color = props.iconColor;
