@@ -166,6 +166,10 @@ cost. Richard's ruling puts 2 and 3 first in order of building; the ranking says
 | 11 | **Prove the unproven parts in a real project**: workflows, search, backups, realtime (each built and graded, none used outside templates) | ½ each, inside the template harvest | appendix A | "in use" claims stay honest |
 | 12 | **The agent reads and writes single rows** (for seeding and checking), with the person's data treated as theirs | 1 | none of the 69 tools does (`toolGroups.ts:186-260`) | quality of the build loop |
 
+**Built since (not merged):** items 9 and 10 on branch `n6-scoped-key-guest` (overnight 2026-12-12): the guest
+account 41493e764, the key for one collection 9048c2db9; graded on Node and on workerd. See
+`dev-docs/reviews/overnight-2026-12-11/n6-scoped-key-guest.md`.
+
 Already owned, so not on this list: P132's last open items (Richard's BWF-009 sitting, BWF-008 item 3,
 P132-LISTLINETWOFIELDS) and P135's tools (ODT-004 to ODT-006).
 
