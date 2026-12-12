@@ -630,7 +630,8 @@ export class OAuthRoutes {
       route: 'auth/guest'
     });
     ctx.res.setHeader('Cache-Control', 'no-store');
-    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, sessionToken });
+    // HLT-024: every response that hands out a session carries `roles`, resolved (a new guest's, normally none).
+    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, roles: await this.deps.rolesForUser(userId), sessionToken });
   }
 
   /**
@@ -677,7 +678,8 @@ export class OAuthRoutes {
     });
     const wire = await this.deps.facade.wireRecord('_User', { ...user, ...saved, username, email, guest: false, emailVerified: false });
     ctx.res.setHeader('Cache-Control', 'no-store');
-    sendJSON(ctx.res, 200, { ...wire, sessionToken: token });
+    // HLT-024: after the spread, as `/login` does, so a stored `roles` column never outranks the live junction.
+    sendJSON(ctx.res, 200, { ...wire, roles: await this.deps.rolesForUser(user.objectId as string), sessionToken: token });
   }
 
   /**
