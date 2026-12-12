@@ -41,7 +41,8 @@ describe('WF-003 deploy assets — nginx covers the backend route table', () => 
     const alternation = /location\s+~\s+\^\/\(([^)]+)\)/g;
     let m: RegExpExecArray | null;
     while ((m = alternation.exec(NGINX_CONF)) !== null) {
-      for (const alt of m[1].split('|')) prefixes.add(alt.trim());
+      // `\.` is nginx's literal dot (`.well-known`, `analytics.js`): read it back as the dot the route table has.
+      for (const alt of m[1].split('|')) prefixes.add(alt.trim().replace(/\\\./g, '.'));
     }
     const prefixLoc = /location\s+\^~\s+\/([A-Za-z0-9_-]+)/g;
     while ((m = prefixLoc.exec(NGINX_CONF)) !== null) prefixes.add(m[1]);

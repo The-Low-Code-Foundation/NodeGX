@@ -248,9 +248,10 @@ if you hit it, add the segment to the `location ~ ^/(…)` alternation in
 
 **Reserved paths.** Because app and API share an origin, these top-level names
 belong to the backend and cannot be used by your app's own files or routes:
-`_admin`, `admin`, `aggregate`, `api`, `apps`, `auth`, `classes`, `config`,
-`executions`, `files`, `functions`, `health`, `hooks`, `login`, `logout`, `mcp`,
-`oauth`, `realtime`, `requestPasswordReset`, `users`, `verificationEmailRequest`.
+`.well-known`, `_admin`, `admin`, `aggregate`, `analytics`, `analytics.js`, `api`,
+`apps`, `auth`, `classes`, `config`, `connector`, `executions`, `files`,
+`functions`, `health`, `hooks`, `login`, `logout`, `mcp`, `oauth`, `proposals`,
+`realtime`, `requestPasswordReset`, `users`, `verificationEmailRequest`.
 
 ## Pointing the app at its backend
 
