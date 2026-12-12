@@ -31,6 +31,7 @@ import { buildRunPayload, spreadableBody } from '../workflow/runPayload';
 import { stepKindCatalog } from '../workflow/steps/kinds';
 import type { WorkflowDefinition, WorkflowInput, WorkflowRunResult } from '../workflow/types';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
+import { runSaid } from '../workflow/runSaid';
 
 /**
  * What the Workflows page's *Last run* column shows (BMG-009): the newest
@@ -45,6 +46,8 @@ export interface WorkflowLastRun {
   durationMs?: number;
   /** `cancelled` / `timeout` when the engine said so; the store's own status alone cannot. */
   engineStatus?: string;
+  /** P142 DUR-004: "waiting until 10 Jan 2027, 09:00 UTC", "resumed after a restart". */
+  said?: string;
 }
 
 /** `GET /admin/workflow-defs`. */
@@ -200,12 +203,15 @@ export class AdminWorkflowRoutes {
         const [last] = history.list({ workflowId: def.id, limit: 1 });
         if (!last) continue;
         const engineStatus = last.metadata && typeof last.metadata.engineStatus === 'string' ? last.metadata.engineStatus : undefined;
+        // P142 DUR-004: "waiting until …", "resumed after a restart", for the MCP's list and any other reader.
+        const said = runSaid(last.metadata as Record<string, unknown> | undefined);
         lastRuns[def.id] = {
           id: last.id,
           status: last.status,
           startedAt: last.startedAt,
           ...(last.durationMs !== undefined && last.durationMs !== null ? { durationMs: last.durationMs } : {}),
-          ...(engineStatus ? { engineStatus } : {})
+          ...(engineStatus ? { engineStatus } : {}),
+          ...(said ? { said } : {})
         };
       }
     }
@@ -364,10 +370,10 @@ export class AdminWorkflowRoutes {
     sendJSON(ctx.res, 200, { deleted: true, id: ctx.params.id });
   }
 
-  /** Cancel an in-flight run by its execution id. */
-  cancel(ctx: RequestContext): void {
-    const cancelled = this.subsystem().cancel(ctx.params.executionId);
-    if (!cancelled) throw new HttpError(404, `No active run "${ctx.params.executionId}"`);
+  /** Cancel an in-flight run by its execution id, or (P142) a run waiting on a long wait, which then never wakes. */
+  async cancel(ctx: RequestContext): Promise<void> {
+    const cancelled = await this.subsystem().cancelRun(ctx.params.executionId);
+    if (!cancelled) throw new HttpError(404, `No active or waiting run "${ctx.params.executionId}"`);
     sendJSON(ctx.res, 200, { cancelling: true, executionId: ctx.params.executionId });
   }
 }

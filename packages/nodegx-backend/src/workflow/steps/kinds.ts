@@ -1403,15 +1403,16 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     source: 'CF11-003',
     summary: 'Pauses the run for a fixed duration, cancellably.',
     whenToUse:
-      'Rate-limit a downstream API, or let an external system settle before the next step. For "run this later ' +
-      'on a clock", use a WF-005 schedule trigger instead — that costs nothing while it waits.',
+      'Rate-limit a downstream API, let an external system settle, or do the next step later: "send the check-in ' +
+      'email 30 days after the welcome". A wait of a minute or more ends the run and wakes it at the time, so it costs ' +
+      'nothing while it waits and survives a restart. For "run this every day", use a WF-005 schedule trigger.',
     invokesFunction: false,
     params: [
       { name: 'duration', type: 'number', required: true, description: 'How long to wait, in `unit`s. Must be > 0.' },
       {
         name: 'unit',
         type: 'enum',
-        enums: ['milliseconds', 'seconds', 'minutes', 'hours'],
+        enums: ['milliseconds', 'seconds', 'minutes', 'hours', 'days'],
         default: 'milliseconds',
         description: 'Unit for `duration`.'
       }
@@ -1420,14 +1421,22 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     output: '`{ waitedMs: number }`.',
     clientEquivalent:
       'Timer (displayName "Delay"), whose `duration` input this matches. Differences: browser timers are ' +
-      'frame-scheduled and free; this holds a real server process and a concurrency slot for the whole duration.',
+      'frame-scheduled and free; on the server a short wait holds a concurrency slot, and a long one ends the run ' +
+      'until it is woken.',
     notes: [
-      'COST AND OCCUPANCY (read this): a waiting run occupies one of the workflow\'s `concurrency` slots and keeps ' +
-        'the service process alive. There are no frames server-side and nothing is swapped out. A long wait is a ' +
-        'long-running server task, with the cost that implies on a metered host.',
-      'Capped at 24 hours; a longer wait is rejected at write time. Per-step and per-workflow timeouts still apply ' +
-        'and will interrupt a wait.',
-      'Cancelling the run aborts the wait immediately (it does not sleep out the remainder).'
+      'A WAIT OF A MINUTE OR MORE ENDS THE RUN (P142): the run is recorded `waiting until <time>`, its checkpoint is ' +
+        'kept with every record, its concurrency slot is free, and the backend wakes it at that time (a timer on Node, ' +
+        'the Durable Object\'s alarm on Cloudflare) to carry on from the next step in the same run record. A restart or ' +
+        'an eviction in between loses nothing. Cancelling the run (the same cancel as a running run) means it never wakes.',
+      'COST AND OCCUPANCY of a SHORTER wait (read this): a wait under a minute holds one of the workflow\'s ' +
+        '`concurrency` slots and the process for its length, so `concurrency: 1` and a short wait pace calls to an API. ' +
+        'If the process restarts during it, the wait runs again from the start.',
+      'Capped at 365 days (`unit: "days"`); a longer wait is rejected at write time. Inside a reusable piece ' +
+        '(`run-workflow`) a wait always holds the run, whose caller waits for it in memory, so it is capped at 24 hours ' +
+        'there. For "run this every day", use a schedule trigger.',
+      'Per-step and per-workflow timeouts still apply to a held wait and will interrupt it; a workflow\'s timeout ' +
+        'counts the time the run is running, not the time it spends waiting to be woken.',
+      'Cancelling a held wait aborts it immediately (it does not sleep out the remainder).'
     ]
   },
 
@@ -1438,8 +1447,8 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     source: 'CF11-003',
     summary: 'Waits until a target instant, or takes the `skipped` route if it has already passed.',
     whenToUse:
-      'Hold a run until an embargo time computed earlier in the workflow. Same cost warning as `wait`; for ' +
-      'anything more than minutes away, a schedule trigger is the right tool.',
+      'Hold a run until an embargo time computed earlier in the workflow, or a date a record holds (a renewal, a ' +
+      'reminder the day before). Like `wait`, a target a minute or more away ends the run and wakes it then.',
     invokesFunction: false,
     params: [
       {
@@ -1457,7 +1466,11 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     ],
     output: '`{ waitedMs: number, skipped: boolean, target: string }`.',
     clientEquivalent: 'None.',
-    notes: ['Subject to the same 24-hour cap and the same cancellation behaviour as `wait`.']
+    notes: [
+      'A target a minute or more away ends the run `waiting until <target>` and wakes it then, exactly as a long ' +
+        '`wait` does; a nearer one is held. Subject to the same 365-day cap (24 hours inside a reusable piece) and ' +
+        'the same cancellation behaviour as `wait`.'
+    ]
   },
 
   propose: {
@@ -1643,14 +1656,32 @@ export function stepKindCatalog(): StepKindCatalog {
 // Write-time validation
 // ---------------------------------------------------------------------------
 
-/** Hard ceiling on any single wait, in ms (24h). See the `wait` spec notes. */
-export const MAX_WAIT_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Hard ceiling on any single wait, in ms. P142 (ruling DR2): 365 days, since a wait of a minute or more ends the run
+ * and holds nothing; it was 24 hours while every wait held the process. See the `wait` spec notes.
+ */
+export const MAX_WAIT_MS = 365 * DAY_MS;
+
+/**
+ * P142 DR9: the ceiling on a wait that HOLDS its run in memory (inside a reusable piece, whose caller waits for it in
+ * memory, or on an engine that keeps no checkpoints): the old 24 hours.
+ */
+export const MAX_HELD_WAIT_MS = DAY_MS;
+
+/**
+ * P142 DR3: a wait this long or longer ends the run `waiting` and frees its slot; a shorter one is held, so a
+ * `concurrency: 1` workflow with a short wait still paces its calls.
+ */
+export const SUSPEND_WAIT_MIN_MS = 60 * 1000;
 
 export const WAIT_UNIT_MS: Record<string, number> = {
   milliseconds: 1,
   seconds: 1000,
   minutes: 60 * 1000,
-  hours: 60 * 60 * 1000
+  hours: 60 * 60 * 1000,
+  days: DAY_MS
 };
 
 function params(step: WorkflowStep): Record<string, unknown> {
@@ -1862,9 +1893,7 @@ export function validateStepShape(step: WorkflowStep): string[] {
       if (typeof p.duration !== 'number' || !Number.isFinite(p.duration) || p.duration <= 0) {
         errors.push(`${at}.params.duration must be a number > 0`);
       } else if (WAIT_UNIT_MS[unit] && p.duration * WAIT_UNIT_MS[unit] > MAX_WAIT_MS) {
-        errors.push(
-          `${at}: wait of ${p.duration} ${unit} exceeds the ${MAX_WAIT_MS}ms (24h) cap — use a schedule trigger`
-        );
+        errors.push(`${at}: wait of ${p.duration} ${unit} exceeds the 365-day cap — use a schedule trigger`);
       }
       break;
     }

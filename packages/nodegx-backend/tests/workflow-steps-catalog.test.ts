@@ -152,7 +152,8 @@ describe('WF-002 author documentation coverage', () => {
     // CF11-003's brief specifically required the server-side cost of waiting to
     // be explicit in the node's own documentation, not assumed.
     expect(doc).toMatch(/holds a concurrency slot/i);
-    expect(doc).toMatch(/24-hour ceiling|24h cap/i);
+    expect(doc).toMatch(/365 days/i); // P142: a long wait ends the run; the cap is 365 days
+    expect(doc).toMatch(/A wait of a minute or more ends the run/i);
     expect(doc).toMatch(/schedule\s+trigger/i);
   });
 

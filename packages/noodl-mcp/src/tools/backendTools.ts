@@ -2146,7 +2146,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       description:
         'Run a WF-001 workflow now with an optional payload, and get the run result (status, steps run/skipped, ' +
         'the execution id). The run is recorded in the execution history with per-step events, viewable in the ' +
-        'History Panel. Use this to test a workflow you just authored.',
+        'History Panel. Use this to test a workflow you just authored. A run that reaches a wait of a minute or more ' +
+        'ends `waiting` (its `said`: "waiting until …") and carries on by itself when the time comes.',
       inputSchema: {
         backendId: z.string().optional(),
         id: z.string().describe('The workflow id to run'),
@@ -2203,8 +2204,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Cancel a backend workflow run',
       description:
-        'Cancel an in-flight WF-001 run by its execution id (from run_backend_workflow or the execution history). ' +
-        'The engine stops scheduling further steps promptly and records the run as cancelled.',
+        'Cancel a WF-001 run by its execution id (from run_backend_workflow or the execution history): one in ' +
+        'flight, or one waiting on a long wait. It takes no further steps and is recorded as cancelled.',
       inputSchema: {
         backendId: z.string().optional(),
         executionId: z.string().describe('The execution id of the in-flight run')

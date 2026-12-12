@@ -57,6 +57,7 @@ import { AuditLog, ensureAuditTable } from './ops/audit';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
 import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
+import { ensureRunCheckpointTable, RunCheckpointStore } from './workflow/RunCheckpointStore';
 import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
 import { ScheduleClock } from './triggers/scheduleClock';
@@ -486,7 +487,9 @@ export class BackendService {
       backendId: this.options.backendId,
       backendName: this.options.backendName,
       // P139 PIL-001: a `propose` step's proposals are records (`_Proposal`), so they outlive the process.
-      getProposals: () => (this.facade ? new ProposalStore(this.facade) : null)
+      getProposals: () => (this.facade ? new ProposalStore(this.facade) : null),
+      // P142 DUR-001: so are the runs' checkpoints (`_RunCheckpoint`): a run outlives the process that started it.
+      ...(this.facade ? { checkpoints: new RunCheckpointStore(this.facade) } : {})
     });
 
     // 2.5 Realtime (BAK-001): the change bus taps the adapter's post-commit
@@ -512,6 +515,8 @@ export class BackendService {
     //     dispatcher becomes the bus's SECOND consumer via bus.subscribe(); no
     //     second tap. Webhook secrets share the one secrets.json convention.
     this.scheduleClock = this.options.scheduleWake ? new ScheduleClock(this.options.scheduleWake) : null;
+    // P142 DUR-003: a run waiting on a long wait is woken by the same clock as the schedules (a Durable Object's alarm).
+    if (this.scheduleClock) this.workflows.useHostClock(this.scheduleClock.wakeFor('runs'));
     this.triggers = new TriggerSubsystem({
       wake: this.scheduleClock?.wakeFor('triggers'),
       dataDir: this.options.dataDir,
@@ -805,10 +810,17 @@ export class BackendService {
     await this.runner.initialize();
     await this.runner.loadWorkflows();
 
-    // 5.5 WF-001 durability recovery: any execution left `running` from a prior
-    //     process (a restart mid-run) is marked failed+interrupted now — nothing
-    //     silently half-runs. In-memory runs do not resume (v1 policy).
-    const interruptedRecovered = this.workflows.start();
+    // 5.5 WF-001 durability recovery, P142: a run with a checkpoint carries on from its last step (or goes back to the
+    //     clock, when it waits on a long wait); an execution left `running` with none is marked failed+interrupted —
+    //     nothing silently half-runs.
+    const recovered = await this.workflows.start();
+    const interruptedRecovered = recovered.interrupted;
+    if (recovered.resumed > 0 || recovered.waiting > 0) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[nodegx-backend] P142: carrying on ${recovered.resumed} run(s) the last process was running; ${recovered.waiting} run(s) wait to be woken.`
+      );
+    }
 
     // P139 PIL-003: the built-in role that decides proposals without being an admin, on every backend from its first
     // start, so a `propose` step's default (`deciders: ["approver"]`) names a role that exists. Never re-created once
@@ -827,7 +839,7 @@ export class BackendService {
       // eslint-disable-next-line no-console
       console.warn(
         `[nodegx-backend] WF-001: marked ${interruptedRecovered} in-flight execution(s) as interrupted ` +
-          '(a prior run did not survive a restart; in-memory runs do not resume in v1).'
+          '(a prior run kept no checkpoint, so it could not carry on after the restart).'
       );
     }
 
@@ -845,6 +857,8 @@ export class BackendService {
     if (this.scheduleClock) {
       const { triggers, backups, files, analytics } = this;
       for (const sub of [triggers, backups, files, analytics]) if (sub) this.scheduleClock.register(() => sub.fireDue());
+      const workflows = this.workflows;
+      this.scheduleClock.register(() => workflows.fireDue());
     }
 
     return {
@@ -902,6 +916,9 @@ export class BackendService {
     if (this.triggers) {
       this.triggers.stop();
       this.triggers = null;
+    }
+    if (this.workflows) {
+      this.workflows.stop();
     }
     if (this.backups) {
       this.backups.stop();
@@ -1244,6 +1261,8 @@ export class BackendService {
     // P139 PIL-001: the proposals `propose` steps write, each holding its run's continuation. A system collection,
     // so the only way in is the proposal routes, which decide who may see and decide each one.
     if (this.facade) ensureProposalTable(this.facade);
+    // P142 DUR-001: the runs' checkpoints. A system collection: no front door reaches it.
+    if (this.facade) ensureRunCheckpointTable(this.facade);
   }
 
   /**

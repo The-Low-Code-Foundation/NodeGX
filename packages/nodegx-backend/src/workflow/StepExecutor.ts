@@ -101,6 +101,11 @@ export interface StepExecContext {
      * and then suspends. JSON-safe by construction.
      */
     snapshot?: () => RunSnapshot;
+    /**
+     * P142 DUR-003: this run keeps checkpoints and is not a piece, so a long wait may END it (`waitUntil` on the
+     * result) instead of holding it. Absent: a wait holds the run, as before.
+     */
+    maySuspend?: boolean;
   };
   /**
    * P138 BOS-002: the person who called the run through `POST /functions/<id>`. Present, it decides who a record step
@@ -158,6 +163,12 @@ export interface StepExecResult {
    * never learns which kind did it.
    */
   suspend?: { proposalId: string };
+  /**
+   * P142 DUR-003: the run ends HERE, `waiting` until this instant (epoch ms), and is woken then to carry on from the
+   * step after this one. `output` and `select` are what this step's outcome will be when it wakes (`waitedMs` is
+   * filled in then). Only when `ctx.run.maySuspend`; the engine writes the checkpoint, not the step.
+   */
+  waitUntil?: number;
 }
 
 export type StepExecReturn = Record<string, unknown> | StepExecResult;
@@ -165,7 +176,7 @@ export type StepExecReturn = Record<string, unknown> | StepExecResult;
 /** Build a routing result. */
 export function stepResult(
   output: Record<string, unknown>,
-  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown }; suspend?: { proposalId: string } } = {}
+  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown }; suspend?: { proposalId: string }; waitUntil?: number } = {}
 ): StepExecResult {
   return { [STEP_RESULT_BRAND]: true, output, ...opts };
 }
