@@ -21,7 +21,9 @@ export function App() {
   // BMG-014: signed in with the credential on a backend that has no admin
   // account yet — the setup step comes before anything else. A read-only
   // credential cannot make the account, so it sees the shell and a notice.
-  const setup = !!s.whoami && !s.whoami.adminAccount && !s.readonly;
+  // W3SC-APPROVERSETUPSCREEN: the step is the credential's. A person who signed in with their own account (an
+  // approver, a member of staff) cannot make the admin account either, and was shown this form in place of their pages.
+  const setup = !!s.whoami && !s.whoami.adminAccount && !s.readonly && !s.whoami.person;
   return (
     <>
       {s.whoami ? setup ? <Setup /> : <Shell /> : s.booting ? null : <Login error={s.loginError} />}
