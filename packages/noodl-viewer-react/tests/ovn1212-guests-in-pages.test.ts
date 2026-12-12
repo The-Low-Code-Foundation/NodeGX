@@ -172,4 +172,27 @@ describeOrSkip('OVN1212-GUESTPAGESUNTAUGHT: Noodl.Users signs a guest in and kee
     await users.Current.logOut();
     await expect(users.keepGuest({ email: 'x@example.com', password: 'pw' })).rejects.toMatch(/Nobody is signed in/);
   });
+
+  // OVN1212-STALESESSIONJAM: the backend ended the session (a password change ends them all); the page still holds it.
+  const endSessionOnTheBackend = async () => {
+    const dead = token();
+    expect(dead).toBeTruthy();
+    expect((await wire('POST', '/logout', {}, dead)).status).toBe(200);
+    expect((await wire('GET', '/users/me', undefined, dead)).status).toBeGreaterThanOrEqual(400);
+  };
+
+  it('STALESESSIONJAM: after the backend ends the session, Log In with good details signs in', async () => {
+    await users.logIn({ username: 'pip@example.com', password: 'pw-pip-123' });
+    await endSessionOnTheBackend();
+    await users.logIn({ username: 'pip@example.com', password: 'pw-pip-123' });
+    expect(users.Current?.id).toBe(guestId);
+    expect((await wire('GET', '/users/me', undefined, token())).status).toBe(200);
+  });
+
+  it('STALESESSIONJAM: after the backend ends the session, Log Out signs the page out', async () => {
+    await endSessionOnTheBackend();
+    await users.Current.logOut();
+    expect(users.Current).toBeUndefined();
+    expect(token()).toBeUndefined();
+  });
 });
