@@ -168,12 +168,25 @@ class UsageError extends Error {
   }
 }
 
+/** What only a `read` step takes (a `text`, `url` or `expression` could have been meant for a tap or a wait). */
+const READ_ONLY_KEYS = ['look', 'variable', 'storage', 'stub', 'console_errors', 'network_errors', 'other_origins'];
+
 /** The one verb a step names, or a usage error naming what is wrong with it. */
 function verbOf(step, n) {
   if (!step || typeof step !== 'object' || Array.isArray(step)) {
     throw new UsageError(`Step ${n} is not an object: ${JSON.stringify(step)}.`);
   }
   const verbs = Object.keys(step).filter((k) => VERBS.includes(k));
+  // YT1212-DRIVESTEPHINT — `{ console_errors: true, expect: [] }` was refused five times across two builds with the
+  // list of verbs and no word that the key is one of `read`'s. The step is written out, since that is what is retyped.
+  const misplaced = verbs.length === 0 ? Object.keys(step).find((k) => READ_ONLY_KEYS.includes(k)) : undefined;
+  if (misplaced) {
+    const fixed = { read: { [misplaced]: step[misplaced] }, ...('expect' in step ? { expect: step.expect } : {}) };
+    throw new UsageError(
+      `Step ${n} names no verb: \`${misplaced}\` is something a \`read\` step reads, not a step of its own. ` +
+        `Write it as ${JSON.stringify(fixed)}.`
+    );
+  }
   if (verbs.length !== 1) {
     throw new UsageError(
       `Step ${n} must name exactly one of ${VERBS.join(', ')}; it names ${verbs.length ? verbs.join(' and ') : 'none'} ` +
