@@ -437,6 +437,26 @@ const FORMULA_DEFS: Record<string, FormulaDef> = {
       return asNumber(a, name, 0) / by;
     }
   },
+  // OVN1212-NOREMAINDER: "every 15 minutes", "every other week", "an even number". A spreadsheet's MOD: the result
+  // takes the divisor's sign, so a person counting backwards gets what they expect.
+  remainder: {
+    group: 'numbers',
+    label: 'Remainder',
+    sentence: 'what is left of {number} after dividing by {by}',
+    args: [
+      { name: 'number', label: 'number', type: 'number' },
+      { name: 'by', label: 'divided by', type: 'number' }
+    ],
+    returns: 'number',
+    description: 'What is left over after dividing the first number by the second (-1 by 15 leaves 14). Dividing by zero fails the step.',
+    example: { $fn: 'remainder', args: [{ $path: 'body.minutes' }, 15] },
+    apply: ([a, b], name) => {
+      const by = asNumber(b, name, 1);
+      if (by === 0) throw new FormulaError(`"${FORMULA_DEFS[name].label}" cannot divide by zero.`);
+      const n = asNumber(a, name, 0);
+      return n - by * Math.floor(n / by);
+    }
+  },
   round: {
     group: 'numbers',
     label: 'Round',
