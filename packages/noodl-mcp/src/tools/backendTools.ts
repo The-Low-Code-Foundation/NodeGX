@@ -22,6 +22,7 @@ import { BackendClient, boundBackendId, listBackends, listDeployedBackends, onli
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
+import { TEMPLATE_IDS, type TemplateId } from '../../../nodegx-backend/src/email/templates';
 import { bodyNames, piecesRunBy, runnersOf } from '../../../nodegx-backend/src/workflow/pieces';
 import type { WorkflowDefinition } from '../../../nodegx-backend/src/workflow/types';
 import { patchAutomations, patchFileRules, patchRules, patchSignup, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
@@ -59,6 +60,12 @@ const scopeList = z
  * and what it is now; and on an app that is online the write is refused until the person allows it (the client's
  * rule, GUILD-MCPLOCALONLY).
  */
+/**
+ * Every template the backend sends (W3SC-EMAILTEMPLATEENUM): the backend's own list, so a template it gains is one the
+ * tools take. The three tools named two of four, so the sign-in link's wording could be listed and never changed.
+ */
+const EMAIL_TEMPLATE_IDS = TEMPLATE_IDS as [TemplateId, ...TemplateId[]];
+
 const RESERVED_RECORD_FIELDS = ['objectId', 'createdAt', 'updatedAt'];
 function recordRoute(collection: string, objectId?: string): string {
   if (collection.startsWith('_')) {
@@ -352,7 +359,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
     {
       title: 'List backend email templates',
       description:
-        'Enumerate this backend\'s email templates (currently: passwordReset, verifyEmail). For each: the ' +
+        'Enumerate this backend\'s email templates (passwordReset, verifyEmail, magicLink, emailCode). For each: the ' +
         'shipped default, any per-backend override, the effective (merged) template actually sent, and whether ' +
         'it is overridden.',
       inputSchema: { backendId: z.string().optional().describe('Which backend (omit if exactly one is running)') }
@@ -371,7 +378,7 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
       description: 'Render a template (default merged with any override) against sample variables, without sending anything.',
       inputSchema: {
         backendId: z.string().optional(),
-        templateId: z.enum(['passwordReset', 'verifyEmail']).describe('Which template to preview')
+        templateId: z.enum(EMAIL_TEMPLATE_IDS).describe('Which template to preview')
       }
     },
     guarded(async ({ backendId, templateId }) => {
@@ -1210,10 +1217,11 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       description:
         'Override one email template\'s subject/text/html for this backend. Omitted fields fall back to the ' +
         'shipped default (a partial override, not a full replacement). Use {{variable}} for interpolation — ' +
-        'passwordReset gets appName/username/resetUrl/expiresIn; verifyEmail gets appName/username/verifyUrl.',
+        'passwordReset gets appName/username/resetUrl/expiresIn; verifyEmail gets appName/username/verifyUrl; ' +
+        'magicLink (the sign-in link) gets appName/magicLinkUrl/expiresIn; emailCode gets appName/code/expiresIn.',
       inputSchema: {
         backendId: z.string().optional(),
-        templateId: z.enum(['passwordReset', 'verifyEmail']),
+        templateId: z.enum(EMAIL_TEMPLATE_IDS),
         subject: z.string().optional(),
         text: z.string().optional(),
         html: z.string().optional()
@@ -1235,7 +1243,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Reset a backend email template to its default',
       description: 'Remove a template override so it reverts to the shipped default.',
-      inputSchema: { backendId: z.string().optional(), templateId: z.enum(['passwordReset', 'verifyEmail']) }
+      inputSchema: { backendId: z.string().optional(), templateId: z.enum(EMAIL_TEMPLATE_IDS) }
     },
     guarded(async ({ backendId, templateId }) => {
       const client = await requireBackend(backendId);
