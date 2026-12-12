@@ -93,8 +93,8 @@ So the program cannot do the thing itself, and cannot approve its own proposal. 
 (`GET /proposals`, `POST /proposals/:id/decide`): the window holds no rule.
 
 **The window** is four files. `window.js` draws and decides. `proposals.js` is the only place that knows the
-proposals routes: `@nodegx/client` has no call for them yet, so it uses the client's `request`. When the client gains
-proposals calls, change that one file.
+inbox: it calls `@nodegx/client`'s `proposals` (`list`, `get`, `approve`, `edit`, `reject`). To show proposals another
+way, change that one file.
 
 To fit it to your app, change three things together: the values in the workflow's `propose` step, the tables its
 approved route writes, and the `KINDS` and `LABELS` at the top of `window.js` (the words a person reads). A kind the
