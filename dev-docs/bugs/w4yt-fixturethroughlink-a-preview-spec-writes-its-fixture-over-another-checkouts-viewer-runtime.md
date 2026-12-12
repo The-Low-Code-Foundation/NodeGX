@@ -54,5 +54,8 @@ Not in this fix:
 - The two overwritten files. The primary's was put back on 2026-12-12 at 21:51 from the copy in
   `OpenNoodl-worktrees/w3-landing-prep` (sha-256 `0fe9e4513db858085a12850107c1b1f939cc800f72c251687a958a3b6e991e18`,
   17,336,782 bytes, the same on both sides after the copy), and the stray 23-byte LICENSE.txt removed.
-  `w3-integration`'s is still the fixture, with its stray LICENSE.txt: that worktree belongs to the cut, whose next
-  session rebuilds the viewer (`npm run build:editor:_viewer`).
+  `w3-integration`'s was put back on 2026-12-12 at 22:20 (w4-recut). Its 16:48 folder had not been built in place:
+  it was unpacked from a packed `@nodegx/preview`, so the file and its 905-byte LICENSE.txt were copied back from the
+  cut's own `nodegx-preview-0.2.11.tgz` (production build, 1,820,805 bytes, sha-256
+  `10edc440644145f6a21c0b0756da843f5a7cc2e583edd36e361a7836374c80a2`, the same bytes as the 16:48 source). No build
+  ran there. Never use `npm run build:editor:_viewer` in a worktree: it runs `npm i` first.
