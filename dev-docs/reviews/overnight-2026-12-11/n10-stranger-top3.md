@@ -100,7 +100,7 @@ meets, one row per commit, each spec red then green.
 | OVN1212-CLIENTFNDATES (medium) | **fixed** | 4e302a374 | client `test/ovn1212-fn-dates.test.mjs` 1 of 2 red → 2/2 | client package 18/18 (5 files) |
 | OVN1212-WORKFLOWFROMPAGEUNTAUGHT (medium) | **skipped, measured** | (row note 55fa7c2b9) | | |
 | OVN1212-LOGINPOSITIONAL (low) | **fixed** | b915e51be | viewer-react `ovn1212-guests-in-pages` +2 cases, red → 8/8 | viewer-react signinrace, nda-004, userservice-backend-resolution 64/64; core-ui scriptNodeApi 17/17 |
-| OVN1212-NOREMAINDER (low) | **fixed** | 80f61b1ab | backend `ovn1212-remainder` 3/3 red → 3/3 | workflow-formulas + workflow-steps 84/84 |
+| OVN1212-NOREMAINDER (low) | **fixed** | 80f61b1ab | backend `ovn1212-remainder` 3/3 red → 3/3 | workflow-formulas + workflow-steps 87/87 |
 | OVN1212-SIGNUPRULENOTOOL (low) | **fixed** | d5ef98007 | mcp `ovn1212SignupRule` red → green; create-nodegx BKO-009 red → green | mcp backendTools, toolDisclosure (budget), own026ProvisionEnforces 53/53; tsc clean |
 | OVN1212-CALLABLEWRITESDENIED (low) | **fixed** | 2f1a65ccc | backend `ovn1212-callable-writes-denied` 2 of 3 red (src diff reversed) → 3/3 | pieces, workflow-validate-http, both validate-says 25/25; tsc clean |
 | OVN1212-ZONELESSDATES (low) | **fixed** | a4b07fcc8 | backend `ovn1212-zoned-dates` 4 of 5 red → 5/5 | workflow-formulas + remainder 50/50; tsc clean |
