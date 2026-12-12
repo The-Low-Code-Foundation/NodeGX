@@ -54,6 +54,14 @@ changed on disk since this store read it), `exists`, `missing`, `unknown-compone
 | `@nodegx/project-contract/world` | the files under a project's `docs/world/`: what a person said about their world |
 | `@nodegx/project-contract/schemas/*.schema.json` | the schemas as files |
 
+Each file's `$schema` (`https://opennoodl.dev/schemas/nodes-v2.json`, …) is the schema's id, the key `SCHEMA_IDS` and
+`validateSchema` use; nothing is served at that address. For your code editor's checking, map the ids to the files this
+package ships, in VS Code's `.vscode/settings.json` for example:
+
+```json
+{ "json.schemas": [{ "fileMatch": ["components/**/nodes.json"], "url": "./node_modules/@nodegx/project-contract/schemas/nodes.schema.json" }] }
+```
+
 The schemas check each file's shape. Whether a node's ports and wires make sense needs the node library, which this
 package doesn't carry: that check is the NodeGX editor's and `@nodegx/mcp`'s (`validate_project`). The node library
 itself, as data, is `@nodegx/node-spec`.
