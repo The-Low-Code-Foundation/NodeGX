@@ -49,6 +49,7 @@ import type { ProjectBinding } from '../project/ProjectBinding';
 import type { ProjectStore } from '../project/ProjectStore';
 import { guarded, jsonResult } from './util';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
+import { functionCallName } from '../backend/functionTarget';
 
 const collectionSchema = z.object({
   name: z.string().describe('Collection name, e.g. "Puppy"'),
@@ -293,8 +294,23 @@ export function registerProvisionTools(server: McpServer, binding: ProjectBindin
       const client = await requireBackend(args.backendId, boundBackendId(binding));
       const result = await deployProjectCloudFunctions(store.projectDir, client, { force: args.force });
 
+      // W3SC-FUNCTIONCALLNAME: `name` is the component's path ("/#__cloud__/Cloud Functions/Start Run"), and the
+      // backend answers to it without the cloud prefix. The asteroids stranger found the second by probing.
+      const callable = result.functions
+        .filter((f) => f.status !== 'failed')
+        .map((f) => ({ function: f.name, callAs: functionCallName(f.name) }));
       return jsonResult({
         ...result,
+        ...(callable.length
+          ? {
+              callable,
+              calling:
+                'From code a function is called by `callAs`: `client.functions.call(callAs, params)` in @nodegx/client, ' +
+                '`POST /functions/<callAs>` over HTTP. A function nobody has set a rule for answers signed-in callers ' +
+                '(anyone, when its Request node allows calls without sign-in) and "Permission denied" to the rest; ' +
+                'set_function_permissions changes who may call it.'
+            }
+          : {}),
         backendId: client.descriptor.id,
         backendName: client.descriptor.name,
         endpoint: `http://127.0.0.1:${client.descriptor.port}`,

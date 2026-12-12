@@ -89,3 +89,8 @@ export function checkStepFunctionRefs<S extends { id?: unknown; kind?: unknown; 
   }
   return out;
 }
+
+/** W3SC-FUNCTIONCALLNAME — the name a deployed cloud function answers to: its component path without the cloud prefix. */
+export function functionCallName(componentName: string): string {
+  return componentName.replace(/^\/?#__cloud__\//, '');
+}
