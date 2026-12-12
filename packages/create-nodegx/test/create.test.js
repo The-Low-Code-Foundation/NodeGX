@@ -124,6 +124,11 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   // W3SC-CALLTHATWAITS (w3 stranger round, 2026-12-12): the recipe-site stranger's page got `null` from a call that
   // reached `propose` and had to work out why. Graded live by the round's site-worker-arm ("the answer says it waits").
   assert.match(plain, /A call that reaches a `propose` step answers its\s+caller at once with nothing \(`functions\.call` resolves `null`\)/);
+  // W3SC-GUESTRATELIMIT: the word-game stranger made a new guest with every headless run, met the backend's limit
+  // (`GUEST_POLICY` in nodegx-backend/src/server/oauth-routes.ts: ten an hour from one address) four times, waited
+  // about twenty of its forty-five minutes and never wrote its report. Both skills that teach guests say the limit.
+  assert.match(plain, /at most\s+ten new guests an hour from one address, so a test signs its guest in once and keeps that session/);
+  assert.match(first, /at most ten new guests an hour from one address[\s\S]*every headless test run[\s\S]*keep one\s+browser's session/);
   // W3SC-NONJSWIRE: the visit-dashboard stranger wrote its sender in Python and read the client's source for the wire.
   // Each fact here is one its script used and the round graded (13/13, and 12/12 on workerd).
   assert.match(plain, /A script in another language[\s\S]*`Authorization: Bearer <key>`[\s\S]*"_method": "GET"[\s\S]*"__type": "Date"/);

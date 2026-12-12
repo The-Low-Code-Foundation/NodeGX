@@ -116,6 +116,10 @@ device. Only the session reaches a guest, so offer to keep it before it matters.
 rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it). Don't make your
 own guest with a random name and password.
 
+The backend starts at most ten new guests an hour from one address. A browser that already has its guest costs
+nothing, but every fresh browser is a new guest, and so is every headless test run. When you test, keep one
+browser's session and use it again. Otherwise the eleventh guest reads "Too many requests" and waits some minutes.
+
 ## Never twice is the backend's job
 
 When something may never happen twice (a court at an hour, one vote each, an email used once), declare it unique
