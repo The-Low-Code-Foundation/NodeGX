@@ -37,6 +37,9 @@ The locked defaults let a signed-in person read and change only the records they
   so a top-ten board would show one row.
 - **Something people read before signing in:** `find` and `get` `"public"`.
 - **Something only server logic writes:** `create` `"nobody"`, and the write happens in a workflow with `"runAs": "system"` (section 3): without it the workflow writes as the caller, and the table refuses them.
+- **A row someone may change one field of** (tick `paid`, never the amount): a table's rule covers the whole row. A
+  role that may `update` the table may change every field of it. Set `update` to `"nobody"`. A callable workflow with
+  `"runAs": "system"` (section 3) changes the one field. Its `functions.<id>` rule says who may call it.
 
 Test it as two people: what one makes, the other must not change.
 
@@ -101,7 +104,9 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
   (`createClient({ url, session })`): a new guest for every check is refused at the eleventh.
 - **Records:** `find`, `first`, `get`, `create`, `update` (`ifMatch` refuses the write if the row changed under you),
   `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs that field unique,
-  declared with the table (`unique: ["player"]`, section 1).
+  declared with the table (`unique: ["player"]`, section 1). It takes one field. For a table unique on a pair
+  (`unique: [["site", "hour"]]`), `create` the row. When the backend refuses a second one, `find` the first and
+  `update` it.
 - **Files:** `files.upload(name, data, { private: true })` returns the stored file. Keep its `name`: the backend adds a
   prefix to the one you gave. `files.url(storedName)` gives a signed address for a private file. `readers` names roles
   (`'role:crew'`), never a person's id.
