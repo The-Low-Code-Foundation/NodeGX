@@ -14,6 +14,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { copyBuildFolder } from './helpers';
+
 const PKG_ROOT = path.resolve(__dirname, '..');
 const ENGINE_BUNDLE = path.join(PKG_ROOT, 'dist/nodegx-deploy.cjs');
 const REAL_DEPLOY_DIR = path.resolve(PKG_ROOT, '../noodl-editor/src/external/deploy');
@@ -63,7 +65,7 @@ describe('OWN-011 — the runtime an installed package carries', () => {
   });
 
   it('with dist/external/deploy beside the bundle, it deploys, and from that copy', () => {
-    fs.cpSync(REAL_DEPLOY_DIR, path.join(dist, 'external', 'deploy'), { recursive: true });
+    copyBuildFolder(REAL_DEPLOY_DIR, path.join(dist, 'external', 'deploy')); // W4YT-FIXTURETHROUGHLINK: a copy, never a link
     const out = path.join(install, 'site');
 
     const result = deploy(out);

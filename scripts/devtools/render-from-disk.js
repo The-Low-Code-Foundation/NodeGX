@@ -517,6 +517,18 @@ function inlineScriptJson(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
+/**
+ * YT1212-HEADLESSHEAD — the project's own head code (`settings.headCode`), where the deployed page puts it: after the
+ * design tokens, before the host stylesheet (`HtmlProcessor`, `static/deploy/index.html`). It was left out, so a
+ * theme tag, an override or a font the app sets there was missing from the one render meant to prove the app works
+ * ("The headless test page leaves out custom head code", and the agent went and scripted a browser of its own).
+ * Verbatim, as the deploy writes it: it is HTML the person wrote for their page's head.
+ */
+function projectHeadCode(projectData) {
+  const code = projectData && projectData.settings ? projectData.settings.headCode : undefined;
+  return typeof code === 'string' ? code : '';
+}
+
 /** Text for the `<title>` element: the same parser reads it as raw text up to `</title>`. */
 function escapeHtmlText(text) {
   return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -571,6 +583,7 @@ function buildHtml(cb) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>${escapeHtmlText(projectData.name)}</title>
 ${tokens}
+${projectHeadCode(projectData)}
 ${productHostStyle()}
 </head><body><div id="root"></div>
 <script src="/react19/react.production.min.js"></script>

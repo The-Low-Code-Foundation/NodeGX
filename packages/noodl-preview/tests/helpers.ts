@@ -33,6 +33,24 @@ export function assertPrerequisites(): void {
   }
 }
 
+/**
+ * Copies a build folder (the viewer runtime in `noodl-editor/src/external/deploy`) for a spec to change.
+ *
+ * W4YT-FIXTURETHROUGHLINK: in a worktree that folder can be a link to another checkout's build. `fs.cpSync` copies a
+ * link as a link, so the "copy" was the real folder, and the spec's fixture was written over that checkout's runtime.
+ * The link is followed first, and links inside are followed too, so what comes back is always this spec's own files.
+ */
+export function copyBuildFolder(from: string, to: string): void {
+  // By hand, not `fs.cpSync(…, { dereference: true })`: on Node 22.22 that still copied a link inside as a link.
+  const source = fs.realpathSync(from);
+  if (!fs.statSync(source).isDirectory()) {
+    fs.copyFileSync(source, to);
+    return;
+  }
+  fs.mkdirSync(to, { recursive: true });
+  for (const name of fs.readdirSync(source)) copyBuildFolder(path.join(source, name), path.join(to, name));
+}
+
 /** Copies a fixture into a temp dir so specs can mutate it freely. */
 export function scratchCopy(fixture: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'noodl-preview-test-'));

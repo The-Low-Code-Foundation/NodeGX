@@ -10,8 +10,9 @@ A free Cloudflare account is enough.
 The command prints a numbered step at a time. Each step's line ends with a link to its section below. When a step
 stops, the command prints that link again under the reason.
 
-You need Node.js 20 or newer. Run every command in a terminal: Terminal on a Mac, Command Prompt or PowerShell on
-Windows.
+You need Node.js 22.12 or newer (`node --version` says which you have). The sign-in runs wrangler, Cloudflare's own
+command line, and wrangler refuses anything older. Run every command in a terminal: Terminal on a Mac, Command Prompt
+or PowerShell on Windows.
 
 ## Sign in to Cloudflare {#sign-in}
 

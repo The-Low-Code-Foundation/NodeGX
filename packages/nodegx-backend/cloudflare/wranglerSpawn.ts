@@ -23,6 +23,39 @@ export interface WranglerHost {
 
 export const NPX_WRANGLER = ['--yes', 'wrangler@4'];
 
+/**
+ * The oldest Node.js the wrangler that npx fetches starts on (YT1212-NODE22): wrangler 4.166.0 and 4.171.1 both declare
+ * `engines.node: ">=22.12.0"`, read on 2026-12-12. On anything older wrangler prints one line of its own and exits, and
+ * a person who typed `npx @nodegx/backend sign-in cloudflare` never learns which Node NodeGX wanted.
+ * `@nodegx/backend`'s bin keeps the same number in `bin/wrangler-node.js` (it runs before the deploy is loaded); its
+ * test reads this line, so the two cannot drift.
+ */
+export const WRANGLER_NODE_FLOOR = '22.12.0';
+
+/** True when `version` (`process.versions.node`) is below `floor`. */
+export function nodeOlderThan(version: string, floor: string = WRANGLER_NODE_FLOOR): boolean {
+  const parts = (v: string) => v.split('.').map((n) => parseInt(n, 10) || 0);
+  const [a, b] = [parts(version), parts(floor)];
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
+/**
+ * What to say INSTEAD of starting wrangler, or null (YT1212-NODE22). Only when `command` is the npx route, which
+ * always fetches the newest wrangler 4: a wrangler the person installed or named (`NODEGX_WRANGLER`) may be an older
+ * one that runs on this Node, so it is started and left to speak for itself.
+ */
+export function wranglerNodeRefusal(command: string[], nodeVersion: string = process.versions.node): string | null {
+  if (!command.includes(NPX_WRANGLER[1]) || !nodeOlderThan(nodeVersion)) return null;
+  const floor = WRANGLER_NODE_FLOOR.replace(/\.0$/, '');
+  return (
+    `This step runs wrangler, Cloudflare's own command line, and wrangler 4 needs Node.js ${floor} or newer. ` +
+    `This is Node.js ${nodeVersion}, so wrangler was not started. Run the same command on a newer Node.js: install one ` +
+    'from https://nodejs.org, or with nvm: `nvm install 22`, then `nvm use 22` (`node --version` says which one a ' +
+    'terminal uses). Nothing about the app or the command changes.'
+  );
+}
+
 /** npm's `npx-cli.js` for this node on Windows: beside `node.exe`, else beside the npm running us (`npm_execpath`). */
 export function windowsNpxCli(host: Pick<WranglerHost, 'env' | 'execPath' | 'exists'>): string | null {
   const p = path.win32;

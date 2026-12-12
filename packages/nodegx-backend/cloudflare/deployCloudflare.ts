@@ -38,7 +38,7 @@ import { applyProject, type AdminCall } from './applyProject';
 import { ApiDeployError, chooseRoute, deployThroughApi, type ApiDeployResult } from './deployApi';
 import { guideLink, secretNamesRead, secretsReport, type GuideSection, type SecretsListing } from './guide';
 import { domainProblem, emailProblem, workerNameFrom, workerNameProblem, wranglerConfig } from './wranglerConfig';
-import { realHost, spawnFailure, wranglerCommandFor } from './wranglerSpawn';
+import { realHost, spawnFailure, wranglerCommandFor, wranglerNodeRefusal } from './wranglerSpawn';
 import { projectEnvSecretNames } from '../src/config/projectEnvFile';
 
 /** Where this file is: `packages/nodegx-backend/cloudflare` (the launcher sets it; the bundle's own dir is `.build`). */
@@ -483,6 +483,12 @@ export function wranglerCommand(): string[] {
 
 function wrangler(args: string[], cwd: string, opts: { quiet?: boolean } = {}): { status: number; out: string; started: boolean } {
   const [cmd, ...pre] = wranglerCommand();
+  // YT1212-NODE22: on a Node.js the newest wrangler refuses, say which Node is needed instead of printing its one line.
+  const tooOld = wranglerNodeRefusal([cmd, ...pre]);
+  if (tooOld) {
+    if (!opts.quiet) process.stdout.write(`  │ ${tooOld}\n`);
+    return { status: 1, out: tooOld, started: false };
+  }
   const run = spawnSync(cmd, [...pre, ...args], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   const unstarted = spawnFailure([cmd, ...pre], run.error);
   const out = unstarted ?? `${run.stdout || ''}${run.stderr || ''}`;
@@ -761,6 +767,9 @@ export async function deploy(o: DeployOptions): Promise<number> {
     const port = o.port || 8787;
     fs.writeFileSync(path.join(dir, '.dev.vars'), `NODEGX_ADMIN_TOKEN=${record.adminToken}\n`, { mode: 0o600 });
     const [cmd, ...pre] = wranglerCommand();
+    // YT1212-NODE22: said before the 90 seconds a `wrangler dev` that never started would be waited for.
+    const tooOld = wranglerNodeRefusal([cmd, ...pre]);
+    if (tooOld) throw new DeployError(tooOld);
     const child = spawn(cmd, [...pre, 'dev', '--config', 'wrangler.toml', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', path.join(dir, '.state')], {
       cwd: dir,
       stdio: ['ignore', 'pipe', 'pipe'],

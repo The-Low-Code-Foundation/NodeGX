@@ -62,7 +62,8 @@ cannot buy names.
 
 ## What it needs
 
-- Node.js 20 or newer, and npm.
+- Node.js 22.12 or newer, and npm. The sign-in runs wrangler, which refuses anything older; the command says so
+  and how to get a newer one.
 - A Cloudflare account. wrangler (Cloudflare's command line) is fetched by `npx` the first time.
 
 ## Licence

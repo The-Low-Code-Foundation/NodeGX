@@ -16,8 +16,10 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
 ## The steps
 
 1. **Check the app first.** Read it (`npx -y @nodegx/mcp <the app's folder> --graph`, or the `read_graph` tool) and
-   check it works in the preview. Then ask the person the security question from the practice round. Where is each
-   kind of data stored, and who can read it? An app online is public: anyone with the address can open it.
+   check it works in the preview. Then tell the person three things about this app: where each kind of data is stored,
+   who can read it, and what someone gets who opens the backend's address without signing in. Say how you checked
+   each one. An app online is public: anyone with the address can open it. Ask them whether to put it online as it
+   is, and wait for their answer before step 2. Don't sign in or put anything online while you wait.
 2. **Sign in, once per computer:**
    ```sh
    npx @nodegx/backend sign-in cloudflare
@@ -26,7 +28,8 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
    sign in, or make a free account there, and click Allow. Tell them that before you run it. The command waits until
    they have clicked. If it can't open a browser from your shell, ask them to run it themselves: in Claude Code they
    type `! npx @nodegx/backend sign-in cloudflare` in the chat. `npx @nodegx/backend whoami cloudflare` says
-   which account this computer is signed in to.
+   which account this computer is signed in to. Both need Node.js 22.12 or newer, because wrangler refuses anything
+   older. On an older one the command says so; run it again on a newer Node.js and nothing else changes.
 3. **Put it online:**
    ```sh
    npx @nodegx/backend deploy cloudflare <the app's folder> --no-bucket
@@ -55,8 +58,10 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
 - Their own domain name is optional and costs money every year. `npx @nodegx/backend domain find <words>` lists the
   names that are free, and what each costs. Buy one only when the person says yes to the exact name and price. Buying needs
   Cloudflare's other command line (`cf`) signed in, because wrangler's sign-in cannot buy names.
-- If the nodegx server offers a `cloudflare_sign_in` tool, don't use it for this. Its sign-in can't put a Worker up
-  yet. The sign-in in step 2 can.
+- The deploy takes either sign-in. If the nodegx server offers a `cloudflare_sign_in` tool, call it with
+  `action: "status"`. If it says this computer is signed in, skip step 2: the deploy then goes up through Cloudflare's
+  API with that sign-in and starts no wrangler. If it says it isn't, or that signing in from there isn't switched on
+  yet, do step 2.
 
 ## A link the app sends by email
 

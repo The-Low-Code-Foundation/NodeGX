@@ -29,6 +29,11 @@ export interface HtmlProcessorParameters {
   envVariables?: Record<string, string>;
 }
 
+/** Text for a double-quoted HTML attribute. */
+function escapeAttribute(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export class HtmlProcessor {
   constructor(public readonly project: ProjectModel) {}
 
@@ -59,15 +64,26 @@ export class HtmlProcessor {
     // the user's own head code so they can still override a token by hand.
     headCode = `<style id="noodl-design-tokens">\n${generateProjectTokenCss(this.project)}\n</style>\n` + headCode;
 
+    // YT1212-HOMENAME: the app's own name for a phone's home screen. A page's title follows the current Page node, so
+    // without this an iPhone names the app after whichever page was open when it was added ("Today"). The project's
+    // own tag, set in head code, wins: nothing is added beside it.
+    const appName = parameters.title || settings.htmlTitle || this.project.name;
+    if (appName && !/name=["']apple-mobile-web-app-title["']/i.test(headCode)) {
+      headCode = `<meta name="apple-mobile-web-app-title" content="${escapeAttribute(String(appName))}" />\n` + headCode;
+    }
+
     if (baseUrl !== '/') {
       headCode = `<base href="${baseUrl}" target="_blank" />\n` + headCode;
     }
 
     // Inject modules, title, head code
     let injected = await this.injectIntoHtml(content, baseUrl);
-    injected = injected.replace('{{#title#}}', title);
-    injected = injected.replace('{{#customHeadCode#}}', headCode);
-    injected = injected.replace(/%baseUrl%/g, baseUrl);
+    // W4YT-DOLLARHEAD: each replacement is a function, because in a replacement *string* `$$`, `$&`, `` $` `` and
+    // `$'` are patterns: a title of "Cash $$ and $& Co" came out as "Cash $ and {{#title#}} Co", and head code
+    // holding "$$5" came out holding "$5". A function's answer goes in as written.
+    injected = injected.replace('{{#title#}}', () => title);
+    injected = injected.replace('{{#customHeadCode#}}', () => headCode);
+    injected = injected.replace(/%baseUrl%/g, () => baseUrl);
 
     // Inject path to index.js
     const indexJsPath = parameters.indexJsPath || 'index.js';
@@ -91,7 +107,7 @@ export class HtmlProcessor {
 })();
 </script>`;
 
-    injected = injected.replace('<%index_js%>', indexCode);
+    injected = injected.replace('<%index_js%>', () => indexCode);
 
     return injected;
   }

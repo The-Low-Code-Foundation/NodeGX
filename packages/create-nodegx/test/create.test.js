@@ -867,10 +867,34 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   assert.equal(spawnSync(process.execPath, [BIN, dir], { encoding: 'utf8' }).status, 0);
   const text = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'), 'utf8');
   assert.match(text, /^---\nname: nodegx-putting-it-online\ndescription: "[^"]*LOAD when/);
-  // the one command and the sign-in it needs (wrangler's: NodeGX's own sign-in cannot create a Worker yet)
+  // the one command and the sign-in it needs
   assert.match(text, /npx @nodegx\/backend sign-in cloudflare/);
   assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder>/);
-  assert.match(text, /don't use it for this/);
+  // YT1212-SKILLWRANGLER (YouTube series ep 2): the skill said NodeGX's own sign-in "can't put a Worker up yet", on a
+  // computer whose deploy then printed "Up to Cloudflare, through its API, with your NodeGX sign-in". The deploy takes
+  // either sign-in; the skill says how to tell which this computer has, and that step 2 is for when it has none.
+  assert.doesNotMatch(text, /don't use it for this|can't put a Worker up/);
+  assert.match(text, /`cloudflare_sign_in` tool, call it with\s+`action: "status"`/);
+  assert.match(text, /goes up through Cloudflare's\s+API with that sign-in and starts no wrangler/);
+  assert.match(text, /isn't switched on\s+yet, do step 2/);
+  // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line. The skill and the notes say the Node it needs.
+  assert.match(text, /Both need Node\.js 22\.12 or newer, because wrangler refuses anything\s+older/);
+  assert.match(AGENT_NOTE, /That sign-in needs Node\.js 22\.12 or newer\. On an older one it says so; run it on a newer Node\.js\./);
+  // YT1212-NOBUCKET (YouTube series ep 1): the notes gave the command without `--no-bucket`, the agent copied it into the
+  // app's plan and to-do list, and only conversation 5 noticed the skill's flag. Every place that gives the command agrees.
+  assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket/);
+  assert.match(AGENT_NOTE, /`npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket`/);
+  assert.match(AGENT_NOTE, /Leave `--no-bucket` out only when the app takes uploads/);
+  const beside = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
+  for (const [where, words] of Object.entries({ notes: AGENT_NOTE, online: text, beside })) {
+    for (const line of words.split('\n').filter((l) => /deploy cloudflare </.test(l))) assert.match(line, /--no-bucket/, `${where}: ${line}`);
+  }
+  // YT1212-SECURITYASK (YouTube series ep 2): "ask the person the security question from the practice round" read both
+  // ways and never said to wait, so the agent dry-ran, deployed, and answered the question itself afterwards.
+  assert.doesNotMatch(text, /the security question from the practice round/);
+  assert.match(text, /tell the person three things about this app: where each kind of data is stored,\s+who can read it, and what someone gets who opens the backend's address without signing in/);
+  assert.match(text, /wait for their answer before step 2\. Don't sign in or put anything online while you wait/);
+  assert.ok(text.indexOf('wait for their answer before step 2') < text.indexOf('2. **Sign in'), 'the wait is said in step 1');
   // the phone check, and the admin credential never shown
   assert.match(text, /on their phone/);
   assert.match(text, /Never paste it into the\s+chat/);
