@@ -62,3 +62,22 @@ describe('NPMAUDIT-LICENCE — every kit package says what licence an app\'s run
     expect(check({}, fs.readFileSync(path.join(__dirname, '..', 'README.publish.md'), 'utf8')).status).toBe(0);
   });
 });
+
+describe('NPMAUDIT-COUNTS — no kit README states a count that drifts', () => {
+  it('refuses a bare count of node types, specs or tools, in the README or the description', () => {
+    expect(check({}, LICENCE_OK + '\nIt has 163 node types.\n').out).toContain('states "163 node types", a count that drifts');
+    expect(check({}, LICENCE_OK + '\nThe specs, 18 so far.\n').out).toContain('states "18 so far"');
+  });
+
+  it('passes a dated measurement, and a README that says where the number comes from', () => {
+    expect(check({}, LICENCE_OK + '\nMeasured 2026-10-03, 86 specs: 520 KB.\n').status).toBe(0);
+    expect(check({}, LICENCE_OK + '\n`Object.keys(specs)` is the list.\n').status).toBe(0);
+  });
+
+  it('the kit passes as it is published', () => {
+    const kit = ['noodl-mcp', 'noodl-preview', 'create-nodegx', 'nodegx-node-spec', 'nodegx-canvas-look', 'nodegx-export', 'nodegx-backend-npm'];
+    const r = spawnSync(process.execPath, [SCRIPT, ...kit.map((d) => `packages/${d}`)], { cwd: ROOT, encoding: 'utf8' });
+    expect(r.stdout).not.toContain('NPMAUDIT-COUNTS');
+    expect(check({}, fs.readFileSync(path.join(__dirname, '..', 'README.publish.md'), 'utf8')).out).not.toContain('NPMAUDIT-COUNTS');
+  });
+});

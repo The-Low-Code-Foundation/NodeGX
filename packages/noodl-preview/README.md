@@ -101,7 +101,7 @@ the harness is *for*: the whole pipeline (module injection, asset serving,
 runtime setup) ran, and the failure surfaced where a real one would.
 
 `npm --prefix packages/noodl-preview test` runs the same paths over HTTP against
-the built CLI (14 specs). They drive `dist/noodl-preview.cjs` rather than the
+the built CLI. They drive `dist/noodl-preview.cjs` rather than the
 TypeScript sources on purpose: the risk in this package is the *bundle* — the
 platform binding, module stubs, and headless node-register load — and testing the
 sources would exercise none of it.

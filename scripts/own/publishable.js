@@ -74,6 +74,13 @@ for (const dir of dirs) {
   else if (!/runtime/i.test(licence[1]) || !/\bMIT\b/.test(licence[1])) {
     problems.push(`${pkg.name}'s README Licence section doesn't say an app's runtime is MIT (NPMAUDIT-LICENCE)`);
   }
+  // NPMAUDIT-COUNTS: a count of node types, specs or tools written into a README goes stale with the next node or tool
+  // (the audit found five different node counts across the kit). Say where the number comes from instead, or date
+  // it as a measurement ("Measured 2026-10-03, 86 specs").
+  for (const line of [...readme.split('\n'), pkg.description || '']) {
+    const count = /\b\d{2,3}\s+(?:node types|nodes|node specs|specs|tools|so far)\b/.exec(line);
+    if (count && !/\bmeasured\b/i.test(line)) problems.push(`${pkg.name}'s README or description states "${count[0]}", a count that drifts: derive it or date it (NPMAUDIT-COUNTS)`);
+  }
   for (const dep of Object.keys(pkg.dependencies || {})) {
     const w = workspace.get(dep);
     if (w && w.private && !PUBLISHED_FROM_BUILD.has(w.dir)) {
