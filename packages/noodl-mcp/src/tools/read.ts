@@ -47,6 +47,7 @@ import { automationsDriftOf } from '../backend/automationsDrift';
 import { componentHonestyOf, componentHonestyPayload, projectHonestyOf, projectHonestyPayload } from '../honesty';
 import { SURFACES_DOCTRINE_MD } from '../surfaces';
 import { serverOutOfDate } from '../serverBundle';
+import { resolveLibraryRoot, withoutShelfSteps } from '../libraryShelf';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { kitDiagnostics } = require('@nodegx/kit-catalog');
@@ -225,7 +226,8 @@ function guidanceTexts(): Record<SectionName, string> {
     traps: forClient(AUTHORING_TRAPS, 'traps'),
     authoring: DECOMPOSITION_DOCTRINE_MD,
     interface: INTERFACE_DOCTRINE_MD,
-    design: forClient(DESIGN_DOCTRINE_MD, 'design'),
+    // W3SC-SHELFNAMEDNOTSHIPPED: a server with no library has no shelf tools, so its guidance names none.
+    design: forClient(resolveLibraryRoot().ok ? DESIGN_DOCTRINE_MD : withoutShelfSteps(DESIGN_DOCTRINE_MD), 'design'),
     backend: BACKEND_DOCTRINE_MD,
     surfaces: SURFACES_DOCTRINE_MD
   };

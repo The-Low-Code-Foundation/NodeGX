@@ -39,6 +39,11 @@ describe('P112-OWN018-NOLIBRARY — no library on disk, no shelf tools', () => {
       // call_tool (the door for a client that never re-reads the list) answers in words, not with a failed call.
       const viaCallTool = await call<{ error: { message: string } }>(session, 'call_tool', { name: 'list_library', arguments: {} });
       expect(viaCallTool.data.error.message).toContain('no tool named "list_library"');
+      // W3SC-SHELFNAMEDNOTSHIPPED: and its guidance sends nobody to them (the script stranger was sent, and refused).
+      const info = await call<Record<string, unknown>>(session, 'get_project_info', {});
+      const said = JSON.stringify(info.data);
+      expect(said).toContain('**The look.**');
+      for (const tool of SHELF_TOOLS) expect(said).not.toContain(tool);
     } finally {
       await session.close();
     }
@@ -51,6 +56,7 @@ describe('P112-OWN018-NOLIBRARY — no library on disk, no shelf tools', () => {
       await reveal(session, 'explore');
       const names = await advertised(session);
       for (const tool of SHELF_TOOLS) expect(names).toContain(tool);
+      expect(JSON.stringify((await call<Record<string, unknown>>(session, 'get_project_info', {})).data)).toContain('list_library');
     } finally {
       await session.close();
     }
