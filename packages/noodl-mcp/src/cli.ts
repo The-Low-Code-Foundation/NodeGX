@@ -18,6 +18,7 @@ import { reapOrphanedBackends } from './backend/reaper';
 import { CLIENT_PROFILES, isClientProfileName } from './clientProfile';
 import { ToolError } from './errors';
 import { runGraphCli } from './graphText';
+import { runTypesCli } from './typesCli';
 import { parseReproducibleFlag, type ReproducibleOutput } from './project/writeClock';
 import { projectDirFromArgument } from './project/projectArgument';
 import { createServer } from './server';
@@ -74,6 +75,17 @@ async function main(): Promise<void> {
   // (`get_project_info` repeats it). Silent and one `existsSync` in an install.
   const outOfDate = serverOutOfDate();
   if (outOfDate) process.stderr.write(`noodl-mcp: ${outOfDate}\n`);
+  // P112-OWN023-CATALOGDIG — `--types`: the node catalogue as text, no project and no server, then out.
+  const typesExit = runTypesCli(
+    argv,
+    positional,
+    (t) => process.stdout.write(t),
+    (t) => process.stderr.write(t)
+  );
+  if (typesExit !== undefined) {
+    process.exitCode = typesExit;
+    return;
+  }
   // P112 OWN-023 round 3 — `--graph`: the project as text, to stdout, and out. Before the orphan sweep on purpose:
   // a read that kills a running backend is not a read. stdout is free here because no protocol is spoken.
   const graphExit = runGraphCli(

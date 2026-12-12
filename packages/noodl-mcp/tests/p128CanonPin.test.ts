@@ -126,6 +126,9 @@ describe('P128 S1 — the seeded CLAUDE.md and AGENTS.md quote the canon', () =>
     for (const [, heading, block] of quotes) {
       expect({ heading, verbatim: canon[heading].includes(block) }).toEqual({ heading, verbatim: true });
     }
+    // P115-HST004-RULEFIVE: the rule is quoted from its first word, so the agent file has no list that opens at 5.
+    expect(quotes[0][2].startsWith('A fixed list (a language, a status)')).toBe(true);
+    expect(text).not.toMatch(/^\s*\d+\. A fixed list/m);
     // agent-agnostic: the paragraph names no one agent
     const para = text.slice(text.indexOf('## Where the person sees this app'), text.indexOf('## Where the decisions are'));
     expect(para).not.toMatch(/Claude|Cline|Mistral|Codex/);

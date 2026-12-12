@@ -155,6 +155,11 @@ export async function gradeGraphScenario(
   const difference: Difference = played.error !== undefined ? differenceWithThrow(reference, actual, played.error) : compareTraces(reference, actual);
   const expectedDivergence = sc.divergence?.[targetName];
   if (expectedDivergence !== undefined) {
+    // P18-EXP022-S5-THROWDIVERGES: a throw is always a difference, and never the declared one. A target that crashed
+    // (the Swift package that did not compile) read "differs as declared" on every such scenario.
+    if (played.error !== undefined) {
+      return { ...base, status: 'failed', reason: `the play threw (${played.error}), which is not the declared difference (${expectedDivergence})`, difference, actual };
+    }
     if (difference.index < 0) return { ...base, status: 'failed', reason: `expected to differ on ${targetName} (${expectedDivergence}) but the traces are equal`, actual };
     return { ...base, status: 'diverged', reason: expectedDivergence, difference, actual };
   }

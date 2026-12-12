@@ -45,3 +45,5 @@ say whose it was.
 | `exp-013/exportBadge` (5), `exp-013/codeExportModal` (1) | EXP-011 reached 130/130: no deferred population, notice says "All 130" | older | **needs a ruling** on what the badge and notice say now |
 
 `hls009RecentProjectsCardinality` and `hlt-013/libraryDocs` from the first table are green now.
+
+2026-12-11 (n2-kit-mcp-bugs worktree, backend-first b5241e958 + n2): `hlt-021/viewerPort` red again in a full `test:main` ("a call after the bind sees the bind": expected 60123, received 0), green alone twice and green in a 7-file run at the base. Still intermittent; still not replayed in order.

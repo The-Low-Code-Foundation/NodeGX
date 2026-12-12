@@ -18,14 +18,14 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { BackendClient, listBackends, requireBackend } from '../backend/client';
+import { BackendClient, boundBackendId, listBackends, requireBackend as requireBackendBy } from '../backend/client';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
 import { bodyNames, piecesRunBy, runnersOf } from '../../../nodegx-backend/src/workflow/pieces';
 import type { WorkflowDefinition } from '../../../nodegx-backend/src/workflow/types';
 import { patchAutomations, patchFileRules, patchRules, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
-import { resolveFunctionName } from '../backend/functionTarget';
+import { checkStepFunctionRefs, FUNCTION_STEP_KINDS, resolveFunctionName } from '../backend/functionTarget';
 import { writeProposal } from '../backend/workflowProposals';
 import { ToolError } from '../errors';
 import type { ProjectBinding } from '../project/ProjectBinding';
@@ -52,7 +52,9 @@ const scopeList = z
   .array(z.string())
   .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
 
-export function registerBackendReadTools(server: McpServer): void {
+export function registerBackendReadTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   server.registerTool(
     'list_backends',
     {
@@ -699,6 +701,8 @@ export function registerBackendReadTools(server: McpServer): void {
 }
 
 export function registerBackendWriteTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   /** P127 BKO-001: the backend's whole rules config, from which a project's file is made or patched. */
   async function permissionsConfig(client: BackendClient): Promise<Record<string, unknown>> {
     const { json } = await client.request('GET', '/admin/permissions');
@@ -1160,7 +1164,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         // P112-OWN023-KEYNEEDSAGENT: the backend reads the line itself, so the person needs no agent to switch the
         // feature on. Only a backend that answers and says it reads no project's file (an older one) still needs
         // the second call.
-        const reads = await backendReadsProjectEnv(backendId);
+        const reads = await backendReadsProjectEnv(backendId ?? boundBackendId(binding));
         return jsonResult({
           set: false,
           waitingForPerson: true,
@@ -1628,6 +1632,40 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     );
   }
 
+  /** The function names this backend serves, as a trigger's target or a step's `ref` must spell them. */
+  async function servedFunctions(client: BackendClient): Promise<string[]> {
+    const { json } = await client.request('GET', '/admin/permissions/functions');
+    return ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
+  }
+
+  /**
+   * P136-WFSTEPREF: a workflow's function steps read against what the backend serves, by the trigger's rule
+   * (`checkStepFunctionRefs`). A short name becomes the served one; a name two functions end with is refused; a name
+   * nothing serves is kept, with a warning the answer carries.
+   */
+  async function resolveStepFunctionRefs<S extends { id?: unknown; kind?: unknown; ref?: unknown }>(
+    client: BackendClient,
+    steps: S[]
+  ): Promise<{ steps: S[]; notes: string[]; warnings: string[] }> {
+    if (!steps.some((s) => FUNCTION_STEP_KINDS.includes(String(s.kind)) && typeof s.ref === 'string')) return { steps, notes: [], warnings: [] };
+    const checked = checkStepFunctionRefs(steps, await servedFunctions(client));
+    if (checked.ambiguous.length) {
+      throw new ToolError('invalid-argument', `Nothing was written. ${checked.ambiguous.join(' ')}`, { ambiguous: checked.ambiguous });
+    }
+    return { steps: checked.steps, notes: checked.notes, warnings: checked.warnings };
+  }
+
+  /** What `resolveStepFunctionRefs` said, merged into a workflow tool's answer beside the backend's own warnings. */
+  function withStepRefs(answer: Record<string, unknown>, refs?: { notes: string[]; warnings: string[] }): Record<string, unknown> {
+    if (!refs || (!refs.notes.length && !refs.warnings.length)) return answer;
+    const own = Array.isArray(answer.warnings) ? (answer.warnings as unknown[]) : [];
+    return {
+      ...answer,
+      ...(refs.notes.length ? { stepRefsResolved: refs.notes } : {}),
+      ...(refs.warnings.length ? { warnings: [...own, ...refs.warnings] } : {})
+    };
+  }
+
   /** P127-BKO006-TRIGGERNAME: a function target read against what the backend serves (`resolveFunctionName`). */
   async function resolveFunctionTarget(
     client: BackendClient,
@@ -1635,8 +1673,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     purpose: 'trigger' | 'rule' = 'trigger'
   ): Promise<{ target: { kind: 'function' | 'workflow'; name: string }; note?: string; warning?: string }> {
     if (target.kind !== 'function') return { target };
-    const { json } = await client.request('GET', '/admin/permissions/functions');
-    const served = ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
+    const served = await servedFunctions(client);
     // OVN1211-FNPERMWARNWORKFLOW (n1-kit-stranger, 2026-12-11): a callable workflow answers `POST /functions/<id>` too,
     // and its rule is a function rule, but only graph functions were counted: "No function called book-court … this
     // trigger fails every time it fires", said of a working workflow and a rule with no trigger. A rule only: a
@@ -1716,8 +1753,10 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     /** POST for a create, PUT for an update. */
     method: 'POST' | 'PUT';
     routePath: string;
+    /** P136-WFSTEPREF: what reading the steps' function names said. */
+    stepRefs?: { notes: string[]; warnings: string[] };
   }) {
-    const { client, body, propose, note, method, routePath } = args;
+    const { client, body, propose, note, method, routePath, stepRefs } = args;
     if (!propose) {
       // P127 BKO-001: written straight to the project's backend, it is kept in nodegx.automations.json too.
       let id = args.workflowId || (body.id as string | undefined);
@@ -1737,7 +1776,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           else await client.request('DELETE', `/admin/workflow-defs/${encodeURIComponent(id!)}`);
         }
       });
-      return jsonResult({ ...(answer as object), project });
+      return jsonResult(withStepRefs({ ...(answer as object), project }, stepRefs));
     }
 
     const workflowId = args.workflowId || (body.id as string | undefined);
@@ -1773,7 +1812,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       workflow: candidate
     });
 
-    return jsonResult({
+    return jsonResult(withStepRefs({
       proposed: true,
       proposalId,
       backendId: client.descriptor.id,
@@ -1785,7 +1824,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       note:
         'Nothing was written to the backend. This is waiting in the editor: Workflows panel → Proposals → ' +
         'Review, where it renders as a diff on the canvas. It is written only if the user accepts it.'
-    });
+    }, stepRefs));
   }
 
   const proposeField = {
@@ -1830,6 +1869,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
+      if (body.steps) body.steps = stepRefs.steps;
       return writeOrPropose({
         client,
         workflowId: body.id,
@@ -1837,7 +1878,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'POST',
-        routePath: '/admin/workflow-defs'
+        routePath: '/admin/workflow-defs',
+        stepRefs
       });
     })
   );
@@ -1933,8 +1975,9 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, id, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
       const existing = await currentWorkflow(client, id);
-      const withPositions = { ...body, steps: carryOverStepUi(body.steps || [], existing) };
+      const withPositions = { ...body, steps: carryOverStepUi(stepRefs.steps, existing) };
       return writeOrPropose({
         client,
         workflowId: id,
@@ -1942,7 +1985,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'PUT',
-        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`
+        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`,
+        stepRefs
       });
     })
   );
@@ -2411,7 +2455,7 @@ async function secretsListing(client: BackendClient): Promise<SecretsListing | n
 async function backendReadsProjectEnv(backendId: string | undefined): Promise<boolean | undefined> {
   let client: BackendClient;
   try {
-    client = await requireBackend(backendId);
+    client = await requireBackendBy(backendId);
   } catch {
     return undefined;
   }

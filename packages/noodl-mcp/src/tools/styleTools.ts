@@ -30,6 +30,7 @@ import { glyphPages, readIconSets, renderIconSets } from '../iconSets';
 import { readImagery, renderImagery } from '../imagery';
 import { readElementStyles } from './elementStyles';
 import { applyPresetFonts } from '../presetFontFiles';
+import { primaryContrastFindings } from '../tokenContrast';
 import type { ProjectBinding } from '../project/ProjectBinding';
 import type { ProjectStore } from '../project/ProjectStore';
 import { guarded, jsonResult } from './util';
@@ -57,6 +58,15 @@ function inferCategory(name: string): TokenCategory {
 }
 
 /** Merge token overrides into the stored custom-token block and persist. */
+/**
+ * P112-OWN030-PRIMARYCONTRAST — the primary pairs after a token write, as warnings the answer carries (an empty object
+ * when both pass, so a passing write reads as it did).
+ */
+function contrastWarnings(store: ProjectStore): { warnings?: string[] } {
+  const findings = primaryContrastFindings(buildEffectiveTokens(readStoredTokens(store.designTokenMetaSource())));
+  return findings.length ? { warnings: findings.map((f) => f.message) } : {};
+}
+
 function upsertTokens(store: ProjectStore, entries: Array<{ name: string; value: string }>): StyleTokenRecord[] {
   for (const e of entries) {
     if (!e.name.startsWith('--')) {
@@ -240,7 +250,7 @@ export function registerStyleWriteTools(server: McpServer, binding: ProjectBindi
         'Override design token values for this project (e.g. change --primary to a brand colour). Only the ' +
         'overrides are stored; unlisted tokens keep their defaults. Token names must be CSS custom properties ' +
         '("--primary"). A value may be a literal ("#7c3aed", "12px") or a reference to another token ' +
-        '("var(--blue-600)"). Nodes reference the token by name as "var(--primary)". Spell shadows, gradients, ' +
+        '("var(--blue-700)"). Nodes reference the token by name as "var(--primary)". Spell shadows, gradients, ' +
         "easing, durations and font families as get_style_vocabulary's COMPOSABLE SPELLINGS line says, or the " +
         'Styles panel opens them as raw text (validate_project warns).',
       inputSchema: {
@@ -251,11 +261,13 @@ export function registerStyleWriteTools(server: McpServer, binding: ProjectBindi
       }
     },
     guarded((args: { tokens: Array<{ name: string; value: string }> }) => {
-      const customTokens = upsertTokens(binding.require(), args.tokens);
+      const store = binding.require();
+      const customTokens = upsertTokens(store, args.tokens);
       return jsonResult({
         ok: true,
         updated: args.tokens.map((t) => t.name),
-        customTokenCount: customTokens.length
+        customTokenCount: customTokens.length,
+        ...contrastWarnings(store)
       });
     })
   );
@@ -303,7 +315,8 @@ export function registerStyleWriteTools(server: McpServer, binding: ProjectBindi
         preset: preset.id,
         updated: entries.map((e) => e.name),
         customTokenCount: customTokens.length,
-        fonts
+        fonts,
+        ...contrastWarnings(store)
       });
     })
   );

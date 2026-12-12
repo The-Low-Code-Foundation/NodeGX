@@ -50,6 +50,11 @@ Options:
                    wires, on one page a reader can grep. With a prefix ("Pages/"
                    or "Pages/Home"), only those components' sections; the map is
                    always the whole app. Nothing is served and nothing is written.
+  --types [<type> ...]
+                   Print the node catalogue and exit, no project needed: with
+                   no names, every type in one row each; with names ("Group",
+                   "net.noodl.controls.button"), each one's ports and traps, as
+                   the tool get_node_type answers them.
   --version        Print version and exit.
   --help           Show this help.
 

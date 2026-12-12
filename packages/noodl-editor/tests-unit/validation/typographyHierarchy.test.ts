@@ -12,7 +12,8 @@
 import { DiagnosticCode } from '../../src/editor/src/validation/diagnostics';
 import {
   checkTypographyHierarchy,
-  MIN_TEXT_NODES
+  MIN_TEXT_NODES,
+  styleWeightsOf
 } from '../../src/editor/src/validation/typographyHierarchy';
 import type { ParameterizedNode } from '../../src/editor/src/validation/parameterValues';
 
@@ -46,6 +47,20 @@ describe('monotone-typography (DSG-004 §2.3)', () => {
 
   it('says nothing once any weight is authored, because a hierarchy has started', () => {
     expect(run(page(MIN_TEXT_NODES, ['var(--font-bold)']))).toEqual([]);
+  });
+
+  it('P123-GH-LINTWEIGHT: a text wearing a style is not called unstyled — read through the styles, or unseen', () => {
+    const styled = page(MIN_TEXT_NODES).map((n) => (n.id === 't0' ? { ...n, variant: 'Display' } : n));
+    // No style information: the style cannot be read, so the page is not said to set nothing.
+    expect(run(styled)).toEqual([]);
+    const withStyles = (weight?: string) =>
+      checkTypographyHierarchy(styled, {
+        component: '/Pages/Home',
+        styleWeights: styleWeightsOf({ variants: [{ name: 'Display', typename: 'Text', parameters: weight ? { fontWeight: weight } : {} }] })
+      });
+    expect(withStyles('600')).toEqual([]);
+    // The control: the same style without a weight, and the info fires.
+    expect(withStyles()).toHaveLength(1);
   });
 
   it('says nothing about a component that is not a page', () => {

@@ -170,3 +170,52 @@ export const rowOfWordsFillsItsColumn: Rule = {
     return out;
   }
 };
+
+const BUTTON = 'net.noodl.controls.button';
+
+/** Whether a child of a row grows: its width a percentage from Width, uncapped and unwired. */
+function grows(component: NormComponent, node: NormNode, params: Record<string, unknown>): boolean {
+  if (CONTENT_WIDTH.has(params['sizeMode'] as string)) return false;
+  if (wired(component, node, ['sizeMode', 'width', 'maxWidth']) || isSet(params['maxWidth'])) return false;
+  return widthIsPercentage(params['width']) === true;
+}
+
+/**
+ * P112-OWN026-BUTTONFILLSROW — a Button that fills its row by Width's unset default. Narrow, like its siblings: the
+ * Button's own parameters set no `width` (a width someone wrote is a choice), it is the only child of the row that grows
+ * (two growers are `justify-content-distributes-nothing`'s or `content-row-splits-its-children`'s sentence), and it has
+ * a sibling (a lone button filling its row is a full-width button).
+ */
+export const controlFillsItsRow: Rule = {
+  code: DiagnosticCode.ControlFillsItsRow,
+  description: "A Button whose width is Width's unset default fills what its row's other children leave.",
+  defaultEnabled: true,
+
+  run(ctx: RuleContext): Diagnostic[] {
+    const out: Diagnostic[] = [];
+    for (const { component, nodeById } of ctx.components) {
+      for (const row of component.nodes) {
+        if (parentAxis(row, ctx.catalog) !== 'row') continue;
+        if (wired(component, row, ['flexDirection'])) continue;
+        const children = inFlowChildren(row, component, nodeById, ctx.catalog);
+        if (children.length < 2) continue;
+        const growing = children.filter(({ node, params }) => grows(component, node, params));
+        if (growing.length !== 1) continue;
+        const [{ node: button }] = growing;
+        if (button.type !== BUTTON || isSet(button.parameters?.['width'])) continue;
+        out.push({
+          code: DiagnosticCode.ControlFillsItsRow,
+          severity: 'warning',
+          message:
+            `This Button takes its width from Width, which is 100% unless set, and in a row a percentage width grows: it ` +
+            `fills everything ${children.length === 2 ? 'its sibling leaves' : 'its siblings leave'}, so it stretches ` +
+            "wide and the row's spacing has nothing left to space. Set it to Size: Content (sizeMode \"contentSize\") so " +
+            'it hugs its label, or give it a width in px.',
+          location: location(component, button),
+          suggestion: 'sizeMode: "contentSize"'
+        });
+      }
+    }
+    return out;
+  }
+};
