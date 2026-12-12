@@ -520,6 +520,12 @@ describe('BAK-003 enforcement (locked backend)', () => {
           // Self-governing / config-governed endpoints (signup is 'public'
           // here by design); pinned by the dedicated session + signup tests.
           break;
+        case 'ingest':
+          // P137 STK S2: a visitor's analytics beacons. Public by design and ALWAYS 204 with no body, refused or
+          // not, so a page never waits on it or learns anything from it; the refusals are pinned by p137-stk-guard
+          // and p137-stk-s2-browser. Nothing it answers is a row, so there is nothing for this walk to deny.
+          expect(label).toContain('-> 204');
+          break;
         case 'webhook':
           // WF-005 self-enforcing: the per-hook secret is the credential, and an
           // unmatched slug 404s. Pinned by the dedicated triggers-http tests

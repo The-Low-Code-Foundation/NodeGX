@@ -20,7 +20,12 @@ export class ScheduleClock {
   wakeFor(name: string): (at: Date | null) => void {
     this.instants.set(name, null);
     return (at) => {
-      this.instants.set(name, at ? at.getTime() : null);
+      // LAND-1212-FIRSTWAKENULL: a scheduler reporting the instant it already had (P142's `runs` says "nothing" as it
+      // starts, before the triggers have reported) is no change, and the host hears only of changes: otherwise the
+      // first thing an evicted object heard was "nothing to wake for", and it deleted the alarm it then set again.
+      const next = at ? at.getTime() : null;
+      if (this.instants.get(name) === next) return;
+      this.instants.set(name, next);
       this.tell();
     };
   }

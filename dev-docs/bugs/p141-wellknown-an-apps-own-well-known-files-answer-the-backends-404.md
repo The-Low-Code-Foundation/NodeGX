@@ -7,7 +7,7 @@ severity: medium
 area: "nodegx-backend `cloudflare/routing.ts` (`routeFamilies`, `routeOf`), `src/server/HttpServer.ts` (`appFamilies`); noodl-viewer-react `static/deploy/serve.js` (the hidden-file rule)"
 found: P141 (MCP sign-in) s1, 2026-12-11, by reading the routing code (`dev-docs/tasks/phase-141-mcp-sign-in/NOTES.md` 'Known limits'); measured by stream w2-leak-wellknown the same day
 evidence: "workerd (`wrangler dev` on the Worker bundled from source, the deploy's own wrangler.toml, a site with `.well-known/security.txt`): `GET /.well-known/security.txt` → 404 `{\"error\":\"Not found: GET /.well-known/security.txt\"}` (tests/p141-history-wellknown-workerd.test.ts, red on the unfixed routing). Node `--serve-app`: the same 404 from the backend (a probe, then tests/p141-historytools.test.ts's serve-app arm)."
-regression: "packages/nodegx-backend/tests/p141-historytools.test.ts (the router and --serve-app), tests/p141-history-wellknown-workerd.test.ts (NODEGX_P141_WORKERD=1), packages/noodl-viewer-react/tests/dep-002-serve-hostile-paths.test.js"
+regression: packages/nodegx-backend/tests/p141-historytools.test.ts
 ---
 
 P141 added three backend routes under `/.well-known/` (the OAuth metadata documents). A Worker sends a request to
@@ -28,3 +28,5 @@ refused). Mutants of each piece (the family, the Worker's lookup, `serve.js`, `a
 Not changed: P141's README lists `/.well-known/openid-configuration` as served; no route serves it (the MCP spec needs
 only one of RFC 8414 or OIDC discovery, and `oauth-authorization-server` is there). With this fix a request for it
 reaches the app's files (404 unless the app has one).
+
+Regressions, all of them: packages/nodegx-backend/tests/p141-historytools.test.ts (the router and --serve-app), tests/p141-history-wellknown-workerd.test.ts (NODEGX_P141_WORKERD=1), packages/noodl-viewer-react/tests/dep-002-serve-hostile-paths.test.js

@@ -7,7 +7,7 @@ severity: medium
 area: "nodegx-backend / mcp tool surface (`McpRoutes` builds tools from `listTables()`); root cause is P115-HST014-HISTORYTABLES (the history's tables sit in the Durable Object's one database)"
 found: P141 (MCP sign-in) s1, 2026-12-11, grading the OAuth suite against `deploy.mjs --local` (workerd) on a copy of fixture B
 evidence: "dev-docs/tasks/phase-141-mcp-sign-in/NOTES.md §'A finding on the Worker'; reproduced red 2026-12-11 by `tests/p141-history-wellknown-workerd.test.ts` (workerd) and `tests/p141-historytools.test.ts` (Node), see 'Fixed' below"
-regression: "packages/nodegx-backend/tests/p141-historytools.test.ts, tests/p141-history-wellknown-workerd.test.ts (NODEGX_P141_WORKERD=1), the shared cases in tests/helpers/p141-history.ts"
+regression: packages/nodegx-backend/tests/p141-historytools.test.ts
 ---
 
 Linked to `P115-HST014-HISTORYTABLES`, which says the history's tables show up in the Data Browser and rates it low
@@ -71,3 +71,5 @@ deployed Worker's history and an edit to the history store shared with the edito
 single-piece mutants each turn a test red. Not settled by this fix: the bug's open question on whether a session
 header a function call carries is scrubbed before it is stored. It no longer reaches a key, but the owner still reads
 what was stored.
+
+Regressions, all of them: packages/nodegx-backend/tests/p141-historytools.test.ts, tests/p141-history-wellknown-workerd.test.ts (NODEGX_P141_WORKERD=1), the shared cases in tests/helpers/p141-history.ts
