@@ -18,7 +18,13 @@ Nothing says so.
 
 What it did on 2026-12-12 01:45: the primary's four files are now n3-kit-packaging's build (backend-first b5241e958 +
 n3). The previous ones (the primary's 12-03 21:04 build) are gone. Because the new files are newer than every source,
-nothing that rebuilds a stale server will rebuild them.
+nothing that rebuilds a stale server will rebuild them. The user-level Claude Code entry `nodegx` (`~/.claude.json`) runs that
+`noodl-mcp.cjs`, so every Claude Code session started after 01:45 talks to n3's build.
+
+Not new: the memory recorded the same write-through and the same dropped server on 2026-10-22 (OWN-026 FIX-01), 2026-10-24
+(FIX-06, through a `;` into the primary) and 2026-11-11 (the 0.2.11 pack, 133 files), each time with a manual step
+(`find dist -type l -delete` before packing). This is the first row in the ledger, and the manual step failed a
+fourth time: the session checked `[ -L dist ]` for the folder and not the files in it.
 
 The same links also break a pack. `npm pack` leaves symbolic links out, so the `@nodegx/mcp` tarball packed from that
 worktree held 133 files, without `dist/noodl-mcp.cjs` (its `bin` and `main`), the cloud bundle, the catalog or
