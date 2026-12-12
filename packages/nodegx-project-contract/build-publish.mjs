@@ -106,6 +106,19 @@ const manifest = {
   repository: { type: 'git', url: 'git+https://github.com/The-Low-Code-Foundation/NodeGX.git', directory: 'packages/nodegx-project-contract' },
   main: './index.js',
   types: './index.d.ts',
+  // P112-OWN007-ESMSUBPATH: Node's ES-module loader neither probes for `.js` nor reads a directory, so without a map
+  // `import '@nodegx/project-contract/format'` failed (ERR_UNSUPPORTED_DIR_IMPORT) where require() worked. The map
+  // keeps every path require() reached: `./x` and `./x/y` are `x.js` / `x/y.js`, the `.js` spelling still works (the
+  // longer key wins), `token-codecs` is its folder's index, and the schemas are files. In the published manifest only:
+  // inside the repository the package is TypeScript resolved by name (see the top of this file).
+  exports: {
+    '.': './index.js',
+    './package.json': './package.json',
+    './token-codecs': './token-codecs/index.js',
+    './schemas/*': './schemas/*',
+    './*.js': './*.js',
+    './*': './*.js'
+  },
   dependencies: { '@nodegx/node-spec': `^${nodeSpecVersion}`, ajv: version('ajv'), 'ajv-formats': version('ajv-formats') },
   publishConfig: { access: 'public' }
 };
