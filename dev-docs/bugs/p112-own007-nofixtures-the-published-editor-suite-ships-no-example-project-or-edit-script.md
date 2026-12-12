@@ -1,7 +1,8 @@
 ---
 id: P112-OWN007-NOFIXTURES
 title: "The published editor suite ships no example project or edit script, so a stranger's first run of `editor-suite-node.js` has nothing to run against"
-status: open
+status: fixed
+commit: 40909f6b2
 phase: P112
 task: OWN-007
 severity: low
@@ -9,6 +10,7 @@ area: packaging / `@nodegx/project-contract` publish (`build-publish.mjs` SKIP l
 found: P112 OWN-007, 2026-10-14 (the brief's control pair, run from the registry at 0.1.0)
 evidence: dev-docs/tasks/phase-112-your-own-nodegx/OWN-007-THE-BRIEF.md §6
 kit: project-contract
+regression: packages/nodegx-project-contract/tests/published-package.test.ts
 ---
 
 `@nodegx/project-contract@0.1.0` from the registry carries `editor-suite-node.js` (the command) and `scenarios/` arrives
@@ -23,3 +25,5 @@ means the first PASS a stranger sees is on a script they wrote, which cannot fin
 **Fix shape:** ship `small/` and `small.edits.json` (two components, five nodes, two wires, eleven edits, every kind) as
 `examples/editor-suite/` in the published package, and name them in the command's usage line. The regression is the
 package's existing "every edit kind fires" test, run against the published copy.
+
+**Fixed.** 2026-12-11 at 40909f6b2: `examples/editor-suite/{small, small.edits.json, reference-adapter.js}` ship, and the command's usage line prints the run that uses them. The published command PASSes on them; every edit kind is in the shipped script. Red 3/26 at the base. (That commit dropped the README copy by mistake; db120b946 restored it.)

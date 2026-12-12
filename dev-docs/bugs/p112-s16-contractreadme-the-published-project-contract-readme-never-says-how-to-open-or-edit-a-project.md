@@ -1,10 +1,12 @@
 ---
 id: P112-S16-CONTRACTREADME
 title: "The published @nodegx/project-contract README never says how to open or edit a project — it describes three side modules and calls the package `private: true for now`"
-status: open
+status: fixed
+commit: db120b946
 severity: medium
 area: packaging / docs (`packages/nodegx-project-contract/README.md`, shipped as-is in the 0.1.0 tarball)
 kit: project-contract
+regression: packages/nodegx-project-contract/tests/published-package.test.ts
 found: P112 OWN-017 s16, 2026-10-12 (registry 0.1.0 installed in an empty folder before the stranger round)
 evidence: dev-docs/tasks/phase-112-your-own-nodegx/OWN-017-THE-LINGO-APP-IN-OUR-OWN-EDITOR.md §7 (s16)
 ---
@@ -30,3 +32,5 @@ opens with five lines: open a folder (`new V2ProjectStore(diskFiles(dir))`), lis
 read one (`readComponent` → `files` + `revision`), write one (`writeComponent(key, files, {ifRevision})`), and
 validate (`validateSchema(SCHEMA_IDS.NODES, files.nodes)`). Also a line on what the semantic validator needs that
 the package doesn't carry (the node library).
+
+**Fixed.** 2026-12-11 at db120b946: `README.publish.md` is what npm shows: open (`V2ProjectStore` over `diskFiles`), list, read, write with `ifRevision`, validate with `SCHEMA_IDS`, the import table, what the semantic check needs, the editor suite. The spec runs its first code block on a copy of the shipped project and resolves every import it names. Red 3/29 without.

@@ -1,7 +1,8 @@
 ---
 id: P112-OWN007-ESMSUBPATH
 title: "A bare subpath import of @nodegx/project-contract (`…/editor-suite`, `…/format`) fails from an ES module with ERR_UNSUPPORTED_DIR_IMPORT; require() of the same path works"
-status: open
+status: fixed
+commit: 2f4df5a6e
 phase: P112
 task: OWN-007
 severity: low
@@ -9,6 +10,7 @@ area: packaging / `@nodegx/project-contract` published manifest (`packages/nodeg
 found: P112 OWN-007, 2026-10-14 (the brief's control pair, run from the registry at 0.1.0)
 evidence: dev-docs/tasks/phase-112-your-own-nodegx/OWN-007-THE-BRIEF.md §6
 kit: project-contract
+regression: packages/nodegx-project-contract/tests/published-package.test.ts
 ---
 
 Measured in an empty folder with `@nodegx/project-contract@0.1.0` from the registry. An adapter written as `.mjs`:
@@ -32,3 +34,5 @@ form as the rule until this is fixed.
 `"./editor-suite"`, `"./editor-suite-node"`, `"./tokens"`, `"./world"`, `"./*": "./*.js"` or the explicit list), with the
 regression a test in `build-publish`'s output: `node --input-type=module -e "import('@nodegx/project-contract/format')"`
 against the staged package.
+
+**Fixed.** 2026-12-11 at 2f4df5a6e: an `exports` map in the published manifest only (`./x` → `x.js`, the `.js` spelling, `token-codecs` → its index, `schemas/*`, `package.json`), so every path require() reached still resolves. Spec over the built `dist/publish` installed in an empty folder: red 9/22 at the base, green after; the brief's named imports from an .mjs file work.
