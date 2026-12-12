@@ -16,7 +16,9 @@ client already handles the session, the errors, the retries and the paging.
 ## 1. Make the project
 
 Ask the person first: "pages, or a backend for your own code?" For their own code, call `create_project` with
-`backendOnly: true`. Name the tables in `backend.collections`, with their fields. The project then has no page and no
+`backendOnly: true`. Name the tables in `backend.collections`, with their fields. What may never happen twice (a
+court at an hour, one vote each) is `unique` on its table, `unique: [["court", "date", "hour"]]`: the backend refuses
+the second one even when two arrive at once, which a look-then-write check can't. The project then has no page and no
 router. Its rules are locked from the start: nobody reads or writes anything until a rule allows it.
 
 Then call `provision_backend`. The tables already declared are made on it. The result gives the backend's address.
@@ -93,10 +95,10 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 - **A game that saves before anyone signs up:** `auth.signInAsGuest()` on the first screen. The guest's records are
   theirs, as any account's are. Later, `auth.keepGuest({ email, password })` keeps the same account (the same id, so
   the saves stay) and from then on `auth.logIn(email, password)` reaches it on any device. Only the session reaches a
-  guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up.
+  guest, so offer to keep it before it matters. Guests need the backend's sign-up rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it).
 - **Records:** `find`, `first`, `get`, `create`, `update` (`ifMatch` refuses the write if the row changed under you),
-  `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs a unique index on that
-  field, declared with the table (`indexes: [{ name, fields: ['player'], unique: true }]`).
+  `remove`, `count`, `all` (every page of a long list), `upsert(field, row)`. `upsert` needs that field unique,
+  declared with the table (`unique: ["player"]`, section 1).
 - **Files:** `files.upload(name, data, { private: true })` returns the stored file. Keep its `name`: the backend adds a
   prefix to the one you gave. `files.url(storedName)` gives a signed address for a private file. `readers` names roles
   (`'role:crew'`), never a person's id.

@@ -79,9 +79,11 @@ const RECORDS_MEMBERS: readonly ApiMember[] = [
 
 /** `Noodl.Users` — `noodl-viewer-react/src/api/users.ts`, the `UsersApi` interface. */
 const USERS_MEMBERS: readonly ApiMember[] = [
-  { label: 'logIn', type: 'function', info: 'logIn({ username, password }) — sign a user in.' },
+  { label: 'logIn', type: 'function', info: 'logIn({ username, password }) or logIn(username, password) — sign a user in.' },
   { label: 'signUp', type: 'function', info: 'signUp({ username, password, ... }) — create an account and sign in.' },
   { label: 'become', type: 'function', info: 'become(sessionToken) — adopt an existing session.' },
+  { label: 'signInAsGuest', type: 'function', info: 'signInAsGuest() — play first: a guest account, its records its own.' },
+  { label: 'keepGuest', type: 'function', info: 'keepGuest({ email, password }) — the guest keeps the same account.' },
   { label: 'on', type: 'function', info: 'on(event, callback) — listen for sign-in / sign-out.' },
   { label: 'off', type: 'function', info: 'off(event, callback) — stop listening.' },
   {

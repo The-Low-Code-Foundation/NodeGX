@@ -341,6 +341,20 @@ export function writeProjectSkeleton(projectDir: string, name: string): Skeleton
 }
 
 /**
+ * OVN1212-UNIQUEONLYVIAAPPLY — the scope keeps a collection's name and fields only, so what may never repeat is read
+ * from the arguments as given, by name.
+ */
+function withUnique<C extends { name: string }>(collections: ReadonlyArray<C>, given: unknown): Array<C & { unique?: (string | string[])[] }> {
+  const named = given && typeof given === 'object' ? (given as { collections?: unknown }).collections : undefined;
+  const unique = new Map<string, (string | string[])[]>();
+  for (const c of Array.isArray(named) ? named : []) {
+    const u = (c as { unique?: unknown })?.unique;
+    if (typeof (c as { name?: unknown })?.name === 'string' && Array.isArray(u) && u.length) unique.set(String((c as { name: string }).name).trim(), u as (string | string[])[]);
+  }
+  return collections.map((c) => (unique.has(c.name) ? { ...c, unique: unique.get(c.name)! } : c));
+}
+
+/**
  * P138 BOS-003 — a project that is a backend and its back office, with no page and no router (R5: the agent asks
  * "pages, or a backend for your own code?" and chooses). `metadata.backendOnly` is how the project says so: the
  * project schema closes its top level, and `metadata` is the open part every reader already passes through.
@@ -354,7 +368,7 @@ export function writeProjectSkeleton(projectDir: string, name: string): Skeleton
 export function writeBackendOnlySkeleton(
   projectDir: string,
   name: string,
-  collections: ReadonlyArray<{ name: string; fields?: ReadonlyArray<{ name: string; type?: string }> }> = []
+  collections: ReadonlyArray<{ name: string; fields?: ReadonlyArray<{ name: string; type?: string }>; unique?: ReadonlyArray<string | ReadonlyArray<string>> }> = []
 ): { files: string[] } {
   const now = new Date().toISOString();
   const files: string[] = [];
@@ -368,7 +382,9 @@ export function writeBackendOnlySkeleton(
     .filter((c) => c.name.trim() && !c.name.startsWith('_'))
     .map((c) => ({
       name: c.name.trim(),
-      columns: (c.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type?.trim() || 'String' }))
+      columns: (c.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type?.trim() || 'String' })),
+      // OVN1212-UNIQUEONLYVIAAPPLY: what may never repeat, in the shape the backend reports its indexes in
+      ...(c.unique?.length ? { indexes: c.unique.map((u) => ({ fields: typeof u === 'string' ? [u] : [...u], unique: true })) } : {})
     }));
   const project: ProjectV2File = {
     $schema: SCHEMA_IDS.PROJECT,
@@ -484,7 +500,11 @@ const scopeSchema = {
           .array(
             z.object({
               name: z.string(),
-              fields: z.array(z.object({ name: z.string(), type: z.string().optional() })).optional()
+              fields: z.array(z.object({ name: z.string(), type: z.string().optional() })).optional(),
+              unique: z
+                .array(z.union([z.string(), z.array(z.string())]))
+                .optional()
+                .describe('Never repeats: a field, or fields together (["court","date","hour"])')
             })
           )
           .optional(),
@@ -818,7 +838,7 @@ export function registerCreateProjectTools(server: McpServer, bind?: CreateProje
       });
 
       const skeleton: { files: string[]; rootNodeId?: string } = backendOnly
-        ? writeBackendOnlySkeleton(target, name, scope.backend?.collections ?? [])
+        ? writeBackendOnlySkeleton(target, name, withUnique(scope.backend?.collections ?? [], args.backend))
         : writeProjectSkeleton(target, name);
       // P112-OWN018-NOSTARTERASSETS — the typeface, icons and imagery every project the editor makes starts with.
       // BOS-003: not for a project with no page to show them on.

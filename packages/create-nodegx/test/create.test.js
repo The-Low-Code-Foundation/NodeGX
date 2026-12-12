@@ -151,6 +151,24 @@ test('P127 BKO-009: the folder gets the backend editor brief beside the editor o
   assert.match(text, /npm install @nodegx\/backend-kit/);
   assert.match(text, /\*\*`handed\(person\)`\*\*/);
   assert.match(text, /\*\*`apply\(edit\)`\*\*/);
+  // OVN1212-UNIQUEONLYVIAAPPLY: "never twice" is a unique declared when the table is made, in both skills that make one
+  for (const name of ['nodegx-first-project', 'nodegx-plain-code-beside']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /unique: \[\["court", "date", "hour"\]\]/, name);
+    // and no other shape for it, which no tool takes
+    assert.doesNotMatch(made, /indexes: \[\{ name/, name);
+  }
+  // OVN1212-GUESTPAGESUNTAUGHT: an app with pages finds the guests (Noodl.Users), in the first project's skill and the game's
+  for (const name of ['nodegx-first-project', 'nodegx-making-a-game']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /Noodl\.Users\.signInAsGuest\(\)/, name);
+    assert.match(made, /Noodl\.Users\.keepGuest\(\{ email, password \}\)/, name);
+  }
+  // OVN1212-SIGNUPRULENOTOOL: the guest lines name the tool that sets who may sign up
+  for (const name of ['nodegx-first-project', 'nodegx-plain-code-beside']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /`set_backend_enforcement` with `signup: "public"`/, name);
+  }
   // OVN1212-EDITORFORROWS: an editor of one table's rows holds a key for that table, not the admin credential
   assert.match(text, /rows of one table[^\n]*\n?[^\n]*`classes:<Table>:\*`/);
   assert.match(AGENT_NOTE, /`nodegx-your-own-backend-editor` \(`\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md`\)/);

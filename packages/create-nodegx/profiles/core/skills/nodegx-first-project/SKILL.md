@@ -106,6 +106,23 @@ product, it writes one row per suggestion. A row-change trigger on that table's 
 workflow for each row, and that workflow's first step is `propose`. `nodegx-plain-code-beside` (section 3) has
 the example. It works the same for an app with pages.
 
+## Play first, sign up later
+
+When people should use the app before they make an account (a game that saves, a list they start at once), the
+backend has guests. On the first screen, a Function runs `await Noodl.Users.signInAsGuest()`: the person is signed
+in, and what they make is theirs as with any account. Later, `await Noodl.Users.keepGuest({ email, password })`
+gives the same account an address and a password, so their records stay, and from then on Log In reaches it on any
+device. Only the session reaches a guest, so offer to keep it before it matters. Guests need the backend's sign-up
+rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it). Don't make your
+own guest with a random name and password.
+
+## Never twice is the backend's job
+
+When something may never happen twice (a court at an hour, one vote each, an email used once), declare it unique
+when the table is made: `unique: [["court", "date", "hour"]]` on the collection in `provision_backend` (or
+`create_project`'s `backend.collections`). The backend then refuses the second one, even when two people press at
+the same moment. A check that looks first and then writes lets both through.
+
 ## Look, don't trust a count
 
 A check that passes can be a picture of the wrong thing. One game passed 21 of 21 checks on a screenshot of a grey

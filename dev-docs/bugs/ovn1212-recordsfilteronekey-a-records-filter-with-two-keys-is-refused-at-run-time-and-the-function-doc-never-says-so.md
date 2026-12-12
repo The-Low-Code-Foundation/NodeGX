@@ -1,12 +1,14 @@
 ---
 id: OVN1212-RECORDSFILTERONEKEY
 title: `Noodl.Records.query`/`count` refuse a filter object with two keys ("A filter must have exactly one key… Combine conditions with { and: [ … ] }"), the Parse shape every model writes; the Function's script-port doc shows a one-key filter and never says it, so the refusal is met only when that path runs
-status: open
+status: fixed
 severity: medium
 kit: mcp
 area: mcp / the Function node's `functionScript` port doc (`javascriptfunction.json` enrichment, OVN1211-RECORDSAPIHIDDEN's line); the refusal itself is FLD-008, by design (`nodegx-backend-contract/src/translators/walk.ts`:61)
 found: overnight 2026-12-12 n9-final-stranger (the final stranger round, from packs of overnight-1211 5eb87fbc3)
 evidence: dev-docs/reviews/overnight-2026-12-11/n9-final-stranger.md
+commit: 9c466e13f
+regression: packages/nodegx-backend-contract/tests/ovn1212-records-filter-two-keys.test.ts "OVN1212-RECORDSFILTERONEKEY"
 ---
 
 What a person sees: the game's leaderboard says "A filter must have exactly one key, found 2: played, points.
@@ -23,3 +25,9 @@ takes many keys.
 
 Fix (not done, a catalog regen): add to the `functionScript` doc "one key per filter object; two conditions are
 `{ and: [ {…}, {…} ] }`", with a `merge.js --check` and a doc test.
+
+**Fixed in n10-stranger-top3 (9c466e13f, 2026-12-12), in the backend rather than the doc.** The contract's
+`parseFilterNode` reads a node with more than one key as `{ and: [ … ] }`, one child per key in order. That one
+translator serves the runtime, the cloud runtime (where the game's `Records.count` ran) and the backend. Two
+operators on one field are still refused. FLD-008's specs grade the refusal with that filter now. Not changed: the
+exported app's copy (OVN1212-EXPORTFILTERONEKEY).

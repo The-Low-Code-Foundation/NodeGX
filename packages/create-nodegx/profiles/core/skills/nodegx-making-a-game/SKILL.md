@@ -66,6 +66,9 @@ camera. One game lost its free zoom because the rule was read too widely.
   its own button, and leave the look area for looking. On the phone, buttons change their label and never their place.
 - **A hidden overlay still covers the game.** A stylesheet's `display: grid` beats the `hidden` attribute. Add
   `[hidden] { display: none !important }`.
+- **The game makes its own guest accounts.** A player who saves before signing up is a guest:
+  `Noodl.Users.signInAsGuest()`, and later `Noodl.Users.keepGuest({ email, password })` keeps the same account
+  (`nodegx-first-project`, *Play first, sign up later*). A made-up name and password in the browser's storage is weaker.
 - **The panel prints the word "null".** `replaceChildren` writes a `null` argument as text. Filter with
   `.filter(Boolean)` first.
 

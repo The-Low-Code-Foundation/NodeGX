@@ -1,12 +1,14 @@
 ---
 id: OVN1212-ROUTEDVALIDATEPREFIX
 title: A workflow that routes a `validate` step's `onError` to its own friendly answer reads `previous.error.message` as `Step "check" rejected the data: …`; the rules' own messages are not in `previous.error`
-status: open
+status: fixed
 severity: medium
 kit: backend
 area: backend / `WorkflowEngine` (the failed step's outcome, `packages/nodegx-backend/src/workflow/WorkflowEngine.ts` ~758) and `validate` (`steps/validate.ts`, `StepExecutionError.forPerson`)
 found: overnight 2026-12-12 n9-final-stranger (the final stranger round, from packs of overnight-1211 5eb87fbc3)
 evidence: dev-docs/reviews/overnight-2026-12-11/n9-final-stranger.md
+commit: 6852239bb
+regression: packages/nodegx-backend/tests/ovn1212-routed-validate-says.test.ts "OVN1212-ROUTEDVALIDATEPREFIX"
 ---
 
 What a person sees: a refusal on the page that starts with the engine's words, `Step "check" rejected the data: We
@@ -23,3 +25,8 @@ because the error carries them as `forPerson`. A routed failure's `previous.erro
 
 Fix (not done, n9 files only): put the person's words on the routed outcome too, e.g. `previous.error.messages`
 (the list) and a `previous.error.said` (joined), and say so in `validate`'s notes and the `onError` docs.
+
+**Fixed in n10-stranger-top3 (6852239bb, 2026-12-12).** A routed `validate` refusal now gives its handler
+`previous.error.message` as the first rule's own words, plus `messages` (all of them) and `detail` (the whole account).
+A rule without words keeps the account as `message`. Not changed: the `onError` description in `noodl-mcp`'s
+backendTools.ts still says only "`previous.error`"; that text is under the MCP token budget gate.

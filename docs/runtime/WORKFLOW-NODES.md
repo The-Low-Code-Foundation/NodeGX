@@ -296,9 +296,9 @@ handed is ever read as an operation.
 | group | formulas |
 |---|---|
 | text | `text` (text with values), `upper`, `lower`, `trim`, `length` |
-| numbers | `add`, `subtract`, `multiply`, `divide`, `round`, `min`, `max` |
+| numbers | `add`, `subtract`, `multiply`, `divide`, `remainder`, `round`, `min`, `max` |
 | logic | `is-empty`, `equals`, `default` (the first that is not empty), `not` |
-| dates | `now`, `add-to-date`, `date-difference`, `format-date`, `start-of` |
+| dates | `now`, `add-to-date`, `date-difference`, `format-date`, `start-of` (both of the last two take an optional time zone, `"Europe/Paris"`; without one, UTC) |
 | lists | `count`, `first`, `last`, `sum`, `pick`, `join` |
 
 Each one's words, sentence, typed args and what it gives are served as

@@ -157,6 +157,20 @@ function fromWireValue(v: unknown): unknown {
   return v;
 }
 
+/**
+ * OVN1212-CLIENTFNDATES: a function's answer is any JSON, so its Date envelopes become `Date`s wherever they sit, as a
+ * record's fields do. Nothing else changes shape.
+ */
+function fromWireDeep(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(fromWireDeep);
+  if (v === null || typeof v !== 'object') return v;
+  const once = fromWireValue(v);
+  if (once !== v) return once;
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = fromWireDeep(x);
+  return out;
+}
+
 /** Plain values onto the wire: a `Date` is the wire's Date envelope; `id` never travels in a body. */
 function toWire(fields: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -272,7 +286,7 @@ export interface Files {
 }
 
 export interface Functions {
-  /** Run a cloud function as whoever is signed in (or the key). Answers what the function's Response sends. */
+  /** Run a cloud function as whoever is signed in (or the key). Answers what the function sends, its dates as `Date`s. */
   call<R = unknown>(name: string, params?: Record<string, unknown>): Promise<R>;
 }
 
@@ -521,7 +535,7 @@ export function createClient(options: ClientOptions): Client {
   const functions: Functions = {
     async call<R>(name: string, params: Record<string, unknown> = {}) {
       const answer = await request<{ result?: R }>('POST', `/functions/${encodeURIComponent(name)}`, params);
-      return answer?.result as R;
+      return fromWireDeep(answer?.result) as R;
     }
   };
 
