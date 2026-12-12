@@ -1497,7 +1497,8 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     output:
       'While waiting: `{ proposalId, status: "waiting" }` (the run ends here). Once decided, in the run that finishes it: ' +
       '`{ proposalId, decision: "approved" | "rejected", values, proposed, edited, note?, decidedBy: { kind, userId? }, ' +
-      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits).',
+      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits), and on a rejection ' +
+      'the proposed ones unchanged, so either route reads `previous.values.<name>`.',
     clientEquivalent: 'None.',
     notes: [
       'NOTHING WAITS IN MEMORY: the run ends `waiting` and its state is kept in the proposal, in the same store as the ' +

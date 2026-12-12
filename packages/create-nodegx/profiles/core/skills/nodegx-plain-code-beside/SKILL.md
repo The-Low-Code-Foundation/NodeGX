@@ -70,7 +70,7 @@ each one in its own run. The review writes one row per suggestion. A row-change 
 ```
 
 The trigger: `dbChange: { collection: "PriceSuggestion", actions: ["create"] }`, `target: { kind: "workflow", name:
-"decide-price" }`. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
+"decide-price" }`. Either route reads `previous.values.<name>`: on `rejected`, the proposed values, unchanged. The person decides in `/_admin`, under *Waiting for you*. Put them in the built-in `approver` role
 (`assign_role_user`) so they sign in with their own account, not the admin key.
 
 ## 4. The client in their code

@@ -196,7 +196,10 @@ export class ProposalService {
     const output: Record<string, unknown> = {
       proposalId: id,
       decision: decision.decision,
-      values: decision.values ?? {},
+      // OVN1211-REJECTNOVALUES (n5 shop re-run, 2026-12-12): the next step reads `previous.values.<name>` on either
+      // route (P139). A rejection records no values of its own (nothing was accepted), so its route reads the
+      // proposed ones, unchanged; before, it got `{}` and a `rejected` step reading them failed.
+      values: decision.values ?? proposal.values,
       proposed: proposal.values,
       edited: decision.edited,
       ...(decision.note ? { note: decision.note } : {}),
