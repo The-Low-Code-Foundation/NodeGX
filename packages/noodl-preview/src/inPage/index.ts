@@ -36,6 +36,10 @@ import { kitTags } from './kits';
 export { exportInPage, importInputFromFiles, pageFromFiles } from './exportInPage';
 // The format's store and in-memory files (OWN-001), so one script holds, writes and shows a project.
 export { V2ProjectStore, memoryFiles, FormatRefusal } from '@nodegx/project-contract/format';
+// The editor suite's edits and their reference meaning, so a page's editor changes a project the way the suite grades
+// (`applyEdit(files, { edit: 'set_parameter', … })`, then `store.writeComponent`). Made-editor proof: `examples/made-editor.html`.
+export { applyEdit, EDIT_KINDS, EditRefusal } from '@nodegx/project-contract/editor-suite/edits';
+export type { Edit } from '@nodegx/project-contract/editor-suite/edits';
 export type { DeployTemplate, InPageLoad, InPagePage, ShowOptions } from './exportInPage';
 
 /** One value or signal crossing one wire — `TraceBuffer`'s event, unchanged. */
