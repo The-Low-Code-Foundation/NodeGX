@@ -18,8 +18,10 @@ const createRecordsAPI = require('../../src/api/records');
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
-/** Two keys in one object: the translator refuses it by name. */
-const REFUSED = { title: { equalTo: 'a' }, done: { equalTo: true } };
+/** A filter the translator refuses by name. */
+// Two operators on one field: what the translator still refuses. (A two-key filter was the refused one until
+// OVN1212-RECORDSFILTERONEKEY made it mean `and`, so this spec moved to the case that lost an upper bound.)
+const REFUSED = { title: { greaterThan: 'a', lessThan: 'm' } };
 const ACCEPTED = { title: { equalTo: 'a' } };
 
 const asked: string[] = [];
