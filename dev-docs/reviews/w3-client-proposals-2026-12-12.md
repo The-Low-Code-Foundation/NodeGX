@@ -81,11 +81,18 @@ All in this worktree, Node 22.22.0, `nice -n 19`, `--runInBand`.
 | `nodegx-export` `tests/the-noodl-api-travels.test.ts` | 36/36 (10 of 35 red before) |
 | `nodegx-export` `tests/html-the-backend.test.ts` | 22/22 |
 | `nodegx-export` `hls001-corpus` | 4/4 after regenerating; one hash moved, `src/lib/realtime.ts` |
-| `nodegx-export`, the whole suite | still running when this was first committed; the result is in the commit after |
+| `nodegx-export`, the whole suite | 184 of 187 files, 5,700 of 5,732 tests (29 skipped, 3 red), 1,430 s. The 3 red are not this branch's: see below |
 | `create-nodegx` `npm test` | 44/44 (42/44 until the worktree's own link was made: §5) |
 | typecheck: `nodegx-export` `tsc --noEmit`; `nodegx-backend` `tsc -p tsconfig.json` and the admin app; `nodegx-client` | 0 errors each |
 | `nodegx-backend` `tsc -p tsconfig.tests.json` | red before and after: 8 errors before, 9 now (P138-BOS-SPECSTYPECHECK; the new spec adds one TS1479 of the same kind as `bos-001-client`'s) |
 | `node scripts/bugs.js check` | 189 problems before and after; none in the rows touched |
+
+The three red files in the whole export suite, each read:
+
+- `html-a-drag.test.ts` E3 and `html-the-kits.test.ts` B1 open `templates/nightbook/nodegx.project.json`. That folder
+  is not in git (0 tracked files); it exists only in the primary checkout, so both fail in any worktree.
+- `date-column.test.ts` C1 pins two source lines of the backend's `AdapterFacade.ts` that `75212f1d5` (the client's
+  live updates, already on `backend-first`) rewrote. Filed as W3-EXPORTDATEPIN, open. This branch touches neither file.
 
 The red-before evidence for each fix: the paging mutant "backend filters after the page is read" is the old code
 (the approver's list held 3 of 5); the liveanon spec with the old lib is 401; the two-field filter is the 10 red tests
