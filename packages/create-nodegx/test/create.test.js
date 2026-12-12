@@ -883,6 +883,12 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   for (const [where, words] of Object.entries({ notes: AGENT_NOTE, online: text, beside })) {
     for (const line of words.split('\n').filter((l) => /deploy cloudflare </.test(l))) assert.match(line, /--no-bucket/, `${where}: ${line}`);
   }
+  // YT1212-SECURITYASK (YouTube series ep 2): "ask the person the security question from the practice round" read both
+  // ways and never said to wait, so the agent dry-ran, deployed, and answered the question itself afterwards.
+  assert.doesNotMatch(text, /the security question from the practice round/);
+  assert.match(text, /tell the person three things about this app: where each kind of data is stored,\s+who can read it, and what someone gets who opens the backend's address without signing in/);
+  assert.match(text, /wait for their answer before step 2\. Don't sign in or put anything online while you wait/);
+  assert.ok(text.indexOf('wait for their answer before step 2') < text.indexOf('2. **Sign in'), 'the wait is said in step 1');
   // the phone check, and the admin credential never shown
   assert.match(text, /on their phone/);
   assert.match(text, /Never paste it into the\s+chat/);

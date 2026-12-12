@@ -16,8 +16,10 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
 ## The steps
 
 1. **Check the app first.** Read it (`npx -y @nodegx/mcp <the app's folder> --graph`, or the `read_graph` tool) and
-   check it works in the preview. Then ask the person the security question from the practice round. Where is each
-   kind of data stored, and who can read it? An app online is public: anyone with the address can open it.
+   check it works in the preview. Then tell the person three things about this app: where each kind of data is stored,
+   who can read it, and what someone gets who opens the backend's address without signing in. Say how you checked
+   each one. An app online is public: anyone with the address can open it. Ask them whether to put it online as it
+   is, and wait for their answer before step 2. Don't sign in or put anything online while you wait.
 2. **Sign in, once per computer:**
    ```sh
    npx @nodegx/backend sign-in cloudflare
