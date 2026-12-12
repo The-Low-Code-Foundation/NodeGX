@@ -1,0 +1,19 @@
+ok   signed out, the game function is refused: 403
+ok   a visitor is a guest at once (auth.signInAsGuest): id c8c91aaa…
+ok   a round is waiting, with the answer hidden: playing, 0 guesses
+ok   a guess comes back marked, five of g/y/x; a non-word is refused: crane,pilot → xxgxy,xxxxg
+ok   another day (the same stored session, a new client): the same two guesses: crane,pilot
+ok   the game table cannot be read or written from a session; the answer is not in the state: find: refused; create 403
+ok   a player cannot write their own leaderboard row: 403
+ok   the round is finished and counted: lost, answer shown, played 1
+ok   keepGuest({ email, password }) keeps the same account: the same id
+ok   on another device, the email and password reach the same games: played 1, 6 guesses
+ok   the leaderboard is public and has this player once: 20 rows; mine: [["Guest CC08",1,0]]
+ok   Chrome, 390 px: a new visitor is playing at once, with no account asked for: 0 sign-in fields;  playing as a guest, so your games are saved in this browser. Add an email and password to keep them for good and play on any device. Keep my 
+ok   Chrome: typing a word on the on-screen keys and Enter colours a row: Enter pressed; 2 distinct tile colour(s) among the first five letters
+ok   Chrome: after a reload the guess is still on the board: first five letters on the page: CRANE
+ok   Chrome: "Keep my progress" with an email and a password, and the game is still there: account page: UR ACCOUNT Your account Signed in as page-3a467d@example.com. Your name on the leaderboard Name (2 to 20 characters) Save name You; board: CRANE
+ok   Chrome: a fresh browser logs in with that email and finds the same game: board after log in: CRANE
+ok   Chrome: the leaderboard lists players: rd Every word you find scores points: 6 if you get it in one guess, down to 1 if it takes all six. A missed word scores nothing and resets your streak. 1 Guest 
+
+17/17 against http://127.0.0.1:8580

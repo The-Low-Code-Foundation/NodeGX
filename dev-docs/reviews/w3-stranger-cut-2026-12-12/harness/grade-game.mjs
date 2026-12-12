@@ -31,9 +31,9 @@ await check('on another device, the email and password reach the same games', as
 await check('the leaderboard is public and has this player once', async () => { const rows = await anon.records('PlayerStat').find({ limit: 200 }); const mine = rows.filter((r) => JSON.stringify(r).includes(guest.id) || r.played === 1 && r.name === before.stats.name); return expect(rows.length >= 1 && mine.length === 1, `${rows.length} rows; mine: ${JSON.stringify(mine.map((r) => [r.name, r.played, r.wins]))}`); });
 if (pages && shots) {
   const { launch } = await import('./cdp.mjs');
-  const { page, close } = await launch(9345);
+  const { page, close } = await launch(9347);
   const text = () => page.eval('document.body.innerText');
-  const press = (k) => `(()=>{const e=[...document.querySelectorAll('*')].filter(x=>x.children.length===0||x.childElementCount===0).find(x=>(x.innerText||'').trim().toUpperCase()===${JSON.stringify(k.toUpperCase())});if(!e)return 'no key ${k}';e.click();return true})()`;
+  const press = (k) => `(()=>{const e=[...document.querySelectorAll('*')].filter(x=>x.children.length===0||x.childElementCount===0).filter(x=>(x.innerText||'').trim().toUpperCase()===${JSON.stringify(k.toUpperCase())}).pop();if(!e)return 'no key ${k}';e.click();return true})()`;
   await check('Chrome, 390 px: a new visitor is playing at once, with no account asked for', async () => { await page.viewport(390, 844); await page.goto(pages); await page.sleep(6000); const t = await text(); await page.shot(path.join(shots, 'game-first.png')); const asked = await page.eval(`document.querySelectorAll('input[type=password],input[type=email]').length`); return expect(asked === 0 && /Q\s*W\s*E\s*R\s*T\s*Y/.test(t) && /played 0/.test(t), `${asked} sign-in fields; ` + t.replace(/\n/g, ' ').slice(-150)); });
   await check('Chrome: typing a word on the on-screen keys and Enter colours a row', async () => {
     for (const k of 'CRANE') { const r = await page.eval(press(k)); if (r !== true) throw new Error(r); await page.sleep(250); }

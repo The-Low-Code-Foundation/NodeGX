@@ -84,8 +84,7 @@ the same two guesses "another day", `keepGuest` keeps the same id, and a second 
 finds the same finished round and count. In Chrome at 390 px: no sign-in field on the first screen, CRANE typed on
 the on-screen keys is coloured, it is still there after a reload, "Keep my progress" answers "Signed in as …" with
 the board intact, a cleared browser logs in and finds CRANE, and the leaderboard lists players. n9's leaderboard
-failed for anyone who had played; this one does not. One thing seen and not chased: the page showed "Not enough
-letters" above a row it had just accepted (`shots/game-guess.png`).
+failed for anyone who had played; this one does not.
 There is no REPORT. The transcript says why: every headless check was a new guest, the backend starts ten an hour
 from one address, and it waited out "Try again in 333s" four times. It said it would report that no setting reaches
 the limit. My own runs made five guests in a few minutes with no refusal, straight after I restarted its backend:
@@ -306,3 +305,13 @@ exit 0.
 - After the final `create-nodegx` pack, only `npm create` was run again, not the server drive (the server's tarball
   did not change).
 - The review window's proof was run before today's later fixes, not again after the cut.
+
+## A mistake of mine to know about
+
+The word game's first two Chrome runs did not use my own browser. My launcher asked for debugging port 9345, which
+a Chrome belonging to another project (hiveclip, profile `tutorials/clients/lx/profile`, open since 08:32) already
+held, and it attached to that Chrome's tab instead: it navigated the tab to the game, clicked in it and cleared the
+game address's storage there. Nothing else in that browser was read or changed. I sent the tab back to the page it
+had been on (a claude.ai chat) through its own history, made `harness/cdp.mjs` refuse a port that is taken, and ran
+the whole grade again in my own headless Chrome on a free port. The 17/17 above and `grades/game-arm-a.txt` are that
+last run. If the hiveclip session was mid-drive at about 17:42 to 17:50, its tab was away for those minutes.

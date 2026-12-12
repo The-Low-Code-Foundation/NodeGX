@@ -9,6 +9,8 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch(port = 9333) {
+  // A port someone else's Chrome already holds would hand this grade THEIR tab (it happened: 2026-12-12, port 9345).
+  try { await fetch(`http://127.0.0.1:${port}/json/version`); throw new Error(`port ${port} is taken`); } catch (e) { if (/is taken/.test(e.message)) throw e; }
   const profile = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'n1-chrome-'));
   const chrome = spawn(CHROME, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--use-mock-keychain',
