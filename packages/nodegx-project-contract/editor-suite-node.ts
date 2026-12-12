@@ -124,6 +124,15 @@ export async function runCommand(argv: string[], options: SuiteOptions = {}): Pr
   const [adapterPath, projectDir, editsPath] = argv;
   if (!adapterPath || !projectDir || !editsPath) {
     process.stderr.write('usage: editor-suite <adapter.js> <project-dir> <edits.json>\n');
+    // P112-OWN007-NOFIXTURES: the published package carries a project, its edit script and an adapter that passes.
+    const examples = path.join(__dirname, 'examples', 'editor-suite');
+    if (fs.existsSync(examples)) {
+      const at = (name: string) => path.relative(process.cwd(), path.join(examples, name)) || '.';
+      process.stderr.write(
+        `try it: node ${path.relative(process.cwd(), __filename)} ${at('reference-adapter.js')} ${at('small')} ${at('small.edits.json')}\n` +
+          `then swap reference-adapter.js for your editor's adapter.\n`
+      );
+    }
     return 2;
   }
   const adapter = await loadAdapter(adapterPath);

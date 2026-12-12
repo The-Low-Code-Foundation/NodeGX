@@ -91,7 +91,20 @@ fs.writeFileSync(formatTypes, formatText.replace(jsonReexport, 'export declare c
 
 // The schemas tsc did not copy (world.schema.json is read by tools, not imported) ship too.
 fs.cpSync(path.join(here, 'schemas'), path.join(out, 'schemas'), { recursive: true });
-fs.copyFileSync(path.join(here, 'README.md'), path.join(out, 'README.md'));
+// P112-OWN007-NOFIXTURES: something to run the command on before writing anything — the small project (two components,
+// every edit kind once in its script) and the reference adapter, which passes. `tests/` itself stays out.
+const examples = path.join(out, 'examples', 'editor-suite');
+fs.cpSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small'), path.join(examples, 'small'), { recursive: true });
+fs.copyFileSync(path.join(here, 'tests', 'fixtures', 'editor-suite', 'small.edits.json'), path.join(examples, 'small.edits.json'));
+fs.writeFileSync(
+  path.join(examples, 'reference-adapter.js'),
+  [
+    '// The format\'s own reader and writer as an editor: it passes. Your adapter has the same shape — open, read, apply',
+    '// an edit, save — over your editor (see editor-suite.d.ts, `EditorAdapter`).',
+    "module.exports = { adapter: () => require('../../editor-suite').referenceAdapter() };",
+    ''
+  ].join('\n')
+);
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
 
 const own = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));

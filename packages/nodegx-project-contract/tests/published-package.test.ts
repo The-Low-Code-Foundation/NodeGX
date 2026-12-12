@@ -17,8 +17,14 @@ let project: string;
 beforeAll(() => {
   execFileSync(process.execPath, [path.join(PKG, 'build-publish.mjs')], { cwd: PKG, stdio: 'pipe' });
   project = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-published-'));
-  fs.mkdirSync(path.join(project, 'node_modules', '@nodegx'), { recursive: true });
-  fs.symlinkSync(PUBLISH, path.join(project, 'node_modules', '@nodegx', 'project-contract'), 'dir');
+  // Installed as npm installs it: the package a real folder, its dependencies beside it (linked from this checkout).
+  fs.cpSync(PUBLISH, path.join(project, 'node_modules', '@nodegx', 'project-contract'), { recursive: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(PUBLISH, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
+  for (const dep of Object.keys(manifest.dependencies)) {
+    const at = path.join(project, 'node_modules', dep);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(path.dirname(require.resolve(`${dep}/package.json`, { paths: [PKG] })), at, 'dir');
+  }
 }, 300_000);
 
 afterAll(() => {
@@ -60,5 +66,35 @@ describe('P112-OWN007-ESMSUBPATH — every subpath resolves from an ES module as
       ].join('\n')
     );
     expect(node([path.join(project, 'adapter.mjs')]).out).toBe('function function object function');
+  });
+});
+
+describe('P112-OWN007-NOFIXTURES — the published editor suite carries something to run on', () => {
+  const EXAMPLES = 'node_modules/@nodegx/project-contract/examples/editor-suite';
+  const COMMAND = 'node_modules/@nodegx/project-contract/editor-suite-node.js';
+
+  it('ships the small project, its edit script and an adapter, and the command PASSes on them', () => {
+    const r = node([COMMAND, `${EXAMPLES}/reference-adapter.js`, `${EXAMPLES}/small`, `${EXAMPLES}/small.edits.json`]);
+    expect(r.out).toMatch(/^PASS/);
+    expect(r.status).toBe(0);
+  });
+
+  it('the shipped script touches every edit kind (the fixture test, on the published copy)', () => {
+    const { EDIT_KINDS } = require(path.join(PUBLISH, 'editor-suite')) as { EDIT_KINDS: readonly string[] };
+    const edits = JSON.parse(fs.readFileSync(path.join(PUBLISH, 'examples', 'editor-suite', 'small.edits.json'), 'utf8')) as Array<{ edit: string }>;
+    const kinds = new Set(edits.map((e) => e.edit));
+    expect(EDIT_KINDS.length).toBeGreaterThan(0);
+    expect(EDIT_KINDS.filter((k) => !kinds.has(k))).toEqual([]);
+  });
+
+  it('the usage line names them', () => {
+    const r = node([COMMAND]);
+    expect(r.status).toBe(2);
+    expect(r.out).toContain('usage: editor-suite <adapter.js> <project-dir> <edits.json>');
+    expect(r.out).toContain(`try it: node ${COMMAND} ${EXAMPLES}/reference-adapter.js ${EXAMPLES}/small ${EXAMPLES}/small.edits.json`);
+  });
+
+  it('control: tests/ itself is still not published', () => {
+    expect(fs.existsSync(path.join(PUBLISH, 'tests'))).toBe(false);
   });
 });
