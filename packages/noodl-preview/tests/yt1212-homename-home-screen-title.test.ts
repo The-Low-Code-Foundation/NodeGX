@@ -19,6 +19,9 @@ const ENGINE_BUNDLE = path.join(PKG_ROOT, 'dist/nodegx-deploy.cjs');
 const FIXTURE_PROJECT = path.join(PKG_ROOT, 'tests/fixtures/hello-world');
 const SOURCE = path.join(PKG_ROOT, '../noodl-editor/src/editor/src/utils/compilation/build/processors/html-processor.ts');
 
+/** As much of `nodegx.project.json` as these arms change. */
+type ProjectFile = { name?: string; settings: { htmlTitle?: string; headCode?: string } };
+
 let work: string;
 
 beforeAll(() => {
@@ -32,12 +35,12 @@ afterAll(() => {
 });
 
 /** Deploys a copy of the fixture whose project file `edit` has changed; answers the page's head. */
-function deployedHead(name: string, edit: (project: Record<string, any>) => void): string {
+function deployedHead(name: string, edit: (project: ProjectFile) => void): string {
   const projectDir = path.join(work, name, 'project');
   const outDir = path.join(work, name, 'out');
   fs.cpSync(FIXTURE_PROJECT, projectDir, { recursive: true });
   const file = path.join(projectDir, 'nodegx.project.json');
-  const project = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const project = JSON.parse(fs.readFileSync(file, 'utf8')) as ProjectFile;
   edit(project);
   fs.writeFileSync(file, JSON.stringify(project, null, 2));
   const run = spawnSync(process.execPath, [ENGINE_BUNDLE, projectDir, outDir, '--allow-development-engine'], { encoding: 'utf8' });

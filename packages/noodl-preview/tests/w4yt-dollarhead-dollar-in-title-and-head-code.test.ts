@@ -32,7 +32,7 @@ afterAll(() => {
 });
 
 /** Deploys a copy of the fixture whose settings `edit` has changed; answers the page's head. */
-function deployedHead(name: string, edit: (settings: Record<string, any>) => void): string {
+function deployedHead(name: string, edit: (settings: { htmlTitle?: string; headCode?: string }) => void): string {
   const projectDir = path.join(work, name, 'project');
   const outDir = path.join(work, name, 'out');
   fs.cpSync(FIXTURE_PROJECT, projectDir, { recursive: true });
