@@ -94,7 +94,8 @@ describe('P127-BKO006-DRIVEHALFRUN — every step is checked before the first on
       reduced_motion: { reduced_motion: true },
       reload: { reload: true },
       watch: { watch: { look: [{ text: 'A' }, { text: 'B' }], for_ms: 500 } },
-      clock: { clock: '2026-12-31T23:59:50' }
+      clock: { clock: '2026-12-31T23:59:50' },
+      color_scheme: { color_scheme: 'dark' }
     };
     expect(Object.keys(good).sort()).toEqual([...VERBS].sort());
     for (const [verb, step] of Object.entries(good)) expect(checkStep(step, 1, { outDir: '/tmp/x' })).toBe(verb);

@@ -218,7 +218,7 @@ export function registerRenderTools(
         '{viewport: "phone"|"390x844"}, {screenshot: name}, {seed_storage: {key: value}} or {seed_storage: "key", ' +
         'edit: "js changing v"} (applied again on the next load, before the app can overwrite it), ' +
         '{clear_storage: true}, {stub_route: "/api/x", json?, body?, status?} (answers that path itself; put it ' +
-        'first to meet a fetch made at boot), {reduced_motion: true|false}, {clock: "2026-12-31T23:59:50"} or {clock: ' +
+        'first to meet a fetch made at boot), {reduced_motion: true|false}, {color_scheme: "dark"|"light"}, {clock: "2026-12-31T23:59:50"} or {clock: ' +
         '{advance_ms}} (the page\'s Date from here on, across reloads; put it first to set it before the app mounts), ' +
         '{reload: true} (reload THIS page, as a person ' +
         'does), {watch: {look: T or [T, T, …]}, for_ms?, expect?: {never: {backgroundName: "green"}}} (every state each T ' +

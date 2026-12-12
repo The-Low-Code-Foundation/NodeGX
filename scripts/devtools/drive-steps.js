@@ -116,6 +116,10 @@
  *                                        one sent (parsed when it is JSON)
  *   { "reduced_motion": true }           the page's `prefers-reduced-motion` reads `reduce` from here on (false: no
  *                                        preference), across later navigations too
+ *   { "color_scheme": "dark" }           the page's `prefers-color-scheme` reads `dark` (or `light`) from here on,
+ *                                        across later navigations too; at the START of the list it is set before
+ *                                        the page first loads (YT1212-HEADLESSHEAD: an app's dark mode could only be
+ *                                        checked by starting a preview and a browser script of one's own)
  *   { "clock": "2026-12-31T23:59:50" }   the page's clock reads that date and time from here on and runs on from it
  *                                        (local time unless the text names a zone), across later reloads and
  *                                        navigations too; { "clock": { "advance_ms": 86400000 } } moves it on from
@@ -152,7 +156,8 @@ const VERBS = [
   'reduced_motion',
   'reload',
   'watch',
-  'clock'
+  'clock',
+  'color_scheme'
 ];
 
 /** The keys `key` understands, as CDP wants them. */
@@ -540,6 +545,23 @@ function watchShape(step, n) {
   };
 }
 
+const COLOR_SCHEMES = ['light', 'dark'];
+
+/** A `color_scheme` step's value, or a usage error. */
+function parseColorScheme(step, n) {
+  if (!COLOR_SCHEMES.includes(step.color_scheme)) throw new UsageError(`Step ${n}: color_scheme takes "light" or "dark"; got ${JSON.stringify(step.color_scheme)}.`);
+  return step.color_scheme;
+}
+
+/**
+ * The media features the run has set, sent together: `Emulation.setEmulatedMedia` replaces the whole list, so a
+ * `color_scheme` step sent alone would have undone an earlier `reduced_motion` (and the other way round).
+ */
+async function emulateMedia(client, media, change) {
+  Object.assign(media, change);
+  await client.send('Emulation.setEmulatedMedia', { features: Object.entries(media).map(([name, value]) => ({ name, value })) });
+}
+
 /**
  * YT1212-NOCLOCK — a `clock` step as `{ at: ms }` or `{ advance: ms }`, or a usage error.
  */
@@ -634,10 +656,11 @@ function checkStep(step, n, { outDir } = {}) {
   else if (verb === 'reduced_motion') {
     if (typeof step.reduced_motion !== 'boolean') throw new UsageError(`Step ${n}: reduced_motion takes true or false.`);
   } else if (verb === 'clock') parseClock(step, n);
+  else if (verb === 'color_scheme') parseColorScheme(step, n);
   return verb;
 }
 
-async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network, beforeBoot = 0, clock = { offset: 0, identifier: null } }) {
+async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network, beforeBoot = 0, clock = { offset: 0, identifier: null }, media = {} }) {
   const rows = [];
   const pendingSeeds = [];
   const { client, evaluate } = page;
@@ -856,11 +879,18 @@ async function runSteps(page, steps, { outDir, stubs = routeStubs(page), network
         else await stubs.add(stub);
       } else if (verb === 'reduced_motion') {
         if (typeof step.reduced_motion !== 'boolean') throw new UsageError(`Step ${i + 1}: reduced_motion takes true or false.`);
-        await client.send('Emulation.setEmulatedMedia', {
-          features: [{ name: 'prefers-reduced-motion', value: step.reduced_motion ? 'reduce' : '' }]
-        });
+        await emulateMedia(client, media, { 'prefers-reduced-motion': step.reduced_motion ? 'reduce' : '' });
         await frames();
         row.value = await evaluate(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
+      } else if (verb === 'color_scheme') {
+        const scheme = parseColorScheme(step, i + 1);
+        // A leading one was set before the page first loaded (main's beforeBoot); say so.
+        if (i < beforeBoot) row.before_boot = true;
+        else {
+          await emulateMedia(client, media, { 'prefers-color-scheme': scheme });
+          await frames();
+        }
+        row.value = await evaluate(`matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'`);
       } else if (verb === 'clock') {
         // A leading clock was set before the page first loaded (main's beforeBoot); say so, and what it reads now.
         if (i < beforeBoot) row.before_boot = true;
@@ -941,19 +971,23 @@ async function main() {
 
   // The stubs at the head of the list meet the page's first load (see stub_route above).
   // So does a clock there: an app that works out "today" as it mounts meets it (YT1212-NOCLOCK).
-  const BEFORE_BOOT = ['stub_route', 'clock'];
+  // And a colour scheme: an app that reads it once as it mounts meets it too (YT1212-HEADLESSHEAD).
+  const BEFORE_BOOT = ['stub_route', 'clock', 'color_scheme'];
   let leading = 0;
   while (leading < steps.length && BEFORE_BOOT.includes(verbOf(steps[leading], leading + 1))) leading++;
   let stubs;
   let network;
   const clock = { offset: 0, identifier: null };
+  const media = {};
   const beforeBoot = async (tab) => {
     network = networkLog(tab);
     await network.start();
     stubs = routeStubs(tab);
     for (let i = 0; i < leading; i++) {
-      if (verbOf(steps[i], i + 1) === 'stub_route') await stubs.add(parseStub(steps[i], i + 1));
-      else await moveClock(tab.client, clock, parseClock(steps[i], i + 1));
+      const verb = verbOf(steps[i], i + 1);
+      if (verb === 'stub_route') await stubs.add(parseStub(steps[i], i + 1));
+      else if (verb === 'clock') await moveClock(tab.client, clock, parseClock(steps[i], i + 1));
+      else await emulateMedia(tab.client, media, { 'prefers-color-scheme': parseColorScheme(steps[i], i + 1) });
     }
   };
 
@@ -961,7 +995,7 @@ async function main() {
     const result = await withRenderedPage({ projectDir, backendPort, beforeBoot }, async (page) => {
       await page.setViewport(viewport);
       if (start && !start.isStart) await page.navigate(start.url);
-      const rows = await runSteps(page, steps, { outDir, stubs, network, beforeBoot: leading, clock });
+      const rows = await runSteps(page, steps, { outDir, stubs, network, beforeBoot: leading, clock, media });
       const pageState = await page.evaluate(`(() => {
         let webgl2 = false;
         try { webgl2 = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
