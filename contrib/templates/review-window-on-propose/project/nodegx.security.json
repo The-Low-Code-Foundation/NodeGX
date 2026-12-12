@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "devOpen": false,
+  "defaults": {
+    "permissions": { "find": "role:approver", "get": "role:approver", "create": "nobody", "update": "nobody", "delete": "nobody" },
+    "creatorOwns": false
+  },
+  "collections": {
+    "Outbox": {
+      "creatorOwns": false,
+      "permissions": { "find": "role:approver", "get": "role:approver", "create": "nobody", "update": "nobody", "delete": "nobody" }
+    },
+    "Purchase": {
+      "creatorOwns": false,
+      "permissions": { "find": "role:approver", "get": "role:approver", "create": "nobody", "update": "nobody", "delete": "nobody" }
+    },
+    "Notice": {
+      "creatorOwns": false,
+      "permissions": { "find": "role:approver", "get": "role:approver", "create": "nobody", "update": "nobody", "delete": "nobody" }
+    },
+    "DecisionLog": {
+      "creatorOwns": false,
+      "permissions": {
+        "find": ["role:approver", "role:agent"],
+        "get": ["role:approver", "role:agent"],
+        "create": "nobody",
+        "update": "nobody",
+        "delete": "nobody"
+      }
+    }
+  },
+  "functions": {
+    "propose-action": { "call": "role:agent", "runAs": "system" }
+  },
+  "files": { "upload": "nobody", "read": "nobody", "delete": "nobody" },
+  "signup": "nobody"
+}

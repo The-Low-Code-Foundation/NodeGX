@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "triggers": [],
+  "workflows": [
+    {
+      "id": "propose-action",
+      "name": "Propose an action and wait for a person",
+      "description": "A program proposes to send a message, spend money or publish a notice. Nothing happens until a person in \"approver\" approves it (perhaps after changing the text or the amount) or rejects it. The approved route does the thing, as the app. The program cannot do it itself.",
+      "callable": true,
+      "entry": "check",
+      "steps": [
+        {
+          "id": "check",
+          "kind": "validate",
+          "params": {
+            "rules": [
+              {
+                "when": { "left": { "$path": "body.kind" }, "op": "in", "right": ["send", "spend", "publish"] },
+                "message": "\"kind\" is send, spend or publish."
+              },
+              { "path": "body.title", "type": "string", "message": "Say what you propose, in one sentence (\"title\")." },
+              { "path": "body.subject", "type": "string", "message": "Say what it is about (\"subject\")." },
+              { "path": "body.why", "type": "string", "message": "Say why." },
+              { "path": "body.evidence", "type": "string", "message": "Give the evidence." },
+              { "path": "body.text", "type": "string", "message": "Give the text: the message, the notice, or what is bought." },
+              { "path": "body.to", "type": "string", "required": false },
+              { "path": "body.amount", "type": "number", "required": false }
+            ]
+          },
+          "next": ["ask"]
+        },
+        {
+          "id": "ask",
+          "kind": "propose",
+          "params": {
+            "title": { "$path": "body.title" },
+            "reason": { "$path": "body.why" },
+            "values": {
+              "kind": { "$path": "body.kind" },
+              "subject": { "$path": "body.subject" },
+              "to": { "$path": "body.to" },
+              "text": { "$path": "body.text" },
+              "amount": { "$path": "body.amount" },
+              "evidence": { "$path": "body.evidence" }
+            },
+            "editable": ["text", "amount"],
+            "deciders": ["approver"]
+          },
+          "routes": { "approved": ["log-approved"], "rejected": ["log-rejected"] }
+        },
+        {
+          "id": "log-approved",
+          "kind": "create-record",
+          "params": {
+            "table": "DecisionLog",
+            "fields": {
+              "kind": { "$path": "upstream.ask.values.kind" },
+              "subject": { "$path": "upstream.ask.values.subject" },
+              "title": { "$path": "body.title" },
+              "outcome": "approved",
+              "edited": { "$path": "upstream.ask.edited" },
+              "note": { "$path": "upstream.ask.note" },
+              "proposal_id": { "$path": "upstream.ask.proposalId" },
+              "decided_by": { "$path": "upstream.ask.decidedBy.userId" }
+            }
+          },
+          "next": ["act"]
+        },
+        {
+          "id": "act",
+          "kind": "switch",
+          "params": {
+            "value": { "$path": "upstream.ask.values.kind" },
+            "cases": [
+              { "label": "send", "equals": "send" },
+              { "label": "spend", "equals": "spend" },
+              { "label": "publish", "equals": "publish" }
+            ]
+          },
+          "routes": { "send": ["queue-message"], "spend": ["record-purchase"], "publish": ["publish-notice"] }
+        },
+        {
+          "id": "queue-message",
+          "kind": "create-record",
+          "params": {
+            "table": "Outbox",
+            "fields": {
+              "to": { "$path": "upstream.ask.values.to" },
+              "subject": { "$path": "upstream.ask.values.subject" },
+              "text": { "$path": "upstream.ask.values.text" },
+              "proposal_id": { "$path": "upstream.ask.proposalId" }
+            }
+          },
+          "next": ["did-send"]
+        },
+        {
+          "id": "did-send",
+          "kind": "return",
+          "params": { "value": { "outcome": "approved", "did": "The message is in the outbox." } }
+        },
+        {
+          "id": "record-purchase",
+          "kind": "create-record",
+          "params": {
+            "table": "Purchase",
+            "fields": {
+              "what": { "$path": "upstream.ask.values.text" },
+              "amount": { "$path": "upstream.ask.values.amount" },
+              "note": { "$path": "upstream.ask.values.subject" },
+              "proposal_id": { "$path": "upstream.ask.proposalId" }
+            }
+          },
+          "next": ["did-spend"]
+        },
+        {
+          "id": "did-spend",
+          "kind": "return",
+          "params": { "value": { "outcome": "approved", "did": "The purchase is recorded.", "amount": { "$path": "upstream.ask.values.amount" } } }
+        },
+        {
+          "id": "publish-notice",
+          "kind": "create-record",
+          "params": {
+            "table": "Notice",
+            "fields": {
+              "title": { "$path": "upstream.ask.values.subject" },
+              "text": { "$path": "upstream.ask.values.text" },
+              "proposal_id": { "$path": "upstream.ask.proposalId" }
+            }
+          },
+          "next": ["did-publish"]
+        },
+        {
+          "id": "did-publish",
+          "kind": "return",
+          "params": { "value": { "outcome": "approved", "did": "The notice is published." } }
+        },
+        {
+          "id": "log-rejected",
+          "kind": "create-record",
+          "params": {
+            "table": "DecisionLog",
+            "fields": {
+              "kind": { "$path": "upstream.ask.proposed.kind" },
+              "subject": { "$path": "upstream.ask.proposed.subject" },
+              "title": { "$path": "body.title" },
+              "outcome": "rejected",
+              "edited": false,
+              "note": { "$path": "upstream.ask.note" },
+              "proposal_id": { "$path": "upstream.ask.proposalId" },
+              "decided_by": { "$path": "upstream.ask.decidedBy.userId" }
+            }
+          },
+          "next": ["said-no"]
+        },
+        {
+          "id": "said-no",
+          "kind": "return",
+          "params": { "value": { "outcome": "rejected", "did": "Nothing was done." } }
+        }
+      ]
+    }
+  ]
+}

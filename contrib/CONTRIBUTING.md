@@ -71,6 +71,8 @@ The steps an agent follows from **another project's session** are in [`HARVEST-S
    fixtures, `docs/`, `CLAUDE.md`, screenshots). It builds a **deny list from the source**: its `.env` values, the
    emails, hosts and home folders in it, the names in its data. The list is held in memory, never written. It scans the
    copy and writes `HARVEST-REPORT.md` there (every match masked), with a draft `contrib.json` and `README.md`.
+   When the NodeGX app is one folder of a larger project, add `--deny-from <folder>` for each other folder that
+   holds its real names (its notes, its other tools). They are read for deny terms and nothing is copied from them.
 2. **Fix** in the staged copy: replace the data with invented data, swap hosts and addresses for reserved ones, fill
    the manifest and the README. Run the same command again (no `--fresh`) to re-scan. Repeat until it says
    `scrub: nothing found.`
@@ -90,7 +92,12 @@ outside the repo, one per line). For each entry:
    Slack, Stripe, model-provider and Telegram tokens, JWTs, `password = "…"`); emails outside the example domains; IPs
    outside loopback and the documentation ranges; hosts that are not generic; home-folder paths; person-shaped names
    in data the manifest does not declare invented; every deny term;
-4. the project: `npm run validate:project` (SUB-006's semantic validator) on `project/`, exit 0.
+4. the project: `npm run validate:project` (SUB-006's semantic validator) on `project/`, exit 0;
+5. the backend's files, when the project carries them: `nodegx.automations.json` and `nodegx.security.json` parse,
+   every step a workflow points at exists, a `propose` step has an `approved` and a `rejected` route and no `next`,
+   and each rule names who in the backend's words (`public`, `authenticated`, `creator`, `nobody`, `role:<name>`).
+
+Two entries may not share a slug, even a template and a component: `contrib:promote <slug>` names one entry.
 
 `npm run contrib:check:self-test` builds entries in a temp folder and proves each rule fires. Both run in CI, in
 `.github/workflows/pr.yml`, job Lint, beside `canon:check`.
@@ -105,6 +112,12 @@ Say it plainly, so nobody trusts the gate further than it reaches:
 - **Pictures.** Images are not read. A screenshot folder is stripped at harvest; an image a component uses is checked
   by a person.
 - **What the data means.** Invented rows that copy a real client's prices or a real learner's plan pass every rule.
+
+- **Whether a workflow runs.** The check of the backend's files reads their shape with no backend. It does not know
+  the step kinds or their params, and `validate:project` reads components only, so for a template with no page the
+  proof is a drive: start a backend from the project and run it (`W3RW-GATEBLINDTOBACKEND`).
+- **Plain code beside the backend** (a page in `window/`, scripts in `tools/`). It is scanned like every file, and
+  never run.
 
 So a person reads the diff of every landing. The gate makes that reading short; it does not replace it.
 

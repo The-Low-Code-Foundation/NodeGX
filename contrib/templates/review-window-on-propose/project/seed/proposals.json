@@ -1,0 +1,46 @@
+[
+  {
+    "kind": "send",
+    "title": "Tell Ines Varga her atlas will be a week late",
+    "subject": "Order 1042, the 1911 school atlas",
+    "to": "ines.varga@example.com",
+    "text": "Dear Ines, the binder has had your atlas a week longer than planned. It will be posted on Friday the 18th. I am sorry for the wait. If you would rather have your money back, tell me and I will refund you the same day.",
+    "why": "The binder moved the return date and the order page still promises this week.",
+    "evidence": "Binder's note of 9 December: \"spine reback, ready Thursday 17th\". The order promised dispatch by the 11th."
+  },
+  {
+    "kind": "spend",
+    "title": "Buy 200 padded envelopes, size C4",
+    "subject": "Packing stock",
+    "text": "200 padded envelopes, C4, recycled",
+    "amount": 38.5,
+    "why": "There are 14 left and about 30 parcels go out in a week.",
+    "evidence": "Stock count on 11 December: 14. Parcels sent in the last four weeks: 29, 33, 27, 31."
+  },
+  {
+    "kind": "publish",
+    "title": "Publish the Christmas opening hours",
+    "subject": "Christmas opening hours",
+    "text": "The shop is closed from 24 December to 2 January. Orders placed in that time are posted on 4 January. Happy reading.",
+    "why": "Last year three people asked in the last week where their order was.",
+    "evidence": "Three messages between 27 and 30 December last year, all asking about dispatch."
+  },
+  {
+    "kind": "send",
+    "title": "Ask Tomasz Ellery to confirm his new address",
+    "subject": "Order 1057, two field guides",
+    "to": "tomasz.ellery@example.com",
+    "text": "Dear Tomasz, your parcel came back marked \"not known at this address\". Could you send me the address to use? I will post it again the same day, at no cost to you.",
+    "why": "The parcel was returned and the order has no second address.",
+    "evidence": "Returned parcel logged 10 December. The address on the order is the only one on file."
+  },
+  {
+    "kind": "spend",
+    "title": "Renew the card reader plan for a year",
+    "subject": "Card reader",
+    "text": "Card reader plan, 12 months",
+    "amount": 228,
+    "why": "The yearly plan costs less than twelve monthly payments.",
+    "evidence": "Monthly: 22 a month, 264 a year. Yearly: 228. The reader took 61 payments last month."
+  }
+]
