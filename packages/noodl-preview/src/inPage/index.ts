@@ -93,6 +93,12 @@ export interface Preview {
    * when omitted). What fills an editor's node picker before the person's app has run (P112-OWN008-LIBRARYFIRST).
    */
   loadNodeLibrary(files?: Record<string, string>): Promise<unknown>;
+  /**
+   * The value an output of a node on screen holds now, wired or not; with no `port`, every output's. The trace
+   * reports values crossing wires, so an output nobody is wired to is only ever seen here (P117-S1-UNWIREDOUT).
+   * `undefined` when no such node is mounted. A node inside a component placed several times: its first copy.
+   */
+  read(nodeId: string, port?: string): unknown;
   /** Every batch of live values from now on. Returns the unsubscribe. */
   onTrace(listener: (batch: TraceBatch) => void): () => void;
   /** The frame on screen, for a test or a screenshot. */
@@ -317,6 +323,13 @@ export async function mountPreview(container: HTMLElement, options: PreviewOptio
       const run = pending.then(() => libraryFor(files));
       pending = run.catch(() => undefined);
       return run;
+    },
+    read(nodeId, port) {
+      const root = current ? runtimeOf(current)?.context?.rootComponent : undefined;
+      const node = root?.nodeScope.getNodesWithIdRecursive(nodeId)?.[0] as TSFixme;
+      if (!node) return undefined;
+      if (port !== undefined) return node.hasOutput(port) ? node.getOutput(port).value : undefined;
+      return Object.fromEntries((node._outputList as { name: string; value: unknown }[]).map((o) => [o.name, o.value]));
     },
     onTrace(listener) {
       listeners.add(listener);
