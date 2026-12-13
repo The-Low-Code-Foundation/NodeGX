@@ -397,7 +397,7 @@ export class ParseAuthAdapter extends AuthEvents implements IAuthAdapter {
 
   // ── The ten ──────────────────────────────────────────────────────────────
 
-  logIn(handle: BackendHandle, options: LogInOptions): void {
+  logIn(handle: BackendHandle, options: LogInOptions, retried = false): void {
     this._makeRequest(handle, '/login', {
       method: 'POST',
       content: {
@@ -411,6 +411,14 @@ export class ParseAuthAdapter extends AuthEvents implements IAuthAdapter {
         this.emitAuthEvent('loggedIn', response);
       },
       error: (e) => {
+        // OVN1212-STALESESSIONJAM: the stored session rides on every request, and one the backend has ended (a password
+        // change ends them all) refused the sign-in itself, every press, until code cleared storage. Signing in needs
+        // no session: the dead one goes, and the sign-in is sent once more without it.
+        if (e && e.code === 209 && !retried) {
+          this.clearSession(handle);
+          this.logIn(handle, options, true);
+          return;
+        }
         options.error(e.error);
       }
     });
@@ -426,6 +434,13 @@ export class ParseAuthAdapter extends AuthEvents implements IAuthAdapter {
         this.emitAuthEvent('loggedOut');
       },
       error: (e) => {
+        // OVN1212-STALESESSIONJAM: a session the backend already ended is signed out; the page now is too.
+        if (e && e.code === 209) {
+          this.clearSession(handle);
+          options.success();
+          this.emitAuthEvent('loggedOut');
+          return;
+        }
         options.error(e.error);
       }
     });

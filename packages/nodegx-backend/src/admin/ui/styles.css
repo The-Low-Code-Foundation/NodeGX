@@ -246,6 +246,25 @@ h2 {
   margin-bottom: 14px;
 }
 
+/* P139: a proposal's values, name beside value (the inbox). */
+table.kv {
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+
+table.kv th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--fg-muted);
+  padding: 2px 16px 2px 0;
+  vertical-align: top;
+}
+
+table.kv td {
+  padding: 2px 0;
+  word-break: break-word;
+}
+
 .card.hit {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
@@ -2174,4 +2193,207 @@ table.files .uses-cell {
 .blocked {
   opacity: 0.55;
   pointer-events: none;
+}
+
+/* ------------------------------------------------- the back office (P140) -- */
+
+.office-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.office-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.office-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.office-card:active,
+.office-card:hover {
+  border-color: var(--primary);
+}
+
+.office-card-line {
+  overflow-wrap: anywhere;
+}
+
+.office-card-key,
+.office-field-name {
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.office-record {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.office-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.office-field-value {
+  color: var(--fg-hi);
+  overflow-wrap: anywhere;
+}
+
+.office-pager,
+.office-actions {
+  margin-top: 12px;
+}
+
+/* The phone menu's button: only the narrow layout shows it. */
+.menu-toggle {
+  display: none;
+}
+
+/*
+ * The narrow layout (P140 SBO-004, bug P121-TWO004-ADMINNARROW). Below 720 px the sidebar becomes a menu behind a
+ * button in the header, the top bar wraps, the page scrolls as a page, and nothing is wider than the screen: a table
+ * keeps its own sideways scroll inside `.scroller`, a drawer and a dialog take the whole width. Graded by
+ * `tests/p140-staff-backoffice-phone.test.ts` at 390 px (document never wider than the window, on every page it opens).
+ */
+@media (max-width: 720px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'brand' 'top' 'main';
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .brand {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    min-height: 48px;
+    border-right: 0;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    margin-left: auto;
+    min-height: 36px;
+    padding: 0 14px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 8px 12px;
+    min-width: 0;
+  }
+
+  .topbar #backend-name {
+    flex-basis: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  nav {
+    display: none;
+  }
+
+  nav.open {
+    display: block;
+    position: fixed;
+    top: 48px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 29;
+    border-right: 0;
+    font-size: 15px;
+  }
+
+  nav.open a {
+    padding: 11px 16px;
+  }
+
+  main {
+    overflow: visible;
+    min-width: 0;
+    padding: 12px 12px 56px;
+  }
+
+  main > * {
+    max-width: 100%;
+  }
+
+  .row {
+    min-width: 0;
+  }
+
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    font-size: 16px; /* below 16 px a phone zooms the page on focus */
+  }
+
+  pre,
+  code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .drawer,
+  .drawer.wide {
+    width: 100%;
+    border-left: 0;
+  }
+
+  .modal,
+  .modal.wide {
+    width: 100%;
+    max-height: 92vh;
+  }
+
+  .office-table {
+    display: none;
+  }
+
+  .office-cards {
+    display: block;
+  }
+
+  .office-head h1 {
+    font-size: 20px;
+  }
+
+  .office-actions .btn {
+    min-height: 40px;
+    padding: 0 18px;
+  }
 }

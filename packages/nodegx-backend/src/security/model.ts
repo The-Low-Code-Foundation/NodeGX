@@ -17,6 +17,7 @@
 
 import { pathProblem, type CollectionReach, type OnlyWhileMove, type OnlyWhileRule, type PathHop, type Reach, type StorageTableSchema } from '@noodl/backend-contract';
 import type { RateLimitPolicy } from '../ops/model';
+import { isHistoryTable } from './historyTables';
 
 // ============================================================================
 // Principals
@@ -45,10 +46,25 @@ export type Principal =
    * Named server-to-server credential; power comes only from its scopes —
    * unless it also carries `actsAs`, which can only ever take power away.
    */
-  | { kind: 'apiKey'; name: string; scopes: string[]; actsAs?: ActingUser }
+  | { kind: 'apiKey'; name: string; scopes: string[]; actsAs?: ActingUser; connection?: ConnectorConnection }
   /** Session-token caller. `roles` are resolved names (no 'role:' prefix). */
   | { kind: 'user'; userId: string; roles: string[] }
   | { kind: 'anonymous' };
+
+/**
+ * P141 — a principal that came from signing in to `/mcp` with an MCP client (Claude on the web, on a phone, a custom
+ * connector), not from a pasted key. It is shaped as a key bound to the person who signed in (`actsAs` always set, its
+ * `scopes` what they allowed), so every narrowing a bound key gets, it gets. This marks it, so the dispatcher can hold
+ * it to `/mcp` alone (its audience) and the audit trail can name the app.
+ */
+export interface ConnectorConnection {
+  /** The `_McpConnection` row: what the backend manager lists and revokes. */
+  id: string;
+  clientId: string;
+  clientName: string;
+  /** The resource the token was issued for; checked against this door's own on every request. */
+  resource: string;
+}
 
 /**
  * FED-005 §3.3 — the user an API key acts as, resolved at authentication time.
@@ -981,9 +997,12 @@ export function validateSecurityConfig(raw: unknown): string[] {
 // CLP resolution
 // ============================================================================
 
+// P141-HISTORYTOOLS: the execution history's table names are system collections too (see `historyTables.ts`).
+export { HISTORY_TABLES, isHistoryTable, reserveHistoryTable } from './historyTables';
+
 /** System collections are never reachable through the data routes. */
 export function isSystemCollection(collection: string): boolean {
-  return collection.startsWith('_');
+  return collection.startsWith('_') || isHistoryTable(collection);
 }
 
 /**
@@ -1067,10 +1086,49 @@ export interface AccessDecision {
   narrow?: Record<string, unknown>;
 }
 
+/**
+ * A scope for one collection: `classes:<Collection>:read | write | delete | *` (backend audit 2026-12, item 10). The
+ * name is a collection's name as the app spells it; a system collection (`_User`, …) cannot be named (only the admin
+ * credential reaches those).
+ *
+ * Ruling n-writekey (Richard, 2026-12-13, "No: delete gets its own scope"): `write` means create and change, and
+ * nothing else. Deleting is its own scope (`classes:delete`, `classes:<Collection>:delete`), so a leaked write key can
+ * add or alter rows but cannot empty its table. `*` still covers all three.
+ */
+export const COLLECTION_SCOPE = /^classes:([A-Za-z][A-Za-z0-9_]*):(read|write|delete|\*)$/;
+
+/** What a data scope grants: reading, creating and changing, or deleting. */
+export type DataAccess = 'read' | 'write' | 'delete';
+
+/** The data access a collection operation needs from a key's scopes. */
+export function dataAccessFor(op: ClpOp): DataAccess {
+  return op === 'find' || op === 'get' ? 'read' : op === 'delete' ? 'delete' : 'write';
+}
+
+/**
+ * Whether a key's scopes cover reading, writing or deleting data, in `collection` when it is named. Without a
+ * collection (a route that is not about one), only the all-collection scopes count: a key scoped to one collection
+ * reaches nothing else.
+ */
+export function keyCoversData(scopes: string[], access: DataAccess, collection?: string): boolean {
+  if (scopes.includes('classes:*') || scopes.includes(`classes:${access}`)) return true;
+  if (!collection) return false;
+  return scopes.includes(`classes:${collection}:*`) || scopes.includes(`classes:${collection}:${access}`);
+}
+
+/**
+ * Whether a key's scopes let it past the row-level ACL for `access`. A row ACL's "write" flag covers both changing
+ * and deleting a row, so a key holding either the write or the delete scope passes a "write" row test; which of the
+ * two operations it may actually run was already decided per operation by {@link checkClp}.
+ */
+export function keyCoversRows(scopes: string[], access: 'read' | 'write', collection?: string): boolean {
+  if (access === 'read') return keyCoversData(scopes, 'read', collection);
+  return keyCoversData(scopes, 'write', collection) || keyCoversData(scopes, 'delete', collection);
+}
+
 /** API-key scope check for data operations. */
-function keyAllowsData(scopes: string[], op: ClpOp): boolean {
-  const needs = op === 'find' || op === 'get' ? 'read' : 'write';
-  return scopes.includes('classes:*') || scopes.includes(`classes:${needs}`);
+function keyAllowsData(scopes: string[], op: ClpOp, collection?: string): boolean {
+  return keyCoversData(scopes, dataAccessFor(op), collection);
 }
 
 /** API-key scope check for function calls. */
@@ -1091,10 +1149,16 @@ export function validateScopes(scopes: unknown): string | null {
       scope === 'classes:*' ||
       scope === 'classes:read' ||
       scope === 'classes:write' ||
+      scope === 'classes:delete' ||
       scope === 'functions:*' ||
+      COLLECTION_SCOPE.test(scope) ||
       (scope.startsWith('functions:') && scope.length > 'functions:'.length);
     if (!ok) {
-      return `unknown scope "${scope}" (expected classes:read | classes:write | classes:* | functions:<name> | functions:*)`;
+      return (
+        `unknown scope "${scope}" (expected classes:read | classes:write | classes:delete | classes:* | ` +
+        'classes:<Collection>:read | classes:<Collection>:write | classes:<Collection>:delete | classes:<Collection>:* | ' +
+        'functions:<name> | functions:*)'
+      );
     }
   }
   return null;
@@ -1135,8 +1199,8 @@ export function checkClp(config: SecurityConfig, principal: Principal, collectio
     };
   }
   if (principal.kind === 'apiKey') {
-    if (!keyAllowsData(principal.scopes, op)) {
-      return { allowed: false, rule, reason: `API key "${principal.name}" has no scope covering classes ${op}` };
+    if (!keyAllowsData(principal.scopes, op, collection)) {
+      return { allowed: false, rule, reason: `API key "${principal.name}" has no scope covering ${op} on "${collection}"` };
     }
     // FED-005 — a BOUND key is also held to the collection's own rule, as the
     // user it acts as. See {@link ActingUser}: the two conditions are ANDed, so
@@ -1572,12 +1636,13 @@ export interface AclEntry {
 export function canAccessRecord(
   principal: Principal,
   record: { ACL?: unknown } | null | undefined,
-  access: 'read' | 'write'
+  access: 'read' | 'write',
+  collection?: string
 ): boolean {
   if (principal.kind === 'admin') return true;
   if (principal.kind === 'apiKey') {
     // Scope first: a bound key still cannot reach a class its scopes do not name.
-    if (!keyAllowsData(principal.scopes, access === 'read' ? 'find' : 'update')) return false;
+    if (!keyCoversRows(principal.scopes, access, collection)) return false;
     if (!principal.actsAs) return true;
     // Bound: fall through to the ACL test with the acted-as user's keys.
   }
@@ -1592,8 +1657,8 @@ export function canAccessRecord(
   return false;
 }
 
-export function canReadRecord(principal: Principal, record: { ACL?: unknown } | null | undefined): boolean {
-  return canAccessRecord(principal, record, 'read');
+export function canReadRecord(principal: Principal, record: { ACL?: unknown } | null | undefined, collection?: string): boolean {
+  return canAccessRecord(principal, record, 'read', collection);
 }
 
 // ============================================================================

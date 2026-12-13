@@ -35,6 +35,9 @@ Authorization: Bearer ngxk_…
 In Claude Desktop or Claude Code, that is a custom connector with the URL above
 and one custom header.
 
+Claude on the web and on a phone can't send a header. They connect by signing
+in instead: see [Connecting by signing in](./BACKEND-MCP-SIGN-IN.md).
+
 ---
 
 ## Making a key
@@ -62,7 +65,8 @@ back; lose it and you issue another.
 |---|---|
 | `classes:read` | `_find` and `_get` tools, for every collection the key may read |
 | `classes:write` | `_create` and `_update` tools |
-| `classes:*` | both of the above |
+| `classes:delete` | nothing here: this endpoint has no delete tool. Over HTTP it lets a key delete rows |
+| `classes:*` | read and write above, and delete over HTTP |
 | `functions:<name>` | one cloud function |
 | `functions:*` | every cloud function |
 

@@ -13,4 +13,14 @@ if (major < 20) {
   );
   process.exit(1);
 }
-require('../dist/noodl-mcp.cjs');
+// P138 BOS-004 — `noodl-mcp --cloud-bundle <project>`: the cloud-function bundler alone (`dist/cloud-bundle.cjs`, the
+// editor's own exporter; one JSON document on stdout), no server. `@nodegx/backend` (MIT) carries no copy of it: its
+// Cloudflare deploy runs `npx -y --package @nodegx/mcp@<v> noodl-mcp --cloud-bundle <project>` as a separate program,
+// only for a project with graph cloud functions. A flag of this one bin, not a second bin: with two, `npx @nodegx/mcp`
+// could no longer tell which to run.
+if (process.argv[2] === '--cloud-bundle') {
+  process.argv.splice(2, 1);
+  require('../dist/cloud-bundle.cjs');
+} else {
+  require('../dist/noodl-mcp.cjs');
+}

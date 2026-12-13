@@ -1,0 +1,253 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/connections-v2.json",
+  "componentId": "7f23115b-7ed4-5364-81ad-8a2a8f51956d",
+  "version": 1,
+  "connections": [
+    {
+      "fromId": "ic_in",
+      "fromProperty": "kindLabel",
+      "toId": "ic_kind_text",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "kindBg",
+      "toId": "ic_kind",
+      "toProperty": "backgroundColor"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "kindInk",
+      "toId": "ic_kind_text",
+      "toProperty": "color"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "ref",
+      "toId": "ic_id",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "statusLabel",
+      "toId": "ic_status_text",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "statusBg",
+      "toId": "ic_status",
+      "toProperty": "backgroundColor"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "statusInk",
+      "toId": "ic_status_text",
+      "toProperty": "color"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "text",
+      "toId": "ic_text",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "cite",
+      "toId": "ic_cite",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "note",
+      "toId": "ic_note_text",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "hasNote",
+      "toId": "ic_note",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_selected",
+      "toProperty": "id"
+    },
+    {
+      "fromId": "ic_selected",
+      "fromProperty": "isTrue",
+      "toId": "ic_border",
+      "toProperty": "input"
+    },
+    {
+      "fromId": "ic_border",
+      "fromProperty": "currentValue",
+      "toId": "ic_card",
+      "toProperty": "borderColor"
+    },
+    {
+      "fromId": "ic_decide",
+      "fromProperty": "isTrue",
+      "toId": "ic_validate",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_decide",
+      "fromProperty": "isTrue",
+      "toId": "ic_reject",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "dim",
+      "toId": "ic_opacity",
+      "toProperty": "dim"
+    },
+    {
+      "fromId": "ic_opacity",
+      "fromProperty": "result",
+      "toId": "ic_card",
+      "toProperty": "opacity"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_pick",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "ic_card",
+      "fromProperty": "onClick",
+      "toId": "ic_pick",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_do_validate",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "ic_validate",
+      "fromProperty": "onClick",
+      "toId": "ic_do_validate",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_do_reject",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "ic_reject",
+      "fromProperty": "onClick",
+      "toId": "ic_do_reject",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_card",
+      "toProperty": "data-testid"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "showConfirm",
+      "toId": "ic_decide",
+      "toProperty": "decide"
+    },
+    {
+      "fromId": "ic_holding",
+      "fromProperty": "result",
+      "toId": "ic_decide",
+      "toProperty": "holding"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "showLater",
+      "toId": "ic_later_shown",
+      "toProperty": "later"
+    },
+    {
+      "fromId": "ic_holding",
+      "fromProperty": "result",
+      "toId": "ic_later_shown",
+      "toProperty": "holding"
+    },
+    {
+      "fromId": "ic_later_shown",
+      "fromProperty": "isTrue",
+      "toId": "ic_later",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_holding",
+      "toProperty": "id"
+    },
+    {
+      "fromId": "ic_holding",
+      "fromProperty": "isTrue",
+      "toId": "ic_hold_note",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_holding",
+      "fromProperty": "isTrue",
+      "toId": "ic_hold_save",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_holding",
+      "fromProperty": "isTrue",
+      "toId": "ic_hold_cancel",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_do_later",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "ic_later",
+      "fromProperty": "onClick",
+      "toId": "ic_do_later",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_in",
+      "fromProperty": "id",
+      "toId": "ic_do_hold",
+      "toProperty": "in-id"
+    },
+    {
+      "fromId": "ic_hold_note",
+      "fromProperty": "onTextChanged",
+      "toId": "ic_do_hold",
+      "toProperty": "in-note"
+    },
+    {
+      "fromId": "ic_hold_save",
+      "fromProperty": "onClick",
+      "toId": "ic_do_hold",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_hold_note",
+      "fromProperty": "onEnter",
+      "toId": "ic_do_hold",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "ic_hold_cancel",
+      "fromProperty": "onClick",
+      "toId": "ic_do_unhold",
+      "toProperty": "run"
+    }
+  ]
+}

@@ -296,9 +296,9 @@ handed is ever read as an operation.
 | group | formulas |
 |---|---|
 | text | `text` (text with values), `upper`, `lower`, `trim`, `length` |
-| numbers | `add`, `subtract`, `multiply`, `divide`, `round`, `min`, `max` |
+| numbers | `add`, `subtract`, `multiply`, `divide`, `remainder`, `round`, `min`, `max` |
 | logic | `is-empty`, `equals`, `default` (the first that is not empty), `not` |
-| dates | `now`, `add-to-date`, `date-difference`, `format-date`, `start-of` |
+| dates | `now`, `add-to-date`, `date-difference`, `format-date`, `start-of` (both of the last two take an optional time zone, `"Europe/Paris"`; without one, UTC) |
 | lists | `count`, `first`, `last`, `sum`, `pick`, `join` |
 
 Each one's words, sentence, typed args and what it gives are served as
@@ -1454,7 +1454,7 @@ Pauses the run.
 | Param | Default | Description |
 |---|---|---|
 | `duration` | — (required) | How long, in `unit`s. Must be > 0. |
-| `unit` | `milliseconds` | `milliseconds`, `seconds`, `minutes`, `hours`. |
+| `unit` | `milliseconds` | `milliseconds`, `seconds`, `minutes`, `hours`, `days`. |
 
 **Output:** `{ waitedMs }`.
 
@@ -1464,25 +1464,34 @@ Pauses the run.
 
 #### Waiting on a server is not waiting in a browser
 
-In the browser a Timer is nearly free. Here it is not, and the difference is
-worth stating plainly:
+In the browser a Timer is nearly free. Here it depends on how long the wait is
+(P142):
 
-- **There are no frames.** A wait is a real pending timer in a real service
-  process, which must stay alive for the wait to complete.
-- **A waiting run holds a concurrency slot.** With the default cap of `1`, a
-  ten-minute wait means every other run of that workflow queues for ten minutes.
-- **Runs are in memory.** A restart during a wait does not resume it — the run is
-  recorded `error` with `metadata.interrupted`. The longer the wait, the more
-  fragile it is.
-- **On a metered host it is billed occupancy for doing nothing.**
+- **A wait of a minute or more ends the run.** The run is recorded `waiting`
+  ("waiting until 10 Jan 2027, 09:00 UTC" in the dashboard and the MCP), keeps
+  its place in a checkpoint (beside the run history, never in the app's data) and holds no
+  concurrency slot and no process. When the time comes the service wakes it (a
+  timer on Node, the Durable Object's alarm on Cloudflare) and the run carries on
+  in its own record, with the payload and caller it started with. A restart or an
+  idle Worker in between loses nothing.
+- **A shorter wait is held.** It is a real pending timer in the running service,
+  and a held run **holds a concurrency slot** for it: with the default cap of `1`,
+  a 30-second wait means every other run of that workflow queues for 30 seconds.
+  If the service restarts during it, the run carries on from the wait (a wait
+  changes nothing outside the run, so it is simply waited again).
+- **The cap is 365 days**, enforced when you *save* the workflow rather than at
+  3am in production. For anything that repeats, or that is really "every Monday",
+  use a **[schedule trigger](./TRIGGERS.md)**: a persisted cron is the right shape
+  for it.
+- **Inside a reusable piece** (a workflow another runs with `run-workflow`), and on
+  an engine that keeps no checkpoints, every wait is held, so there the old
+  24h cap still applies.
+- A workflow's `timeout` counts running time only: the time a run spends waiting
+  is not counted against it.
 
-Hence a hard **24-hour ceiling**, enforced when you *save* the workflow rather
-than at 3am in production. For anything beyond minutes, use a **[schedule
-trigger](./TRIGGERS.md)** instead: persisted cron costs nothing while it waits
-and survives a restart.
-
-Cancelling the run, or tripping a per-step or per-workflow timeout, ends a wait
-immediately.
+Cancelling the run (`POST /admin/workflow-runs/:executionId/cancel`, the
+dashboard's *Cancel the run*, or the MCP's `cancel_backend_workflow_run`) ends a wait immediately,
+held or not; so does tripping a per-step timeout on a held one.
 
 **Client equivalent:** the `Timer` node (displayName "Delay"); `duration` matches.
 
@@ -1508,8 +1517,66 @@ Waits until a target instant.
 
 A target already in the past takes `skipped` immediately — that is a normal
 outcome, not an error. An **unparseable** target is a step failure: degrading a
-typo to a zero wait would quietly stop honouring the embargo. Same 24-hour cap
-and cancellation behaviour as `wait`.
+typo to a zero wait would quietly stop honouring the embargo. Same rules as
+`wait`: a target a minute or more away ends the run until then, the 365-day cap,
+and cancellation.
+
+---
+
+### `propose`
+
+**Ask a person** (P139). Writes a proposal — what the app would do, why, and the
+values it would do it with — and **ends the run** until a person approves, edits
+or rejects it. The decision carries the run on from here. Put it before any step
+that sends, spends, publishes or changes something on someone's behalf, with the
+acting step on its `approved` route (the canon's rule 7).
+
+| Param | Required | Description |
+|---|---|---|
+| `title` | yes | The sentence a person reads in the inbox: "Email Mrs Patel her reminder". A `$path` or formula is allowed. |
+| `reason` | no | Why, when it helps the person decide. |
+| `values` | yes | The named values the rest of the run uses: `{ "to": {"$path": "body.email"}, "date": "…" }`. |
+| `deciders` | no | The roles whose members may decide. Default `["approver"]`, the built-in role that decides without being an admin. A full admin may always decide. |
+| `editable` | no | The value names a person may change before approving. Absent: all of them; `[]`: none. |
+
+**Routes:** `approved`, `rejected` (not `next`: a step on `next` would run whatever
+the person decided, so `next` is refused at write time).
+
+**Output.** While waiting: `{ proposalId, status: "waiting" }`, and the run ends
+there, recorded **waiting**. Once decided, in the run that finishes it:
+`{ proposalId, decision, values, proposed, edited, note?, decidedBy, decidedAt }`,
+where `values` are the decided values. The steps after it read them as
+`previous.values.<name>` (or `upstream.<stepId>.values.<name>` further on).
+
+```jsonc
+{
+  "id": "ask", "kind": "propose",
+  "params": {
+    "title": "Email the reminder",
+    "values": { "to": { "$path": "body.email" }, "date": { "$path": "body.date" } },
+    "editable": ["date"]
+  },
+  "routes": { "approved": ["send"], "rejected": ["note"] }
+}
+```
+
+#### Nothing waits in memory
+
+Unlike `wait`, a `propose` step holds no concurrency slot and no process. The
+proposal row (the system table `_Proposal`, in the same store as the records)
+keeps the run's continuation: the definition it started with, the payload and
+every earlier step's output. A restart, a deploy or an idle Worker loses nothing.
+The decision (`POST /proposals/:id/decide`, from the dashboard's *Waiting for you*,
+the kit or the MCP) starts a new run that skips the steps already done and
+carries on from here; its record names the run it finishes (`resumedFrom`).
+
+- **The definition it started with.** A decision finishes the version that
+  proposed, even if the workflow was edited since.
+- **Who decides.** A person in one of `deciders`, or a full admin. A read-only
+  admin sees proposals and decides none; anyone else is refused, and the refusal
+  is in the audit trail (`proposal.decide`) like the decision.
+- **Not inside a reusable piece.** The run that started a piece waits for it in
+  memory, so a `propose` step in a piece fails, saying to put it in the caller.
 
 ---
 
@@ -1567,7 +1634,7 @@ Checked: unique step ids; a real `entry`; every `next` / `onError` / `routes`
 target exists; the graph is acyclic; the kind is known; `ref` is present exactly
 where it belongs; conditions are well-formed; switch cases are unambiguous,
 unique and not named `default`; route names are valid for the kind; numeric
-params are in range; and a `wait` is inside the 24-hour cap.
+params are in range; and a `wait` is inside the 365-day cap.
 
 **Step references are checked too.** A `{"$path": "upstream.<stepId>…"}` is a
 **400 naming the step** when:

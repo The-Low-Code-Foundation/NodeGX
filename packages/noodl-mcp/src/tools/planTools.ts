@@ -839,7 +839,7 @@ export function registerPlanTools(
         connections: z.array(connectionInputSchema).optional(),
         visual_roots: z.array(z.string()).optional(),
         operations: z.any(),
-        description: z.string().optional().describe('Summary stored on the component (creates only)'),
+        description: z.string().optional().describe('Summary stored on the component'),
         content: z
           .string()
           .optional()
@@ -953,6 +953,13 @@ export function registerPlanTools(
             projectVisualPredicate(store),
             { now: store.now(), componentId: store.componentIdFor(legacyName) }
           );
+        }
+
+        // YT1212-PLANDESC — an update stores the description it is sent, as a create always did. It was accepted and
+        // dropped: day 3's "Replace the placeholder…" update left "For now a placeholder" on a finished page, and a
+        // fresh session read the page as unbuilt. Absent, the component keeps the one it has.
+        if (operation.kind !== 'create' && args.description !== undefined) {
+          candidate.component.description = args.description;
         }
 
         // AAQ-011/F12 — same allocation rule as the direct doors, and it has to

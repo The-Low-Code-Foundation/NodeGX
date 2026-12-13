@@ -20,7 +20,8 @@ interface RequestOptions {
  * The session token is read straight out of `localStorage` under Parse's own key,
  * so a signed-in user's calls are authenticated without the caller doing anything.
  */
-function _makeRequest(path: string, options: RequestOptions): void {
+/** Also `Noodl.Users`' guest routes (OVN1212-GUESTPAGESUNTAUGHT): the same endpoint, app id and session header. */
+export function _makeRequest(path: string, options: RequestOptions): void {
   // P112-OWN026-DOUBLEPRESSFN: a call a press starts holds that press, as a record write does (pressguard.ts) — a
   // double-click on an Answer wired to a function recorded the answer twice, once right and once wrong.
   options = holdOptionsForWrite(options);

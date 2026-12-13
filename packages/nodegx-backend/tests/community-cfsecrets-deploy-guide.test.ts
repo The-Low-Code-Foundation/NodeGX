@@ -161,6 +161,13 @@ describe('COMMUNITY-ADMINPATH with the dashboard off', () => {
 });
 
 describe('a deploy that stops prints the guide for that step', () => {
+  // Every `deploy(...)` below carries `--dry-run`: this spec grades what a stopped deploy prints, and must never upload.
+  test('no call in this file can upload: each one carries --dry-run', () => {
+    const calls = [...fs.readFileSync(__filename, 'utf8').matchAll(/await deploy\(\[([^\]]*)\]\)/g)].map((m) => m[1]);
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    for (const c of calls) expect([c, c.includes("'--dry-run'")]).toEqual([c, true]);
+  });
+
   const saved = { home: process.env.NODEGX_CLOUDFLARE_HOME, bundle: process.env.NODEGX_CLOUD_BUNDLE };
   let tmp: string;
   let out: string;
@@ -188,7 +195,7 @@ describe('a deploy that stops prints the guide for that step', () => {
   });
 
   test('before any step: the whole guide', async () => {
-    expect(await deploy([path.join(tmp, 'not-a-project')])).toBe(1);
+    expect(await deploy([path.join(tmp, 'not-a-project'), '--dry-run'])).toBe(1);
     expect(err).toMatch(/is not a NodeGX project/);
     expect(err).toContain(`Help with this step: ${GUIDE_URL}\n`);
   });
@@ -197,8 +204,16 @@ describe('a deploy that stops prints the guide for that step', () => {
     const project = path.join(tmp, 'app');
     fs.mkdirSync(project);
     fs.writeFileSync(path.join(project, 'nodegx.project.json'), JSON.stringify({ name: 'cfsecrets-app', components: [] }));
+    // The project has one cloud function, so step 1 runs the bundler. Since P138 BOS-003 a project with none skips
+    // step 1, and this arm then went all the way: `wrangler deploy`, a real Worker on whoever's Cloudflare sign-in this
+    // computer has (LANDPREP-CFSECRETSUPLOADS). `--dry-run` is the second lock: whatever step 1 does, nothing uploads.
+    fs.mkdirSync(path.join(project, 'components'));
+    fs.writeFileSync(
+      path.join(project, 'components', '_registry.json'),
+      JSON.stringify({ components: { '/#__cloud__/Token': { type: 'cloud', path: '#__cloud__/Token' } } })
+    );
     process.env.NODEGX_CLOUD_BUNDLE = path.join(tmp, 'no-bundler-here.cjs');
-    expect(await deploy([project])).toBe(1);
+    expect(await deploy([project, '--dry-run'])).toBe(1);
     expect(out).toContain(`The guide to every step below: ${GUIDE_URL}\n`);
     expect(out).toContain(`1. Cloud functions   (help: ${GUIDE_URL}#cloud-functions)`);
     expect(err).toMatch(/cloud-function bundler is not here/);

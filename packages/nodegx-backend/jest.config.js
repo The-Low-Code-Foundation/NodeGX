@@ -30,7 +30,11 @@ module.exports = {
     // unlike every other contract import in this package, which is type-only
     // and erased before jest ever sees it.
     '^@noodl/backend-contract/conformance$': '<rootDir>/../nodegx-backend-contract/conformance/index.ts',
-    '^@noodl/backend-contract/conformance/(.*)$': '<rootDir>/../nodegx-backend-contract/conformance/$1.ts'
+    '^@noodl/backend-contract/conformance/(.*)$': '<rootDir>/../nodegx-backend-contract/conformance/$1.ts',
+    // P137 STK S2: the where-contract (its validator runs at the ingest route) and its conformance harness, by real
+    // path for the same reason as the backend contract's conformance suite above.
+    '^@nodegx/where-contract$': '<rootDir>/../nodegx-where-contract/src/index.ts',
+    '^@nodegx/where-contract/(.*)$': '<rootDir>/../nodegx-where-contract/$1'
   },
   setupFiles: ['<rootDir>/tests/setup-logging.js'],
   testMatch: ['**/tests/**/*.test.ts', '**/tests/**/*.test.tsx'],

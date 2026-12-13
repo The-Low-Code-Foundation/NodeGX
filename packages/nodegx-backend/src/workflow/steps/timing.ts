@@ -26,17 +26,41 @@
  * Both kinds are properly cancellable: cancelling the run or tripping a timeout
  * ends the wait immediately rather than sleeping out the remainder.
  *
+ * P142 (DUR-003) CHANGED THE ABOVE FOR LONG WAITS: a wait of a minute or more
+ * (`SUSPEND_WAIT_MIN_MS`) in a run that may suspend (`ctx.run.maySuspend`: the
+ * engine keeps checkpoints, and the run is not a piece) does not sleep. It
+ * returns `waitUntil`, the engine writes the run's checkpoint and ends it
+ * `waiting`, and the backend's clock wakes it to carry on. Nothing is held, so
+ * the ceiling is 365 days. A shorter wait, and any wait inside a piece, is held
+ * as described above (inside a piece, still capped at 24 hours: DR9).
+ 
+ *
  * @module nodegx-backend/workflow/steps/timing
  */
 
-import type { StepExecContext, StepExecutor, StepExecResult } from '../StepExecutor';
+import type { StepExecContext, StepExecutor, StepExecResult, StepExecReturn } from '../StepExecutor';
 import { StepExecutionError, stepResult } from '../StepExecutor';
 import { resolveValue } from './conditions';
-import { MAX_WAIT_MS, WAIT_UNIT_MS } from './kinds';
+import { MAX_HELD_WAIT_MS, MAX_WAIT_MS, SUSPEND_WAIT_MIN_MS, WAIT_UNIT_MS } from './kinds';
 import { sleep } from './sleep';
 
 function params(ctx: StepExecContext): Record<string, unknown> {
   return (ctx.step.params || {}) as Record<string, unknown>;
+}
+
+/** P142: whether a wait of `ms` ends the run (true) or is held (false), refusing what neither may do. */
+function endsTheRun(ctx: StepExecContext, ms: number, said: string): boolean {
+  if (ms > MAX_WAIT_MS) {
+    throw new StepExecutionError(`Step "${ctx.step.id}": ${said} is longer than the 365-day cap — use a WF-005 schedule trigger`);
+  }
+  if (ms >= SUSPEND_WAIT_MIN_MS && ctx.run?.maySuspend) return true;
+  if (ms > MAX_HELD_WAIT_MS) {
+    throw new StepExecutionError(
+      `Step "${ctx.step.id}": ${said} is longer than 24 hours, and ${ctx.run && ctx.run.depth > 0 ? 'inside a reusable piece' : 'on this engine'} ` +
+        'a wait holds the run in memory. Put the wait in the workflow that runs the piece.'
+    );
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -44,7 +68,7 @@ function params(ctx: StepExecContext): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 export class WaitStepExecutor implements StepExecutor {
-  async execute(ctx: StepExecContext): Promise<Record<string, unknown>> {
+  async execute(ctx: StepExecContext): Promise<StepExecReturn> {
     const p = params(ctx);
     const unit = typeof p.unit === 'string' ? p.unit : 'milliseconds';
     const multiplier = WAIT_UNIT_MS[unit];
@@ -59,10 +83,9 @@ export class WaitStepExecutor implements StepExecutor {
     }
 
     const ms = duration * multiplier;
-    if (ms > MAX_WAIT_MS) {
-      throw new StepExecutionError(
-        `Step "${ctx.step.id}": wait of ${duration} ${unit} exceeds the 24h cap — use a WF-005 schedule trigger`
-      );
+    if (endsTheRun(ctx, ms, `a wait of ${duration} ${unit}`)) {
+      // P142: the run ends here and is woken at the time; `waitedMs` is filled in then.
+      return stepResult({ waitedMs: 0 }, { waitUntil: Date.now() + ms });
     }
 
     const { waitedMs } = await sleep(ms, ctx.signal);
@@ -95,11 +118,8 @@ export class WaitUntilStepExecutor implements StepExecutor {
     }
 
     const delta = targetMs - now;
-    if (delta > MAX_WAIT_MS) {
-      throw new StepExecutionError(
-        `Step "${ctx.step.id}": target ${target} is ${Math.round(delta / 3600000)}h away, beyond the 24h cap — ` +
-          'use a WF-005 schedule trigger'
-      );
+    if (endsTheRun(ctx, delta, `a wait until ${target} (${Math.round(delta / 3600000)}h away)`)) {
+      return stepResult({ waitedMs: 0, skipped: false, target }, { select: ['done'], waitUntil: targetMs });
     }
 
     const { waitedMs } = await sleep(delta, ctx.signal);

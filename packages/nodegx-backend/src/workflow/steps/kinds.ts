@@ -632,13 +632,22 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     displayName: 'For Each',
     category: 'Workflow Logic',
     source: 'CF11-001',
-    summary: 'Invokes a cloud function once per item of an array and collects the results.',
+    summary: 'Runs a cloud function, or another workflow, once per item of an array and collects the results.',
     whenToUse:
-      'Fan a list out over a per-item function — charge every line of an order, notify every subscriber. The ' +
-      'per-item unit is a function (a real node graph), which keeps the "a workflow node is a node" rule intact.',
+      'Fan a list out over a per-item unit: charge every line of an order, notify every subscriber, review every ' +
+      'product a Find Records step found. The unit is a cloud function (`ref`) or a workflow (`workflow`, a piece that ' +
+      'reads `body.item` and `body.index`, and may write records, call an API, or run anything a workflow can, except ' +
+      'Propose).',
     invokesFunction: true,
     params: [
-      REF_PARAM,
+      { ...REF_PARAM, required: false, description: 'The cloud function to run per item (a step field, not a param). Name this or `workflow`.' },
+      {
+        name: 'workflow',
+        type: 'string',
+        description:
+          'The workflow to run per item instead of a function: each item runs it as its own recorded run, the item and ' +
+          'its index arriving as its `body` (under `itemKey` and `indexKey`). `results` holds what each run answered.'
+      },
       {
         name: 'items',
         type: 'any',
@@ -686,7 +695,12 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
       'collects return values; there is nothing to render server-side.',
     notes: [
       'CF11-001 sketched a `triggerOutputAndWait` sub-graph per item. WF-001 has no signal ports and no nested ' +
-        'scheduler, so the per-item unit is a function invocation. Iterating an arbitrary SUB-DAG is deferred.'
+        'scheduler, so the per-item unit is a function invocation, or (OVN1211-REVIEWUNROLLED) a whole workflow run ' +
+        'per item through the same path as Run a workflow.',
+      'PER RECORD: `{ "kind": "find-records", "params": { "table": "Product" } }` then `{ "kind": "for-each", "params": ' +
+        '{ "items": { "$path": "previous.items" }, "workflow": "review-product" } }`; review-product reads `body.item`. ' +
+        'To ask a person about each, let the piece write a row per suggestion and a row-change trigger start a workflow ' +
+        'that proposes: a piece cannot wait for a person.'
     ]
   },
 
@@ -1389,15 +1403,16 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     source: 'CF11-003',
     summary: 'Pauses the run for a fixed duration, cancellably.',
     whenToUse:
-      'Rate-limit a downstream API, or let an external system settle before the next step. For "run this later ' +
-      'on a clock", use a WF-005 schedule trigger instead — that costs nothing while it waits.',
+      'Rate-limit a downstream API, let an external system settle, or do the next step later: "send the check-in ' +
+      'email 30 days after the welcome". A wait of a minute or more ends the run and wakes it at the time, so it costs ' +
+      'nothing while it waits and survives a restart. For "run this every day", use a WF-005 schedule trigger.',
     invokesFunction: false,
     params: [
       { name: 'duration', type: 'number', required: true, description: 'How long to wait, in `unit`s. Must be > 0.' },
       {
         name: 'unit',
         type: 'enum',
-        enums: ['milliseconds', 'seconds', 'minutes', 'hours'],
+        enums: ['milliseconds', 'seconds', 'minutes', 'hours', 'days'],
         default: 'milliseconds',
         description: 'Unit for `duration`.'
       }
@@ -1406,14 +1421,22 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     output: '`{ waitedMs: number }`.',
     clientEquivalent:
       'Timer (displayName "Delay"), whose `duration` input this matches. Differences: browser timers are ' +
-      'frame-scheduled and free; this holds a real server process and a concurrency slot for the whole duration.',
+      'frame-scheduled and free; on the server a short wait holds a concurrency slot, and a long one ends the run ' +
+      'until it is woken.',
     notes: [
-      'COST AND OCCUPANCY (read this): a waiting run occupies one of the workflow\'s `concurrency` slots and keeps ' +
-        'the service process alive. There are no frames server-side and nothing is swapped out. A long wait is a ' +
-        'long-running server task, with the cost that implies on a metered host.',
-      'Capped at 24 hours; a longer wait is rejected at write time. Per-step and per-workflow timeouts still apply ' +
-        'and will interrupt a wait.',
-      'Cancelling the run aborts the wait immediately (it does not sleep out the remainder).'
+      'A WAIT OF A MINUTE OR MORE ENDS THE RUN (P142): the run is recorded `waiting until <time>`, its checkpoint is ' +
+        'kept with every record, its concurrency slot is free, and the backend wakes it at that time (a timer on Node, ' +
+        'the Durable Object\'s alarm on Cloudflare) to carry on from the next step in the same run record. A restart or ' +
+        'an eviction in between loses nothing. Cancelling the run (the same cancel as a running run) means it never wakes.',
+      'COST AND OCCUPANCY of a SHORTER wait (read this): a wait under a minute holds one of the workflow\'s ' +
+        '`concurrency` slots and the process for its length, so `concurrency: 1` and a short wait pace calls to an API. ' +
+        'If the process restarts during it, the wait runs again from the start.',
+      'Capped at 365 days (`unit: "days"`); a longer wait is rejected at write time. Inside a reusable piece ' +
+        '(`run-workflow`) a wait always holds the run, whose caller waits for it in memory, so it is capped at 24 hours ' +
+        'there. For "run this every day", use a schedule trigger.',
+      'Per-step and per-workflow timeouts still apply to a held wait and will interrupt it; a workflow\'s timeout ' +
+        'counts the time the run is running, not the time it spends waiting to be woken.',
+      'Cancelling a held wait aborts it immediately (it does not sleep out the remainder).'
     ]
   },
 
@@ -1424,8 +1447,8 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     source: 'CF11-003',
     summary: 'Waits until a target instant, or takes the `skipped` route if it has already passed.',
     whenToUse:
-      'Hold a run until an embargo time computed earlier in the workflow. Same cost warning as `wait`; for ' +
-      'anything more than minutes away, a schedule trigger is the right tool.',
+      'Hold a run until an embargo time computed earlier in the workflow, or a date a record holds (a renewal, a ' +
+      'reminder the day before). Like `wait`, a target a minute or more away ends the run and wakes it then.',
     invokesFunction: false,
     params: [
       {
@@ -1443,7 +1466,82 @@ export const STEP_KIND_SPECS: Record<StepKind, StepKindSpec> = {
     ],
     output: '`{ waitedMs: number, skipped: boolean, target: string }`.',
     clientEquivalent: 'None.',
-    notes: ['Subject to the same 24-hour cap and the same cancellation behaviour as `wait`.']
+    notes: [
+      'A target a minute or more away ends the run `waiting until <target>` and wakes it then, exactly as a long ' +
+        '`wait` does; a nearer one is held. Subject to the same 365-day cap (24 hours inside a reusable piece) and ' +
+        'the same cancellation behaviour as `wait`.'
+    ]
+  },
+
+  propose: {
+    kind: 'propose',
+    displayName: 'Ask a person',
+    // Beside `wait` and `wait-until`, the family the canvases already colour (it is a step that waits, for a
+    // person). A family of its own (s1's "People") arrived uncoloured in the editor and Studio: backend-first merge.
+    category: 'Workflow Timing',
+    source: 'P139 PIL-001',
+    summary: 'Writes a proposal and ends the run until a person approves, edits or rejects it; the decision carries it on.',
+    whenToUse:
+      'Before any step that sends, spends, publishes or changes something on someone\'s behalf (the canon\'s rule 7): ' +
+      'put Propose first, and the acting step on its `approved` route, reading the values the person approved. ' +
+      'Never let the app act first and report after.',
+    invokesFunction: false,
+    params: [
+      {
+        name: 'title',
+        type: 'string',
+        required: true,
+        description: 'What the app proposes, in the sentence a person reads in the inbox: "Email Mrs Patel her reminder".'
+      },
+      { name: 'reason', type: 'string', description: 'Why, in a sentence, when it helps the person decide.' },
+      {
+        name: 'values',
+        type: 'object',
+        required: true,
+        description:
+          'The values the rest of the run will use, named: `{ "to": {"$path": "body.email"}, "date": "…" }`. The ' +
+          'person sees them and may change the ones `editable` lists; the steps after read the decided ones as ' +
+          '`previous.values.<name>`.'
+      },
+      {
+        name: 'deciders',
+        type: 'array',
+        default: ['approver'],
+        description:
+          'The roles whose members may decide, such as `["approver"]` (the built-in role that decides without being ' +
+          'an admin) or `["owner"]`. A full admin may always decide.'
+      },
+      {
+        name: 'editable',
+        type: 'array',
+        description: 'The value names a person may change before approving. Absent: all of them. `[]`: none (approve or reject only).'
+      }
+    ],
+    routes: [
+      { name: 'approved', displayName: 'If approved', description: 'Taken when the person approves (with or without edits).' },
+      { name: 'rejected', displayName: 'If rejected', description: 'Taken when the person rejects; nothing on `approved` runs.' }
+    ],
+    output:
+      'While waiting: `{ proposalId, status: "waiting" }` (the run ends here). Once decided, in the run that finishes it: ' +
+      '`{ proposalId, decision: "approved" | "rejected", values, proposed, edited, note?, decidedBy: { kind, userId? }, ' +
+      'decidedAt }`; `values` are the decided values (the proposed ones with the person\'s edits), and on a rejection ' +
+      'the proposed ones unchanged, so either route reads `previous.values.<name>`.',
+    clientEquivalent: 'None.',
+    notes: [
+      'NOTHING WAITS IN MEMORY: the run ends `waiting` and its state is kept in the proposal, in the same store as the ' +
+        'records, so a restart, a deploy or an idle Worker loses nothing, and no concurrency slot is held.',
+      'The decision finishes the run with the workflow as it was when it proposed, even if it was edited since.',
+      'Decided at `POST /proposals/:id/decide` (the dashboard\'s *Waiting for you*, the kit, the MCP). The decision is ' +
+        'in the audit trail with who decided.',
+      'Not inside a reusable piece (`run-workflow`): the calling run waits for the piece in memory. Put it in the caller.',
+      // OVN1211-PROPOSEBATCH (n1-kit-stranger, 2026-12-11): a stranger asked to approve each of a review's price
+      // suggestions, found one run waits on one proposal, and built its own suggestions table and inbox instead.
+      'MANY THINGS TO ASK ABOUT (a review that suggests a price per product, a reminder per client): a run waits on one ' +
+        'proposal, so ask about each thing in a run of its own. The review writes one row per suggestion (a ' +
+        '`PriceSuggestion` table); a row-change trigger on that table\'s `create` starts a small workflow per row, whose ' +
+        'first step is Propose with the row\'s values (`body.<field>`), and its `approved` route makes the change. Each ' +
+        'suggestion then waits in the inbox on its own, and the person approves, edits or rejects them one by one.'
+    ]
   }
 };
 
@@ -1558,14 +1656,32 @@ export function stepKindCatalog(): StepKindCatalog {
 // Write-time validation
 // ---------------------------------------------------------------------------
 
-/** Hard ceiling on any single wait, in ms (24h). See the `wait` spec notes. */
-export const MAX_WAIT_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Hard ceiling on any single wait, in ms. P142 (ruling DR2): 365 days, since a wait of a minute or more ends the run
+ * and holds nothing; it was 24 hours while every wait held the process. See the `wait` spec notes.
+ */
+export const MAX_WAIT_MS = 365 * DAY_MS;
+
+/**
+ * P142 DR9: the ceiling on a wait that HOLDS its run in memory (inside a reusable piece, whose caller waits for it in
+ * memory, or on an engine that keeps no checkpoints): the old 24 hours.
+ */
+export const MAX_HELD_WAIT_MS = DAY_MS;
+
+/**
+ * P142 DR3: a wait this long or longer ends the run `waiting` and frees its slot; a shorter one is held, so a
+ * `concurrency: 1` workflow with a short wait still paces its calls.
+ */
+export const SUSPEND_WAIT_MIN_MS = 60 * 1000;
 
 export const WAIT_UNIT_MS: Record<string, number> = {
   milliseconds: 1,
   seconds: 1000,
   minutes: 60 * 1000,
-  hours: 60 * 60 * 1000
+  hours: 60 * 60 * 1000,
+  days: DAY_MS
 };
 
 function params(step: WorkflowStep): Record<string, unknown> {
@@ -1630,8 +1746,17 @@ export function validateStepShape(step: WorkflowStep): string[] {
     return errors;
   }
 
-  if (spec.invokesFunction && (typeof step.ref !== 'string' || !step.ref)) {
-    errors.push(`${at}: kind "${step.kind}" needs a ref (the cloud function name)`);
+  // OVN1211-REVIEWUNROLLED: a for-each runs a function (`ref`) or a workflow (`params.workflow`), exactly one of them.
+  const eachWorkflow = step.kind === 'for-each' ? step.params?.workflow : undefined;
+  if (eachWorkflow !== undefined) {
+    if (typeof eachWorkflow !== 'string' || !eachWorkflow) errors.push(`${at}.params.workflow must be a workflow id`);
+    if (step.ref) errors.push(`${at}: a for-each runs a function (ref) or a workflow (params.workflow), not both`);
+  } else if (spec.invokesFunction && (typeof step.ref !== 'string' || !step.ref)) {
+    errors.push(
+      step.kind === 'for-each'
+        ? `${at}: kind "for-each" needs a ref (the cloud function name) or params.workflow (a workflow to run per item)`
+        : `${at}: kind "${step.kind}" needs a ref (the cloud function name)`
+    );
   }
   if (!spec.invokesFunction && step.ref) {
     errors.push(`${at}: kind "${step.kind}" does not invoke a function — remove "ref"`);
@@ -1768,9 +1893,7 @@ export function validateStepShape(step: WorkflowStep): string[] {
       if (typeof p.duration !== 'number' || !Number.isFinite(p.duration) || p.duration <= 0) {
         errors.push(`${at}.params.duration must be a number > 0`);
       } else if (WAIT_UNIT_MS[unit] && p.duration * WAIT_UNIT_MS[unit] > MAX_WAIT_MS) {
-        errors.push(
-          `${at}: wait of ${p.duration} ${unit} exceeds the ${MAX_WAIT_MS}ms (24h) cap — use a schedule trigger`
-        );
+        errors.push(`${at}: wait of ${p.duration} ${unit} exceeds the 365-day cap — use a schedule trigger`);
       }
       break;
     }
@@ -1891,6 +2014,33 @@ export function validateStepShape(step: WorkflowStep): string[] {
       if (p.workflow === undefined || p.workflow === '') errors.push(`${at}: run-workflow needs "workflow", the id of the workflow to run`);
       else if (!isValueSpec(p.workflow) && typeof p.workflow !== 'string') errors.push(`${at}.params.workflow must be a workflow's id`);
       if (p.send !== undefined && (!isPlainObject(p.send) || isValueSpec(p.send))) errors.push(`${at}.params.send must be named values, { "<name>": <value> }`);
+      break;
+    }
+
+    case 'propose': {
+      // P139 PIL-001: what can be checked without running. A `$path` value is checked when the step runs.
+      if (p.title === undefined || p.title === '') errors.push(`${at}: propose needs a "title", the sentence a person reads`);
+      else if (!isValueSpec(p.title) && typeof p.title !== 'string') errors.push(`${at}.params.title must be a sentence`);
+      if (p.values === undefined) errors.push(`${at}: propose needs "values", the named values a person approves`);
+      else if (!isPlainObject(p.values)) errors.push(`${at}.params.values must be named values, { "<name>": <value> }`);
+      if (p.deciders !== undefined && !isValueSpec(p.deciders)) {
+        const ok = Array.isArray(p.deciders) && p.deciders.length > 0 && p.deciders.every((r) => typeof r === 'string' && /^[a-zA-Z0-9_-]+$/.test(r));
+        if (!ok) errors.push(`${at}.params.deciders must be a list of one or more role names, such as ["approver"]`);
+      }
+      if (p.editable !== undefined && !isValueSpec(p.editable)) {
+        if (!Array.isArray(p.editable) || p.editable.some((e) => typeof e !== 'string')) {
+          errors.push(`${at}.params.editable must be a list of value names`);
+        } else if (isPlainObject(p.values) && !isValueSpec(p.values)) {
+          const unknown = (p.editable as string[]).filter((e) => !Object.prototype.hasOwnProperty.call(p.values, e));
+          if (unknown.length) errors.push(`${at}.params.editable names ${unknown.map((u) => `"${u}"`).join(', ')}, which "values" does not have`);
+        }
+      }
+      for (const r of routeNames) {
+        if (r !== 'approved' && r !== 'rejected') errors.push(`${at}: propose route "${r}" must be "approved" or "rejected"`);
+      }
+      if ((step.next || []).length) {
+        errors.push(`${at}: a propose step's next steps go on its "approved" or "rejected" route, not "next" (which would run them whatever the person decides)`);
+      }
       break;
     }
 

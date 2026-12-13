@@ -85,6 +85,7 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
     path.join('.claude', 'skills', 'nodegx-first-project', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'traps.md'),
+    path.join('.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-practice-round', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-your-own-backend-editor', 'SKILL.md'),
@@ -92,6 +93,53 @@ test('P112 OWN-007 (R3): the folder gets the editor brief as a project skill, na
   ]);
   // Every other agent is pointed at the same file from the agent notes.
   assert.match(AGENT_NOTE, /`nodegx-your-own-editor` \(`\.claude\/skills\/nodegx-your-own-editor\/SKILL\.md`\)/);
+  // P138: a backend for code the person writes has its own skill, named in the note.
+  assert.match(AGENT_NOTE, /`nodegx-plain-code-beside`\n\(`\.claude\/skills\/nodegx-plain-code-beside\/SKILL\.md`\)/);
+  // OVN1211-SKILLRUNASBULLET (n1-kit-stranger, 2026-12-11): a table only a workflow writes needs the workflow's
+  // `runAs: "system"`, said where the table is locked, or the first call from the person's page is a 403.
+  const plain = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
+  assert.match(plain, /Something only server logic writes:\*\* `create` `"nobody"`, and the write happens in a workflow with\s+`"runAs": "system"`/);
+  // OVN1211-PROPOSEUNTAUGHT / OVN1211-PROPOSEBATCH (n1-kit-stranger, 2026-12-11): a shop stranger asked to approve the
+  // review's suggestions and built its own suggestions table and inbox. Both skills teach `propose`, and the shape for
+  // many suggestions (a row each, a row-change trigger, a workflow that proposes). The example is the one
+  // packages/nodegx-backend/tests/ovn1211-propose-per-row.test.ts runs on a real backend.
+  assert.match(plain, /"kind": "propose"/);
+  assert.match(plain, /one row per suggestion[\s\S]*`type: "db-change"`[\s\S]*actions: \["create"\]/);
+  const first = fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', 'nodegx-first-project', 'SKILL.md'), 'utf8');
+  assert.match(first, /## When the app acts for the person, it asks first[\s\S]*`propose`[\s\S]*one row per suggestion/);
+  // Backend audit 2026-12 item 9: the guest account (nodegx-backend tests/audit-2026-12-item9-guest.test.ts).
+  assert.match(plain, /`auth\.signInAsGuest\(\)`[\s\S]*`auth\.keepGuest\(\{ email, password \}\)` keeps the same account/);
+  // Backend audit 2026-12 item 10: a key for one table (tests/audit-2026-12-item10-collection-key.test.ts).
+  assert.match(plain, /`classes:Score:write` for one\s+table/);
+  // OVN1211-REVIEWUNROLLED: a for-each runs a piece per found record (nodegx-backend tests/ovn1211-for-each-workflow.test.ts).
+  assert.match(plain, /`for-each` with `"workflow": "<piece>"` runs that piece once per record/);
+  // OVN1211-REJECTNOVALUES: a rejected route reads the proposed values (nodegx-backend tests/ovn1211-reject-values.test.ts).
+  assert.match(plain, /Either route reads `previous\.values\.<name>`: on `rejected`, the proposed values, unchanged/);
+  // OVN1211-ADMINFORAPERSON: the person reaches their back office with their own account and a role's pages.
+  assert.match(plain, /sign in there with their own account[\s\S]*`set_backoffice_access`[\s\S]*`approver`/);
+  assert.doesNotMatch(plain, /Open `<address>\/_admin` and show the person their back office/);
+  // OVN1211-SYSTEMRUNOWNER: what a system-run workflow creates is the caller's (nodegx-backend
+  // tests/ovn1211-system-run-owner.test.ts), and the skill says how to share one instead.
+  assert.match(plain, /A record it creates is still the caller's[\s\S]*give the step an `ACL` field/);
+  // W3SC-CALLTHATWAITS (w3 stranger round, 2026-12-12): the recipe-site stranger's page got `null` from a call that
+  // reached `propose` and had to work out why. Graded live by the round's site-worker-arm ("the answer says it waits").
+  assert.match(plain, /A call that reaches a `propose` step answers its\s+caller at once with nothing \(`functions\.call` resolves `null`\)/);
+  // W3SC-GUESTRATELIMIT: the word-game stranger made a new guest with every headless run, met the backend's limit
+  // (`GUEST_POLICY` in nodegx-backend/src/server/oauth-routes.ts: ten an hour from one address) four times, waited
+  // about twenty of its forty-five minutes and never wrote its report. Both skills that teach guests say the limit.
+  assert.match(plain, /at most\s+ten new guests an hour from one address, so a test signs its guest in once and keeps that session/);
+  assert.match(first, /at most ten new guests an hour from one address[\s\S]*every headless test run[\s\S]*keep one\s+browser's session/);
+  // W3SC-NONJSWIRE: the visit-dashboard stranger wrote its sender in Python and read the client's source for the wire.
+  // Each fact here is one its script used and the round graded (13/13, and 12/12 on workerd).
+  assert.match(plain, /A script in another language[\s\S]*`Authorization: Bearer <key>`[\s\S]*"_method": "GET"[\s\S]*"__type": "Date"/);
+  // W3SC-OBJECTIDVSID: the refunds stranger's "I have paid this" broke on `objectId` where the client says `id`.
+  assert.match(plain, /A record's id\*\* is `id` in the client and `objectId` everywhere else/);
+  // OVN1211-PLAINHTMLCLIENT: a page with no bundler gets the one-file form, not a bare specifier it can't resolve.
+  assert.match(plain, /A plain HTML page with no bundler[\s\S]*`node_modules\/@nodegx\/client\/dist\/index\.js`[\s\S]*from '\.\/nodegx-client\.js'/);
+  // OVN1211-BACKENDONLYSTART: the note and the skill name the start command for an app with no pages
+  // (packages/noodl-preview/tests/ovn1211-backend-only-start.test.ts runs it).
+  assert.match(AGENT_NOTE, /An app with no pages[\s\S]*starts its backend\nand prints its address and its back office \(`\/_admin`\)/);
+  assert.match(plain, /To start it again another day[\s\S]*`npx @nodegx\/preview <the project's\nfolder>`/);
   // P18 EXP-023: the note says how the person leaves, and that the preflight comes first.
   assert.match(AGENT_NOTE, /`npx @nodegx\/export export <the app's folder> --dry-run` says first what/);
   // P134 (R4): the plain-files way out is named beside React, with a static server to run it.
@@ -116,6 +164,26 @@ test('P127 BKO-009: the folder gets the backend editor brief beside the editor o
   assert.match(text, /npm install @nodegx\/backend-kit/);
   assert.match(text, /\*\*`handed\(person\)`\*\*/);
   assert.match(text, /\*\*`apply\(edit\)`\*\*/);
+  // OVN1212-UNIQUEONLYVIAAPPLY: "never twice" is a unique declared when the table is made, in both skills that make one
+  for (const name of ['nodegx-first-project', 'nodegx-plain-code-beside']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /unique: \[\["court", "date", "hour"\]\]/, name);
+    // and no other shape for it, which no tool takes
+    assert.doesNotMatch(made, /indexes: \[\{ name/, name);
+  }
+  // OVN1212-GUESTPAGESUNTAUGHT: an app with pages finds the guests (Noodl.Users), in the first project's skill and the game's
+  for (const name of ['nodegx-first-project', 'nodegx-making-a-game']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /Noodl\.Users\.signInAsGuest\(\)/, name);
+    assert.match(made, /Noodl\.Users\.keepGuest\(\{ email, password \}\)/, name);
+  }
+  // OVN1212-SIGNUPRULENOTOOL: the guest lines name the tool that sets who may sign up
+  for (const name of ['nodegx-first-project', 'nodegx-plain-code-beside']) {
+    const made = fs.readFileSync(path.join(dir, '.claude', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(made, /`set_backend_enforcement` with `signup: "public"`/, name);
+  }
+  // OVN1212-EDITORFORROWS: an editor of one table's rows holds a key for that table, not the admin credential
+  assert.match(text, /rows of one table[^\n]*\n?[^\n]*`classes:<Table>:\*`/);
   assert.match(AGENT_NOTE, /`nodegx-your-own-backend-editor` \(`\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md`\)/);
   assert.match(run.stdout, /Wrote [^\n]*\.claude\/skills\/nodegx-your-own-backend-editor\/SKILL\.md/);
 });
@@ -162,6 +230,24 @@ test('P112 OWN-036: the folder gets what our builds learned, as two skills the a
   for (const heading of ['## Ask once, then build', '## The app arrives in rounds', "## Don't build what nobody asked for yet", '## Which parts are NodeGX']) {
     assert.ok(first.includes(`\n${heading}\n`), heading);
   }
+});
+
+test('kit learnings, harvest of 2026-12-12: four measured lessons are in the skills that teach their subject', () => {
+  const skill = (name) => fs.readFileSync(path.join(__dirname, '..', 'profiles', 'core', 'skills', name, 'SKILL.md'), 'utf8');
+  const first = skill('nodegx-first-project');
+  // OVN1211-RESUMEUNBOUND: two strangers in two nights resumed with the bootstrap tools only, told the person the
+  // tools were gone and stopped. The server forgets its project on a restart; `open_project` brings the tools back.
+  assert.match(first, /the `nodegx` server may list only a few tools[\s\S]*The server forgets its project when it restarts\. Call\s+`open_project` with the app's folder/);
+  // An owner's verdict (2026-12-10) on a tested app: a tick 11 px off-centre, a text character lined up as text.
+  assert.match(first, /A full-page screenshot hides a small shape that sits off-centre[\s\S]*Zoom in on the small shapes after a visual change/);
+  const plain = skill('nodegx-plain-code-beside');
+  // W3SC-FIELDLEVELRULE: a table rule covers the whole row (the security model's `fields.<f>` holds `read` only), so
+  // the refunds stranger's approver could change an amount. One field changes through a system-run workflow.
+  assert.match(plain, /A row someone may change one field of\*\*[\s\S]*Set `update` to `"nobody"`\. A callable workflow with\s+`"runAs": "system"`/);
+  // W3SC-PAIRUPSERT: `upsert(field, row)` is keyed on one field (packages/nodegx-client/src/index.ts), and the same
+  // skill teaches a table unique on a pair. The visit-dashboard stranger's create, find, update is the way today.
+  assert.match(plain, /It takes one field\. For a table unique on a pair[\s\S]*`find` the first and\s+`update` it/);
+  for (const text of [first, plain]) assert.doesNotMatch(text, /W3SC-|OVN\d+-/);
 });
 
 test('P112 OWN-038: all three kits write the practice round, and each folder note offers it once to someone new', () => {
@@ -220,6 +306,7 @@ test("P112 OWN-007: a person's own skill file is never replaced", () => {
     path.join('.claude', 'skills', 'nodegx-first-project', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-making-a-game', 'traps.md'),
+    path.join('.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-practice-round', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'),
     path.join('.claude', 'skills', 'nodegx-your-own-backend-editor', 'SKILL.md')
@@ -798,10 +885,34 @@ test('Beta S3: the folder gets the Cloudflare deploy as a skill, the notes name 
   assert.equal(spawnSync(process.execPath, [BIN, dir], { encoding: 'utf8' }).status, 0);
   const text = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-putting-it-online', 'SKILL.md'), 'utf8');
   assert.match(text, /^---\nname: nodegx-putting-it-online\ndescription: "[^"]*LOAD when/);
-  // the one command and the sign-in it needs (wrangler's: NodeGX's own sign-in cannot create a Worker yet)
+  // the one command and the sign-in it needs
   assert.match(text, /npx @nodegx\/backend sign-in cloudflare/);
   assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder>/);
-  assert.match(text, /don't use it for this/);
+  // YT1212-SKILLWRANGLER (YouTube series ep 2): the skill said NodeGX's own sign-in "can't put a Worker up yet", on a
+  // computer whose deploy then printed "Up to Cloudflare, through its API, with your NodeGX sign-in". The deploy takes
+  // either sign-in; the skill says how to tell which this computer has, and that step 2 is for when it has none.
+  assert.doesNotMatch(text, /don't use it for this|can't put a Worker up/);
+  assert.match(text, /`cloudflare_sign_in` tool, call it with\s+`action: "status"`/);
+  assert.match(text, /goes up through Cloudflare's\s+API with that sign-in and starts no wrangler/);
+  assert.match(text, /isn't switched on\s+yet, do step 2/);
+  // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line. The skill and the notes say the Node it needs.
+  assert.match(text, /Both need Node\.js 22\.12 or newer, because wrangler refuses anything\s+older/);
+  assert.match(AGENT_NOTE, /That sign-in needs Node\.js 22\.12 or newer\. On an older one it says so; run it on a newer Node\.js\./);
+  // YT1212-NOBUCKET (YouTube series ep 1): the notes gave the command without `--no-bucket`, the agent copied it into the
+  // app's plan and to-do list, and only conversation 5 noticed the skill's flag. Every place that gives the command agrees.
+  assert.match(text, /npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket/);
+  assert.match(AGENT_NOTE, /`npx @nodegx\/backend deploy cloudflare <the app's folder> --no-bucket`/);
+  assert.match(AGENT_NOTE, /Leave `--no-bucket` out only when the app takes uploads/);
+  const beside = fs.readFileSync(path.join(dir, '.claude', 'skills', 'nodegx-plain-code-beside', 'SKILL.md'), 'utf8');
+  for (const [where, words] of Object.entries({ notes: AGENT_NOTE, online: text, beside })) {
+    for (const line of words.split('\n').filter((l) => /deploy cloudflare </.test(l))) assert.match(line, /--no-bucket/, `${where}: ${line}`);
+  }
+  // YT1212-SECURITYASK (YouTube series ep 2): "ask the person the security question from the practice round" read both
+  // ways and never said to wait, so the agent dry-ran, deployed, and answered the question itself afterwards.
+  assert.doesNotMatch(text, /the security question from the practice round/);
+  assert.match(text, /tell the person three things about this app: where each kind of data is stored,\s+who can read it, and what someone gets who opens the backend's address without signing in/);
+  assert.match(text, /wait for their answer before step 2\. Don't sign in or put anything online while you wait/);
+  assert.ok(text.indexOf('wait for their answer before step 2') < text.indexOf('2. **Sign in'), 'the wait is said in step 1');
   // the phone check, and the admin credential never shown
   assert.match(text, /on their phone/);
   assert.match(text, /Never paste it into the\s+chat/);

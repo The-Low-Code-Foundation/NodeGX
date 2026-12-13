@@ -1,0 +1,133 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/connections-v2.json",
+  "componentId": "6d588fe7-d872-5f4c-870e-a1b616371df5",
+  "version": 1,
+  "connections": [
+    {
+      "fromId": "rv_tick",
+      "fromProperty": "value",
+      "toId": "rv_read",
+      "toProperty": "in-tick"
+    },
+    {
+      "fromId": "rv_source",
+      "fromProperty": "value",
+      "toId": "rv_read",
+      "toProperty": "in-group"
+    },
+    {
+      "fromId": "rv_item",
+      "fromProperty": "value",
+      "toId": "rv_read",
+      "toProperty": "in-item"
+    },
+    {
+      "fromId": "rv_save_error",
+      "fromProperty": "value",
+      "toId": "rv_read",
+      "toProperty": "in-saveError"
+    },
+    {
+      "fromId": "rv_page",
+      "fromProperty": "didMount",
+      "toId": "rv_setup",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "rv_page",
+      "fromProperty": "didMount",
+      "toId": "rv_read",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "rv_page",
+      "fromProperty": "didMount",
+      "toId": "rv_keys_fn",
+      "toProperty": "run"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-groups",
+      "toId": "rv_sources",
+      "toProperty": "items"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-noGroups",
+      "toId": "rv_no_sources",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-noneText",
+      "toId": "rv_no_sources",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-title",
+      "toId": "rv_title",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-sub",
+      "toId": "rv_sub",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-counts",
+      "toId": "rv_counts",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-keys",
+      "toId": "rv_keys",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-items",
+      "toId": "rv_items",
+      "toProperty": "items"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-allDone",
+      "toId": "rv_all_done",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-allDoneText",
+      "toId": "rv_all_done",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-lines",
+      "toId": "rv_lines",
+      "toProperty": "items"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-noLines",
+      "toId": "rv_no_lines",
+      "toProperty": "mounted"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-error",
+      "toId": "rv_error",
+      "toProperty": "text"
+    },
+    {
+      "fromId": "rv_read",
+      "fromProperty": "out-hasError",
+      "toId": "rv_error",
+      "toProperty": "mounted"
+    }
+  ]
+}

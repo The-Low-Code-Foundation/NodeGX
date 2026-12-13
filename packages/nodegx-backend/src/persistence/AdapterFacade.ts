@@ -78,6 +78,20 @@ interface SchemaColumn {
 const USER_PROTECTED_FIELDS = ['_hashed_password', '_email_verify_token', '_perishable_token'];
 
 /**
+ * One stored value on the Parse wire, nothing expanded: a Pointer column's id is its envelope, a Date column's ISO
+ * string is its envelope, a Boolean column is a boolean; everything else (and `objectId`, `createdAt`, `updatedAt`, a
+ * null) is itself. Shared by `toWire` (a query's answer) and `wireShape` (a realtime frame), so they cannot drift.
+ */
+function wireValue(col: SchemaColumn | undefined, key: string, value: unknown): unknown {
+  if (value === null || value === undefined || !col) return value;
+  if (key === 'createdAt' || key === 'updatedAt' || key === 'objectId') return value;
+  if (col.type === 'Pointer' && typeof value === 'string') return { __type: 'Pointer', className: col.targetClass || 'Unknown', objectId: value };
+  if (col.type === 'Date' && typeof value === 'string') return { __type: 'Date', iso: value };
+  if (col.type === 'Boolean') return Boolean(value);
+  return value;
+}
+
+/**
  * PRD-001 — the page cap, as the facade reads it.
  *
  * Structurally identical to `ops/model.ts`'s `QueriesConfig` and deliberately
@@ -535,6 +549,22 @@ export class AdapterFacade implements IStorageFacade {
    * Date columns get `{__type: 'Date', iso}`. `createdAt`/`updatedAt` stay
    * plain ISO strings, as Parse sends them.
    */
+  /**
+   * P138 BOS-001 — a change frame's record (as stored) in the shape a query answers, with nothing expanded: what a
+   * realtime subscription that asks `wire: true` is sent. The same per-field rule as {@link toWire} ({@link wireValue}),
+   * so a frame and a query cannot disagree about a field's shape. Files are left to the caller, which addresses them
+   * at the listener's origin.
+   */
+  wireShape(collection: string, record: Record<string, unknown>): Record<string, unknown> {
+    const types = this.columnTypes(collection);
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(record)) {
+      if (collection === '_User' && USER_PROTECTED_FIELDS.includes(key)) continue;
+      out[key] = wireValue(types.get(key), key, value);
+    }
+    return out;
+  }
+
   private async toWire(
     collection: string,
     record: Record<string, unknown>,
@@ -548,17 +578,8 @@ export class AdapterFacade implements IStorageFacade {
 
     for (const [key, value] of Object.entries(record)) {
       if (collection === '_User' && USER_PROTECTED_FIELDS.includes(key)) continue;
-      if (value === null || value === undefined) {
-        out[key] = value;
-        continue;
-      }
-      if (key === 'createdAt' || key === 'updatedAt' || key === 'objectId') {
-        out[key] = value;
-        continue;
-      }
-
       const col = types.get(key);
-      if (col && col.type === 'Pointer' && typeof value === 'string') {
+      if (value !== null && value !== undefined && key !== 'objectId' && col && col.type === 'Pointer' && typeof value === 'string') {
         const className = col.targetClass || 'Unknown';
         // Bug INCLUDECLP: the target's own `get` rule decides as well as its row ACL. A collection
         // the caller may not get is never expanded; a narrowed one is read with its narrowing.
@@ -577,17 +598,14 @@ export class AdapterFacade implements IStorageFacade {
             out[key] = { __type: 'Pointer', className, objectId: value };
           }
         } else {
-          out[key] = { __type: 'Pointer', className, objectId: value };
+          out[key] = wireValue(col, key, value);
         }
-      } else if (col && col.type === 'Date' && typeof value === 'string') {
-        out[key] = { __type: 'Date', iso: value };
-      } else if (col && col.type === 'Boolean') {
-        out[key] = Boolean(value);
       } else {
         // File/GeoPoint/Object/Array come back from the adapter already parsed
         // (JSON columns), keeping their stored `__type` envelopes where present.
         // A File's stored url is the one it was uploaded at; its name is the file.
-        out[key] = addressFile(value, origin);
+        const wired = wireValue(col, key, value);
+        out[key] = wired === value ? addressFile(value, origin) : wired;
       }
     }
 

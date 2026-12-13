@@ -151,7 +151,30 @@ describe('TPL-013 the edition', () => {
     expect(text).not.toContain('"hdKeyItems"');
     const before = TPL007_COMPONENTS.find((c) => c.path === 'Game/Header')!;
     expect(JSON.stringify(before)).toContain('"hdKeys"');
-    expect(header.connections.length).toBe(before.connections.length - 5);
+    // 5 for the keyboard row, 5 for the language row (englishOnly).
+    expect(header.connections.length).toBe(before.connections.length - 10);
+  });
+
+  it('offers no French interface: no language row on the new-player form or in the player menu, and Rocket School keeps both (the control)', () => {
+    for (const where of ['Game/Header', 'Profiles/New player form']) {
+      const mine = JSON.stringify(editionComponents().find((c) => c.path === where));
+      const rocket = JSON.stringify(TPL007_COMPONENTS.find((c) => c.path === where));
+      expect({ where, mine: mine.includes('Français') }).toEqual({ where, mine: false });
+      expect({ where, rocket: rocket.includes('Français') }).toEqual({ where, rocket: true });
+    }
+    const form = editionComponents().find((c) => c.path === 'Profiles/New player form')!;
+    // The draft still resets to English each time the form opens, and the form still publishes it.
+    expect(JSON.stringify(form)).toContain('"nfResetLang"');
+    expect(form.connections.some((w) => (w as { fromId: string; toId: string }).fromId === 'nfLangVar' && (w as { toId: string }).toId === 'nfOut')).toBe(true);
+  });
+
+  it('🔴 a player saved in French (or brought in by a Rocket School save code) plays in English: there is no row left to switch it', () => {
+    const app = { activeId: 'p1', profiles: [{ id: 'p1', name: 'Ada', look: 'pixel-art', seed: 'Ada', level: 'P5', lang: 'fr', layout: 'azerty', sound: true, answerMode: 'auto', days: [], model: { rating: 0, skills: {}, lastSkill: '', answered: 0 } }] };
+    expect(runScript(scriptOf('Logic/Active profile'), { app }).lang).toBe('en');
+    // The known-firing control: Rocket School's reader keeps French.
+    const rocket = TPL007_COMPONENTS.find((c) => c.path === 'Logic/Active profile')!;
+    const rocketScript = (rocket.nodes.find((n) => (n as { parameters?: { functionScript?: string } }).parameters?.functionScript) as { parameters: { functionScript: string } }).parameters.functionScript;
+    expect(runScript(rocketScript, { app }).lang).toBe('fr');
   });
 
   it('refuses a replacement that does not match the count it expects', () => {

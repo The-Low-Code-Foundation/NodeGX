@@ -43,6 +43,12 @@ const ACTIONS: Record<string, string> = {
   // the credential. Carries the new person's id; never the password.
   'POST _admin/setup': 'admin.setup',
   // BMG-002. A saved view changes what everyone's Collections page offers.
+  // P140. Who gave a role which back-office pages, and what staff changed there (the keys, as for a user edit).
+  'PUT admin/backoffice/roles/:role': 'backoffice.role.update',
+  'DELETE admin/backoffice/roles/:role': 'backoffice.role.delete',
+  'POST admin/office/:collection': 'backoffice.record.create',
+  'PUT admin/office/:collection/:id': 'backoffice.record.update',
+  'DELETE admin/office/:collection/:id': 'backoffice.record.delete',
   'PUT admin/views/:collection/:name': 'view.save',
   'DELETE admin/views/:collection/:name': 'view.delete',
   'POST admin/keys': 'apikey.create',
@@ -50,6 +56,8 @@ const ACTIONS: Record<string, string> = {
   // script suddenly can (or cannot) write.
   'PUT admin/keys/:id': 'apikey.update',
   'DELETE admin/keys/:id': 'apikey.revoke',
+  // P141. An admin ended an app a person had connected by signing in (Claude on the web, a custom connector).
+  'POST admin/connections/:id/revoke': 'connector.revoke',
   // CWF-009. The entry records the NAME and never the value — the trail is a
   // queryable table, and a credential in one would defeat the point of a store
   // that refuses to read a value back at all. "Who provisioned STRIPE_KEY, and
@@ -87,6 +95,9 @@ const ACTIONS: Record<string, string> = {
   'DELETE admin/workflow-defs/:id': 'workflow.delete',
   'POST admin/workflow-defs/:id/run': 'workflow.run',
   'POST admin/workflow-runs/:executionId/cancel': 'workflow.cancel',
+  // P139 PIL-002: a person approved, edited or rejected what the app proposed. The entry names who and which
+  // proposal; a refusal (not a decider, already decided) is the same action with a failure outcome.
+  'POST proposals/:id/decide': 'proposal.decide',
   'PUT admin/workflows/:name': 'workflow.file.update',
   'DELETE admin/workflows/:name': 'workflow.file.delete',
   'POST admin/workflows/reload': 'workflow.reload',
@@ -112,6 +123,11 @@ const ACTIONS: Record<string, string> = {
   'DELETE admin/search/collections/:name': 'search.collection.delete',
   'POST admin/search/collections/:name/rebuild': 'search.rebuild',
   'PUT admin/ops': 'ops.config.update',
+  // P137 STK S1: the funnels on the Journeys page (where people get stuck). Definitions only: no count of anyone.
+  'POST admin/analytics/funnels': 'analytics.funnel.save',
+  'DELETE admin/analytics/funnels/:id': 'analytics.funnel.delete',
+  // P137 STK S2: the two switches (server signals; the browser script, R7 off by default).
+  'POST admin/analytics/settings': 'analytics.settings.update',
   // PRD-003. A full rewrite of executions.sqlite under a write lock is the kind of thing an
   // operator wants to be able to place in time when a latency graph has a notch in it.
   'POST admin/executions/compact': 'executions.compact',
@@ -265,7 +281,8 @@ export function auditActionFor(method: string, pattern: string): string | null {
  * does not.
  */
 export function requiresAuditAction(method: string, accessKind: string): boolean {
-  if (accessKind !== 'admin') return false;
+  // P140: a back-office page's write is a privileged write by a person, so it is declared like an admin's.
+  if (accessKind !== 'admin' && accessKind !== 'page') return false;
   return method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
 }
 

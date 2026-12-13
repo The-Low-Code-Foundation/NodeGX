@@ -190,11 +190,15 @@ describeOrSkip('MCP backend permission tools (live backend)', () => {
     expect(data.sections.permissions).toBe(true);
     // P127-BKO006-ADMINTERMINAL: the agent sent a person here, and the first sign-in needed a terminal. The answer says
     // where a person goes instead, and the description no longer calls the URL the one to send a human to
-    expect((data as unknown as { forAPerson: string }).forAPerson).toMatch(/Do not send a person here.*Data → Privacy.*App data → User/s);
+    // OVN1211-ADMINFORAPERSON: since P140 the way in is the person's own account, given pages by a role; the answer
+    // names that step (and the inbox's role), and no longer tells the agent to keep the person out.
+    const forAPerson = (data as unknown as { forAPerson: string }).forAPerson;
+    expect(forAPerson).toMatch(/OWN account.*set_backoffice_access.*sign in with your email and password.*`approver`.*Waiting for you/s);
+    expect(forAPerson).not.toMatch(/Do not send a person/);
     const listed = await session.client.listTools();
     const described = listed.tools.find((t) => t.name === 'get_backend_admin_dashboard')?.description ?? '';
     expect(described).not.toMatch(/send a human/);
-    expect(described).toMatch(/Data → Privacy/);
+    expect(described).toMatch(/OWN account.*set_backoffice_access.*`approver`/s);
   });
 
   it('the full agent flow: lock a collection to a role, create it, assign a user, verify the effect', async () => {
@@ -411,6 +415,24 @@ describeOrSkip('MCP backend permission tools (live backend)', () => {
       const listAfter = await call<{ templates: { id: string; isOverridden: boolean }[] }>(session, 'list_backend_email_templates');
       expect(listAfter.data.templates.find((t) => t.id === 'verifyEmail')!.isOverridden).toBe(false);
     });
+
+    // W3SC-EMAILTEMPLATEENUM: the tools took two of the four templates the list names. A stranger building email-link
+    // sign-in could read the magicLink template and was refused when it tried to give the email the blog's name.
+    it('every template the list names can be set, previewed and reset: the sign-in link and the code too', async () => {
+      const list = await call<{ templates: { id: string }[] }>(session, 'list_backend_email_templates');
+      for (const { id } of list.data.templates) {
+        const set = await call<{ effective: { subject: string } }>(session, 'set_backend_email_template', {
+          templateId: id,
+          subject: `Hello from {{appName}} (${id})`
+        });
+        expect([id, set.isError]).toEqual([id, false]);
+        expect(set.data.effective.subject).toBe(`Hello from {{appName}} (${id})`);
+        const preview = await call<{ preview: { subject: string } }>(session, 'preview_backend_email_template', { templateId: id });
+        expect(preview.data.preview.subject).toBe(`Hello from Your App (${id})`);
+        const reset = await call<{ removed: boolean }>(session, 'reset_backend_email_template', { templateId: id });
+        expect([id, reset.data.removed]).toEqual([id, true]);
+      }
+    });
   });
 
   describe('search tools (BAK-008)', () => {
@@ -577,7 +599,7 @@ describeOrSkip('MCP backend permission tools (live backend)', () => {
       expect(data.config.rateLimit.trustedProxies).toEqual(['loopback']);
       // The classes an agent needs to reason about are all present and named.
       expect(Object.keys(data.config.rateLimit.policies).sort()).toEqual(
-        ['admin', 'auth', 'data', 'files', 'functions', 'hooks', 'public', 'realtime'].sort()
+        ['admin', 'analytics', 'auth', 'data', 'files', 'functions', 'hooks', 'public', 'realtime'].sort()
       );
       expect(data.config.audit.enabled).toBe(true);
     });

@@ -35,10 +35,10 @@ function mountPicker(functions: string[] | null, start: ScopeChoice = NOTHING) {
 }
 
 describe('ScopePicker (BMG-007 §3.2)', () => {
-  it('AC4: lists exactly the function names it is given, one box each, and the Data pair', () => {
+  it('AC4: lists exactly the function names it is given, one box each, and the three Data boxes', () => {
     const p = mountPicker(['cleanup', 'order', 'sendInvoice']);
     const labels = boxes(p.root).map(labelOf);
-    expect(labels).toEqual(['Data', 'Read records', 'Write records', 'Functions call any function', 'cleanup', 'order', 'sendInvoice']);
+    expect(labels).toEqual(['Data', 'Read records', 'Write records', 'Delete records', 'Functions call any function', 'cleanup', 'order', 'sendInvoice']);
     p.done();
   });
 
@@ -51,10 +51,10 @@ describe('ScopePicker (BMG-007 §3.2)', () => {
     p.done();
   });
 
-  it('select-all per group: "Data" ticks both; "any" greys and ticks the named list', () => {
+  it('select-all per group: "Data" ticks all three; "any" greys and ticks the named list', () => {
     const p = mountPicker(['cleanup', 'order']);
     change(boxes(p.root).find((b) => b.getAttribute('aria-label') === 'All data')!, true);
-    expect(p.state.choice).toMatchObject({ read: true, write: true });
+    expect(p.state.choice).toMatchObject({ read: true, write: true, delete: true });
     change(boxes(p.root).find((b) => labelOf(b) === 'Write records')!, false);
     expect(p.state.choice).toMatchObject({ read: true, write: false });
     // Half-ticked: the select-all reads indeterminate, not checked.

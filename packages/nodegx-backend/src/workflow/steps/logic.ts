@@ -28,6 +28,7 @@
 
 import type { StepExecContext, StepExecutor, StepExecResult } from '../StepExecutor';
 import { StepExecutionError, invokeCloudFunction, stepResult } from '../StepExecutor';
+import { runPiece, type PieceRunner } from './runWorkflow';
 import type { WorkflowRunner } from '../WorkflowRunner';
 import type { Condition } from './conditions';
 import { evaluateCondition, resolveValue } from './conditions';
@@ -97,6 +98,8 @@ function deepEqualValue(a: unknown, b: unknown): boolean {
 
 export interface ForEachDeps {
   getRunner: () => WorkflowRunner | null;
+  /** OVN1211-REVIEWUNROLLED: runs a workflow per item when the step names `workflow` instead of a function. */
+  getPieceRunner?: () => PieceRunner | null;
 }
 
 interface ForEachError {
@@ -110,7 +113,11 @@ export class ForEachStepExecutor implements StepExecutor {
   async execute(ctx: StepExecContext): Promise<StepExecResult> {
     const p = params(ctx);
     const ref = ctx.step.ref;
-    if (!ref) throw new StepExecutionError(`Step "${ctx.step.id}" is a for-each step with no ref`);
+    // OVN1211-REVIEWUNROLLED (n5 shop re-run, 2026-12-12): a workflow that found records had no way to do something per
+    // record but a cloud function, so a stranger unrolled 40 `run-workflow` slots. `workflow` names a piece instead:
+    // each item runs it as its own recorded run (the item and its index arrive as its `body`), as `run-workflow` does.
+    const piece = typeof p.workflow === 'string' && p.workflow ? p.workflow : '';
+    if (!ref && !piece) throw new StepExecutionError(`Step "${ctx.step.id}" is a for-each step with neither a ref nor a workflow`);
 
     const itemsSpec = p.items === undefined ? { $path: 'previous.items' } : p.items;
     const resolved = resolveValue(itemsSpec, ctx.scope);
@@ -172,12 +179,15 @@ export class ForEachStepExecutor implements StepExecutor {
         if (ctx.signal.aborted) return;
         const { item, index } = selected[slot];
         try {
-          results[slot] = await invokeCloudFunction(
-            this.deps.getRunner,
-            ref,
-            { ...ctx.input, [itemKey]: item, [indexKey]: index },
-            ctx.startedByApp
-          );
+          results[slot] = piece
+            ? (await runPiece(ctx, this.deps.getPieceRunner?.() ?? null, piece, { [itemKey]: item, [indexKey]: index })).result
+            : await invokeCloudFunction(
+                this.deps.getRunner,
+                ref as string,
+                { ...ctx.input, [itemKey]: item, [indexKey]: index },
+                ctx.startedByApp,
+                ctx.caller
+              );
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           errors.push({ index, message });

@@ -23,7 +23,7 @@ import type { RequestContext } from './HttpServer';
 import type { ExecutionHistory } from '../execution/ExecutionStore';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
 import type { RunTriggerContext } from '../workflow/WorkflowRunner';
-import { definitionWarnings } from '../workflow/definitionWarnings';
+import { callableWriteWarnings, type CallerRules, definitionWarnings } from '../workflow/definitionWarnings';
 import { WorkflowConfigError } from '../workflow/WorkflowRegistry';
 import { ApiCallConfigError } from '../workflow/ApiCallRegistry';
 import type { ApiCallDefinition, ApiCallInput } from '../workflow/apiCalls';
@@ -31,6 +31,7 @@ import { buildRunPayload, spreadableBody } from '../workflow/runPayload';
 import { stepKindCatalog } from '../workflow/steps/kinds';
 import type { WorkflowDefinition, WorkflowInput, WorkflowRunResult } from '../workflow/types';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
+import { runSaid } from '../workflow/runSaid';
 
 /**
  * What the Workflows page's *Last run* column shows (BMG-009): the newest
@@ -45,6 +46,8 @@ export interface WorkflowLastRun {
   durationMs?: number;
   /** `cancelled` / `timeout` when the engine said so; the store's own status alone cannot. */
   engineStatus?: string;
+  /** P142 DUR-004: "waiting until 10 Jan 2027, 09:00 UTC", "resumed after a restart". */
+  said?: string;
 }
 
 /** `GET /admin/workflow-defs`. */
@@ -158,8 +161,19 @@ export interface ApiCallResponse {
 export class AdminWorkflowRoutes {
   constructor(
     private readonly getWorkflows: () => WorkflowSubsystem | null,
-    private readonly getExecutions: () => ExecutionHistory | null = () => null
+    private readonly getExecutions: () => ExecutionHistory | null = () => null,
+    // OVN1212-CALLABLEWRITESDENIED: the backend's rules, to warn at save about a callable run's refused writes
+    private readonly getRules: () => CallerRules | null = () => null
   ) {}
+
+  /** Everything a save says about a definition it accepted (or would accept). */
+  private warningsFor(def: WorkflowDefinition): string[] {
+    const registry = this.subsystem().registry;
+    return [
+      ...definitionWarnings(def, (wid) => !!registry.get(wid)),
+      ...callableWriteWarnings(def, this.getRules(), (wid) => registry.get(wid) ?? null)
+    ];
+  }
 
   private subsystem(): WorkflowSubsystem {
     const wf = this.getWorkflows();
@@ -189,12 +203,15 @@ export class AdminWorkflowRoutes {
         const [last] = history.list({ workflowId: def.id, limit: 1 });
         if (!last) continue;
         const engineStatus = last.metadata && typeof last.metadata.engineStatus === 'string' ? last.metadata.engineStatus : undefined;
+        // P142 DUR-004: "waiting until …", "resumed after a restart", for the MCP's list and any other reader.
+        const said = runSaid(last.metadata as Record<string, unknown> | undefined);
         lastRuns[def.id] = {
           id: last.id,
           status: last.status,
           startedAt: last.startedAt,
           ...(last.durationMs !== undefined && last.durationMs !== null ? { durationMs: last.durationMs } : {}),
-          ...(engineStatus ? { engineStatus } : {})
+          ...(engineStatus ? { engineStatus } : {}),
+          ...(said ? { said } : {})
         };
       }
     }
@@ -228,7 +245,7 @@ export class AdminWorkflowRoutes {
     sendJSON(ctx.res, 200, {
       valid: errors.length === 0,
       errors,
-      warnings: definitionWarnings(definition ?? (body as unknown as WorkflowDefinition), (id) => !!this.subsystem().registry.get(id)),
+      warnings: this.warningsFor(definition ?? (body as unknown as WorkflowDefinition)),
       definition
     } satisfies WorkflowValidateResponse);
   }
@@ -246,7 +263,7 @@ export class AdminWorkflowRoutes {
   private upsert(ctx: RequestContext, input: WorkflowInput, id: string | undefined, status: number): void {
     try {
       const def = this.subsystem().registry.upsert({ ...input, id: id || input.id });
-      sendJSON(ctx.res, status, { workflow: def, warnings: definitionWarnings(def, (wid) => !!this.subsystem().registry.get(wid)) } satisfies WorkflowResponse);
+      sendJSON(ctx.res, status, { workflow: def, warnings: this.warningsFor(def) } satisfies WorkflowResponse);
     } catch (e) {
       if (e instanceof WorkflowConfigError) throw new HttpError(400, e.message);
       throw e;
@@ -353,10 +370,10 @@ export class AdminWorkflowRoutes {
     sendJSON(ctx.res, 200, { deleted: true, id: ctx.params.id });
   }
 
-  /** Cancel an in-flight run by its execution id. */
-  cancel(ctx: RequestContext): void {
-    const cancelled = this.subsystem().cancel(ctx.params.executionId);
-    if (!cancelled) throw new HttpError(404, `No active run "${ctx.params.executionId}"`);
+  /** Cancel an in-flight run by its execution id, or (P142) a run waiting on a long wait, which then never wakes. */
+  async cancel(ctx: RequestContext): Promise<void> {
+    const cancelled = await this.subsystem().cancelRun(ctx.params.executionId);
+    if (!cancelled) throw new HttpError(404, `No active or waiting run "${ctx.params.executionId}"`);
     sendJSON(ctx.res, 200, { cancelling: true, executionId: ctx.params.executionId });
   }
 }

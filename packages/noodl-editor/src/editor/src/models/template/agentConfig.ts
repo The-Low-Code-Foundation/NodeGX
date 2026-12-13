@@ -230,9 +230,15 @@ function hasMachinePaths(registration: AgentServerRegistration): boolean {
  */
 function whereThePersonSeesIt(): string[] {
   const rules = 'For the agent (the rules, not copy)';
-  const fixedList = CANON[rules].split(/\n(?=\d+\. )/).find((r) => r.startsWith('5. '));
+  // P115-HST004-RULEFIVE: the rule is found by its words and quoted from its first word. Quoted with its number, the
+  // agent file showed a numbered list that opened at 5 (as if four rules were lost); without it, it is still a
+  // verbatim run of the canon section, and a renumbered canon does not lose it.
+  const fixedList = CANON[rules]
+    .split(/\n(?=\d+\. )/)
+    .find((r) => /^\d+\. A fixed list\b/.test(r))
+    ?.replace(/^\d+\. /, '');
   const offer = /\*"[^*]+"\*/.exec(CANON['The wiring underneath'])?.[0];
-  if (!fixedList || !offer) throw new Error('docs/CANON.md lost rule 5 or the offer sentence; see models/canon.ts');
+  if (!fixedList || !offer) throw new Error('docs/CANON.md lost the fixed-list rule or the offer sentence; see models/canon.ts');
   return [
     '## Where the person sees this app',
     '',

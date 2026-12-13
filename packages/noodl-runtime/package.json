@@ -4,7 +4,7 @@
   "license": "MIT",
   "main": "noodl-runtime.ts",
   "scripts": {
-    "build:types": "tsc -p tsconfig.types.json && node scripts/copy-handwritten-types.js",
+    "build:types": "node ../../scripts/devtools/own-build-output.js dist-types && tsc -p tsconfig.types.json && node scripts/copy-handwritten-types.js",
     "prepare": "npm run build:types",
     "test": "jest",
     "typecheck": "tsc --noEmit -p tsconfig.json"

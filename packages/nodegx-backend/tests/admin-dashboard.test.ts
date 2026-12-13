@@ -729,7 +729,9 @@ describe('BAK-005 dashboard over HTTP (locked backend)', () => {
     expect(page).toBeDefined();
     expect(page!.access.kind).toBe('public');
     expect(whoami).toBeDefined();
-    expect(whoami!.access.kind).toBe('admin');
+    // P140 SBO-001: whoami is gated on the back office as a whole (`page: '*'`), so staff with a grant reach it
+    // and anyone else is refused; an admin passes the page gate exactly as before.
+    expect(whoami!.access).toEqual({ kind: 'page', page: '*' });
   });
 });
 

@@ -1,0 +1,324 @@
+{
+  "version": 1,
+  "workflows": [
+    {
+      "id": "book-court",
+      "name": "Book a court",
+      "entry": "check",
+      "concurrency": 10,
+      "callable": true,
+      "steps": [
+        {
+          "id": "check",
+          "name": "Check the request",
+          "kind": "validate",
+          "params": {
+            "rules": [
+              {
+                "path": "body.court",
+                "type": "number",
+                "message": "Choose a court (1, 2 or 3)."
+              },
+              {
+                "path": "body.hour",
+                "type": "number",
+                "message": "Choose an hour."
+              },
+              {
+                "path": "body.date",
+                "type": "string",
+                "message": "Choose a date (YYYY-MM-DD)."
+              },
+              {
+                "when": {
+                  "left": {
+                    "$path": "body.court"
+                  },
+                  "op": "in",
+                  "right": [
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                "message": "There are only courts 1, 2 and 3."
+              },
+              {
+                "when": {
+                  "left": {
+                    "$path": "body.hour"
+                  },
+                  "op": "in",
+                  "right": [
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16,
+                    17,
+                    18,
+                    19,
+                    20,
+                    21
+                  ]
+                },
+                "message": "Courts can be booked from 08:00; the last hour starts at 21:00."
+              },
+              {
+                "when": {
+                  "left": {
+                    "$path": "body.date"
+                  },
+                  "op": "matches",
+                  "right": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "message": "The date must look like 2026-12-31."
+              },
+              {
+                "when": {
+                  "left": {
+                    "$fn": "date-difference",
+                    "args": [
+                      {
+                        "$fn": "start-of",
+                        "args": [
+                          {
+                            "$fn": "now"
+                          },
+                          "day"
+                        ]
+                      },
+                      {
+                        "$path": "body.date"
+                      },
+                      "days"
+                    ]
+                  },
+                  "op": "gte",
+                  "right": -1
+                },
+                "message": "That day is in the past."
+              },
+              {
+                "when": {
+                  "left": {
+                    "$fn": "date-difference",
+                    "args": [
+                      {
+                        "$fn": "start-of",
+                        "args": [
+                          {
+                            "$fn": "now"
+                          },
+                          "day"
+                        ]
+                      },
+                      {
+                        "$path": "body.date"
+                      },
+                      "days"
+                    ]
+                  },
+                  "op": "lte",
+                  "right": 14
+                },
+                "message": "Bookings open 14 days ahead."
+              }
+            ]
+          },
+          "next": [
+            "save"
+          ]
+        },
+        {
+          "id": "save",
+          "name": "Save the booking (the unique slotKey refuses a second one)",
+          "kind": "create-record",
+          "params": {
+            "table": "Booking",
+            "fields": {
+              "court": {
+                "$path": "body.court"
+              },
+              "date": {
+                "$path": "body.date"
+              },
+              "hour": {
+                "$path": "body.hour"
+              },
+              "slotKey": {
+                "$fn": "text",
+                "args": [
+                  {
+                    "$path": "body.court"
+                  },
+                  "|",
+                  {
+                    "$path": "body.date"
+                  },
+                  "|",
+                  {
+                    "$path": "body.hour"
+                  }
+                ]
+              },
+              "memberName": {
+                "$fn": "default",
+                "args": [
+                  {
+                    "$path": "caller.email"
+                  },
+                  {
+                    "$path": "caller.username"
+                  },
+                  {
+                    "$path": "caller.id"
+                  },
+                  "member"
+                ]
+              },
+              "owner": {
+                "$path": "caller.id"
+              }
+            }
+          },
+          "next": [
+            "done"
+          ],
+          "onError": [
+            "why"
+          ]
+        },
+        {
+          "id": "done",
+          "kind": "return",
+          "params": {
+            "value": {
+              "ok": true,
+              "id": {
+                "$path": "upstream.save.id"
+              },
+              "court": {
+                "$path": "body.court"
+              },
+              "date": {
+                "$path": "body.date"
+              },
+              "hour": {
+                "$path": "body.hour"
+              }
+            }
+          }
+        },
+        {
+          "id": "why",
+          "name": "Was it the unique slot refusing a double booking?",
+          "kind": "branch",
+          "params": {
+            "condition": {
+              "left": {
+                "$path": "previous.error.statusCode"
+              },
+              "op": "eq",
+              "right": 409
+            }
+          },
+          "routes": {
+            "ontrue": [
+              "taken"
+            ],
+            "onfalse": [
+              "failed"
+            ]
+          }
+        },
+        {
+          "id": "taken",
+          "kind": "stop",
+          "params": {
+            "message": "Sorry, someone else has just booked that court at that time.",
+            "isError": true
+          }
+        },
+        {
+          "id": "failed",
+          "kind": "stop",
+          "params": {
+            "message": "The booking could not be saved. Please try again.",
+            "isError": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "taken-slots",
+      "name": "Taken slots on a day (no names)",
+      "entry": "check",
+      "concurrency": 10,
+      "callable": true,
+      "steps": [
+        {
+          "id": "check",
+          "kind": "validate",
+          "params": {
+            "rules": [
+              {
+                "path": "body.date",
+                "type": "string",
+                "message": "Choose a date (YYYY-MM-DD)."
+              }
+            ]
+          },
+          "next": [
+            "find"
+          ]
+        },
+        {
+          "id": "find",
+          "kind": "find-records",
+          "params": {
+            "table": "Booking",
+            "where": [
+              {
+                "field": "date",
+                "op": "eq",
+                "value": {
+                  "$path": "body.date"
+                }
+              }
+            ],
+            "limit": 1000
+          },
+          "next": [
+            "answer"
+          ]
+        },
+        {
+          "id": "answer",
+          "kind": "return",
+          "params": {
+            "value": {
+              "date": {
+                "$path": "body.date"
+              },
+              "taken": {
+                "$fn": "pick",
+                "args": [
+                  {
+                    "$path": "upstream.find.items"
+                  },
+                  "slotKey"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "triggers": []
+}

@@ -94,12 +94,49 @@ too detailed to change as nodes and wires.
   that CSS file, imports the function and calls it with the element to show the menus in. When the person changes the
   menus in NodeGX, the same command updates them and leaves the world's own files alone.
 
+## When the app acts for the person, it asks first
+
+When the app would send, spend, publish or change something on someone's behalf (a price, an email, a refund), a
+backend workflow asks with a `propose` step and acts on its `approved` route. The person approves, edits or rejects in
+the back office (`/_admin`, *Waiting for you*), signed in with their own account in the built-in `approver` role.
+Don't build your own suggestions table and approve button for this.
+
+A run waits on one proposal. When one job suggests many things, like a weekly review with a new price for each
+product, it writes one row per suggestion. A row-change trigger on that table's `create` then starts a small
+workflow for each row, and that workflow's first step is `propose`. `nodegx-plain-code-beside` (section 3) has
+the example. It works the same for an app with pages.
+
+## Play first, sign up later
+
+When people should use the app before they make an account (a game that saves, a list they start at once), the
+backend has guests. On the first screen, a Function runs `await Noodl.Users.signInAsGuest()`: the person is signed
+in, and what they make is theirs as with any account. Later, `await Noodl.Users.keepGuest({ email, password })`
+gives the same account an address and a password, so their records stay, and from then on Log In reaches it on any
+device. Only the session reaches a guest, so offer to keep it before it matters. Guests need the backend's sign-up
+rule to let anyone sign up (`set_backend_enforcement` with `signup: "public"`; `"nobody"` closes it). Don't make your
+own guest with a random name and password.
+
+The backend starts at most ten new guests an hour from one address. A browser that already has its guest costs
+nothing, but every fresh browser is a new guest, and so is every headless test run. When you test, keep one
+browser's session and use it again. Otherwise the eleventh guest reads "Too many requests" and waits some minutes.
+
+## Never twice is the backend's job
+
+When something may never happen twice (a court at an hour, one vote each, an email used once), declare it unique
+when the table is made: `unique: [["court", "date", "hour"]]` on the collection in `provision_backend` (or
+`create_project`'s `backend.collections`). The backend then refuses the second one, even when two people press at
+the same moment. A check that looks first and then writes lets both through.
+
 ## Look, don't trust a count
 
 A check that passes can be a picture of the wrong thing. One game passed 21 of 21 checks on a screenshot of a grey
 wall. Look at the picture after every visual change. Go through the app the way a person arrives: from the start page,
 not a page opened on its own. Try a setting both off and on, try a limit at its edge, and try a confirmation by its
 cancel.
+
+A full-page screenshot hides a small shape that sits off-centre. One app had been tested and still showed a tick 11
+pixels off-centre in its circle. The tick was a text character, so it was lined up as text. Its owner saw it at once.
+Zoom in on the small shapes after a visual change: a tick in a circle, an icon in a chip.
 
 ## Notes for a long build
 
@@ -124,9 +161,13 @@ session that reads a good `NEXT.md` starts with everything you learned and none 
 4. Drive the moment between two screens. A value cleared one step too late only shows there.
 5. After two failed fixes, write what you tried and what you saw into `NEXT.md`, and hand over.
 
-If an app shows a value that looks like it came from another app, check the address first. The preview serves every
-app at `http://127.0.0.1:8575` unless you pass `--port`. Two apps opened one after the other then share the browser's
-storage. Give each app its own port.
+If an app shows a value that looks like it came from another app, check the address first. The preview gives each app
+its own port, so two apps don't share the browser's saved data, unless both were started with the same `--port`.
+
+After a restart or a resumed conversation, the `nodegx` server may list only a few tools, with `list_projects` and
+`open_project` among them. The other tools haven't gone. The server forgets its project when it restarts. Call
+`open_project` with the app's folder, and the tools return in the same conversation. Two builds stopped at this point
+and told their owners the tools had dropped out.
 
 ## When the person is stuck
 

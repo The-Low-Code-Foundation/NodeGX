@@ -5,7 +5,7 @@
  *
  *   # 1. stage: copy, strip what never travels, scan with a deny list built from the source, write a report
  *   node scripts/contrib/harvest.mjs --from <project folder> --slug <slug> --kind template|component
- *        [--component <path prefix>]... [--deny <file>]... [--out <folder>] [--fresh]
+ *        [--component <path prefix>]... [--deny <file>]... [--deny-from <folder>]... [--out <folder>] [--fresh]
  *
  *   # 2. fix what the report names, in the staged copy: invent the data, cut the hosts, fill contrib.json and README.md;
  *   #    then run the same command again (without --fresh) to re-scan the edited copy
@@ -17,6 +17,9 @@
  * session may run steps 1 and 2 (it reads this repo and writes nowhere in it); step 3 writes here and belongs to a
  * session in this repo. Nothing is landed while the scan finds anything, or while the manifest or README is
  * unfinished. The deny list is held in memory and never written; the report masks every match.
+ *
+ * `--deny-from <folder>` reads more of the origin for deny terms, the way `--from` is read, and copies nothing from it:
+ * the rest of a project whose NodeGX app is one folder of it (its notes, its other tools), where the real names are.
  *
  * `--component <prefix>` keeps only the components whose path in `components/` starts with the prefix (and the
  * registry rows for them); it does not follow what they use, and the project validator then names what is missing.
@@ -47,7 +50,7 @@ const STRIPPED_AT_COPY = [
 ];
 
 function parseArgs(argv) {
-  const a = { components: [], deny: [] };
+  const a = { components: [], deny: [], denyFrom: [] };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--from') a.from = path.resolve(argv[++i]);
@@ -55,6 +58,7 @@ function parseArgs(argv) {
     else if (k === '--kind') a.kind = argv[++i];
     else if (k === '--component') a.components.push(argv[++i].replace(/^\/+/, ''));
     else if (k === '--deny') a.deny.push(path.resolve(argv[++i]));
+    else if (k === '--deny-from') a.denyFrom.push(path.resolve(argv[++i]));
     else if (k === '--out') a.out = path.resolve(argv[++i]);
     else if (k === '--fresh') a.fresh = true;
     else if (k === '--land') a.land = true;
@@ -155,10 +159,11 @@ function draftManifest(a, stripped, denyCount) {
     category: 'dashboard',
     origin: { project: '<fill in>: the origin project, never a client or a person', path: '.' },
     licence: 'MIT',
-    readiness: 'used-once',
+    // Nothing has been run yet: the contributor says how far it was used, and on which version, once it has been.
+    readiness: 'prototype',
     stripped: [...stripped.keys()],
     seed: { data: 'none', inventedNames: [] },
-    testedOn: { nodegx: String(project.nodegxVersion ?? '<fill in>'), date: new Date().toISOString().slice(0, 10) },
+    testedOn: { nodegx: `<fill in>: the NodeGX version you ran it on (the origin says ${String(project.nodegxVersion ?? 'nothing')})`, date: new Date().toISOString().slice(0, 10) },
     allowedHosts: [],
     scrub: { by: 'scripts/contrib/harvest.mjs', denyTerms: denyCount, at: new Date().toISOString() }
   };
@@ -188,10 +193,15 @@ function draftReadme(a, stripped) {
   return lines.join('\n');
 }
 
+/** Every deny term for this harvest: from the source project, from each `--deny-from` folder, from each `--deny` file. */
+function denyList(a, src) {
+  return [...new Set([...denyFromSource(src), ...a.denyFrom.flatMap(denyFromSource), ...a.deny.flatMap(readDeny)])];
+}
+
 function stage(a) {
   const src = projectRoot(a.from);
   const projectDir = path.join(a.out, 'project');
-  const deny = [...denyFromSource(src), ...a.deny.flatMap(readDeny)];
+  const deny = denyList(a, src);
   let stripped = new Map();
   if (a.fresh || !fs.existsSync(projectDir)) {
     fs.rmSync(a.out, { recursive: true, force: true });
@@ -205,6 +215,8 @@ function stage(a) {
     console.log(`re-scanning the edited copy in ${a.out} (pass --fresh to copy again)`);
   }
 
+  // The last scan's report is not part of the contribution: scanned, it would be found by the terms it lists.
+  fs.rmSync(path.join(a.out, 'HARVEST-REPORT.md'), { force: true });
   const result = checkEntry(a.out, { deny, validate: false });
   const rep = [
     `# Harvest report: ${a.slug}`,
@@ -234,7 +246,7 @@ function stage(a) {
 function land(a) {
   const src = projectRoot(a.from);
   if (!fs.existsSync(path.join(a.out, 'contrib.json'))) throw new Error(`nothing staged at ${a.out}; run without --land first`);
-  const deny = [...denyFromSource(src), ...a.deny.flatMap(readDeny)];
+  const deny = denyList(a, src);
   const result = checkEntry(a.out, { deny, validate: true });
   if (result.problems.length || result.scrub.length) {
     console.error(`not landed: the staged copy is not clean.\n${result.problems.map((p) => `- ${p}`).join('\n')}\n${report(result.scrub)}`);
@@ -244,7 +256,10 @@ function land(a) {
   const dest = path.join(repo, 'contrib', `${m.kind}s`, m.slug);
   if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true });
   fs.mkdirSync(dest, { recursive: true });
-  for (const name of ['contrib.json', 'README.md']) fs.copyFileSync(path.join(a.out, name), path.join(dest, name));
+  // The manifest records the scan that admitted it, not the first one of the staging (W3RW-SCRUBSTAMPSTALE).
+  m.scrub = { by: 'scripts/contrib/harvest.mjs', denyTerms: deny.length, at: new Date().toISOString() };
+  fs.writeFileSync(path.join(dest, 'contrib.json'), JSON.stringify(m, null, 2) + '\n');
+  fs.copyFileSync(path.join(a.out, 'README.md'), path.join(dest, 'README.md'));
   fs.cpSync(path.join(a.out, 'project'), path.join(dest, 'project'), { recursive: true });
   console.log(`landed → ${path.relative(repo, dest)}. Commit it, then \`npm run contrib:check\`; to reach every user, \`npm run contrib:promote -- ${m.slug}\`.`);
 }
@@ -254,7 +269,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   try {
     a = parseArgs(process.argv.slice(2));
   } catch (e) {
-    console.error(`harvest: ${e.message}\n\nusage: node scripts/contrib/harvest.mjs --from <project> --slug <slug> [--kind template|component] [--component <prefix>] [--deny <file>] [--out <folder>] [--fresh] [--land]`);
+    console.error(`harvest: ${e.message}\n\nusage: node scripts/contrib/harvest.mjs --from <project> --slug <slug> [--kind template|component] [--component <prefix>] [--deny <file>] [--deny-from <folder>] [--out <folder>] [--fresh] [--land]`);
     process.exit(2);
   }
   if (a.out.startsWith(repo + path.sep)) {

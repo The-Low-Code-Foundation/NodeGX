@@ -85,8 +85,15 @@ describe('convertFilterOp', () => {
   });
 
   it('reports rather than throws, so a malformed filter does not take the node down', () => {
-    expect(convertFilterOp({ a: { equalTo: 1 }, b: { equalTo: 2 } }, options())).toEqual({});
-    expect(errors[0]).toMatch(/exactly one key/);
+    expect(convertFilterOp({ a: { equalTo: 1, lessThan: 4 } }, options())).toEqual({});
+    expect(errors[0]).toMatch(/only one can be applied/);
+  });
+
+  it('reads two keys as both holding (OVN1212-RECORDSFILTERONEKEY)', () => {
+    expect(convertFilterOp({ a: { equalTo: 1 }, b: { equalTo: 2 } }, options())).toEqual({
+      $and: [{ a: { $eq: 1 } }, { b: { $eq: 2 } }]
+    });
+    expect(errors).toHaveLength(0);
   });
 
   it('reads the pointer target class from the cached schema', () => {

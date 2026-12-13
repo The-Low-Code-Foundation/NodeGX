@@ -140,6 +140,8 @@ describe('BMG-009 AC3 — the word a run wears, and who may be cancelled', () =>
   it('cancelled and timed out come from the engine’s stamp; otherwise the store’s status', () => {
     expect(runStatusWord({ status: 'error', metadata: { engineStatus: 'cancelled', cancelled: true } })).toBe('cancelled');
     expect(runStatusWord({ status: 'error', metadata: { timedOut: true } })).toBe('timed out');
+    // P139: a run that reached a Propose step is closed in the store as success, and says it waits for a person.
+    expect(runStatusWord({ status: 'success', metadata: { engineStatus: 'waiting' } })).toBe('waiting for a person');
     expect(runStatusWord({ status: 'error', metadata: {} })).toBe('error');
     expect(runStatusWord({ status: 'running' })).toBe('running');
     expect(lastRunWord({ id: 'x', status: 'error', startedAt: 1, engineStatus: 'cancelled' })).toBe('cancelled');

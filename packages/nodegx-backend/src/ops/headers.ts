@@ -52,7 +52,13 @@ const ALLOW_HEADERS =
   // P99 HLT-016 (2026-09-22): `X-NodeGX-If` is new. `X-NodeGX-Upsert` (FED-002) had been missing
   // since it shipped, so a cross-origin upsert failed its preflight: the same defect as the two
   // comments above, a third time.
-  'X-NodeGX-Upsert, X-NodeGX-If';
+  'X-NodeGX-Upsert, X-NodeGX-If, ' +
+  // P137 STK S1 (2026-12-11): the tab's visit id an app may send with its function calls (`where.headers()`), so a
+  // refusal can be tied to the visit that met it. Added with the reader, not after the fourth defect.
+  'X-Nodegx-Visit, ' +
+  // P141: an MCP client running in a browser (MCP Inspector in direct mode) sends these on every `/mcp` call; without
+  // them its preflight failed before sign-in could start.
+  'MCP-Protocol-Version, Mcp-Session-Id';
 
 /**
  * Which `Access-Control-Allow-Origin` to send, or null for none.
@@ -85,7 +91,8 @@ export function applyCors(req: http.IncomingMessage, res: http.ServerResponse, c
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', ALLOW_METHODS);
   res.setHeader('Access-Control-Allow-Headers', ALLOW_HEADERS);
-  res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id, Retry-After');
+  // P141: `WWW-Authenticate` names where a browser MCP client signs in (the 401 from `/mcp`); unexposed, it cannot read it.
+  res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id, Retry-After, WWW-Authenticate, Mcp-Session-Id');
   if (config.credentials) res.setHeader('Access-Control-Allow-Credentials', 'true');
   // Caches must not serve one origin's allowed response to another.
   if (origin !== '*') res.setHeader('Vary', 'Origin');

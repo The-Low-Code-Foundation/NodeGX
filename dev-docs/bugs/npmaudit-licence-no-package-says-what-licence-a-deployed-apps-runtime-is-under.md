@@ -1,12 +1,14 @@
 ---
 id: NPMAUDIT-LICENCE
 title: No package says what licence a deployed apps runtime is under
-status: open
+status: fixed
+commit: c4d18eb6c
 severity: medium
 area: packaging / licences
 found: NPMAUDIT stranger audit of the published packages, 2026-10-23
 evidence: dev-docs/reviews/npm-stranger-audit-2026-10-23.md
 launch: none
+regression: packages/nodegx-project-contract/tests/publishable.test.ts
 ---
 
 Tools are GPL-3.0-only, node-spec/canvas-look/core MIT, nodegx.io says 'GPL-3.0'. A static export (`nodegx-deploy`) ships `noodl.deploy.js` out of the GPL `@nodegx/preview` with only a third-party LICENSE.txt beside it; the backend is called MIT in the repo README but ships only inside GPL `@nodegx/mcp`; `@nodegx/export`'s generated app has no stated licence while its README says 'It is yours now'. A commercial user cannot tell whether their app is GPL. Ruling: the runtime's licence, stated in the shipped app.
@@ -54,3 +56,5 @@ rsyncs the whole working tree, with others' uncommitted pages in it). Left: `@no
 **2026-11-11: the Beta half is live.** nodegx-web deployed (290a7ba's line and c972cda's footer, NPMAUDIT-LICENCE-FOOTER):
 the homepage's Source card and every page's footer state the split. Left: `@nodegx/export`'s generated source, lane
 4 (paused), so this row leaves the Beta list (`launch: none`).
+
+**Fixed.** 2026-12-11 at c4d18eb6c: the last kit READMEs state the split (node-spec, canvas-look, project-contract's published README, export, @nodegx/backend), and `scripts/own/publishable.js` refuses a kit package whose README Licence section doesn't name the runtime's MIT (its first run found @nodegx/backend's). The generated source's licence (lane 4, paused) moved to its own row, N3-EXPORTGENLICENCE.

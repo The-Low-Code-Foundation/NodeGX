@@ -33,9 +33,10 @@ const NON_OPERATOR_KEYS = new Set<string>(['options']);
  *
  * ## The one-key rule
  *
- * A node carries exactly one key. `convertFilterOp` has enforced that since
- * before this contract existed — it is not a new constraint, and the neutral
- * `Filter` type says so in prose because TypeScript cannot say it in types.
+ * A node carries one key. A node with more is read as an `and` of one child per
+ * key, in the order written: `{ played: …, points: … }` is the Parse `where` every
+ * model writes and has one reading (OVN1212-RECORDSFILTERONEKEY). Before that it
+ * was refused, a rule `convertFilterOp` had kept since before this contract.
  *
  * ## The second-operator rule, which is new
  *
@@ -56,11 +57,11 @@ export function parseFilterNode(filter: Filter | null | undefined): FilterNode {
   const record = filter as Record<string, unknown>;
   const keys = Object.keys(record);
   if (keys.length === 0) return { kind: 'empty' };
-  if (keys.length !== 1) {
-    throw new FilterTranslationError(
-      `A filter must have exactly one key, found ${keys.length}: ${keys.join(', ')}. ` +
-        'Combine conditions with { and: [ … ] } or { or: [ … ] }.'
-    );
+  if (keys.length > 1) {
+    // OVN1212-RECORDSFILTERONEKEY: `{ played: …, points: … }` is the Parse `where` every model writes, and it has one
+    // reading, both hold. Refusing it broke a leaderboard for every player with stats. One child per key, in order;
+    // two operators on ONE field (the case that lost a bound) is still refused below.
+    return { kind: 'group', combinator: 'and', children: keys.map((k) => ({ [k]: record[k] }) as Filter) };
   }
 
   const key = keys[0];

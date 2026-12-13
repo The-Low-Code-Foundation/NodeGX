@@ -171,6 +171,8 @@ export function classifyRoute(pattern: string, accessKind: string): RouteClass {
 
   switch (accessKind) {
     case 'admin':
+    // P140: a back-office page is the dashboard's control plane, worked by a person: the admin class.
+    case 'page':
       return 'admin';
     case 'data':
     case 'data-perOp':
@@ -190,6 +192,10 @@ export function classifyRoute(pattern: string, accessKind: string): RouteClass {
       return 'files';
     case 'webhook':
       return 'hooks';
+    // P137 STK S2: a visitor's beacons have their own budget, so a busy page can never spend the app's `public` one,
+    // and a flood of beacons is dropped (still 204) without touching anything else.
+    case 'ingest':
+      return 'analytics';
     case 'session':
       // Session routes NOT in the list above (`users/me`, `logout`, self-update)
       // are ordinary authenticated app traffic — an app reads `users/me` on
@@ -235,6 +241,10 @@ const AUTH_PATTERNS = new Set([
   // SRK-001: asking for a six-digit code, and typing one.
   'auth/email-code',
   'auth/email-code/verify',
+  // Backend audit 2026-12 item 9: a guest account and its upgrade each hand out a session, so the auth budget; the
+  // handlers add their own per-address buckets (10 guests an hour; an upgrade a sign-in's budget).
+  'auth/guest',
+  'auth/guest/upgrade',
   'oauth/:provider/start',
   'oauth/:provider/callback',
   'oauth/exchange'

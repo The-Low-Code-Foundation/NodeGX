@@ -254,7 +254,7 @@ export function createServer(options: ServerOptions): CreatedServer {
   registerDocsReadTools(rec, binding);
   // P109 ISL-005 — the project's script files. Deferred (the `project` group): 0 resident tokens.
   registerScriptReadTools(rec, binding);
-  registerBackendReadTools(rec);
+  registerBackendReadTools(rec, binding);
   registerWorldReadTools(rec, binding);
   // AIX-010 — read-only: assembles the docs-retrofit context. The caller drafts
   // and writes back through write_project_doc.

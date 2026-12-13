@@ -17,6 +17,149 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
+## npm 0.2.19 · 2026-12-12
+
+**A backend you can use from your own code, and an app that asks a person before it acts.**
+
+This release is npm only: `@nodegx/mcp` 0.2.16, `@nodegx/backend` 0.1.8, `@nodegx/preview` 0.2.11, `@nodegx/export`
+0.2.8, `@nodegx/node-spec` 0.2.4, `@nodegx/project-contract` 0.2.3, `@nodegx/canvas-look` 0.1.1, `@nodegx/backend-kit`
+0.2.0, and `create-nodegx`, `create-nodegx-vibe` and `create-nodegx-cline` at 0.2.19. `@nodegx/client` 0.1.0 is new.
+The editor stays at 0.4.7 and Studio at 0.2.1.
+
+### New
+
+- **`@nodegx/client`: your own page, game or script talks to a NodeGX backend.** Sign-in (password, email link,
+  email code, Google and the like, or a guest who keeps their saves), records, files, live updates, and calls to your
+  workflows. One file with no dependencies, so a plain HTML page can copy it in.
+- **A project can be a backend with no pages.** Ask your AI coder for "a backend for my own code". It makes the
+  tables, the rules and the workflows; `npx @nodegx/preview` starts it, and the Cloudflare deploy puts it online
+  without building a site.
+- **A workflow can stop and ask a person.** A `propose` step waits for a yes, a change or a no. The person decides
+  in the back office under *Waiting for you*, or on a page of their own through `client.proposals`. A run that waits
+  survives a restart.
+- **A workflow a signed-in person can call.** Mark it callable and it answers `functions.call` as the person who
+  called it, under your rules.
+- **Back-office access by role.** "Give Marie access to orders only" is one request to your AI coder. She signs in at
+  `/_admin` with her own account and sees those pages. Your app's own rules about a record still hold for her: if an
+  order only ever moves forward, she cannot move it back, and a frozen amount stays frozen. Only an admin overrides
+  them.
+- **Where people get stuck.** The back office has a Journeys page: where visitors give up, which form fails twice,
+  what they click in frustration. Your AI coder can read the same summary.
+- **Claude on the web or a phone can connect to your deployed backend** by signing in, with no key to copy. The API
+  keys page lists the connected apps, and you can end one.
+- **"Never twice" is declared with the table.** One vote each, one booking per court per hour: the backend refuses
+  the second one even when two arrive at the same moment.
+- **A key for one table**, so an hourly script can write its numbers and nothing else.
+- **Deleting is its own key scope.** A key that may "write" adds and changes rows and can no longer delete them: it
+  needs `delete` as well (`classes:delete`, or `classes:Visit:delete` for one table). A leaked script key cannot empty
+  its table. A key made with `classes:write` before this release loses delete; give it `classes:delete` if it needs it.
+- **Guests in an app with pages.** `Noodl.Users.signInAsGuest()` saves a player's progress before they sign up, and
+  `keepGuest()` turns the guest into a real account with the same saves.
+- **Your AI coder can test what a page does tomorrow.** When it drives a page it can set the date and time or move
+  the clock on. A habit tracker's change of day can now be checked. It can also switch the page to dark mode.
+
+### Changed
+
+- **Your AI coder can clean up its test rows and test accounts.** A new tool deletes the rows and accounts it names,
+  only on the backend on your computer, never online, and asks your approval each time. An admin account is never
+  deleted this way.
+- **Your AI coder is told the name each cloud function is called by** when it deploys them, and who may call it.
+- **Dates in a workflow take a time zone**, and a workflow formula can take a remainder.
+- **A `for-each` step can run a workflow per record**, so a review goes through everything it found.
+- **Before your app goes online, your AI coder tells you who can see your data.** It says where each kind of data
+  is stored and who can read it. It says what someone gets who opens the backend's address without signing in. Then
+  it waits for your answer.
+- **The Cloudflare commands say when Node.js is too old.** `sign-in cloudflare`, `whoami` and a deploy that starts
+  wrangler need Node.js 22.12 or later. They now stop before wrangler starts and say how to run the command on a
+  newer Node.js.
+- **An app with no uploads gets no storage bucket.** The kit's notes give the deploy command with `--no-bucket`, and
+  say when to leave it out.
+- **Your AI coder is no longer sent to a second Cloudflare sign-in** when this computer is already signed in.
+- **Four more lessons in the kit's skills.** After a restart, `open_project` brings the tools back. Small shapes are
+  checked close up, not in a full-page screenshot. One field that a role may change goes through a callable
+  workflow. `upsert` takes one field.
+
+### Fixed
+
+- **A first deploy to Cloudflare keeps your "never twice" rules.** A new table arrived without them, so the same
+  site and hour could be saved twice.
+- **A field your AI coder typed as `string` is kept.** It was left off the table without a word, and the table's
+  "never twice" rule was refused.
+- **The preview no longer takes another app's backend for yours** when that one holds the port. It says which app
+  holds it and stops.
+- **An approver who signs in to the back office before anyone made an admin account gets their pages**, not the
+  "Create your admin account" form.
+- **The sign-in link's email can be reworded** by your AI coder. Only two of the four emails could be.
+- **Your AI coder is no longer sent to a parts shelf that the npm server does not have.**
+- **An app added to an iPhone home screen is named after the app.** It took the name of the page that was open.
+- **A deployed app no longer gets a see-through iPhone status bar that no project chose.** An app that wants one
+  sets the tag in its head code.
+- **A `$` in an app's title or head code goes online as written.** A title with `$$` lost one of them.
+- **An Icon that shows an image is the height you set.** It was 4 px taller. The image sat 2 px high.
+- **Your AI coder's screenshots and page drives include your project's head code.** A font or a tag you added
+  there was missing from what it checked.
+- **A page's new description in a build plan is kept.** A plan's update dropped it. "For now a placeholder" stayed
+  on a page that was built.
+- **A page-drive step written the wrong way is refused with the right way written out.**
+- **`npx @nodegx/export --version` names the version you installed.** 0.2.7 answered 0.2.6.
+
+### Good to know
+
+- The Icon and status-bar fixes reach an app through `@nodegx/mcp` 0.2.16 and `@nodegx/preview` 0.2.11. The desktop
+  editor gets them with its next release.
+- `@nodegx/client`, `@nodegx/backend` and `@nodegx/project-contract` are MIT, so your own code can ship with them
+  under any licence. `@nodegx/backend` no longer carries NodeGX's cloud-function bundler or depends on its site
+  builder. When an app has pages, or cloud functions made of nodes, the deploy fetches those tools (`@nodegx/mcp`,
+  `@nodegx/preview`, both GPL) with `npx`, says so, and runs them as separate programs. An app that is only a backend
+  fetches neither.
+- Update `@nodegx/mcp` and `@nodegx/backend` together. `create-nodegx` 0.2.19 pins `@nodegx/mcp` 0.2.16.
+- Studio 0.2.1 carries its own copy of `@nodegx/mcp` 0.2.11 and does not get these changes until it is cut again.
+
+## 0.4.7 · 2026-12-04
+
+**Fixes from a long bug hunt, and a briefing that keeps your backend in NodeGX.**
+
+This release is the NodeGX editor 0.4.7 with npm 0.2.18: `@nodegx/mcp` 0.2.15, `@nodegx/backend` 0.1.7,
+`@nodegx/export` 0.2.7, `@nodegx/preview` 0.2.10, `@nodegx/node-spec` 0.2.3, and `create-nodegx`, `create-nodegx-vibe`
+and `create-nodegx-cline` at 0.2.18. Studio is unchanged from 0.2.1. Update the editor and the MCP server together.
+
+### Changed
+
+- **Your AI coder is told what NodeGX is for.** It keeps your app's backend and back office in NodeGX: the data, who
+  can do what, the keys, the workflows and the screens where a person checks things. Code written once, like a game's
+  3D world, can be plain code beside it.
+- **A cloud function's run record no longer keeps a model's prompt or its answer.** What a person typed to an AI
+  stays out of the record.
+
+### Fixed
+
+- **An app whose backend your AI coder already started opens without an error.** The editor uses that backend
+  instead of starting a second one. Delete and Stop say which program owns it.
+- **A project you move, rename or clone still finds its NodeGX server.** Its `.mcp.json` names the project's own
+  folder, wherever that is now.
+- **A cloud function's HTTP Request sends what you wired into it**: the body, headers, query, path and sign-in.
+- **WebSocket's Auto Connect connects**, in the editor and in an exported app.
+- **The link in a "verify your email" message opens a Confirm button.** A mail scanner that opens links no longer
+  uses it up before the person clicks.
+- **Deploying:** hidden files stay behind (except `/.well-known/`) and each one is named. `--base-url /my-app` works
+  without a trailing slash. An app that uses a backend on your own computer, such as a local Supabase, says so and
+  asks for the address of a real one.
+- **A members' area with no backend says "not connected yet"** again.
+- **Saving or deleting a saved API call is on the audit trail.**
+- **A project's `AGENTS.md` no longer contains your username or where NodeGX is installed**, so it is safe to commit.
+- **`render_report` draws a project whose code contains `</script>`.** A blank render that logged errors names them.
+- **A sentence in a pill wraps on a phone.**
+- **A Circle sent "40px" keeps its size** and says to send 40.
+- **Bar Chart and Sparkline are named images for a screen reader.**
+- **The Charts, Game, Garden, Garden 3D and Example kits have a docs page** and a Read docs button.
+- **An exported app:** sign-in clears an old error; the counter counts; cards fed by a query get their titles; an
+  uploaded members-only photo stays private; an Expression wired into a colour typechecks.
+
+### Good to know
+
+- **The Linux editor is built on Ubuntu 24.04.** On Ubuntu 26.04 the editor's own backend can stop when asked for a
+  thumbnail. We are working on it.
+
 ## npm 0.2.17 · 2026-11-30
 
 **Thumbnails on Cloudflare are as small as they should be.**

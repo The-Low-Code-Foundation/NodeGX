@@ -1,6 +1,6 @@
 {
   "name": "@nodegx/backend-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "What anyone needs to build their own editor or viewer for a NodeGX app's backend: its facts, what one person actually gets, the writers that change a rule or a trigger in the backend and the project's files together, the words, and the backend suite that says PASS.",
   "license": "GPL-3.0-only",
   "homepage": "https://nodegx.io/backend-map/",

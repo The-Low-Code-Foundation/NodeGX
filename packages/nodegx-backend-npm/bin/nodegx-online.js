@@ -7,15 +7,19 @@
  *   npx @nodegx/backend deploy cloudflare <app folder> […]  the pages, the backend, its rules and functions, one Worker
  *   npx @nodegx/backend domain find|check|buy|status|email …   the app's own name (see the domain command's help)
  *
- * Everything that is not the app's own was built when the package was packed (`build.mjs`): the deploy, the Worker,
- * the cloud-function bundler. This file only tells the deploy where those are, and where the two packages it runs
- * are (`@nodegx/export`'s `nodegx deploy`, over `@nodegx/preview`'s engine and production viewer).
+ * Everything that is not the app's own was built when the package was packed (`build.mjs`): the deploy and the
+ * Worker. This file only tells the deploy where those are, and which versions of NodeGX's two GPL tools to fetch if
+ * the project needs them (`dist/tools.json`): the cloud-function bundler (`@nodegx/mcp`) for graph cloud functions,
+ * the site builder (`@nodegx/preview`) for pages. This package is MIT and carries neither (P138 BOS-004); the deploy
+ * fetches each with npx at its step, says which and why, and runs it as a separate program.
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+
+const { wranglerNodeRefusal } = require('./wrangler-node.js');
 
 const DIST = path.join(__dirname, '..', 'dist');
 const PKG = require(path.join(__dirname, '..', 'package.json'));
@@ -26,6 +30,7 @@ const HELP = `@nodegx/backend ${PKG.version} — put a NodeGX app online on your
       Signs this computer in to Cloudflare (wrangler's sign-in): a Cloudflare page opens, you click Allow.
   npx @nodegx/backend whoami cloudflare
       Says which Cloudflare account this computer is signed in to.
+      Both run wrangler, which needs Node.js 22.12 or newer.
   npx @nodegx/backend deploy cloudflare <app folder> [--no-bucket] [--name <worker>] [--dry-run] [--local] …
       Puts the app online: its pages, its backend, its rules and its functions, on one Worker, at
       https://<name>.<your subdomain>.workers.dev. Run it again after a change: same address, nothing wiped.
@@ -34,15 +39,6 @@ const HELP = `@nodegx/backend ${PKG.version} — put a NodeGX app online on your
 
 Every option of deploy: npx @nodegx/backend deploy cloudflare --help
 The guide, step by step: https://the-low-code-foundation.github.io/NodeGX/docs/deploy/cloudflare`;
-
-/** A file inside an installed package, found the way Node finds the package (no `exports` map in the way). */
-function packageFile(name, rel) {
-  for (const dir of require.resolve.paths(name) || []) {
-    const file = path.join(dir, name, rel);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
-}
 
 function need(file, what) {
   if (file && fs.existsSync(file)) return file;
@@ -58,9 +54,11 @@ function deployEnvironment() {
   // The deploy's own folder, as it sees it (where it looks for a wrangler installed beside it).
   set('NODEGX_CLOUDFLARE_SRC', path.join(DIST, 'cloudflare'));
   set('NODEGX_CLOUDFLARE_WORKER', need(path.join(DIST, 'worker', 'worker.mjs'), 'The Worker (dist/worker/worker.mjs)'));
-  set('NODEGX_CLOUD_BUNDLE', need(path.join(DIST, 'cloud-bundle.cjs'), 'The cloud-function bundler (dist/cloud-bundle.cjs)'));
-  set('NODEGX_CLI', need(packageFile('@nodegx/export', path.join('dist', 'cli.mjs')), "@nodegx/export's nodegx command"));
-  set('NODEGX_DEPLOY_CLI', need(packageFile('@nodegx/preview', path.join('dist', 'nodegx-deploy.cjs')), "@nodegx/preview's deploy engine"));
+  // The GPL tools, by exact version, fetched by the deploy only for a project that needs them. A person who set
+  // NODEGX_CLOUD_BUNDLE or NODEGX_DEPLOY_CLI (a copy of their own) keeps it, and nothing is fetched for that step.
+  const tools = JSON.parse(fs.readFileSync(need(path.join(DIST, 'tools.json'), 'The list of NodeGX tools (dist/tools.json)'), 'utf8'));
+  set('NODEGX_FETCH_BUNDLER', tools.bundler);
+  set('NODEGX_FETCH_SITE', tools.site);
   set('NODEGX_CLOUDFLARE_COMMAND', 'npx @nodegx/backend deploy cloudflare');
 }
 
@@ -73,7 +71,13 @@ function provider(word, verb) {
 }
 
 /** wrangler, as the deploy itself runs it (one installed nearby, else `npx wrangler@4`), with the terminal attached. */
-function wrangler(args) {
+function wrangler(args, typed) {
+  // YT1212-NODE22: on a Node.js wrangler refuses, say which one is needed and how, before anything is fetched.
+  const tooOld = wranglerNodeRefusal(typed);
+  if (tooOld) {
+    process.stderr.write(tooOld);
+    return 1;
+  }
   deployEnvironment();
   const { wranglerCommand } = require(need(path.join(DIST, 'cloudflare-deploy.cjs'), 'The deploy (dist/cloudflare-deploy.cjs)'));
   const [cmd, ...pre] = wranglerCommand();
@@ -94,11 +98,11 @@ async function main(argv) {
   }
   if (verb === 'sign-in' || verb === 'login') {
     provider(rest[0], 'sign in to');
-    return wrangler(['login']);
+    return wrangler(['login'], 'npx @nodegx/backend sign-in cloudflare');
   }
   if (verb === 'whoami') {
     provider(rest[0], 'say the account of');
-    return wrangler(['whoami']);
+    return wrangler(['whoami'], 'npx @nodegx/backend whoami cloudflare');
   }
   if (verb === 'deploy') {
     provider(rest[0], 'deploy to');

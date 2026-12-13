@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, apiFull, encode } from '../api';
 import { EmptyState, FilterRows } from '../composers';
 import { Cond, FilterField, Group, addDays, describe, midnight, windowRange } from '../filters';
-import { EXECUTION_STATUSES, ExecutionSummary, cellText, executionStatusKind, extractExecutionRows, recordSummary, runStatusWord, stepStatusKind, when } from '../format';
+import { EXECUTION_STATUSES, ExecutionSummary, cellText, executionStatusKind, extractExecutionRows, recordSummary, runRestartNote, runStatusWord, stepStatusKind, when } from '../format';
 import { href, navigate, navigateWith } from '../router';
 import { Btn, Chip, ChipKind, Dialog, Disclosure, Gap, Hint, JsonTree, Page, Row, Spacer, Table, WriteBtn, confirmSimple, fail, openModal, toast } from '../ui';
 import { RUN_KINDS } from '../../../execution/kind';
@@ -138,7 +138,11 @@ export function listQueryString(q: Record<string, string>, offset: number, limit
 
 /** A workflow still going can be stopped; nothing else can (a function run has no cancel). */
 export function canCancel(rec: Rec): boolean {
-  return rec.status === 'running' && rec.kind === 'workflow';
+  // P142: a run waiting on a long wait can be cancelled too (then it never wakes). Not one waiting for a person: that
+  // is decided (or rejected) in the inbox.
+  const m = (rec.metadata || {}) as Record<string, unknown>;
+  const waitingOnAWait = m.engineStatus === 'waiting' && typeof m.waitingUntil === 'string' && !!m.waitingUntil;
+  return (rec.status === 'running' || waitingOnAWait) && rec.kind === 'workflow';
 }
 
 // -------------------------------------------------------------- the page --
@@ -311,6 +315,7 @@ export function RunsView({ params, query }: ViewProps) {
                 </td>
                 <td>
                   <Chip kind={executionStatusKind(word) as ChipKind}>{word}</Chip>
+                  {runRestartNote(x) ? <span class="hint">{' ' + runRestartNote(x)}</span> : null}
                 </td>
                 <td>{x.durationMs !== undefined && x.durationMs !== null ? x.durationMs + ' ms' : '—'}</td>
                 <td class="actions">

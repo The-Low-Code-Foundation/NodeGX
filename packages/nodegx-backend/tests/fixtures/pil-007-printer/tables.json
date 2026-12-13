@@ -1,0 +1,38 @@
+[
+  {
+    "action": "createTable",
+    "table": "Venture",
+    "columns": [
+      { "name": "slug", "type": "String" },
+      { "name": "name", "type": "String" },
+      { "name": "status", "type": "String" },
+      { "name": "shelf_date", "type": "String" }
+    ],
+    "indexes": [{ "fields": ["slug"], "unique": true }]
+  },
+  {
+    "action": "createTable",
+    "table": "Spend",
+    "columns": [
+      { "name": "venture", "type": "String" },
+      { "name": "amount", "type": "Number" },
+      { "name": "what", "type": "String" },
+      { "name": "proposal_id", "type": "String" }
+    ]
+  },
+  {
+    "action": "createTable",
+    "table": "DecisionLog",
+    "columns": [
+      { "name": "venture", "type": "String" },
+      { "name": "kind", "type": "String" },
+      { "name": "proposal", "type": "String" },
+      { "name": "evidence", "type": "String" },
+      { "name": "outcome", "type": "String" },
+      { "name": "edited", "type": "Boolean" },
+      { "name": "note", "type": "String" },
+      { "name": "proposal_id", "type": "String" },
+      { "name": "decided_by", "type": "String" }
+    ]
+  }
+]

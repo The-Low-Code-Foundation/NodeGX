@@ -24,6 +24,8 @@ export interface PieceRunRequest {
   parent: { executionId: string; workflowId: string; stepId: string; depth: number };
   test?: boolean;
   startedByApp?: boolean;
+  /** P138 BOS-002: the person a called run is for; the piece acts as them too. */
+  caller?: import('../types').RunCaller;
   /** Called with the piece's run id as soon as its record is open (so a cancel can reach it). */
   onStarted?: (executionId: string) => void;
 }
@@ -36,6 +38,58 @@ export interface PieceRunner {
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/**
+ * Runs one piece for a step and answers `{ result, run }`, or throws a StepExecutionError naming the piece and why.
+ * Shared by `run-workflow` (one piece) and `for-each` with `workflow` (one piece per item, OVN1211-REVIEWUNROLLED), so
+ * both get the same depth guard, cancellation, recorded child run and caller.
+ */
+export async function runPiece(ctx: StepExecContext, runner: PieceRunner | null, id: string, body: Record<string, unknown>): Promise<{ result: unknown; run: string }> {
+  const at = `Step "${ctx.step.name || ctx.step.id}"`;
+  if (!runner) throw new StepExecutionError(`${at}: this backend cannot run a workflow from a step here`);
+  const depth = (ctx.run?.depth ?? 0) + 1;
+  if (depth > MAX_PIECE_DEPTH) {
+    throw new StepExecutionError(
+      `${at}: running "${id}" would be ${depth} pieces deep, more than the ${MAX_PIECE_DEPTH} allowed. A workflow that runs itself, ` +
+        'directly or through others, never ends: look for a ring among the workflows it runs.'
+    );
+  }
+  let child = '';
+  const onAbort = () => {
+    if (child) runner.cancel(child);
+  };
+  ctx.signal.addEventListener('abort', onAbort, { once: true });
+  let ran: Awaited<ReturnType<PieceRunner['run']>>;
+  try {
+    ran = await runner.run({
+      workflow: id,
+      body,
+      parent: { executionId: ctx.run?.executionId ?? '', workflowId: ctx.workflow.id, stepId: ctx.step.id, depth },
+      ...(ctx.run?.test ? { test: true } : {}),
+      ...(ctx.startedByApp ? { startedByApp: true } : {}),
+      ...(ctx.caller ? { caller: ctx.caller } : {}),
+      onStarted: (eid) => {
+        child = eid;
+        if (ctx.signal.aborted) runner.cancel(eid);
+      }
+    });
+  } finally {
+    ctx.signal.removeEventListener('abort', onAbort);
+  }
+  if (!ran) throw new StepExecutionError(`${at}: there is no workflow "${id}" on this backend to run`);
+  const { result, name } = ran;
+  if (result.status !== 'success') {
+    const why = result.failedStep
+      ? ` at its step "${result.failedStep.name || result.failedStep.id}": ${result.failedStep.message}`
+      : result.timedOut
+        ? ': it ran out of time'
+        : result.status === 'cancelled'
+          ? ': it was cancelled'
+          : '';
+    throw new StepExecutionError(`${at}: the piece "${name}" ${result.status === 'cancelled' ? 'stopped' : 'failed'}${why} (its run: ${result.executionId || 'not recorded'})`);
+  }
+  return { result: result.output === undefined ? null : result.output, run: result.executionId };
+}
+
 export class RunWorkflowStepExecutor implements StepExecutor {
   constructor(private readonly getRunner: () => PieceRunner | null) {}
 
@@ -46,48 +100,6 @@ export class RunWorkflowStepExecutor implements StepExecutor {
     if (typeof id !== 'string' || !id) throw new StepExecutionError(`${at}: Run a workflow needs "workflow", the id of the workflow to run`);
     const send = ctx.input.send === undefined ? {} : ctx.input.send;
     if (!isPlainObject(send)) throw new StepExecutionError(`${at}: "send" must be named values, { "<name>": <value> }`);
-    const runner = this.getRunner();
-    if (!runner) throw new StepExecutionError(`${at}: this backend cannot run a workflow from a step here`);
-    const depth = (ctx.run?.depth ?? 0) + 1;
-    if (depth > MAX_PIECE_DEPTH) {
-      throw new StepExecutionError(
-        `${at}: running "${id}" would be ${depth} pieces deep, more than the ${MAX_PIECE_DEPTH} allowed. A workflow that runs itself, ` +
-          'directly or through others, never ends: look for a ring among the workflows it runs.'
-      );
-    }
-    let child = '';
-    const onAbort = () => {
-      if (child) runner.cancel(child);
-    };
-    ctx.signal.addEventListener('abort', onAbort, { once: true });
-    let ran: Awaited<ReturnType<PieceRunner['run']>>;
-    try {
-      ran = await runner.run({
-        workflow: id,
-        body: send,
-        parent: { executionId: ctx.run?.executionId ?? '', workflowId: ctx.workflow.id, stepId: ctx.step.id, depth },
-        ...(ctx.run?.test ? { test: true } : {}),
-        ...(ctx.startedByApp ? { startedByApp: true } : {}),
-        onStarted: (eid) => {
-          child = eid;
-          if (ctx.signal.aborted) runner.cancel(eid);
-        }
-      });
-    } finally {
-      ctx.signal.removeEventListener('abort', onAbort);
-    }
-    if (!ran) throw new StepExecutionError(`${at}: there is no workflow "${id}" on this backend to run`);
-    const { result, name } = ran;
-    if (result.status !== 'success') {
-      const why = result.failedStep
-        ? ` at its step "${result.failedStep.name || result.failedStep.id}": ${result.failedStep.message}`
-        : result.timedOut
-          ? ': it ran out of time'
-          : result.status === 'cancelled'
-            ? ': it was cancelled'
-            : '';
-      throw new StepExecutionError(`${at}: the piece "${name}" ${result.status === 'cancelled' ? 'stopped' : 'failed'}${why} (its run: ${result.executionId || 'not recorded'})`);
-    }
-    return { result: result.output === undefined ? null : result.output, run: result.executionId };
+    return runPiece(ctx, this.getRunner(), id, send);
   }
 }

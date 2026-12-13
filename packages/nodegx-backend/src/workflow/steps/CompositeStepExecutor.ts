@@ -36,6 +36,8 @@ import { RunWorkflowStepExecutor } from './runWorkflow';
 import type { PieceRunner } from './runWorkflow';
 import { ReturnStepExecutor } from './returns';
 import { WaitStepExecutor, WaitUntilStepExecutor } from './timing';
+import { ProposeStepExecutor } from './propose';
+import type { ProposalStore } from '../../proposals/ProposalStore';
 import { TransformStepExecutor } from './transform';
 import { ValidateStepExecutor } from './validate';
 
@@ -47,6 +49,8 @@ export interface CompositeStepExecutorDeps {
   httpTransport?: HttpTransport;
   /** P132 BWF-013: runs a reusable piece (another workflow) for a `run-workflow` step. */
   getPieceRunner?: () => PieceRunner | null;
+  /** P139 PIL-001: where a `propose` step writes its proposal. */
+  getProposals?: () => ProposalStore | null;
   /** Test hook: override individual kinds (used to stub function invocation). */
   overrides?: Partial<Record<StepKind, StepExecutor>>;
 }
@@ -60,7 +64,7 @@ export class CompositeStepExecutor implements StepExecutor {
       'call-function': new FunctionStepExecutor(getRunner),
       branch: new BranchStepExecutor(),
       switch: new SwitchStepExecutor(),
-      'for-each': new ForEachStepExecutor({ getRunner }),
+      'for-each': new ForEachStepExecutor({ getRunner, getPieceRunner: deps.getPieceRunner || (() => null) }),
       merge: new MergeStepExecutor(),
       transform: new TransformStepExecutor(),
       validate: new ValidateStepExecutor(),
@@ -79,6 +83,7 @@ export class CompositeStepExecutor implements StepExecutor {
       'http-request': new HttpRequestStepExecutor(deps.getApiCall, deps.httpTransport),
       'send-email': new SendEmailStepExecutor(),
       'run-workflow': new RunWorkflowStepExecutor(deps.getPieceRunner || (() => null)),
+      propose: new ProposeStepExecutor(deps.getProposals || (() => null)),
       ...(deps.overrides || {})
     } as Record<StepKind, StepExecutor>;
   }

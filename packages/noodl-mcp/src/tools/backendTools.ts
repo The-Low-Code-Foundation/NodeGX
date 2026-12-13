@@ -18,14 +18,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { BackendClient, listBackends, requireBackend } from '../backend/client';
+import { BackendClient, boundBackendId, listBackends, listDeployedBackends, onlineWritesAllowed, requireBackend as requireBackendBy } from '../backend/client';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
 import { ensureEnvPlaceholder, readEnvSecret } from '../backend/envSecret';
 import { PROJECT_AUTOMATIONS_FILE } from '../../../nodegx-backend/src/automations/shape';
+import { TEMPLATE_IDS, type TemplateId } from '../../../nodegx-backend/src/email/templates';
 import { bodyNames, piecesRunBy, runnersOf } from '../../../nodegx-backend/src/workflow/pieces';
 import type { WorkflowDefinition } from '../../../nodegx-backend/src/workflow/types';
-import { patchAutomations, patchFileRules, patchRules, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
-import { resolveFunctionName } from '../backend/functionTarget';
+import { patchAutomations, patchFileRules, patchRules, patchSignup, PROJECT_RULES_FILE, writeBoth } from '../backend/projectFiles';
+import { checkStepFunctionRefs, FUNCTION_STEP_KINDS, resolveFunctionName } from '../backend/functionTarget';
 import { writeProposal } from '../backend/workflowProposals';
 import { ToolError } from '../errors';
 import type { ProjectBinding } from '../project/ProjectBinding';
@@ -50,16 +51,48 @@ const clpShape = z
 
 const scopeList = z
   .array(z.string())
-  .describe('API-key scopes: classes:read | classes:write | classes:* | functions:<name> | functions:*');
+  .describe('API-key scopes: classes:read | classes:write (create and change, never delete) | classes:delete | classes:* (read, write and delete, every collection) | classes:<Collection>:read|write|delete|* (one collection, e.g. classes:Score:write) | functions:<name> | functions:*. Give a key only what it needs: a script that adds rows gets write, not delete.');
 
-export function registerBackendReadTools(server: McpServer): void {
+/**
+ * Backend audit item 12 (backend-audit-2026-12 §6): the agent reads and writes ONE row at a time, to seed an app and
+ * to check what it wrote. The rows are the person's data, so: one row a call, never a sweep; accounts and the
+ * backend's own `_` tables are not reachable here (accounts have their own tools); a change answers what the row was
+ * and what it is now; and on an app that is online the write is refused until the person allows it (the client's
+ * rule, GUILD-MCPLOCALONLY).
+ */
+/**
+ * Every template the backend sends (W3SC-EMAILTEMPLATEENUM): the backend's own list, so a template it gains is one the
+ * tools take. The three tools named two of four, so the sign-in link's wording could be listed and never changed.
+ */
+const EMAIL_TEMPLATE_IDS = TEMPLATE_IDS as [TemplateId, ...TemplateId[]];
+
+const RESERVED_RECORD_FIELDS = ['objectId', 'createdAt', 'updatedAt'];
+function recordRoute(collection: string, objectId?: string): string {
+  if (collection.startsWith('_')) {
+    throw new ToolError(
+      'invalid-argument',
+      `${collection} is one of the backend's own tables. Accounts are the person's users: list_user_identities, ` +
+        'assign_role_user and the sign-in tools are how they are reached, not as rows.'
+    );
+  }
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(collection)) throw new ToolError('invalid-argument', `"${collection}" is not a collection name.`);
+  return `/classes/${encodeURIComponent(collection)}` + (objectId ? `/${encodeURIComponent(objectId)}` : '');
+}
+function pick(row: unknown, keys: string[]): Record<string, unknown> {
+  const r = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
+  return Object.fromEntries(keys.map((k) => [k, k in r ? r[k] : null]));
+}
+
+export function registerBackendReadTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   server.registerTool(
     'list_backends',
     {
       title: 'List backends',
       description:
         'List the local nodegx-backend services configured under ~/.noodl/backends (id, name, port, and whether ' +
-        "each is currently reachable). Use a backend's id as `backendId` in the other backend tools.",
+        "each is currently reachable), and the apps deployed online (`cloudflare:<app>`, read-only unless allowed). Use a backend's id as `backendId` in the other backend tools.",
       inputSchema: {}
     },
     guarded(async () => {
@@ -67,7 +100,9 @@ export function registerBackendReadTools(server: McpServer): void {
       const rows: {
         id: string;
         name: string;
-        port: number;
+        port?: number;
+        url?: string;
+        online?: { changes: 'read-only' | 'allowed' };
         reachable: boolean;
         hasAdminCredential: boolean;
       }[] = [];
@@ -75,6 +110,12 @@ export function registerBackendReadTools(server: McpServer): void {
         // Reachability without throwing — a stopped backend still lists.
         const reachable = await new BackendClient(b).isReachable();
         rows.push({ id: b.id, name: b.name, port: b.port, reachable, hasAdminCredential: Boolean(b.adminToken) });
+      }
+      // GUILD-MCPLOCALONLY: the apps deployed from this computer, by name; their credential stays in their record.
+      for (const b of listDeployedBackends()) {
+        const reachable = await new BackendClient(b).isReachable();
+        const changes = onlineWritesAllowed(b.deployed!.name) ? 'allowed' : 'read-only';
+        rows.push({ id: b.id, name: b.name, url: b.deployed!.baseUrl, online: { changes }, reachable, hasAdminCredential: true });
       }
       return jsonResult({ backends: rows });
     })
@@ -113,19 +154,37 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+  // P140 SBO-006: the read half of set_backoffice_access.
+  server.registerTool(
+    'get_backoffice_access',
+    {
+      title: 'Read back-office access',
+      description: 'Which roles see which back-office pages and collections, and the page ids this backend has.',
+      inputSchema: { backendId: z.string().optional() }
+    },
+    guarded(async ({ backendId }) => {
+      const client = await requireBackend(backendId);
+      return jsonResult((await client.request('GET', '/admin/backoffice')).json);
+    })
+  );
+
   server.registerTool(
     'list_backend_api_keys',
     {
       title: 'List backend API keys',
       description:
         'List API keys on a running backend (name, scopes, revoked, timestamps). Secrets are never returned — ' +
-        'they are shown once at creation and are unrecoverable by design.',
+        'they are shown once at creation and are unrecoverable by design. Also lists `connections`: apps people ' +
+        'connected to /mcp by signing in (app, person, scopes, last used).',
       inputSchema: { backendId: z.string().optional().describe('Which backend (omit if exactly one is running)') }
     },
     guarded(async ({ backendId }) => {
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/keys');
-      return jsonResult(json);
+      // P141: a backend older than sign-in on /mcp answers 404 here; it simply has no connections to list.
+      const connections = await client.request('GET', '/admin/connections', undefined, [404]);
+      const rows = connections.status === 200 ? (connections.json as { results?: unknown[] }).results || [] : [];
+      return jsonResult({ ...(json as object), connections: rows });
     })
   );
 
@@ -192,6 +251,31 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+
+  // P139 PIL-005: what a workflow's `propose` step is waiting on. Not WFA-007's `propose: true`, which stages a
+  // workflow EDIT for the canvas; these are a running app's questions to a person (the dashboard's "Waiting for you").
+  server.registerTool(
+    'list_backend_inbox',
+    {
+      title: 'List what a backend is waiting on a person for',
+      description:
+        'List the proposals a workflow\'s `propose` step wrote and is waiting on a person to approve, edit or reject ' +
+        '(the dashboard\'s "Waiting for you"): each with its title, reason, proposed values, which may be edited, who ' +
+        'may decide, and the run it came from. Give `id` for one. (Not the workflow edits create_backend_workflow ' +
+        '`propose: true` stages for the canvas.)',
+      inputSchema: {
+        backendId: z.string().optional(),
+        status: z.enum(['waiting', 'approved', 'rejected', 'all']).optional().describe('Default "waiting"'),
+        id: z.string().optional().describe('One proposal, by id')
+      }
+    },
+    guarded(async ({ backendId, status, id }) => {
+      const client = await requireBackend(backendId);
+      const route = id ? `/proposals/${encodeURIComponent(id)}` : `/proposals?status=${encodeURIComponent(status || 'waiting')}`;
+      const { json } = await client.request('GET', route);
+      return jsonResult(json);
+    })
+  );
   server.registerTool(
     'get_backend_workflow',
     {
@@ -275,7 +359,7 @@ export function registerBackendReadTools(server: McpServer): void {
     {
       title: 'List backend email templates',
       description:
-        'Enumerate this backend\'s email templates (currently: passwordReset, verifyEmail). For each: the ' +
+        'Enumerate this backend\'s email templates (passwordReset, verifyEmail, magicLink, emailCode). For each: the ' +
         'shipped default, any per-backend override, the effective (merged) template actually sent, and whether ' +
         'it is overridden.',
       inputSchema: { backendId: z.string().optional().describe('Which backend (omit if exactly one is running)') }
@@ -294,7 +378,7 @@ export function registerBackendReadTools(server: McpServer): void {
       description: 'Render a template (default merged with any override) against sample variables, without sending anything.',
       inputSchema: {
         backendId: z.string().optional(),
-        templateId: z.enum(['passwordReset', 'verifyEmail']).describe('Which template to preview')
+        templateId: z.enum(EMAIL_TEMPLATE_IDS).describe('Which template to preview')
       }
     },
     guarded(async ({ backendId, templateId }) => {
@@ -310,9 +394,8 @@ export function registerBackendReadTools(server: McpServer): void {
       title: 'Get the backend admin dashboard status',
       description:
         'Whether a running backend serves its own web admin dashboard (BAK-005), where it is, and what it exposes. ' +
-        'A developer\'s page, not where a person changes groups or who may do what: do that yourself (create_backend_role, ' +
-        'assign_role_user, set_collection_permissions), or point them to NodeGX Studio\'s Data → Privacy. The dashboard\'s ' +
-        'first sign-in needs the admin credential, a file on disk (P127-BKO006-ADMINTERMINAL). ' +
+        'A person signs in here with their OWN account once a role gives them pages (set_backoffice_access; the ' +
+        '`approver` role sees the inbox); the admin credential is a file on disk, never theirs (P127-BKO006-ADMINTERMINAL). ' +
         'Answers: its URL, whether the credential in use is the FULL admin tier or the ' +
         'read-only one, whether a read-only tier is provisioned at all, whether enforcement is active or the ' +
         'backend is in dev-open (in which case the dashboard is reachable with no credential), and which sections ' +
@@ -335,18 +418,23 @@ export function registerBackendReadTools(server: McpServer): void {
       const backend = (data.backend || {}) as Record<string, unknown>;
       return jsonResult({
         enabled: true,
-        url: `http://127.0.0.1:${client.descriptor.port}/_admin`,
+        url: `${client.baseUrl}/_admin`,
         credentialTier: data.readonly ? 'read-only' : 'full-admin',
         backend,
         security: data.security,
         firstRun: data.firstRun,
         sections: data.features,
-        // P127-BKO006-ADMINTERMINAL: a person was sent here, and its first sign-in needs the credential from a file
+        // P127-BKO006-ADMINTERMINAL: a person was sent here with the admin credential, which only a terminal reads.
+        // OVN1211-ADMINFORAPERSON (n1-kit-stranger, 2026-12-11): "do not send a person here" outlived P140, which lets a
+        // person in with their own account, and contradicted the backend-only skill that says to show them this page.
         forAPerson:
-          'Do not send a person here: signing in needs the admin credential, which only a terminal reads. Change groups and ' +
-          'rules yourself (create_backend_role, assign_role_user, set_collection_permissions) and say what you did, or point ' +
-          'them to NodeGX Studio: Data → Privacy (groups, and ticks for who may list, open, create, change and delete) and ' +
-          'App data → User (a person\'s groups). Studio\'s Privacy also opens this dashboard already signed in.',
+          'Send a person here with their OWN account, never the admin credential. Give a role what they need with ' +
+          'set_backoffice_access (pages, and the tables they work in and the fields they may change; addMembers names ' +
+          'them by email), then tell them: open this URL and sign in with your email and password. Someone who approves ' +
+          'what a workflow proposes goes in the built-in `approver` role (assign_role_user): they see *Waiting for you*. ' +
+          'They need an account first: the one they made signing up in the app, or one made on the Users page here. ' +
+          'Rules (who may list, open, create, change, delete) are yours to change: set_collection_permissions, and say ' +
+          'what you did.',
         note: data.readonly
           ? 'The credential this server holds is the READ-ONLY tier: it can read everything and change nothing.'
           : undefined
@@ -559,6 +647,41 @@ export function registerBackendReadTools(server: McpServer): void {
     })
   );
 
+  // P137 STK S1 — where people get stuck. The backend counts its own server
+  // signals (function calls and how they ended, refusal reasons, failed
+  // sign-ins, rule refusals, 5xx) and serves them ONLY through its small-group
+  // guard: any count from fewer than five visits comes back as `count: null`
+  // with `fewerThan: 5`, and its text is hidden. This tool reads that served
+  // summary and nothing else, so it cannot see more than the Journeys page does.
+  server.registerTool(
+    'where_do_people_get_stuck',
+    {
+      title: 'Where do people get stuck',
+      description:
+        "A running backend's own account of where the people using the app stop (P137): which functions refuse or " +
+        'fail and why, failed sign-ins and sign-ups, rule refusals and server errors, and, for a saved funnel, how ' +
+        'many calls reach each step and where most stop. `sentence` is the plain answer; read it first. Counts from ' +
+        'fewer than five visits are hidden (count null, fewerThan 5), never estimated. No person, address or value ' +
+        'is ever in it. `funnels` lists the saved funnels; pass one\'s id as `funnel`.',
+      inputSchema: {
+        backendId: z.string().optional().describe('Which backend (omit if exactly one is running)'),
+        days: z.number().optional().describe('How many days back, counting today (default 30, max 400)'),
+        funnel: z.string().optional().describe('A saved funnel id (from `funnels`); omit for the first one')
+      }
+    },
+    guarded(async ({ backendId, days, funnel }) => {
+      const client = await requireBackend(backendId);
+      const params = new URLSearchParams();
+      if (days) params.set('days', String(Math.round(days)));
+      if (funnel) params.set('funnel', funnel);
+      const query = params.toString();
+      const { json } = await client.request('GET', `/admin/analytics${query ? `?${query}` : ''}`);
+      const summary = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
+      // The sentence first: it is the answer; the tables are its evidence.
+      return jsonResult({ sentence: summary.sentence ?? null, ...summary });
+    })
+  );
+
   // --------------------------------------------------------------------------
   // BAK-004 — sign-in providers.
   //
@@ -590,6 +713,35 @@ export function registerBackendReadTools(server: McpServer): void {
   );
 
   server.registerTool(
+    'get_backend_record',
+    {
+      title: 'Read one backend record',
+      description:
+        'One row of a collection, to check what the app wrote: by objectId, or the first row matching `where` ' +
+        '(field equals value) and how many match.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string(),
+        objectId: z.string().optional(),
+        where: z.record(z.string(), z.unknown()).optional()
+      }
+    },
+    guarded(async ({ backendId, collection, objectId, where }) => {
+      const route = recordRoute(collection, objectId);
+      const client = await requireBackend(backendId);
+      if (objectId) {
+        const { status, json } = await client.request('GET', route, undefined, [404]);
+        return jsonResult(status === 404 ? { collection, objectId, found: false } : { collection, found: true, record: json });
+      }
+      const q = new URLSearchParams({ limit: '1', count: '1' });
+      if (where) q.set('where', JSON.stringify(where));
+      const { json } = await client.request('GET', `${route}?${q}`);
+      const page = (json || {}) as { results?: unknown[]; count?: number };
+      return jsonResult({ collection, matching: page.count ?? page.results?.length ?? 0, first: page.results?.[0] ?? null });
+    })
+  );
+
+  server.registerTool(
     'list_user_identities',
     {
       title: "List a user's linked sign-in methods",
@@ -617,6 +769,8 @@ export function registerBackendReadTools(server: McpServer): void {
 }
 
 export function registerBackendWriteTools(server: McpServer, binding?: ProjectBinding): void {
+  /** P123-GH-MCPBACKENDID: no `backendId` means the bound project's own backend first. */
+  const requireBackend = (backendId?: string) => requireBackendBy(backendId, boundBackendId(binding));
   /** P127 BKO-001: the backend's whole rules config, from which a project's file is made or patched. */
   async function permissionsConfig(client: BackendClient): Promise<Record<string, unknown>> {
     const { json } = await client.request('GET', '/admin/permissions');
@@ -709,7 +863,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     },
     guarded(async ({ backendId, function: asked, call, rateLimit, timeoutMs, runAs, reset }) => {
       const client = await requireBackend(backendId);
-      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked });
+      const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked }, 'rule');
       const name = target.name;
       const body: Record<string, unknown> = {};
       if (call !== undefined) body.call = call;
@@ -790,21 +944,42 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       title: 'Turn backend rules on or off',
       description:
         "Turn a local backend's permission rules on (enforced) or off (dev-open). Enforced, they hold on this " +
-        'machine as they do deployed.',
+        'machine as they do deployed. Also sets who may sign up.',
       inputSchema: {
         backendId: z.string().optional(),
-        enforced: z.boolean().describe('true: enforce the rules; false: dev-open')
+        enforced: z.boolean().optional().describe('true: enforce the rules; false: dev-open'),
+        // OVN1212-SIGNUPRULENOTOOL: written once by create_project, and no tool changed it
+        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)')
       }
     },
-    guarded(async ({ backendId, enforced }) => {
+    guarded(async ({ backendId, enforced, signup }) => {
+      if (enforced === undefined && signup === undefined) throw new ToolError('invalid-argument', 'Give enforced, signup, or both.');
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/permissions');
       const current = json as { config: Record<string, unknown> };
-      const put = await client.request('PUT', '/admin/permissions', { ...current.config, devOpen: !enforced });
+      const next = { ...current.config, ...(enforced === undefined ? {} : { devOpen: !enforced }), ...(signup ? { signup } : {}) };
+      let project: unknown;
+      let put: { json: unknown };
+      if (signup) {
+        // the project's rules file is what a deploy carries, so who may sign up is kept there too
+        const both = await writeBoth({
+          binding,
+          client,
+          fileName: PROJECT_RULES_FILE,
+          write: async () => client.request('PUT', '/admin/permissions', next),
+          mirror: (dir) => patchSignup(dir, signup, next),
+          undo: async () => {
+            await client.request('PUT', '/admin/permissions', current.config);
+          }
+        });
+        put = both.answer;
+        project = both.project;
+      } else put = await client.request('PUT', '/admin/permissions', next);
       const after = (await client.request('GET', '/admin/permissions')).json as { enforced?: boolean };
       return jsonResult({
         ...(put.json as object),
         enforced: after.enforced === true,
+        ...(signup ? { signup, project } : {}),
         note: after.enforced ? ENFORCED_RULES_NOTE : OPEN_RULES_NOTE
       });
     })
@@ -870,6 +1045,138 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
   );
 
   server.registerTool(
+    'set_backend_record',
+    {
+      title: 'Write one backend record',
+      description:
+        'Seed or fix one row: `set` fields on the row `objectId` names (answers what they were and are now), or with ' +
+        "no objectId create one. The data is the person's: change only what they asked for.",
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string(),
+        objectId: z.string().optional(),
+        set: z.record(z.string(), z.unknown())
+      }
+    },
+    guarded(async ({ backendId, collection, objectId, set }) => {
+      const route = recordRoute(collection, objectId);
+      const keys = Object.keys(set);
+      const reserved = keys.filter((k) => RESERVED_RECORD_FIELDS.includes(k));
+      if (!keys.length || reserved.length) {
+        throw new ToolError(
+          'invalid-argument',
+          reserved.length ? `${reserved.join(', ')} ${reserved.length > 1 ? 'are' : 'is'} the backend's to set.` : '`set` names no field.'
+        );
+      }
+      const client = await requireBackend(backendId);
+      if (objectId) {
+        const { status, json: before } = await client.request('GET', route, undefined, [404]);
+        if (status === 404) throw new ToolError('not-found', `No ${collection} row ${objectId}.`);
+        await client.request('PUT', route, set);
+        const { json: after } = await client.request('GET', route);
+        const was = pick(before, keys);
+        const now = pick(after, keys);
+        const changed = keys.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
+        return jsonResult({ collection, objectId, was, now, changed });
+      }
+      const { json: made } = await client.request('POST', route, set);
+      const id = (made as { objectId?: string })?.objectId;
+      const { json: created } = id ? await client.request('GET', recordRoute(collection, id)) : { json: made };
+      return jsonResult({ collection, created });
+    })
+  );
+
+  /**
+   * Ruling n-delete (Richard, 2026-12-13, "Yes"; rulings sheet #27, record-delete-tool): after testing, an AI coder
+   * cleans up its own test rows and test accounts instead of leaving them in the person's app or writing a throwaway
+   * workflow. Three limits, all of them the ruling's:
+   * - **Local only.** A backend that is an app online is refused, whatever `NODEGX_ONLINE_WRITES` says.
+   * - **Named.** Each call names the rows (by objectId, in one table) or the accounts (by id, username or email) it
+   *   deletes, at most 50; there is no filter and no "every row". The answer lists what went, as it was.
+   * - **Never through `call_tool`** (`disclosure.ts` `NEVER_THROUGH_CALL_TOOL`), so the client asks the person to
+   *   approve each call by this tool's own name.
+   * An account with backend access (an admin, full or read-only) is refused: those are removed by hand.
+   */
+  server.registerTool(
+    'delete_backend_records',
+    {
+      title: 'Delete named test rows or test accounts (local backend only)',
+      description:
+        'Delete the rows you name (`collection` + `objectIds`) or the accounts you name (`accounts`: ids, usernames ' +
+        'or emails), at most 50, on a backend running on this computer. For cleaning up what YOU made while testing: ' +
+        'never the person\'s own data unless they asked. Refused on an app online and on an admin account. Answers ' +
+        'what was deleted, as it was, and what was not found.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string().optional().describe('The table the rows are in (with objectIds)'),
+        objectIds: z.array(z.string()).optional().describe('The rows to delete, by objectId'),
+        accounts: z.array(z.string()).optional().describe('Test accounts to delete: objectId, username or email')
+      }
+    },
+    guarded(async ({ backendId, collection, objectIds, accounts }) => {
+      const ids = [...new Set(objectIds ?? [])];
+      const people = [...new Set(accounts ?? [])];
+      if (!ids.length && !people.length) {
+        throw new ToolError('invalid-argument', 'Name what to delete: `collection` and `objectIds`, or `accounts`. Nothing was deleted.');
+      }
+      if (ids.length && !collection) throw new ToolError('invalid-argument', '`objectIds` needs the `collection` they are in. Nothing was deleted.');
+      if (ids.length + people.length > 50) {
+        throw new ToolError('invalid-argument', `At most 50 a call; this names ${ids.length + people.length}. Nothing was deleted.`);
+      }
+      const client = await requireBackend(backendId);
+      if (client.descriptor.deployed) {
+        throw new ToolError(
+          'read-only',
+          `${client.descriptor.id} is your app online. delete_backend_records works only on a backend running on this ` +
+            'computer, whatever NODEGX_ONLINE_WRITES says: rows and accounts online are deleted by a person, in the ' +
+            "app's back office (/_admin). Nothing was deleted.",
+          { backendId: client.descriptor.id }
+        );
+      }
+      // Find everything first: a name that matches nothing, or an admin account, refuses the whole call, so it never
+      // deletes half of what it was asked to.
+      const rows: Array<{ objectId: string; was: unknown }> = [];
+      const missing: string[] = [];
+      for (const id of ids) {
+        const { status, json } = await client.request('GET', recordRoute(collection!, id), undefined, [404]);
+        if (status === 404) missing.push(`${collection} ${id}`);
+        else rows.push({ objectId: id, was: json });
+      }
+      type Person = { objectId: string; username?: string; email?: string; adminAccess?: string | null };
+      const found: Person[] = [];
+      for (const who of people) {
+        const direct = await client.request('GET', `/admin/users/${encodeURIComponent(who)}`, undefined, [400, 404]);
+        let person = direct.status === 200 ? ((direct.json as { user?: Person }).user ?? null) : null;
+        if (!person) {
+          const { json } = await client.request('GET', `/admin/users?q=${encodeURIComponent(who)}&limit=50`, undefined, [400, 404]);
+          const list = ((json as { users?: Person[]; results?: Person[] })?.users ?? (json as { results?: Person[] })?.results ?? []) as Person[];
+          person = list.find((u) => u.username === who || u.email === who) ?? null;
+        }
+        if (!person) missing.push(`account ${who}`);
+        else if (person.adminAccess) {
+          throw new ToolError(
+            'conflict',
+            `${person.username || person.email || person.objectId} has backend access (${person.adminAccess}): an admin ` +
+              'account is removed by a person in the back office, never by this tool. Nothing was deleted.'
+          );
+        } else if (!found.some((f) => f.objectId === person!.objectId)) found.push(person);
+      }
+      if (missing.length) {
+        throw new ToolError('not-found', `Not found: ${missing.join(', ')}. Nothing was deleted; name only what exists.`, { missing });
+      }
+      for (const row of rows) await client.request('DELETE', recordRoute(collection!, row.objectId));
+      for (const person of found) await client.request('DELETE', `/admin/users/${encodeURIComponent(person.objectId)}`);
+      return jsonResult({
+        deleted: {
+          ...(rows.length ? { collection, rows } : {}),
+          ...(found.length ? { accounts: found.map((p) => ({ objectId: p.objectId, username: p.username, email: p.email })) } : {})
+        },
+        backend: client.descriptor.id
+      });
+    })
+  );
+
+  server.registerTool(
     'assign_role_user',
     {
       title: 'Assign / remove a role member',
@@ -889,6 +1196,49 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
             .json
         : (await client.request('POST', `/admin/roles/${encodeURIComponent(role)}/users`, { userId })).json;
       return jsonResult(json);
+    })
+  );
+
+  // P140 SBO-006. The back office for staff: a role is given collections (and fields within them) or other pages of
+  // the dashboard, and the backend enforces it. "Give Marie access to orders only" is one call.
+  const officeCollection = z.object({
+    fields: z.array(z.string()).optional().describe('Fields shown; omit for all'),
+    edit: z.array(z.string()).optional().describe('Fields they may change; omit for none'),
+    create: z.boolean().optional(),
+    delete: z.boolean().optional()
+  });
+  server.registerTool(
+    'set_backoffice_access',
+    {
+      title: 'Give a role back-office access',
+      description:
+        'Set what a role sees in the back office (the dashboard staff sign into) — enforced by the backend. ' +
+        'Replaces the role\'s access; creates the role if new; addMembers adds people by email, username or id. ' +
+        'E.g. role "staff", collections {Order:{edit:["status"]}}, addMembers ["marie@shop.test"]. remove: true takes it away.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        role: z.string(),
+        collections: z.record(officeCollection).optional().describe('Collection name → what they may do there'),
+        pages: z.array(z.string()).optional().describe('Other back-office page ids (get_backoffice_access lists them)'),
+        addMembers: z.array(z.string()).optional(),
+        remove: z.boolean().optional()
+      }
+    },
+    guarded(async ({ backendId, role, collections, pages, addMembers, remove }) => {
+      const client = await requireBackend(backendId);
+      const route = `/admin/backoffice/roles/${encodeURIComponent(role)}`;
+      if (remove) return jsonResult((await client.request('DELETE', route)).json);
+      // Only people named: keep what the role already has, so "add Pat to staff" never empties the role.
+      let grant: Record<string, unknown> = {};
+      if (collections === undefined && pages === undefined) {
+        const current = (await client.request('GET', '/admin/backoffice')).json as { config?: { roles?: Record<string, object> } };
+        grant = { ...(current.config?.roles?.[role] ?? {}) };
+      } else {
+        if (collections !== undefined) grant.collections = collections;
+        if (pages !== undefined) grant.pages = pages;
+      }
+      const body = addMembers === undefined ? grant : { ...grant, addMembers };
+      return jsonResult((await client.request('PUT', route, body)).json);
     })
   );
 
@@ -957,10 +1307,11 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       description:
         'Override one email template\'s subject/text/html for this backend. Omitted fields fall back to the ' +
         'shipped default (a partial override, not a full replacement). Use {{variable}} for interpolation — ' +
-        'passwordReset gets appName/username/resetUrl/expiresIn; verifyEmail gets appName/username/verifyUrl.',
+        'passwordReset gets appName/username/resetUrl/expiresIn; verifyEmail gets appName/username/verifyUrl; ' +
+        'magicLink (the sign-in link) gets appName/magicLinkUrl/expiresIn; emailCode gets appName/code/expiresIn.',
       inputSchema: {
         backendId: z.string().optional(),
-        templateId: z.enum(['passwordReset', 'verifyEmail']),
+        templateId: z.enum(EMAIL_TEMPLATE_IDS),
         subject: z.string().optional(),
         text: z.string().optional(),
         html: z.string().optional()
@@ -982,7 +1333,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Reset a backend email template to its default',
       description: 'Remove a template override so it reverts to the shipped default.',
-      inputSchema: { backendId: z.string().optional(), templateId: z.enum(['passwordReset', 'verifyEmail']) }
+      inputSchema: { backendId: z.string().optional(), templateId: z.enum(EMAIL_TEMPLATE_IDS) }
     },
     guarded(async ({ backendId, templateId }) => {
       const client = await requireBackend(backendId);
@@ -1035,7 +1386,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         // P112-OWN023-KEYNEEDSAGENT: the backend reads the line itself, so the person needs no agent to switch the
         // feature on. Only a backend that answers and says it reads no project's file (an older one) still needs
         // the second call.
-        const reads = await backendReadsProjectEnv(backendId);
+        const reads = await backendReadsProjectEnv(backendId ?? boundBackendId(binding));
         return jsonResult({
           set: false,
           waitingForPerson: true,
@@ -1115,12 +1466,21 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     'revoke_backend_api_key',
     {
       title: 'Revoke backend API key',
-      description: 'Revoke an API key by its objectId (from list_backend_api_keys). The key stops working immediately.',
-      inputSchema: { backendId: z.string().optional(), objectId: z.string().describe('The key objectId to revoke') }
+      description:
+        'Revoke an API key by its objectId, or end a signed-in app by its connectionId (both from ' +
+        'list_backend_api_keys). It stops working immediately.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        objectId: z.string().optional().describe('The key objectId to revoke'),
+        connectionId: z.string().optional().describe('A connection id from `connections`, to end it')
+      }
     },
-    guarded(async ({ backendId, objectId }) => {
+    guarded(async ({ backendId, objectId, connectionId }) => {
+      if (!objectId === !connectionId) throw new ToolError('invalid-argument', 'Give exactly one of objectId (a key) or connectionId (a signed-in app).');
       const client = await requireBackend(backendId);
-      const { json } = await client.request('DELETE', `/admin/keys/${encodeURIComponent(objectId)}`);
+      const { json } = connectionId
+        ? await client.request('POST', `/admin/connections/${encodeURIComponent(connectionId)}/revoke`)
+        : await client.request('DELETE', `/admin/keys/${encodeURIComponent(String(objectId))}`);
       return jsonResult(json);
     })
   );
@@ -1363,7 +1723,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     ref: z
       .string()
       .optional()
-      .describe('The cloud function to invoke. Required for call-function and for-each; invalid on the others.'),
+      .describe('The cloud function to invoke. Required for call-function, and for for-each unless params.workflow names a workflow to run per item; invalid on the others.'),
     params: z
       .record(z.unknown())
       .optional()
@@ -1434,6 +1794,14 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       .describe(
         "Record steps act as the app, past the tables' rules (omitted = true); false = as a visitor, so the rules decide"
       ),
+    // P138 BOS-002
+    callable: z
+      .boolean()
+      .optional()
+      .describe(
+        'Plain code may call it: POST /functions/<id> (@nodegx/client functions.call), as the signed-in caller under ' +
+          "functions.<id> in nodegx.security.json; answers its return. Server logic plain code calls: prefer it to a graph function"
+      ),
     steps: z.array(workflowStep).describe('The step DAG (must be acyclic; every edge target must exist)')
   };
 
@@ -1486,15 +1854,58 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     );
   }
 
+  /** The function names this backend serves, as a trigger's target or a step's `ref` must spell them. */
+  async function servedFunctions(client: BackendClient): Promise<string[]> {
+    const { json } = await client.request('GET', '/admin/permissions/functions');
+    return ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
+  }
+
+  /**
+   * P136-WFSTEPREF: a workflow's function steps read against what the backend serves, by the trigger's rule
+   * (`checkStepFunctionRefs`). A short name becomes the served one; a name two functions end with is refused; a name
+   * nothing serves is kept, with a warning the answer carries.
+   */
+  async function resolveStepFunctionRefs<S extends { id?: unknown; kind?: unknown; ref?: unknown }>(
+    client: BackendClient,
+    steps: S[]
+  ): Promise<{ steps: S[]; notes: string[]; warnings: string[] }> {
+    if (!steps.some((s) => FUNCTION_STEP_KINDS.includes(String(s.kind)) && typeof s.ref === 'string')) return { steps, notes: [], warnings: [] };
+    const checked = checkStepFunctionRefs(steps, await servedFunctions(client));
+    if (checked.ambiguous.length) {
+      throw new ToolError('invalid-argument', `Nothing was written. ${checked.ambiguous.join(' ')}`, { ambiguous: checked.ambiguous });
+    }
+    return { steps: checked.steps, notes: checked.notes, warnings: checked.warnings };
+  }
+
+  /** What `resolveStepFunctionRefs` said, merged into a workflow tool's answer beside the backend's own warnings. */
+  function withStepRefs(answer: Record<string, unknown>, refs?: { notes: string[]; warnings: string[] }): Record<string, unknown> {
+    if (!refs || (!refs.notes.length && !refs.warnings.length)) return answer;
+    const own = Array.isArray(answer.warnings) ? (answer.warnings as unknown[]) : [];
+    return {
+      ...answer,
+      ...(refs.notes.length ? { stepRefsResolved: refs.notes } : {}),
+      ...(refs.warnings.length ? { warnings: [...own, ...refs.warnings] } : {})
+    };
+  }
+
   /** P127-BKO006-TRIGGERNAME: a function target read against what the backend serves (`resolveFunctionName`). */
   async function resolveFunctionTarget(
     client: BackendClient,
-    target: { kind: 'function' | 'workflow'; name: string }
+    target: { kind: 'function' | 'workflow'; name: string },
+    purpose: 'trigger' | 'rule' = 'trigger'
   ): Promise<{ target: { kind: 'function' | 'workflow'; name: string }; note?: string; warning?: string }> {
     if (target.kind !== 'function') return { target };
-    const { json } = await client.request('GET', '/admin/permissions/functions');
-    const served = ((json as { functions?: { name?: unknown }[] })?.functions ?? []).map((f) => f.name).filter((n): n is string => typeof n === 'string');
-    const found = resolveFunctionName(target.name, served);
+    const served = await servedFunctions(client);
+    // OVN1211-FNPERMWARNWORKFLOW (n1-kit-stranger, 2026-12-11): a callable workflow answers `POST /functions/<id>` too,
+    // and its rule is a function rule, but only graph functions were counted: "No function called book-court … this
+    // trigger fails every time it fires", said of a working workflow and a rule with no trigger. A rule only: a
+    // trigger aimed at a function runs a graph function (a workflow is its own target kind).
+    if (purpose === 'rule' && !served.includes(target.name)) {
+      const listed = await client.request('GET', '/admin/workflow-defs', undefined, [404]);
+      const defs = ((listed.json as { workflows?: { id?: unknown; callable?: unknown }[] })?.workflows ?? []);
+      if (defs.some((w) => w.id === target.name && w.callable === true)) return { target };
+    }
+    const found = resolveFunctionName(target.name, served, purpose);
     if (found.kind === 'ambiguous') throw new ToolError('invalid-argument', found.message, { asked: target.name, matches: found.matches });
     if (found.kind === 'resolved') return { target: { ...target, name: found.name }, note: found.note };
     if (found.kind === 'unknown') return { target, warning: found.warning };
@@ -1564,8 +1975,10 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     /** POST for a create, PUT for an update. */
     method: 'POST' | 'PUT';
     routePath: string;
+    /** P136-WFSTEPREF: what reading the steps' function names said. */
+    stepRefs?: { notes: string[]; warnings: string[] };
   }) {
-    const { client, body, propose, note, method, routePath } = args;
+    const { client, body, propose, note, method, routePath, stepRefs } = args;
     if (!propose) {
       // P127 BKO-001: written straight to the project's backend, it is kept in nodegx.automations.json too.
       let id = args.workflowId || (body.id as string | undefined);
@@ -1585,7 +1998,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           else await client.request('DELETE', `/admin/workflow-defs/${encodeURIComponent(id!)}`);
         }
       });
-      return jsonResult({ ...(answer as object), project });
+      return jsonResult(withStepRefs({ ...(answer as object), project }, stepRefs));
     }
 
     const workflowId = args.workflowId || (body.id as string | undefined);
@@ -1621,7 +2034,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       workflow: candidate
     });
 
-    return jsonResult({
+    return jsonResult(withStepRefs({
       proposed: true,
       proposalId,
       backendId: client.descriptor.id,
@@ -1633,7 +2046,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       note:
         'Nothing was written to the backend. This is waiting in the editor: Workflows panel → Proposals → ' +
         'Review, where it renders as a diff on the canvas. It is written only if the user accepts it.'
-    });
+    }, stepRefs));
   }
 
   const proposeField = {
@@ -1678,6 +2091,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
+      if (body.steps) body.steps = stepRefs.steps;
       return writeOrPropose({
         client,
         workflowId: body.id,
@@ -1685,7 +2100,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'POST',
-        routePath: '/admin/workflow-defs'
+        routePath: '/admin/workflow-defs',
+        stepRefs
       });
     })
   );
@@ -1781,8 +2197,9 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     guarded(async ({ backendId, id, propose, note, ...body }) => {
       const client = await requireBackend(backendId);
       await refuseUnservedKinds(client, body.steps || []);
+      const stepRefs = await resolveStepFunctionRefs(client, body.steps || []);
       const existing = await currentWorkflow(client, id);
-      const withPositions = { ...body, steps: carryOverStepUi(body.steps || [], existing) };
+      const withPositions = { ...body, steps: carryOverStepUi(stepRefs.steps, existing) };
       return writeOrPropose({
         client,
         workflowId: id,
@@ -1790,7 +2207,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         propose,
         note,
         method: 'PUT',
-        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`
+        routePath: `/admin/workflow-defs/${encodeURIComponent(id)}`,
+        stepRefs
       });
     })
   );
@@ -1826,17 +2244,28 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       description:
         'Run a WF-001 workflow now with an optional payload, and get the run result (status, steps run/skipped, ' +
         'the execution id). The run is recorded in the execution history with per-step events, viewable in the ' +
-        'History Panel. Use this to test a workflow you just authored.',
+        'History Panel. Use this to test a workflow you just authored. A run that reaches a wait of a minute or more ' +
+        'ends `waiting` (its `said`: "waiting until …") and carries on by itself when the time comes.',
       inputSchema: {
         backendId: z.string().optional(),
         id: z.string().describe('The workflow id to run'),
-        payload: z.record(z.unknown()).optional().describe('The run payload (becomes each step\'s base input)')
+        payload: z.record(z.unknown()).optional().describe('What the workflow reads as body (a caller\'s params), not wrapped in { body }')
       }
     },
     guarded(async ({ backendId, id, payload }) => {
       const client = await requireBackend(backendId);
       const { json } = await client.request('POST', `/admin/workflow-defs/${encodeURIComponent(id)}/run`, { payload: payload || {} });
-      return jsonResult(json);
+      // OVN1211-RUNWORKFLOWPAYLOAD (n1-kit-stranger, 2026-12-11): the club stranger sent `{ body: { court, … } }`, the
+      // call's shape, and every rule failed on `body.court`. The payload IS body; a payload that is only `body` says so.
+      const wrapped = payload && Object.keys(payload).length === 1 && payload.body && typeof payload.body === 'object';
+      return jsonResult(
+        wrapped
+          ? {
+              ...(json as object),
+              note: 'The payload is what the workflow reads as body, so this run read body.body.<field>. Send the fields themselves: payload: { … }, as a caller\'s params arrive.'
+            }
+          : json
+      );
     })
   );
 
@@ -1873,8 +2302,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Cancel a backend workflow run',
       description:
-        'Cancel an in-flight WF-001 run by its execution id (from run_backend_workflow or the execution history). ' +
-        'The engine stops scheduling further steps promptly and records the run as cancelled.',
+        'Cancel a WF-001 run by its execution id (from run_backend_workflow or the execution history): one in ' +
+        'flight, or one waiting on a long wait. It takes no further steps and is recorded as cancelled.',
       inputSchema: {
         backendId: z.string().optional(),
         executionId: z.string().describe('The execution id of the in-flight run')
@@ -1887,6 +2316,35 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     })
   );
 
+
+  // P139 PIL-005: the operator's decision, the same route and the same audit row as the dashboard's buttons.
+  server.registerTool(
+    'decide_backend_inbox',
+    {
+      title: 'Decide what a backend is waiting on',
+      description:
+        'Approve, edit or reject a proposal from list_backend_inbox, as the operator. The decision carries the waiting ' +
+        'run on (its "approved" or "rejected" route) with the decided values, and is recorded in the audit trail. ' +
+        '"edit" takes `values`: only the names the proposal lists as editable. Decide only what the person asked you ' +
+        'to: this is their decision, made on their behalf.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        id: z.string().describe('The proposal id'),
+        decision: z.enum(['approve', 'edit', 'reject']),
+        values: z.record(z.unknown()).optional().describe('For "edit": the changed values, by name'),
+        note: z.string().optional().describe('Why, in a sentence (kept with the decision)')
+      }
+    },
+    guarded(async ({ backendId, id, decision, values, note }) => {
+      const client = await requireBackend(backendId);
+      const { json } = await client.request('POST', `/proposals/${encodeURIComponent(id)}/decide`, {
+        decision,
+        ...(values ? { values } : {}),
+        ...(note ? { note } : {})
+      });
+      return jsonResult(json);
+    })
+  );
   server.registerTool(
     'apply_backend_schema',
     {
@@ -2220,7 +2678,7 @@ async function secretsListing(client: BackendClient): Promise<SecretsListing | n
 async function backendReadsProjectEnv(backendId: string | undefined): Promise<boolean | undefined> {
   let client: BackendClient;
   try {
-    client = await requireBackend(backendId);
+    client = await requireBackendBy(backendId);
   } catch {
     return undefined;
   }

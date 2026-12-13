@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "9b2f4c1d-6e8a-4b3c-8d7e-0f1a2b3c4d5e",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "h-req",
+      "type": "noodl.cloud.request",
+      "label": "Request",
+      "parameters": {
+        "allowNoAuth": true,
+        "params": ""
+      },
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "h-res",
+      "type": "noodl.cloud.response",
+      "label": "Response",
+      "parameters": {
+        "params": ""
+      },
+      "x": 40,
+      "y": 160
+    }
+  ]
+}

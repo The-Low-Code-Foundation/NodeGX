@@ -147,15 +147,40 @@ done
 # Its parent `src/external` is itself ignored, so the link's parent is made first.
 # ⚠️ P109 s46: `nodegx-node-spec` and `nodegx-canvas-look` gained a `dist/` build in P112 (their `main` points there), and
 # without the link every template generator in a worktree died on `Cannot find module '@nodegx/node-spec'`.
-for artifact in packages/nodegx-backend/dist packages/noodl-runtime/dist-types \
+# ⚠️ N2-WTADMINBUILD (2026-12-11): `nodegx-backend/build` holds the admin dashboard's tokens.css and app.js.txt, which
+# the backend requires at start. Without it every spec that serves the backend FROM SOURCE (p139InboxTools) fails to
+# start it: 5 of 5 red in a worktree. A `build` symlink is not matched by `build/` in .gitignore, so it shows untracked.
+# ⚠️ N4-WTNODEPLOYRUNTIME (2026-12-12): `src/external/deploy` is the deployed viewer runtime, `viewer`'s sibling, which
+# `noodl-preview` serves every app from (the CLI and the in-page preview alike). Without it the preview refuses every
+# project, and `own019PreviewOwnedBackend` timed out on a line the preview never printed.
+#
+# ⚠️ Ruling n-worktree (Richard, 2026-12-13, "Copy them"): build output is COPIED into the worktree, never linked. A
+# link is a way into the primary for every build and spec that follows it, and one let a worktree write into the
+# primary three times on the weekend of 12 December (the MCP server's dist, noodl.deploy.js in two checkouts through
+# external/deploy, a babel cache). On APFS `cp -c` clones the files, so a copy costs almost no disk until a file
+# changes; elsewhere it is a plain copy (about 34 MB for the two externals, more with every dist).
+copy_build() {
+  local from="$1" to="$2"
+  mkdir -p "$(dirname "$to")"
+  cp -Rc "$from" "$to" 2>/dev/null || { rm -rf "$to"; cp -R "$from" "$to"; }
+}
+
+for artifact in packages/nodegx-backend/dist packages/nodegx-backend/build packages/noodl-runtime/dist-types \
   packages/noodl-preview/dist packages/nodegx-export/dist packages/nodegx-core/dist \
   packages/nodegx-node-spec/dist packages/nodegx-canvas-look/dist \
-  packages/noodl-editor/src/external/viewer \
+  packages/noodl-editor/src/external/viewer packages/noodl-editor/src/external/deploy \
   dev-docs/tasks/phase-105-the-coding-garden/garden-desktop/shell/node_modules; do
   if [ -d "$PRIMARY/$artifact" ] && [ ! -e "$WT/$artifact" ]; then
-    mkdir -p "$(dirname "$WT/$artifact")"
-    ln -s "$PRIMARY/$artifact" "$WT/$artifact"
-    echo "make-worktree: linked $artifact from primary (gitignored build output)"
+    case "$artifact" in
+      */node_modules)
+        # Installed modules, not build output: linked, like every package's node_modules above.
+        mkdir -p "$(dirname "$WT/$artifact")"
+        ln -s "$PRIMARY/$artifact" "$WT/$artifact"
+        echo "make-worktree: linked $artifact from primary (installed modules)" ;;
+      *)
+        copy_build "$PRIMARY/$artifact" "$WT/$artifact"
+        echo "make-worktree: copied $artifact from primary (gitignored build output; never a link)" ;;
+    esac
   elif [ ! -d "$PRIMARY/$artifact" ]; then
     echo "make-worktree: ⚠️  $artifact missing in primary too — suites gated on it will SKIP, not fail." >&2
   fi
@@ -166,17 +191,26 @@ done
 # when it is missing or older than any file it was built from — and through a directory link that
 # build wrote the PRIMARY's reader from the worktree's sources (ISL-014 §7). So the worktree gets a
 # real `dist/` with every other primary file linked (the server, the cloud bundle, the catalog), and
-# its first kit bind builds its own reader inside the worktree (~150 ms).
+# its first kit bind builds its own reader inside the worktree (~150 ms). Since ruling n-worktree the other files are
+# copies, not links, so nothing the worktree builds there can reach the primary's.
 if [ -d "$PRIMARY/packages/noodl-mcp/dist" ] && [ ! -e "$WT/packages/noodl-mcp/dist" ]; then
   mkdir -p "$WT/packages/noodl-mcp/dist"
   for f in "$PRIMARY"/packages/noodl-mcp/dist/*; do
     case "$(basename "$f")" in
       kit-extract.cjs | kit-extract.inputs.json | *.tmp) ;;
-      *) ln -s "$f" "$WT/packages/noodl-mcp/dist/$(basename "$f")" ;;
+      *) copy_build "$f" "$WT/packages/noodl-mcp/dist/$(basename "$f")" ;;
     esac
   done
-  echo "make-worktree: linked packages/noodl-mcp/dist/* from primary, except the kit reader (built here on first bind)"
+  echo "make-worktree: copied packages/noodl-mcp/dist/* from primary, except the kit reader (built here on first bind)"
 fi
+
+echo "make-worktree: checking no build output is a link into the primary (ruling n-worktree)"
+for built in "$WT"/packages/*/dist "$WT"/packages/*/build "$WT"/packages/*/dist-types "$WT"/packages/noodl-editor/src/external/*; do
+  if [ -L "$built" ]; then
+    echo "make-worktree: ⚠️  $built is a link; build output must be a copy." >&2
+    exit 1
+  fi
+done
 
 echo "make-worktree: verifying resolution points INSIDE the worktree"
 fail=0

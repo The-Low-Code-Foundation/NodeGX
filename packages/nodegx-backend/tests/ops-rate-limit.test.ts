@@ -310,14 +310,43 @@ describe('BAK-009 rate limiting over real sockets', () => {
     // BETA-VERIFYONGET moved `auth` by 1: `POST apps/:appId/verify_email`, the confirm page's button (the GET now only
     // shows the page, so a mail scanner's fetch spends nothing). Same pattern as the GET, already in AUTH_PATTERNS, and
     // the handler keeps its per-username bucket. Counted — 19 → 20.
+    // P140 SBO-001 moved `admin` by 8: `GET admin/backoffice`, `PUT`/`DELETE admin/backoffice/roles/:role` (an admin
+    // grants a role its back-office pages) and `GET`/`POST admin/office/:collection`, `GET`/`PUT`/`DELETE
+    // admin/office/:collection/:id` (staff working one granted collection). The office routes are page-gated, and a
+    // page gate classifies as `admin`: a person clicking through a back office, one request per click, never a page
+    // that polls. Counted — 106 → 114.
+    // P137 STK S1 moved `admin` by 4: `GET admin/analytics` (the "where people get stuck" readout the Journeys page and
+    // the MCP tool read) and `GET`/`POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id`. Read when a
+    // person opens the page or asks the agent; a funnel is saved one at a time. Left in the `admin` budget. Counted —
+    // 106 → 110.
+    // P141 moved `public` by 10, `admin` by 2 and `data` by 2. `public`: the protected-resource document (two paths),
+    // the authorization-server document, and `connector/register`, `authorize` (GET and POST), `session`, `sign-out`,
+    // `token` and `revoke`. Reviewed and left OUT of `auth` on purpose: Claude reaches a backend from Anthropic's shared
+    // addresses, so every Claude user of one backend spends one address's bucket, and `auth`'s 60/min would throttle
+    // their token refreshes together; each handler adds its own per-address budget sized for that
+    // (ConnectorRoutes.REGISTER_POLICY …), and the codes and tokens are 256-bit, nothing to guess. `admin`:
+    // `GET admin/connections` and `POST admin/connections/:id/revoke`. `data`: `GET users/me/connections` and `DELETE
+    // users/me/connections/:id`, a person's own, beside `users/me/identities`. Counted — public 3 → 13, admin 106 → 108,
+    // data 20 → 22.
+    // Backend audit 2026-12 item 9 (n6) moved `auth` by 2: `POST auth/guest` and `POST auth/guest/upgrade`, each a step
+    // in obtaining a session, in AUTH_PATTERNS beside the email code's; each handler adds its own per-address bucket
+    // (GUEST_POLICY 10 an hour, GUEST_UPGRADE_POLICY a sign-in's). Counted — 20 → 22.
+    // All merged 2026-12-11 (backend-merge): admin 106 + 8 (P140) + 4 (P137) + 2 (P141) → 120. `data` 20 + 2 (P141) + 3
+    // (P139's `GET proposals`, `GET proposals/:id`, `POST proposals/:id/decide`: session access, a person's own
+    // inbox, which s1 never tallied) → 25.
+    // P137 STK S2 (w2-stuck-s2, 2026-12-11): `POST admin/analytics/settings` (the two switches, audited) — admin
+    // 120 → 121; `GET analytics.js` (the browser script, public like the page that loads it) — public 13 → 14; and
+    // `POST analytics/events`, the ingest route, in its OWN class `analytics` (a visitor's beacons, per address, in
+    // memory; refused still answers 204) — new, 1. Landed on backend-first 2026-12-12 beside n6's auth 22.
     expect(counts).toEqual({
-      admin: 106,
-      auth: 20,
-      data: 20,
+      admin: 121,
+      analytics: 1,
+      auth: 22,
+      data: 25,
       files: 4,
       functions: 1,
       hooks: 1,
-      public: 3,
+      public: 14,
       realtime: 2
     });
 
@@ -330,6 +359,8 @@ describe('BAK-009 rate limiting over real sockets', () => {
       // removing its `case` from `classifyRoute` — which is a silent change,
       // since the switch has a `default`.
       if (route.access.kind === 'mcp') expect(cls).toBe('data');
+      // P137 STK S2: the ingest route never drifts into `public` (the switch has a `default`).
+      if (route.access.kind === 'ingest') expect(cls).toBe('analytics');
     }
   });
 });

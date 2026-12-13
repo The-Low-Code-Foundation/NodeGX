@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "devOpen": false,
+  "defaults": {
+    "permissions": {
+      "find": "authenticated",
+      "get": "authenticated",
+      "create": "authenticated",
+      "update": "authenticated",
+      "delete": "authenticated"
+    },
+    "creatorOwns": true
+  },
+  "collections": {
+    "Suggestion": {
+      "permissions": {
+        "find": "authenticated",
+        "get": "authenticated",
+        "create": "nobody",
+        "update": "nobody",
+        "delete": "nobody"
+      },
+      "creatorOwns": false
+    }
+  },
+  "functions": {},
+  "files": {
+    "upload": "authenticated",
+    "read": "public",
+    "delete": "nobody"
+  },
+  "signup": "public"
+}

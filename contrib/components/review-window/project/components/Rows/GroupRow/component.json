@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/component-v2.json",
+  "id": "bdda08f6-687b-5628-805a-421d82a26663",
+  "name": "GroupRow",
+  "path": "/Rows/GroupRow",
+  "type": "visual",
+  "created": "2026-11-17T14:21:39.417Z",
+  "modified": "2026-12-04T09:49:40.000Z",
+  "modifiedBy": "noodl-mcp",
+  "description": "One group in the left column: its name, who proposed what is in it, and how many proposals wait. A click shows the group (Noodl.Variables.reviewGroup)."
+}

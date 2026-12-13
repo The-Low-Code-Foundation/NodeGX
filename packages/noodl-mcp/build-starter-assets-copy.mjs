@@ -14,6 +14,11 @@
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as ownRequire } from 'node:module';
+import { fileURLToPath as ownPath } from 'node:url';
+// N3-WTMCPDISTWRITE: in a worktree the output may be a link to the primary checkout's; own it before writing.
+const { ownBuildOutput } = ownRequire(import.meta.url)('../../scripts/devtools/own-build-output.js');
+ownBuildOutput(ownPath(new URL('./dist', import.meta.url)));
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EDITOR_ASSETS = path.resolve(HERE, '..', 'noodl-editor', 'src', 'assets');

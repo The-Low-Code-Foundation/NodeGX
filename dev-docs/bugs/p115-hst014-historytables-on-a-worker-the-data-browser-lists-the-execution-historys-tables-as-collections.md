@@ -1,7 +1,8 @@
 ---
 id: P115-HST014-HISTORYTABLES
 title: "On a Cloudflare Worker, `GET /admin/schema` (the Data Browser's list) shows the execution history's three tables as if they were the app's collections"
-status: open
+status: fixed
+commit: ae06b8c92
 phase: P115
 task: HST-014
 severity: low
@@ -21,3 +22,9 @@ undeclared-table arm; red on the old union).
 
 **Left:** either the listing shows declared collections only, or the history's tables get a `_` prefix on a Worker
 (`listTables` already skips `_` names). Low: nothing is lost, and nothing reaches a visitor.
+
+**Fixed 2026-12-11 (`ae06b8c92`, with P141-HISTORYTOOLS, which found that something DID reach past the owner: a
+`classes:read` key read the history's rows through `/mcp` and `/classes`).** The listing drops the history's names
+(`byob-admin.ts` `getSchema`), and the names are system collections, so no data route serves them to anyone but the
+admin credential. `tests/p115-hst014-cloudflare-deploy.test.ts`'s undeclared-table arm now uses a stray table for
+`applyProject`'s rule, and asserts the history's table is not listed.

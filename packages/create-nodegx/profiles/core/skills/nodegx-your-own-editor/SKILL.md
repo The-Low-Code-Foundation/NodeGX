@@ -124,7 +124,7 @@ The simplest Screen is the published preview in a frame. It watches the project 
 changes. Every save your editor makes shows in the app a second later:
 
 ```
-npx @nodegx/preview /path/to/the/app         # serves it on http://127.0.0.1:8575
+npx @nodegx/preview /path/to/the/app         # prints the app's address: its own port, the same every time
 ```
 
 Your editor may live in a page and want the app's live values. Then load the preview into the page instead. The
@@ -134,9 +134,12 @@ package ships two browser bundles under `node_modules/@nodegx/preview/dist/brows
 ```js
 const preview = await NodegxPreview.mountPreview(container, { runtimeBase: '/runtime/' });
 await preview.update(files);                 // the project's files as path → text; the app rebuilds
+await preview.update(files, { component: '__page__/About' });  // show that page or component instead of the start
 preview.onTrace((batch) => { … });           // every value and signal the running app sends, by node id and port
+preview.read(nodeId, port);                  // what an output holds now, wired or not
 preview.elementsOf(nodeId);                  // the elements a visual node draws, so a card can point at its screen
-preview.nodeLibrary;                         // the runtime's node types with their ports, visual nodes included
+await preview.loadNodeLibrary();             // the runtime's node types, with no app on screen yet
+preview.nodeLibrary;                         // the same, once read, visual nodes included
 ```
 
 What comes back, as the package's own types say (`src/inPage/index.ts` in the repository; the published bundle is
@@ -148,15 +151,22 @@ minified):
   kind }`, with `kind` `'value'` or `'signal'` and `value` a short preview. `dictionary` comes when the live nodes
   change: `nodes[id]` is `{ name, type, component }`, and `edges` lists the live wires. Node ids aren't scoped. The
   same id in two instances of one component is one id.
-- `nodeLibrary` is `undefined` until the first `update`. Its `nodetypes` each carry `name`, `category` and `ports` (`{
-  name, plug, type }`). To read it before you show the person's app, update once with a one-Group project.
-  (P112-OWN008-LIBRARYFIRST.)
+- `nodeLibrary` is `undefined` until the first `update` or `loadNodeLibrary()`. Its `nodetypes` each carry `name`,
+  `category` and `ports` (`{ name, plug, type }`). Call `loadNodeLibrary()` to fill a node picker before you show the
+  person's app. It draws nothing. (P112-OWN008-LIBRARYFIRST.)
+- `update(files, { component })` shows a page or a component on its own: name it as its folder (`__page__/About`,
+  `Todo/Header`) or as the export does (`/#__page__/About`). It becomes the app's root, so a page opens without its
+  Router's redirect to sign-in. A name the project lacks answers `status: 'error'` with the names it has.
+  (P112-OWN008-PREVIEWPAGE.)
+- The trace only has values that cross a wire. An output nobody is wired to never appears in it. `read(nodeId, port)`
+  gives what it holds now, and `read(nodeId)` every output of that node. Read the parts on screen after each trace
+  batch. (P117-S1-UNWIREDOUT.)
 - `mountPreview` also takes `traceIntervalMs` (default 150) and `frameTimeoutMs` (default 20 000).
 
 Three things the strangers hit (OWN-008). An outline set on what `elementsOf` returns is wiped when the app
-re-renders. Draw your ring as an overlay positioned from `getBoundingClientRect`. The preview shows the app from its
-start page, and there's no call to open another page or to mount one component. On an app with sign-in, that start
-page is the sign-in page. The frame shares your editor's origin. The app and your editor share one `localStorage`.
+re-renders. Draw your ring as an overlay positioned from `getBoundingClientRect`. Without `{ component }`, the
+preview shows the app from its start page, and on an app with sign-in that's the sign-in page. The frame shares your
+editor's origin. The app and your editor share one `localStorage`.
 
 The second bundle is `noodl-graph-target.js`. It defines `NodegxGraphTarget`. Each call of
 `NodegxGraphTarget.graphTarget()` returns a fresh copy of the real engine with no screen. You mount a graph, set an
@@ -272,9 +282,12 @@ export default function () {
 }
 ```
 
-There are eight edits, each a JSON object naming its `component`: `add_node`, `remove_node`, `connect`,
-`disconnect`, `set_parameter`, `move`, `rename` and `add_child`. `EDIT_KINDS` and the `Edit` type in `editor-suite.js`
-spell out their fields. `applyEdit` is the reference semantics, if you want to read what each one means.
+There are twelve edits, each a JSON object naming its `component`: `add_node`, `remove_node`, `connect`,
+`disconnect`, `set_parameter`, `move`, `rename`, `add_child`, `detach`, `unset` (a label or a position), `add_port` and
+`remove_port` (on a Component Inputs or Outputs node). `EDIT_KINDS` and the `Edit` type in `editor-suite.js` spell out
+their fields. `applyEdit` is the reference semantics, if you want to read what each one means. The in-page bundle
+exports `applyEdit` too, so a page can change the person's files the way the suite grades. `small.structure.edits.json`
+is the script for the last four. (P112-OWN008-EDITGAPS.)
 
 Two optional methods grade the Logic half. `graphTarget()` returns a fresh engine each call, either what
 `NodegxGraphTarget.graphTarget()` returns or a runner of your own. `playGraph(scenario, file)` is for an editor whose
@@ -347,9 +360,9 @@ Each line cost someone a wrong app or a false claim. The reason is in the senten
 - Keep a position you find, and write none for a child you add. Files the `nodegx` server wrote carry `x` and `y`
   on children too (all 389 children in the todo template do). The suite ignores a child's position unless the script
   moved it. If your editor lays out children from the tree, leave their `x` and `y` alone. (OWN-006 §6.2, OWN-008.)
-- A visual node with no parent that isn't in the component's `visualRoots` is never drawn. `add_node` without a
-  parent makes one. `validate_project` warns about it. Give a new visual node a parent. (OWN-008, the map
-  stranger.)
+- A visual node with no parent that isn't in the component's `visualRoots` is never drawn. Give a new visual node a
+  parent, or `root: true` on `add_node`. `detach` keeps the node drawn as a root, and `add_child` takes a root out of
+  `visualRoots`. (OWN-008, the map stranger; P112-OWN008-EDITGAPS.)
 - Write the format version you read, and never change it. Many apps are still format `4`, the todo template among
   them. A NodeGX editor older than 0.4.0 refuses a `5`. That's the editor's age, not your fault.
   (P112-S11-FORMATSKEW.)

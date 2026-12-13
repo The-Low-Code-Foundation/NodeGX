@@ -21,7 +21,8 @@
 
 import { invokeWithRetryPolicy, retryPolicyActive } from './steps/retryPolicy';
 import type { WorkflowRunner } from './WorkflowRunner';
-import type { WorkflowDefinition, WorkflowStep } from './types';
+import type { WorkflowDefinition, WorkflowStep, RunCaller } from './types';
+import type { RunSnapshot } from './continuation';
 
 /** Everything a step executor is handed for one step. */
 export interface StepExecContext {
@@ -89,7 +90,29 @@ export interface StepExecContext {
    * call or a person started), and whether it is a person's test. A `run-workflow` step hands these on to the piece's
    * run. Absent where a context is built by hand (tests).
    */
-  run?: { executionId: string; workflowId: string; depth: number; test?: boolean };
+  run?: {
+    executionId: string;
+    workflowId: string;
+    depth: number;
+    test?: boolean;
+    /**
+     * P139 PIL-001: everything needed to finish this run later from the step after the current one: the definition,
+     * the payload, every earlier step's outcome and the edges taken. A `propose` step writes it into its proposal row
+     * and then suspends. JSON-safe by construction.
+     */
+    snapshot?: () => RunSnapshot;
+    /**
+     * P142 DUR-003: this run keeps checkpoints and is not a piece, so a long wait may END it (`waitUntil` on the
+     * result) instead of holding it. Absent: a wait holds the run, as before.
+     */
+    maySuspend?: boolean;
+  };
+  /**
+   * P138 BOS-002: the person who called the run through `POST /functions/<id>`. Present, it decides who a record step
+   * and a function step act as (the caller, or the app when the function's rule says `runAs: "system"`), in place of
+   * the workflow's `ignorePrivacyRules`. Handed on to a piece the run starts.
+   */
+  caller?: RunCaller;
 }
 
 /**
@@ -133,6 +156,19 @@ export interface StepExecResult {
    * exactly as `select` and `halt` are declared here rather than switched on.
    */
   returns?: { value: unknown };
+  /**
+   * P139 PIL-001: the run ends HERE, waiting for a person (a `propose` step). The engine records the run `waiting` and
+   * takes no edge; the step has already written the proposal, with the run's snapshot (`ctx.run.snapshot()`), so a
+   * decision can finish the run later in a new one. Like `halt` and `returns`, declared on the result so the engine
+   * never learns which kind did it.
+   */
+  suspend?: { proposalId: string };
+  /**
+   * P142 DUR-003: the run ends HERE, `waiting` until this instant (epoch ms), and is woken then to carry on from the
+   * step after this one. `output` and `select` are what this step's outcome will be when it wakes (`waitedMs` is
+   * filled in then). Only when `ctx.run.maySuspend`; the engine writes the checkpoint, not the step.
+   */
+  waitUntil?: number;
 }
 
 export type StepExecReturn = Record<string, unknown> | StepExecResult;
@@ -140,7 +176,7 @@ export type StepExecReturn = Record<string, unknown> | StepExecResult;
 /** Build a routing result. */
 export function stepResult(
   output: Record<string, unknown>,
-  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown } } = {}
+  opts: { select?: string[]; halt?: boolean; returns?: { value: unknown }; suspend?: { proposalId: string }; waitUntil?: number } = {}
 ): StepExecResult {
   return { [STEP_RESULT_BRAND]: true, output, ...opts };
 }
@@ -166,7 +202,12 @@ export interface StepExecutor {
 export class StepExecutionError extends Error {
   constructor(
     message: string,
-    readonly statusCode?: number
+    readonly statusCode?: number,
+    /**
+     * OVN1211-VALIDATEPREFIX: the words fit to show the person who called the run, when the step has them (a
+     * validate step's own rule messages). `message` keeps the whole account for the run record and the agent.
+     */
+    readonly forPerson?: string[]
   ) {
     super(message);
     this.name = 'StepExecutionError';
@@ -202,7 +243,7 @@ export class FunctionStepExecutor implements StepExecutor {
     if (retryPolicyActive(ctx.step.params as Record<string, unknown> | undefined)) {
       return invokeWithRetryPolicy(this.getRunner, name, ctx);
     }
-    return invokeCloudFunction(this.getRunner, name, ctx.input, ctx.startedByApp);
+    return invokeCloudFunction(this.getRunner, name, ctx.input, ctx.startedByApp, ctx.caller);
   }
 }
 
@@ -221,7 +262,8 @@ export async function invokeCloudFunction(
   getRunner: () => WorkflowRunner | null,
   name: string,
   input: Record<string, unknown>,
-  startedByApp?: boolean
+  startedByApp?: boolean,
+  caller?: RunCaller
 ): Promise<Record<string, unknown>> {
   const runner = getRunner();
   if (!runner) throw new StepExecutionError('Workflow runner is not ready', 503);
@@ -229,10 +271,12 @@ export async function invokeCloudFunction(
     throw new StepExecutionError(`Step target function "${name}" not found on this backend`, 404);
   }
 
+  // P138 BOS-002: a function step in a called run sees the caller signed in, as their own call to it would.
+  const asCaller = caller && !caller.asApp && caller.sessionToken;
   const response = await runner.invokeFunction(name, {
     body: JSON.stringify(input),
-    headers: {},
-    ...(startedByApp ? { startedByApp: true } : {})
+    headers: asCaller ? { 'x-parse-session-token': caller.sessionToken } : {},
+    ...(startedByApp || caller?.asApp ? { startedByApp: true } : {})
   });
 
   let parsed: unknown = {};

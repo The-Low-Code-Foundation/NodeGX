@@ -25,9 +25,22 @@ export function firstSegment(pathname: string): string {
   return pathname.split('/')[1] || '';
 }
 
-/** The first segment of every route pattern (`admin/permissions/:name` → `admin`), sorted, once each. */
+/**
+ * The web's shared folder (RFC 8615): `security.txt`, `assetlinks.json`, `apple-app-site-association` are the SITE's
+ * files, published on purpose (`deployCloudflare.ts` `isHiddenSitePath` keeps the root `.well-known/`). The backend
+ * owns only the documents it routes there (P141's sign-in metadata), so for this one segment a family is the route's
+ * whole path, never the segment: claiming the segment sent every `/.well-known/*` to the object, and an app's own
+ * `security.txt` answered the backend's JSON 404 (measured on workerd 2026-12-11).
+ */
+export const WELL_KNOWN = '.well-known';
+
+/**
+ * The first segment of every route pattern (`admin/permissions/:name` → `admin`), sorted, once each; for a route under
+ * {@link WELL_KNOWN}, its whole pattern (`.well-known/oauth-authorization-server`), which is matched exactly.
+ */
 export function routeFamilies(table: ReadonlyArray<{ pattern: string }>): string[] {
-  return [...new Set(table.map((r) => r.pattern.split('/')[0]).filter((s) => s !== ''))].sort();
+  const family = (pattern: string) => (pattern.split('/')[0] === WELL_KNOWN ? pattern : pattern.split('/')[0]);
+  return [...new Set(table.map((r) => family(r.pattern)).filter((s) => s !== ''))].sort();
 }
 
 /**
@@ -38,7 +51,8 @@ export function routeFamilies(table: ReadonlyArray<{ pattern: string }>): string
 export function routeOf(method: string, pathname: string, families: ReadonlySet<string>): Route {
   const first = firstSegment(pathname);
   if (first === HOST_SEGMENT) return 'host';
-  if ((method === 'GET' || method === 'HEAD') && !families.has(first)) return 'asset';
+  const family = first === WELL_KNOWN ? pathname.slice(1).replace(/\/+$/, '') : first;
+  if ((method === 'GET' || method === 'HEAD') && !families.has(family)) return 'asset';
   return 'backend';
 }
 

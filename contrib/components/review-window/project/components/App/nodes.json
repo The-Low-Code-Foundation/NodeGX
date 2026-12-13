@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "b7cfbbb2-8834-570f-806b-b47ac15d79fe",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "52c0d0df-1000-42d9-8bfe-22bf8613c0c1",
+      "type": "Router",
+      "label": "Main Router",
+      "parameters": {
+        "name": "Main",
+        "pages": {
+          "startPage": "/Pages/Review",
+          "routes": [
+            "/Pages/Review"
+          ]
+        }
+      },
+      "x": 40,
+      "y": 40
+    }
+  ],
+  "visualRoots": [
+    "52c0d0df-1000-42d9-8bfe-22bf8613c0c1"
+  ]
+}

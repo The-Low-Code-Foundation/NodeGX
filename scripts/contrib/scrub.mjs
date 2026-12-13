@@ -99,6 +99,16 @@ export function mask(s) {
   return t.length <= 4 ? '…' : `${t.slice(0, Math.min(4, Math.floor(t.length / 3)))}…(${t.length})`;
 }
 
+/**
+ * A host, masked label by label: `hub.acme-tools.io` reads `hub….acm….io`. Only the last label (the TLD) is whole, so
+ * a report names neither a live domain nor an account's subdomain (W3RW-HOSTEXCERPT: it used to keep every label but
+ * the first).
+ */
+export function maskHost(host) {
+  const labels = String(host).replace(/[.:]+$/, '').split('.');
+  return labels.map((l, i) => (i === labels.length - 1 && labels.length > 1 ? l : `${l.slice(0, 3)}…`)).join('.');
+}
+
 function isBinary(buf) {
   const n = Math.min(buf.length, 8000);
   for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
@@ -160,7 +170,9 @@ export function scan(root, { deny = [], inventedNames = [], allowedHosts = [] } 
   const findings = [];
   const add = (rule, file, line, excerpt) => findings.push({ rule, file, line, excerpt });
   const invented = new Set(inventedNames.map((n) => n.toLowerCase()));
-  const terms = [...new Set(deny.map((t) => String(t).trim()).filter((t) => t.length >= 3))];
+  // A term needs three letters or digits: a source that writes `/Users/...` or `https://...` would otherwise deny
+  // every `...` in the contribution (W3RW-DENYPUNCTUATION).
+  const terms = [...new Set(deny.map((t) => String(t).trim()).filter((t) => (t.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3))];
   const termRes = terms.map((t) => ({
     t,
     re: new RegExp(`(^|[^\\p{L}\\p{N}])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu')
@@ -199,7 +211,7 @@ export function scan(root, { deny = [], inventedNames = [], allowedHosts = [] } 
         if (!ipAllowed(m[1])) add('IP address', rel, n, mask(m[1]));
       }
       for (const m of line.matchAll(/\b(?:https?|wss?):\/\/((?:<[^>\s]*>|\$\{[^}\s]*\}|[A-Za-z0-9._~@:-])+)/g)) {
-        if (!allowedHost(m[1].replace(/[.:]+$/, ''), allowedHosts)) add('host', rel, n, m[1].replace(/^([^.]{0,3})[^.]*/, '$1…'));
+        if (!allowedHost(m[1].replace(/[.:]+$/, ''), allowedHosts)) add('host', rel, n, maskHost(m[1]));
       }
       for (const m of line.matchAll(/(\/Users\/[^/\s"'`]+|\/home\/[^/\s"'`]+|[A-Za-z]:\\Users\\[^\\\s"'`]+)/g)) {
         add('home folder path', rel, n, mask(m[1]));

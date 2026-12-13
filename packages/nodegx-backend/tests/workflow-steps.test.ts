@@ -684,17 +684,28 @@ describe('WF-002 wait (CF11-003)', () => {
     expect((runner.calls[0].input.previous as { error: { message: string } }).error.message).toMatch(/timed out/);
   });
 
-  it('rejects a wait beyond the 24h cap at WRITE time', () => {
-    const errors = validateWorkflowDefinition({
-      version: 1,
-      id: 'x',
-      entry: 'w',
-      concurrency: 1,
-      steps: [{ id: 'w', kind: 'wait', params: { duration: 25, unit: 'hours' } }],
-      createdAt: '',
-      updatedAt: ''
-    });
-    expect(errors.join('\n')).toMatch(/exceeds the .* cap — use a schedule trigger/);
+  it('rejects a wait beyond the 365-day cap at WRITE time, and accepts one past the old 24 hours (P142 DR2)', () => {
+    const wf = (duration: number, unit: string) =>
+      validateWorkflowDefinition({
+        version: 1,
+        id: 'x',
+        entry: 'w',
+        concurrency: 1,
+        steps: [{ id: 'w', kind: 'wait', params: { duration, unit } }],
+        createdAt: '',
+        updatedAt: ''
+      });
+    expect(wf(366, 'days').join('\n')).toMatch(/exceeds the 365-day cap — use a schedule trigger/);
+    expect(wf(365, 'days')).toEqual([]);
+    expect(wf(25, 'hours')).toEqual([]);
+  });
+
+  it('inside a piece, or on an engine with no checkpoints, a wait still holds the run and is capped at 24 hours (DR9)', async () => {
+    const { engine } = makeHarness();
+    const d = def([{ id: 'w', kind: 'wait', params: { duration: 2, unit: 'days' } }], 'w');
+    const res = await engine.run(d, { trigger: { type: 'manual' } });
+    expect(res.status).toBe('error');
+    expect(res.error).toMatch(/longer than 24 hours/);
   });
 });
 

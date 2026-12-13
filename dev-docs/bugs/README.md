@@ -55,7 +55,7 @@ header lines make sure the package learns it:
 
 | field | values |
 |---|---|
-| `kit` | the package whose behaviour the bug is about: `node-spec` · `project-contract` · `preview` · `observe` · `canvas-look` · `editor-suite` · `core` · `mcp` |
+| `kit` | the package whose behaviour the bug is about: `node-spec` · `project-contract` · `preview` · `observe` · `canvas-look` · `editor-suite` · `core` · `mcp` · `create-nodegx` · `backend` · `client` |
 | `regression` | the scenario, test or fixture that reproduces the bug **inside that package's own suite**, as a repo path, optionally followed by the scenario's name in quotes: `packages/nodegx-node-spec/scenarios/String Format.json "a placeholder used twice fills EVERY time — the port description says only the first (§6 row)"` |
 
 ## Bugs the Beta launch waits on

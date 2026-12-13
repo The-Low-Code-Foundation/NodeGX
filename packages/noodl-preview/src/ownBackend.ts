@@ -87,8 +87,24 @@ function answering(port: number): Promise<boolean> {
   });
 }
 
+/**
+ * Who answers on the port (W3SC-PREVIEWFOREIGNBACKEND): a NodeGX backend says its id on `/health`. `null` when nothing
+ * said in time: an answering port alone is then taken for the app's backend, as before.
+ */
+async function whoAnswers(port: number): Promise<{ nodegx: boolean; id?: string; name?: string } | null> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
+    const body = (await res.json().catch(() => null)) as { service?: string; backendId?: string; backendName?: string } | null;
+    if (!body || body.service !== 'nodegx-backend') return { nodegx: false };
+    return { nodegx: true, id: body.backendId, name: body.backendName };
+  } catch {
+    return null;
+  }
+}
+
 export type BackendState =
   | { state: 'none' }
+  | { state: 'port-taken'; id: string; port: number; by: string }
   | { state: 'missing'; id: string; root: string }
   | { state: 'no-service'; id: string }
   | { state: 'running'; id: string; port: number; owner: string }
@@ -146,6 +162,13 @@ export async function keepOwnBackend(projectDir: string, log: (line: string) => 
     if (!fs.existsSync(configFile)) return { state: 'missing', id: named.id, root };
     if (child && child.exitCode === null) return { state: 'running', id: named.id, port: named.port, owner: 'this preview' };
     if (await answering(named.port)) {
+      // The port answering is not the app's backend answering: a backend that was stopped leaves its port free for
+      // anything, another app's backend included, and the person's page would then talk to that one.
+      const who = await whoAnswers(named.port);
+      if (who && (!who.nodegx || (who.id && who.id !== named.id))) {
+        const by = who.nodegx ? `another app's backend (${who.name ? `"${who.name}", ` : ''}${who.id})` : 'another program';
+        return { state: 'port-taken', id: named.id, port: named.port, by };
+      }
       let owner = 'another process';
       try {
         owner = JSON.parse(fs.readFileSync(recordFile, 'utf8'))?.owner?.kind ?? owner;
@@ -211,6 +234,8 @@ export async function keepOwnBackend(projectDir: string, log: (line: string) => 
     if (s.state === 'started') log(`  ✓ started the app's backend (${s.id}) on ${named.endpoint}`);
     else if (s.state === 'failed') log(`  ✗ the app's backend (${s.id}) did not start: ${s.why}`);
     else if (quiet) return;
+    else if (s.state === 'port-taken')
+      log(`  ✗ the app's backend (${s.id}) is not running, and its port ${s.port} is held by ${s.by}. Stop that one, then run this again.`);
     else if (s.state === 'running') log(`  ✓ the app's backend (${s.id}) is already running on ${named.endpoint} (${s.owner})`);
     else if (s.state === 'missing')
       log(`  ! the app names a backend (${s.id}) that is not on this machine (${s.root}) — its saves and records will fail`);

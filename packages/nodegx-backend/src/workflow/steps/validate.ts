@@ -277,11 +277,16 @@ export class ValidateStepExecutor implements StepExecutor {
     const stopAtFirst = params.mode === 'first';
 
     const broken: string[] = [];
+    // OVN1211-VALIDATEPREFIX (n1-kit-stranger, 2026-12-11): the messages the workflow's author wrote for a person, of
+    // the rules that broke, without the step's prefix or the evaluator's notes; a called run answers with these.
+    const said: string[] = [];
     let unchecked = 0;
     for (let i = 0; i < rules.length; i++) {
       const problem = this.check(rules[i], i, ctx);
       if (problem) {
         broken.push(problem);
+        const rule = rules[i] as { message?: unknown };
+        if (isPlainObject(rule) && typeof rule.message === 'string' && rule.message) said.push(rule.message);
         if (stopAtFirst) {
           unchecked = rules.length - 1 - i;
           break;
@@ -298,7 +303,9 @@ export class ValidateStepExecutor implements StepExecutor {
       // someone looking for a rule that did in fact run.
       throw new StepExecutionError(
         `Step "${ctx.step.id}" rejected the data: ${broken.join('; ')}` +
-          (unchecked > 0 ? ` (mode "first": ${unchecked} later rule${unchecked === 1 ? '' : 's'} not checked)` : '')
+          (unchecked > 0 ? ` (mode "first": ${unchecked} later rule${unchecked === 1 ? '' : 's'} not checked)` : ''),
+        undefined,
+        said.length === broken.length ? said : undefined
       );
     }
 

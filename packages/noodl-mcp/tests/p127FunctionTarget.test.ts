@@ -5,7 +5,7 @@
  * `deploy_cloud_functions` had reported "/#__cloud__/Cloud Functions/Weekly Digest". The trigger was stored as asked and
  * failed at its first fire. `resolveFunctionName` is the rule the trigger tools apply to what the backend serves.
  */
-import { resolveFunctionName } from '../src/backend/functionTarget';
+import { functionCallName, resolveFunctionName } from '../src/backend/functionTarget';
 
 const served = ['Cloud Functions/Weekly Digest', 'Cloud Functions/Club Top Five', 'Admin/Tidy', 'Jobs/Tidy'];
 
@@ -36,5 +36,22 @@ describe('P127-BKO006-TRIGGERNAME — resolveFunctionName', () => {
     expect((found as { warning: string }).warning).toMatch(/fails every time it fires/);
     expect((found as { warning: string }).warning).toContain('"Cloud Functions/Weekly Digest"');
     expect((resolveFunctionName('Anything', []) as { warning: string }).warning).not.toMatch(/It serves/);
+    // OVN1211-FNPERMWARNWORKFLOW: for a rule (no trigger), the warning says the rule waits, not that a trigger fails.
+    const forRule = (resolveFunctionName('Monthly Digest', served, 'rule') as { warning: string }).warning;
+    expect(forRule).toMatch(/No function or callable workflow called "Monthly Digest".*the rule is kept/);
+    expect(forRule).not.toMatch(/trigger|deploy_cloud_functions/);
+  });
+});
+
+// W3SC-FUNCTIONCALLNAME (w3 stranger round, 2026-12-12): `deploy_cloud_functions` answers each function with the name
+// it is called by. The asteroids stranger was given the component path and found the callable name by probing.
+describe('W3SC-FUNCTIONCALLNAME — the name a deployed function is called by', () => {
+  it('is the component path without the cloud prefix, which is what the backend serves', () => {
+    expect(functionCallName('/#__cloud__/Cloud Functions/Weekly Digest')).toBe('Cloud Functions/Weekly Digest');
+    expect(functionCallName('#__cloud__/Admin/Tidy')).toBe('Admin/Tidy');
+    expect(served).toContain(functionCallName('/#__cloud__/Cloud Functions/Club Top Five'));
+  });
+  it('a name with no prefix is kept', () => {
+    expect(functionCallName('submitContactForm')).toBe('submitContactForm');
   });
 });

@@ -25,7 +25,8 @@ import { fnNode } from './success-desk';
  * - **Add one** runs "Add a task": awaits `addTask` (the backend stores a Task), writes `added`. Count open reads one more.
  * - **Who am I** runs "Who am I": awaits `whoAmI`, reads `Noodl.Users.Current`.
  * - **Refused** runs "Try the locked one": a Cloud Function the backend refuses rejects with the backend's error body.
- * - **Bad filter** runs "Ask badly": a filter with two keys rejects with the translator's words (a string), and a query
+ * - **Bad filter** runs "Ask badly": a filter with two operators on one field rejects with the translator's words (a
+ *   string; until OVN1212-EXPORTFILTERONEKEY it was a filter with two fields, which now means both hold), and a query
  *   the backend refuses rejects with an `Error` carrying the backend's.
  * - **Sign** runs "Sign the photo": a signed link, and a private file's refusal with its status.
  * - **Remember** runs "Remember the seed" (no `await`): `Noodl.Variables.note = 'kept ' + Noodl.Variables.seed`. A Variable
@@ -75,7 +76,7 @@ export const LOCKED_SCRIPT = [
 ].join('\n');
 export const BAD_SCRIPT = [
   'let a, b;',
-  "try { await Noodl.Records.query('Task', { done: { equalTo: false }, title: { equalTo: 'x' } }, { plain: true }); a = 'ran'; } catch (e) { a = typeof e + ': ' + String(e).slice(0, 34); }",
+  "try { await Noodl.Records.query('Task', { done: { equalTo: false, notEqualTo: true } }, { plain: true }); a = 'ran'; } catch (e) { a = typeof e + ': ' + String(e).slice(0, 39); }",
   "try { await Noodl.Records.query('Locked', {}, { plain: true }); b = 'ran'; } catch (e) { b = (e instanceof Error ? 'Error: ' : typeof e + ': ') + e.message; }",
   "Outputs.bad = a + ' / ' + b;"
 ].join('\n');

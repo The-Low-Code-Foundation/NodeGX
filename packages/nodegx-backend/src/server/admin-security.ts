@@ -506,7 +506,7 @@ export class AdminSecurityRoutes {
     // Optional row-level answer when a record (or its ACL) is supplied.
     if (decision.allowed && body.record !== undefined && body.record !== null) {
       const access = op === 'find' || op === 'get' ? 'read' : 'write';
-      result.recordAllowed = canAccessRecord(principal, body.record as { ACL?: unknown }, access);
+      result.recordAllowed = canAccessRecord(principal, body.record as { ACL?: unknown }, access, collection);
       result.recordAccess = access;
     }
     sendJSON(ctx.res, 200, result);

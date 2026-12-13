@@ -520,6 +520,12 @@ describe('BAK-003 enforcement (locked backend)', () => {
           // Self-governing / config-governed endpoints (signup is 'public'
           // here by design); pinned by the dedicated session + signup tests.
           break;
+        case 'ingest':
+          // P137 STK S2: a visitor's analytics beacons. Public by design and ALWAYS 204 with no body, refused or
+          // not, so a page never waits on it or learns anything from it; the refusals are pinned by p137-stk-guard
+          // and p137-stk-s2-browser. Nothing it answers is a row, so there is nothing for this walk to deny.
+          expect(label).toContain('-> 204');
+          break;
         case 'webhook':
           // WF-005 self-enforcing: the per-hook secret is the credential, and an
           // unmatched slug 404s. Pinned by the dedicated triggers-http tests
@@ -534,6 +540,12 @@ describe('BAK-003 enforcement (locked backend)', () => {
           break;
         }
         case 'admin':
+          expect(label).toContain('-> 401');
+          break;
+        case 'page':
+          // P140 SBO-001. A back-office page: an admin or a signed-in person whose role was given
+          // the page. No credential at all is 401, as on the admin arm; a person without the page
+          // is 403, pinned by p140-staff-backoffice.
           expect(label).toContain('-> 401');
           break;
         case 'mcp':

@@ -1,0 +1,615 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "6d588fe7-d872-5f4c-870e-a1b616371df5",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "rv_page",
+      "type": "Page",
+      "label": "Review",
+      "children": [
+        "rv_screen"
+      ],
+      "parameters": {
+        "title": "Review · Proposals",
+        "urlPath": "review"
+      },
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "rv_screen",
+      "type": "Group",
+      "label": "Screen",
+      "parent": "rv_page",
+      "children": [
+        "rv_body"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "explicit",
+        "height": {
+          "value": 100,
+          "unit": "vh"
+        },
+        "flexDirection": "column",
+        "backgroundColor": "var(--background)"
+      },
+      "x": 100,
+      "y": 160
+    },
+    {
+      "id": "rv_body",
+      "type": "Group",
+      "label": "Three columns",
+      "parent": "rv_screen",
+      "children": [
+        "rv_left",
+        "rv_mid",
+        "rv_right"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "explicit",
+        "height": {
+          "value": 100,
+          "unit": "%"
+        },
+        "flexDirection": "row",
+        "styleCss": "flex: 1 1 0; min-height: 0"
+      },
+      "metadata": {
+        "comment": "Three fixed columns for a desktop window (about 1000 px wide or more), rather than a Columns node that collapses on a phone."
+      },
+      "x": 160,
+      "y": 400
+    },
+    {
+      "id": "rv_left",
+      "type": "Group",
+      "label": "Groups",
+      "parent": "rv_body",
+      "children": [
+        "rv_left_title",
+        "rv_sources",
+        "rv_no_sources"
+      ],
+      "parameters": {
+        "as": "nav",
+        "sizeMode": "explicit",
+        "width": {
+          "value": 270,
+          "unit": "px"
+        },
+        "height": {
+          "value": 100,
+          "unit": "%"
+        },
+        "flexDirection": "column",
+        "rowGap": "var(--space-1)",
+        "paddingTop": "var(--space-4)",
+        "paddingBottom": "var(--space-4)",
+        "paddingLeft": "var(--space-3)",
+        "paddingRight": "var(--space-3)",
+        "backgroundColor": "var(--muted)",
+        "borderRightStyle": "solid",
+        "borderRightWidth": "var(--border-1)",
+        "borderRightColor": "var(--border)",
+        "styleCss": "overflow-y: auto; flex-shrink: 0; box-sizing: border-box"
+      },
+      "x": 220,
+      "y": 520
+    },
+    {
+      "id": "rv_left_title",
+      "type": "Text",
+      "label": "To decide",
+      "parent": "rv_left",
+      "parameters": {
+        "text": "To decide",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-semibold)",
+        "letterSpacing": "var(--tracking-wide)",
+        "textTransform": "uppercase",
+        "color": "var(--muted-foreground)",
+        "marginBottom": "var(--space-1)",
+        "marginLeft": "var(--space-3)"
+      },
+      "x": 280,
+      "y": 640
+    },
+    {
+      "id": "rv_sources",
+      "type": "For Each",
+      "label": "Groups to decide",
+      "parent": "rv_left",
+      "parameters": {
+        "template": "/Rows/GroupRow"
+      },
+      "x": 280,
+      "y": 760
+    },
+    {
+      "id": "rv_no_sources",
+      "type": "Text",
+      "label": "Nothing to decide",
+      "parent": "rv_left",
+      "parameters": {
+        "text": "Nothing to decide.",
+        "fontSize": "var(--text-sm)",
+        "color": "var(--muted-foreground)",
+        "lineHeight": "var(--leading-snug)",
+        "marginLeft": "var(--space-3)",
+        "marginRight": "var(--space-3)",
+        "mounted": false
+      },
+      "x": 280,
+      "y": 880
+    },
+    {
+      "id": "rv_mid",
+      "type": "Group",
+      "label": "Proposals",
+      "parent": "rv_body",
+      "children": [
+        "rv_head",
+        "rv_error",
+        "rv_items",
+        "rv_all_done"
+      ],
+      "parameters": {
+        "as": "main",
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "explicit",
+        "height": {
+          "value": 100,
+          "unit": "%"
+        },
+        "flexDirection": "column",
+        "rowGap": "var(--space-3)",
+        "paddingTop": "var(--space-5)",
+        "paddingBottom": "var(--space-10)",
+        "paddingLeft": "var(--space-6)",
+        "paddingRight": "var(--space-6)",
+        "styleCss": "overflow-y: auto; flex: 1 1 0; min-width: 0; box-sizing: border-box"
+      },
+      "x": 220,
+      "y": 1000
+    },
+    {
+      "id": "rv_head",
+      "type": "Group",
+      "label": "The group",
+      "parent": "rv_mid",
+      "children": [
+        "rv_title",
+        "rv_sub",
+        "rv_counts",
+        "rv_keys"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "column",
+        "rowGap": "var(--space-1)",
+        "marginBottom": "var(--space-2)"
+      },
+      "x": 280,
+      "y": 1120
+    },
+    {
+      "id": "rv_title",
+      "type": "Text",
+      "label": "Title",
+      "parent": "rv_head",
+      "parameters": {
+        "as": "h1",
+        "text": "",
+        "fontFamily": "var(--font-serif)",
+        "fontSize": "var(--text-2xl)",
+        "fontWeight": "var(--font-semibold)"
+      },
+      "x": 340,
+      "y": 1240
+    },
+    {
+      "id": "rv_sub",
+      "type": "Text",
+      "label": "Who proposed",
+      "parent": "rv_head",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-sm)",
+        "color": "var(--muted-foreground)"
+      },
+      "x": 340,
+      "y": 1360
+    },
+    {
+      "id": "rv_counts",
+      "type": "Text",
+      "label": "Counts",
+      "parent": "rv_head",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-sm)",
+        "fontWeight": "var(--font-medium)"
+      },
+      "x": 340,
+      "y": 1480
+    },
+    {
+      "id": "rv_keys",
+      "type": "Text",
+      "label": "Keys",
+      "parent": "rv_head",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--muted-foreground)"
+      },
+      "x": 340,
+      "y": 1720
+    },
+    {
+      "id": "rv_items",
+      "type": "For Each",
+      "label": "The proposals",
+      "parent": "rv_mid",
+      "parameters": {
+        "template": "/Rows/ProposalCard"
+      },
+      "x": 280,
+      "y": 1840
+    },
+    {
+      "id": "rv_all_done",
+      "type": "Text",
+      "label": "Nothing left",
+      "parent": "rv_mid",
+      "parameters": {
+        "text": "Nothing left to decide here.",
+        "fontSize": "var(--text-sm)",
+        "color": "var(--valid)",
+        "mounted": false
+      },
+      "x": 280,
+      "y": 1960
+    },
+    {
+      "id": "rv_right",
+      "type": "Group",
+      "label": "What it is based on",
+      "parent": "rv_body",
+      "children": [
+        "rv_words_head",
+        "rv_lines",
+        "rv_no_lines"
+      ],
+      "parameters": {
+        "as": "aside",
+        "sizeMode": "explicit",
+        "width": {
+          "value": 400,
+          "unit": "px"
+        },
+        "height": {
+          "value": 100,
+          "unit": "%"
+        },
+        "flexDirection": "column",
+        "rowGap": "var(--space-1)",
+        "paddingTop": "var(--space-5)",
+        "paddingBottom": "var(--space-8)",
+        "paddingLeft": "var(--space-4)",
+        "paddingRight": "var(--space-4)",
+        "backgroundColor": "var(--surface)",
+        "borderLeftStyle": "solid",
+        "borderLeftWidth": "var(--border-1)",
+        "borderLeftColor": "var(--border)",
+        "styleCss": "overflow-y: auto; flex-shrink: 0; box-sizing: border-box"
+      },
+      "x": 220,
+      "y": 2320
+    },
+    {
+      "id": "rv_words_title",
+      "type": "Text",
+      "label": "What it is based on (title)",
+      "parent": "rv_words_head",
+      "parameters": {
+        "text": "What it is based on",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-semibold)",
+        "letterSpacing": "var(--tracking-wide)",
+        "textTransform": "uppercase",
+        "color": "var(--muted-foreground)"
+      },
+      "x": 280,
+      "y": 2440
+    },
+    {
+      "id": "rv_lines",
+      "type": "For Each",
+      "label": "The evidence",
+      "parent": "rv_right",
+      "parameters": {
+        "template": "/Rows/EvidenceRow"
+      },
+      "x": 280,
+      "y": 2560
+    },
+    {
+      "id": "rv_tick",
+      "type": "Variable2",
+      "label": "Something changed",
+      "parameters": {
+        "name": "reviewTick"
+      },
+      "x": 590,
+      "y": 880
+    },
+    {
+      "id": "rv_source",
+      "type": "Variable2",
+      "label": "The group shown",
+      "parameters": {
+        "name": "reviewGroup"
+      },
+      "x": 590,
+      "y": 1000
+    },
+    {
+      "id": "rv_item",
+      "type": "Variable2",
+      "label": "The proposal selected",
+      "parameters": {
+        "name": "reviewSelected"
+      },
+      "x": 590,
+      "y": 1120
+    },
+    {
+      "id": "rv_read",
+      "type": "JavaScriptFunction",
+      "label": "Read the proposals",
+      "parameters": {
+        "functionScript": "// Reads what is still to decide in the \"proposals\" collection and draws the three columns: the groups on the left,\n// the selected group's proposals in the middle, what the selected proposal is based on on the right. Runs again\n// when reviewTick, the group, the selection or a save error changes. The contract an engine writes to is in the\n// component's README.\nconst tick = Inputs.tick;\nconst COLLECTION = 'proposals';\nconst LATER = 'later:';\nconst seq = (window.reviewSeq = (window.reviewSeq || 0) + 1);\nconst stale = () => seq !== window.reviewSeq;\nlet proposed = [];\nlet later = [];\ntry {\n  [proposed, later] = await Promise.all([\n    Noodl.Records.query(COLLECTION, { status: { equalTo: 'proposed' } }, { sort: ['createdAt'], limit: 500, plain: true }),\n    Noodl.Records.query(COLLECTION, { status: { equalTo: 'later' } }, { sort: ['-updatedAt'], limit: 500, plain: true })\n  ]);\n} catch (e) {\n  if (stale()) return;\n  Outputs.error = 'The proposals could not be read (' + (e && e.message ? e.message : e) + '). Is the backend running, and may this account read \"' + COLLECTION + '\"?';\n  Outputs.hasError = true;\n  return;\n}\nif (stale()) return;\nconst day = (iso) => {\n  if (!iso) return '';\n  const d = new Date(iso);\n  return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });\n};\n// the left column: each group with something new, in the order its first proposal came; then what was kept for later\nconst names = [];\nconst byGroup = new Map();\nfor (const p of proposed) {\n  const g = p.group || 'Ungrouped';\n  if (!byGroup.has(g)) { byGroup.set(g, []); names.push(g); }\n  byGroup.get(g).push(p);\n}\nconst rows = names.map((g) => {\n  const list = byGroup.get(g);\n  const by = [...new Set(list.map((p) => p.proposedBy).filter(Boolean))].join(', ');\n  return { id: 'group:' + g, title: g, sub: by ? 'proposed by ' + by : '', toReview: list.length };\n});\nif (later.length) rows.push({ id: LATER, title: 'Kept for later', sub: 'waiting for what each note says', toReview: later.length });\nOutputs.groups = rows;\nOutputs.noGroups = rows.length === 0;\nOutputs.noneText = 'Nothing to decide. An engine adds a proposal as a record in \"' + COLLECTION + '\" with the status \"proposed\".';\nlet gid = Inputs.group;\nif (!gid || !rows.some((r) => r.id === gid)) {\n  gid = rows[0] ? rows[0].id : '';\n  Noodl.Variables.reviewGroup = gid;\n}\nconst list = gid === LATER ? later : (gid && byGroup.get(gid.slice('group:'.length))) || [];\nconst STATUS = {\n  proposed: ['New', 'var(--flag-soft)', 'var(--flag)'],\n  later: ['Later', 'var(--surface-raised)', 'var(--flag)']\n};\nOutputs.items = list.map((p) => {\n  const [statusLabel, statusBg, statusInk] = STATUS[p.status] || [p.status || '', 'var(--secondary)', 'var(--muted-foreground)'];\n  const note = p.status === 'later' ? 'Kept for later' + (p.note ? ': ' + p.note : ', nothing noted about what would settle it.') : '';\n  return {\n    id: p.objectId,\n    ref: p.ref || '',\n    kindLabel: p.kind || 'Proposal',\n    kindBg: 'var(--secondary)',\n    kindInk: 'var(--secondary-foreground)',\n    statusLabel,\n    statusBg,\n    statusInk,\n    text: p.title || '(no title)',\n    cite: [p.proposedBy ? 'proposed by ' + p.proposedBy : '', day(p.createdAt)].filter(Boolean).join(' · '),\n    note,\n    hasNote: !!note,\n    showConfirm: true,\n    showLater: p.status === 'proposed',\n    dim: false\n  };\n});\nwindow.reviewOrder = list.map((p) => p.objectId);\nwindow.reviewLaterable = list.filter((p) => p.status === 'proposed').map((p) => p.objectId);\nOutputs.title = gid === LATER ? 'Kept for later' : gid ? gid.slice('group:'.length) : 'Nothing to decide';\nOutputs.sub = gid === LATER ? 'Confirm or reject each one once what its note waits for is settled.' : (rows.find((r) => r.id === gid) || {}).sub || '';\nOutputs.counts = [proposed.length + ' to decide', later.length ? later.length + ' kept for later' : ''].filter(Boolean).join(' · ');\nOutputs.keys = 'c confirm · l later · r reject · j / k move. Nothing is acted on until a person confirms it.';\nOutputs.allDone = !!gid && list.length === 0;\nOutputs.allDoneText = 'Nothing left to decide here.';\nlet sel = Inputs.item;\nif (!sel || !list.some((p) => p.objectId === sel)) {\n  sel = list[0] ? list[0].objectId : '';\n  Noodl.Variables.reviewSelected = sel;\n}\n// the right column: the proposal in full, then what it is based on ({ label, at, text } each). No `id` on a row: the\n// repeater draws them afresh, in the order given.\nconst chosen = list.find((p) => p.objectId === sel);\nconst lines = [];\nif (chosen && chosen.detail) lines.push({ label: 'In full', at: '', text: String(chosen.detail) });\nfor (const ev of chosen && Array.isArray(chosen.evidence) ? chosen.evidence : []) {\n  if (ev && typeof ev === 'object') lines.push({ label: String(ev.label || ''), at: String(ev.at || ''), text: String(ev.text || '') });\n  else if (ev) lines.push({ label: '', at: '', text: String(ev) });\n}\nOutputs.lines = lines;\nOutputs.noLines = !!chosen && lines.length === 0;\nconst err = Inputs.saveError || '';\nOutputs.error = err;\nOutputs.hasError = !!err;"
+      },
+      "metadata": {
+        "comment": "Re-runs when a decision was saved or new proposals arrived (reviewTick), another group is picked or another proposal selected. A run started earlier gives way to a later one (the sequence number), so a slow answer never paints over a newer one."
+      },
+      "x": 590,
+      "y": 760,
+      "ports": [
+        {
+          "name": "in-tick",
+          "plug": "input",
+          "type": "*",
+          "displayName": "tick",
+          "group": "Inputs"
+        },
+        {
+          "name": "in-group",
+          "plug": "input",
+          "type": "*",
+          "displayName": "group",
+          "group": "Inputs"
+        },
+        {
+          "name": "in-item",
+          "plug": "input",
+          "type": "*",
+          "displayName": "item",
+          "group": "Inputs"
+        },
+        {
+          "name": "in-saveError",
+          "plug": "input",
+          "type": "*",
+          "displayName": "saveError",
+          "group": "Inputs"
+        },
+        {
+          "name": "out-groups",
+          "plug": "output",
+          "type": "*",
+          "displayName": "groups",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-noGroups",
+          "plug": "output",
+          "type": "*",
+          "displayName": "noGroups",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-noneText",
+          "plug": "output",
+          "type": "*",
+          "displayName": "noneText",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-items",
+          "plug": "output",
+          "type": "*",
+          "displayName": "items",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-title",
+          "plug": "output",
+          "type": "*",
+          "displayName": "title",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-sub",
+          "plug": "output",
+          "type": "*",
+          "displayName": "sub",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-counts",
+          "plug": "output",
+          "type": "*",
+          "displayName": "counts",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-keys",
+          "plug": "output",
+          "type": "*",
+          "displayName": "keys",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-allDone",
+          "plug": "output",
+          "type": "*",
+          "displayName": "allDone",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-allDoneText",
+          "plug": "output",
+          "type": "*",
+          "displayName": "allDoneText",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-lines",
+          "plug": "output",
+          "type": "*",
+          "displayName": "lines",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-noLines",
+          "plug": "output",
+          "type": "*",
+          "displayName": "noLines",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-error",
+          "plug": "output",
+          "type": "*",
+          "displayName": "error",
+          "group": "Outputs"
+        },
+        {
+          "name": "out-hasError",
+          "plug": "output",
+          "type": "*",
+          "displayName": "hasError",
+          "group": "Outputs"
+        }
+      ]
+    },
+    {
+      "id": "rv_keys_fn",
+      "type": "JavaScriptFunction",
+      "label": "The keys",
+      "parameters": {
+        "functionScript": "// The keys: j / k (or the arrows) move, c confirms, l keeps for later (and asks for a note), r rejects. They act only\n// while the cards are on screen, and never while a field has the focus (Escape leaves the note).\nif (window.reviewKeysOn) return;\nwindow.reviewKeysOn = true;\nconst show = (id) => {\n  Noodl.Variables.reviewSelected = id;\n  const el = id && document.querySelector('[data-testid=\"' + id + '\"]');\n  if (el) el.scrollIntoView({ block: 'nearest' });\n};\ndocument.addEventListener('keydown', async (e) => {\n  const t = e.target;\n  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {\n    if (e.key === 'Escape') Noodl.Variables.reviewHolding = '';\n    return;\n  }\n  if (e.metaKey || e.ctrlKey || e.altKey) return;\n  const order = window.reviewOrder || [];\n  if (!order.length || !document.querySelector('[data-testid=\"' + order[0] + '\"]')) return;\n  const cur = Noodl.Variables.reviewSelected;\n  const i = order.indexOf(cur);\n  if (e.key === 'j' || e.key === 'ArrowDown') { show(order[Math.min(order.length - 1, i + 1)]); e.preventDefault(); }\n  else if (e.key === 'k' || e.key === 'ArrowUp') { show(order[Math.max(0, i - 1)]); e.preventDefault(); }\n  else if (e.key === 'c' && i >= 0 && window.reviewDecide) { e.preventDefault(); await window.reviewDecide(cur, 'confirmed'); }\n  else if (e.key === 'r' && i >= 0 && window.reviewDecide) { e.preventDefault(); await window.reviewDecide(cur, 'rejected'); }\n  else if (e.key === 'l' && i >= 0 && (window.reviewLaterable || []).includes(cur)) {\n    Noodl.Variables.reviewHolding = cur;\n    setTimeout(() => { const el = document.querySelector('[data-testid=\"' + cur + '\"] input'); if (el) el.focus(); }, 60);\n    e.preventDefault();\n  }\n  else if (e.key === 'Escape') Noodl.Variables.reviewHolding = '';\n});"
+      },
+      "metadata": {
+        "comment": "Installed once for the window; it acts only while the cards are on screen and never while typing."
+      },
+      "x": 590,
+      "y": 40
+    },
+    {
+      "id": "rv_words_head",
+      "type": "Group",
+      "label": "Heading",
+      "parent": "rv_right",
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "row",
+        "alignItems": "center",
+        "justifyContent": "space-between",
+        "columnGap": "var(--space-2)",
+        "marginBottom": "var(--space-1)"
+      },
+      "children": [
+        "rv_words_title"
+      ],
+      "x": 280,
+      "y": 3040
+    },
+    {
+      "id": "rv_setup",
+      "type": "JavaScriptFunction",
+      "label": "How a decision is written",
+      "parameters": {
+        "functionScript": "// How a decision is written: one save on the proposal, its status moved by a person, with who and when. The engine\n// reads the move from there (README: the contract). Also looks every 10 s for new proposals and redraws when there are.\nconst COLLECTION = 'proposals';\nif (!window.reviewDecide) {\n  window.reviewDecide = async (id, status, note) => {\n    const order = window.reviewOrder || [];\n    const i = order.indexOf(id);\n    const next = order.slice(i + 1)[0] || order.slice(0, Math.max(0, i)).reverse()[0] || '';\n    const me = Noodl.Users && Noodl.Users.Current;\n    const change = { status, decidedAt: new Date(), decidedBy: (me && (me.username || me.id)) || 'a reviewer on this machine' };\n    if (note !== undefined) change.note = note;\n    try {\n      await Noodl.Records.save(id, change, { className: COLLECTION });\n    } catch (e) {\n      Noodl.Variables.reviewError = 'Not saved: ' + (e && e.message ? e.message : e);\n      return false;\n    }\n    Noodl.Variables.reviewError = '';\n    if (Noodl.Variables.reviewSelected === id) Noodl.Variables.reviewSelected = next;\n    Noodl.Variables.reviewTick = (Noodl.Variables.reviewTick || 0) + 1;\n    return true;\n  };\n}\nif (!window.reviewPolling) {\n  let last = '';\n  const look = async () => {\n    try {\n      const r = await Noodl.Records.query(COLLECTION, { status: { equalTo: 'proposed' } }, { sort: ['-updatedAt'], limit: 1, count: true, plain: true });\n      const top = r.results[0];\n      const now = r.count + ':' + (top ? top.objectId + '@' + top.updatedAt : '');\n      if (last && now !== last) Noodl.Variables.reviewTick = (Noodl.Variables.reviewTick || 0) + 1;\n      last = now;\n    } catch (e) {}\n  };\n  look();\n  window.reviewPolling = setInterval(look, 10000);\n}"
+      },
+      "x": 590,
+      "y": 560,
+      "ports": []
+    },
+    {
+      "id": "rv_save_error",
+      "type": "Variable2",
+      "label": "The last save error",
+      "parameters": {
+        "name": "reviewError"
+      },
+      "x": 590,
+      "y": 1210
+    },
+    {
+      "id": "rv_error",
+      "type": "Text",
+      "label": "What went wrong",
+      "parent": "rv_mid",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-sm)",
+        "color": "var(--destructive)",
+        "lineHeight": "var(--leading-snug)",
+        "mounted": false
+      },
+      "x": 280,
+      "y": 1900
+    },
+    {
+      "id": "rv_no_lines",
+      "type": "Text",
+      "label": "Nothing attached",
+      "parent": "rv_right",
+      "parameters": {
+        "text": "The engine attached nothing to this proposal.",
+        "fontSize": "var(--text-sm)",
+        "color": "var(--muted-foreground)",
+        "mounted": false
+      },
+      "x": 280,
+      "y": 2620
+    }
+  ],
+  "visualRoots": [
+    "rv_page"
+  ]
+}

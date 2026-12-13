@@ -31,6 +31,7 @@
  * @module nodegx-backend/execution/ExecutionStore
  */
 
+import { SqliteRunCheckpoints, type RunCheckpoints } from '../workflow/RunCheckpointStore';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -62,11 +63,12 @@ const executionHistory = require('@cloud-runtime/execution-history');
 import type { ExecutionLogger as CloudExecutionLogger } from '@cloud-runtime/execution-history/ExecutionLogger';
 import type { ExecutionStore as CloudExecutionStore } from '@cloud-runtime/execution-history/store';
 import type {
+  ExecutionStep,
   ExecutionWithSteps,
   WorkflowExecution
 } from '@cloud-runtime/execution-history/types';
 
-export type { ExecutionWithSteps, WorkflowExecution };
+export type { ExecutionStep, ExecutionWithSteps, WorkflowExecution };
 
 export interface ExecutionHistoryStatus {
   enabled: boolean;
@@ -204,6 +206,8 @@ export class ExecutionHistory {
   private store: CloudExecutionStore | null = null;
   private db: PragmaDatabase | null = null;
   private operational: IOperationalStore | null = null;
+  /** P142: the runs' checkpoints, a table in this history's own database (`RunCheckpointStore.ts`). */
+  private checkpoints: SqliteRunCheckpoints | null = null;
   private status: ExecutionHistoryStatus = { enabled: false, dbPath: null, error: null };
   private getRetentionDays: (() => number) | null = null;
   private getMaxCount: (() => number) | null = null;
@@ -256,12 +260,15 @@ export class ExecutionHistory {
         ? new PgOperationalStore(storageUrl)
         : new SqliteOperationalStore(db as unknown as SqlDatabase);
       if (!storageUrl) this.carryLegacyIdempotency(db as unknown as SqlDatabase);
+      // P142 (ruled 2026-12-12, "Beside executions.sqlite"): never the app's database, whatever the storage URL.
+      this.checkpoints = new SqliteRunCheckpoints(db as unknown as SqlDatabase);
       this.status = { enabled: true, dbPath, error: null };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       this.store = null;
       this.db = null;
       this.operational = null;
+      this.checkpoints = null;
       this.status = { enabled: false, dbPath, error: message };
     }
     return this.status;
@@ -325,6 +332,7 @@ export class ExecutionHistory {
    */
   close(): void {
     this.closed = true;
+    this.checkpoints = null;
     if (this.reclaimTimer) {
       clearTimeout(this.reclaimTimer);
       this.reclaimTimer = null;
@@ -341,6 +349,14 @@ export class ExecutionHistory {
         console.error('[nodegx-backend] operational store did not close cleanly:', e instanceof Error ? e.message : e);
       });
     }
+  }
+
+  /**
+   * P142: where the runs keep their checkpoints, beside the history (null while the history is off or closed, and then
+   * runs are not durable).
+   */
+  runCheckpoints(): RunCheckpoints | null {
+    return this.closed ? null : this.checkpoints;
   }
 
   /**
@@ -707,6 +723,45 @@ export class ExecutionHistory {
       completedAt: now,
       errorMessage: message,
       metadata: { ...(existing?.metadata || {}), interrupted: true }
+    });
+  }
+
+  /**
+   * P142 DUR-002: the step rows of a run still `running`: a step the dead process was in the middle of, or a long
+   * wait's step, left open while the run waits.
+   */
+  openSteps(executionId: string): ExecutionStep[] {
+    if (!this.store || !executionId) return [];
+    return this.store.getStepsForExecution(executionId).filter((s) => s.status === 'running');
+  }
+
+  /** P142 DUR-002/003: close a step row another process opened (its duration from the row's own start). */
+  closeStep(executionId: string, stepRowId: string, success: boolean, outputData?: Record<string, unknown>, errorMessage?: string): void {
+    if (!this.store || !stepRowId) return;
+    const now = Date.now();
+    const row = this.store.getStepsForExecution(executionId).find((s) => s.id === stepRowId);
+    this.store.updateStep(stepRowId, {
+      status: success ? 'success' : 'error',
+      completedAt: now,
+      ...(row ? { durationMs: now - row.startedAt } : {}),
+      ...(outputData ? { outputData } : {}),
+      ...(errorMessage ? { errorMessage } : {})
+    });
+  }
+
+  /**
+   * P142 DUR-003: a run waiting on a long wait was cancelled. Its record was closed when it began to wait; this says
+   * how it ended, the way a cancelled running run's record says it (`status: error`, `engineStatus: cancelled`).
+   */
+  markCancelled(executionId: string, message: string, stepRowId?: string): void {
+    if (!this.store || !executionId) return;
+    if (stepRowId) this.closeStep(executionId, stepRowId, false, undefined, message);
+    const existing = this.store.getExecution(executionId);
+    this.store.updateExecution(executionId, {
+      status: 'error',
+      completedAt: Date.now(),
+      errorMessage: message,
+      metadata: { ...(existing?.metadata || {}), engineStatus: 'cancelled', cancelled: true, waitingUntil: null }
     });
   }
 

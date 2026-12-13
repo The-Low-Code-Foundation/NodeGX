@@ -35,7 +35,7 @@ import type { IStorageFacade } from '@noodl/backend-contract';
 import type { AclOption } from '../persistence/AdapterFacade';
 import type { ExecutionHistory } from '../execution/ExecutionStore';
 import { scanDeployedFunctions } from '../workflow/functionDeclarations';
-import { carriesCredential } from '../security/state';
+import { carriesCredential, StaleCredential } from '../security/state';
 import type { IdempotencyStore } from '../execution/IdempotencyStore';
 import { buildRunPayload } from '../workflow/runPayload';
 import type { WorkflowRunner } from '../workflow/WorkflowRunner';
@@ -63,6 +63,7 @@ import {
 } from '../security/model';
 import type { TriggerSubsystem } from '../triggers/TriggerSubsystem';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
+import type { WorkflowDefinition } from '../workflow/types';
 import type { BackupSubsystem } from '../backup/BackupSubsystem';
 import { verifyWebhook } from '../triggers/webhook';
 import type { EmailConfigState } from '../email/EmailConfigState';
@@ -80,6 +81,9 @@ import { AdminSecretsRoutes } from './admin-secrets';
 import { SecretsStore } from '../config/SecretsStore';
 import { AdminTriggerRoutes } from './admin-triggers';
 import { AdminWorkflowRoutes } from './admin-workflows';
+import { ProposalRoutes } from './proposals';
+import { ProposalService } from '../proposals/ProposalService';
+import { ProposalStore } from '../proposals/ProposalStore';
 import { AdminEmailRoutes } from './admin-email';
 import { AdminBackupRoutes } from './admin-backups';
 import type { PersistenceControl } from './admin-backups';
@@ -95,6 +99,9 @@ import { UserRoutes } from './users';
 import { AdminDashboardRoutes, DashboardFeatures } from '../admin/AdminDashboardRoutes';
 import { AuthAttemptLimiter } from '../admin/auth';
 import { readonlyAdminMayCall, readonlyRefusalMessage } from '../admin/readonly';
+import { maySeePage } from '../admin/office/model';
+import { COLLECTION_PAGE_PREFIX } from '../admin/office/pages';
+import { AdminOfficeRoutes } from './admin-office';
 import type { OpsState } from '../ops/OpsState';
 import { logger } from '../ops/logger';
 import { clientIp } from '../ops/client-ip';
@@ -111,9 +118,16 @@ import {
 import { REQUEST_ID_HEADER, resolveRequestId } from '../ops/request-id';
 import { SERVICE_VERSION, applyAdminSecurityHeaders, applyCors, serverHeader } from '../ops/headers';
 import { McpRoutes } from './mcp/McpRoutes';
+import { ConnectorRoutes } from '../connector/ConnectorRoutes';
+import { ConnectorStore } from '../connector/ConnectorStore';
+import { DEFAULT_REFRESH_DAYS } from '../connector/model';
 import { sessionForActingKey } from './actingSession';
 import { metrics, recordRateLimited, recordRequest, registerProcessGauges } from '../ops/metrics';
 import { HttpError, parseURL, readJSONBody, readRawBody, sendError, sendJSON } from './http-util';
+import type { AnalyticsSubsystem } from '../analytics/AnalyticsSubsystem';
+import { AnalyticsRoutes } from '../analytics/routes';
+import { signalFromRequest } from '../analytics/httpSignals';
+import { VISIT_HEADER, visitIdFrom } from '../analytics/events';
 
 // ============================================================================
 // Route table types
@@ -151,7 +165,22 @@ export type RouteAccess =
    * And it must be refused BEFORE dev-open relaxes anything, which is a
    * property only a declared class can carry (see `checkAccess`).
    */
-  | { kind: 'mcp' };
+  | { kind: 'mcp' }
+  /**
+   * P140 SBO-002 — a back-office page (`admin/office/pages.ts`). An admin passes (the read-only tier still refused
+   * every write by the coarse rule), and so does a signed-in person one of whose roles sees the page, by the page's
+   * own `roles` or a grant in `backoffice.json`. `page: '*'` = any page at all (the dashboard's `whoami`).
+   * Like `admin`, never relaxed by dev-open, and a control-plane route (no CORS).
+   */
+  | { kind: 'page'; page: string }
+  /** The same gate for a collection's page (`collection:<name>`), the name captured from the path. */
+  | { kind: 'page'; collectionParam: string }
+  /**
+   * P137 STK S2 — the analytics ingest route (`POST analytics/events`). SELF-ENFORCING like `webhook`: no credential
+   * is resolved (the caller is a visitor's beacon, anonymous by design), the contract's validator decides what is
+   * kept, and the answer is 204 whatever happened, a rate-limit refusal included. Its own rate class, `analytics`.
+   */
+  | { kind: 'ingest' };
 
 export interface RequestContext {
   req: http.IncomingMessage;
@@ -311,6 +340,8 @@ interface RequestTrace {
   auditTarget?: Record<string, unknown>;
   /** Handler-supplied enrichment (ctx.audit). */
   auditDetail?: Record<string, unknown>;
+  /** P137 STK: the error the dispatcher caught, read once at `finish` for the "where people get stuck" signal. */
+  caught?: unknown;
 }
 
 export interface RouteInfo {
@@ -367,6 +398,8 @@ export interface HttpServerDeps {
   audit: AuditLog;
   /** BMG-011: lets `POST /admin/backups/restore` swap the served database (see admin-backups.ts). */
   persistenceControl?: PersistenceControl;
+  /** P137 STK S1: where people get stuck — the recorder this server calls once per finished request, and the readout. */
+  analytics?: AnalyticsSubsystem | null;
 }
 
 // ============================================================================
@@ -427,6 +460,8 @@ export class HttpServer {
   private appFamilySet: Set<string> | null = null;
   private readonly persistence: PersistenceHandle;
   private readonly facade: IStorageFacade;
+  /** P138 BOS-002: the workflow engine, for a callable workflow reached through `POST /functions/<name>`. */
+  private readonly getWorkflows: () => WorkflowSubsystem | null;
   private readonly security: SecurityState;
   private readonly getRunner: () => WorkflowRunner | null;
   private readonly realtime: RealtimeHub;
@@ -457,6 +492,9 @@ export class HttpServer {
 
   private readonly byob: ByobAdminRoutes;
   private readonly parse: ParseWireRoutes;
+  /** P137 STK S1. */
+  private readonly analytics: AnalyticsSubsystem | null;
+  private readonly analyticsRoutes: AnalyticsRoutes;
   private readonly users: UserRoutes;
   private readonly files: FileRoutes;
   /** PRD-005: the subsystem itself, for the secrets provenance on `/admin/status`. */
@@ -467,10 +505,14 @@ export class HttpServer {
   /** BMG-004: the accounts, administered. */
   private readonly adminUsers: AdminUserRoutes;
   private readonly adminViews: AdminViewRoutes;
+  /** P140: the back office for staff (`admin-office.ts`). */
+  private readonly office: AdminOfficeRoutes;
   /** CWF-009 slice 4: the `functions` secrets door, names out and values in. */
   private readonly adminSecrets: AdminSecretsRoutes;
   private readonly adminTriggers: AdminTriggerRoutes;
   private readonly adminWorkflows: AdminWorkflowRoutes;
+  /** P139: the proposals a `propose` step wrote, for the people who decide them. */
+  private readonly proposals: ProposalRoutes;
   private readonly adminBackups: AdminBackupRoutes;
   /** P116 ONT-007 — `POST /admin/world/migrate`. */
   private readonly adminWorld: AdminWorldRoutes;
@@ -479,6 +521,9 @@ export class HttpServer {
   private readonly email: EmailRoutes;
   private readonly adminEmail: AdminEmailRoutes;
   private readonly oauth: OAuthRoutes;
+  /** P141: the backend as its own authorization server for `/mcp`. */
+  readonly connector: ConnectorRoutes;
+  readonly connectorStore: ConnectorStore;
   private readonly adminAuth: AdminAuthRoutes;
   /** BAK-005's dashboard, or null when `--no-admin` removed it entirely. */
   private readonly dashboard: AdminDashboardRoutes | null;
@@ -499,6 +544,7 @@ export class HttpServer {
     this.servedApp = deps.servedApp || null;
     this.persistence = deps.persistence;
     this.facade = deps.facade;
+    this.getWorkflows = () => deps.workflows;
     this.security = deps.security;
     this.getRunner = deps.getRunner;
     this.realtime = deps.realtime;
@@ -507,6 +553,8 @@ export class HttpServer {
     this.ops = deps.ops;
     this.auditLog = deps.audit;
     this.idempotency = deps.idempotency;
+    this.analytics = deps.analytics || null;
+    this.analyticsRoutes = new AnalyticsRoutes(() => this.analytics, deps.options.backendId || '');
 
     this.byob = new ByobAdminRoutes(deps.facade, deps.executions, deps.getRunner);
     this.parse = new ParseWireRoutes(deps.facade, deps.getConfigParams || (() => ({})));
@@ -541,6 +589,23 @@ export class HttpServer {
       clientAddress: (req) => clientIp(req, this.ops.config.rateLimit.trustedProxies),
       audit: deps.audit
     });
+    // P141: a connection lasts as long as a sign-in left unused does (the Sign-in page's idle days).
+    this.connectorStore = new ConnectorStore(
+      deps.facade,
+      () => (deps.auth.config.sessions?.idleDays || DEFAULT_REFRESH_DAYS) * 24 * 60 * 60 * 1000
+    );
+    deps.security.setConnectorResolver((token) => this.connectorStore.resolveAccess(token));
+    this.connector = new ConnectorRoutes({
+      facade: deps.facade,
+      store: this.connectorStore,
+      sessions: deps.security.sessions,
+      auth: deps.auth,
+      emailConfig: deps.emailConfig,
+      limiter: this.rateLimiter,
+      clientAddress: (req) => clientIp(req, this.ops.config.rateLimit.trustedProxies),
+      backendName: deps.options.backendName,
+      metadata: deps.options.connectorClientMetadata
+    });
     this.adminAuth = new AdminAuthRoutes({
       auth: deps.auth,
       sessions: deps.security.sessions,
@@ -561,6 +626,7 @@ export class HttpServer {
       listIdentities: (ctx, userId) => this.oauth.listIdentities(ctx, userId)
     });
     this.adminViews = new AdminViewRoutes(new ViewsStore(deps.options.dataDir));
+    this.office = new AdminOfficeRoutes(deps.facade, deps.options.dataDir);
     this.files = new FileRoutes(deps.options.dataDir, deps.files);
     this.fileSubsystem = deps.files;
     this.executions = deps.executions;
@@ -589,8 +655,11 @@ export class HttpServer {
     this.adminTriggers = new AdminTriggerRoutes(deps.triggers);
     this.adminWorkflows = new AdminWorkflowRoutes(
       () => deps.workflows,
-      () => deps.executions
+      () => deps.executions,
+      () => deps.security.config
     );
+    const proposalService = new ProposalService(new ProposalStore(deps.facade), () => deps.workflows);
+    this.proposals = new ProposalRoutes(() => proposalService);
     this.adminBackups = new AdminBackupRoutes({
       backups: deps.backups,
       // BMG-015: backups share the files' bucket (one bucket, typed once).
@@ -612,6 +681,8 @@ export class HttpServer {
           facade: deps.facade,
           features: () => this.dashboardFeatures(deps),
           rolesForUser: (userId) => deps.security.rolesForUser(userId),
+          // P140: what the back office shows a principal (null = everything), from the one resolver.
+          office: this.office,
           // BMG-014: a refused password spends the same budget as a refused token.
           recordAuthFailure: (ip) => this.authLimiter.recordFailure(ip)
         })
@@ -665,7 +736,9 @@ export class HttpServer {
       ops: Boolean(deps.facade.schemaManager),
       // BMG-011: the Secrets page. The store is the data dir's secrets.json,
       // which every backend has — the route family is always registered.
-      secrets: true
+      secrets: true,
+      // P137 STK S1: the Journeys page, when its store opened.
+      journeys: Boolean(deps.analytics && deps.analytics.enabled)
     };
   }
 
@@ -677,9 +750,14 @@ export class HttpServer {
   /**
    * DEP-002: the first path segment of every route — names `--serve-app` never answers with the app.
    * Read off the live table, so a new route family is reserved the day it is added.
+   *
+   * P141 follow-up: under `.well-known` a family is the route's whole path (`.well-known/oauth-authorization-server`),
+   * as on a Worker (`cloudflare/routing.ts` `routeFamilies`): the rest of that folder is the site's own files.
    */
   get appFamilies(): Set<string> {
-    if (!this.appFamilySet) this.appFamilySet = new Set(this.routes.map((r) => r.pattern.split('/')[0]));
+    if (!this.appFamilySet) {
+      this.appFamilySet = new Set(this.routes.map((r) => (r.pattern.split('/')[0] === '.well-known' ? r.pattern : r.pattern.split('/')[0])));
+    }
     return this.appFamilySet;
   }
 
@@ -702,6 +780,7 @@ export class HttpServer {
     const adminSecrets = this.adminSecrets;
     const adminTriggers = this.adminTriggers;
     const adminWorkflows = this.adminWorkflows;
+    const proposals = this.proposals;
     const adminBackups = this.adminBackups;
     const adminWorld = this.adminWorld;
     const adminFiles = this.adminFiles;
@@ -811,6 +890,21 @@ export class HttpServer {
       // stream here" and treats anything else as a fault.
       { method: 'POST', pattern: 'mcp', access: { kind: 'mcp' }, handler: (ctx) => mcp.handle(ctx) },
       { method: 'GET', pattern: 'mcp', access: { kind: 'mcp' }, handler: (ctx) => mcp.noStream(ctx) },
+
+      // ---- Signing in to /mcp from an MCP client (P141) ----------------------
+      // The backend as its own OAuth 2.1 authorization server for its MCP door. Public by design: discovery,
+      // registration and the token endpoint are how a client that holds nothing yet gets something. Each is rate
+      // limited inside. See connector/ConnectorRoutes.ts.
+      { method: 'GET', pattern: '.well-known/oauth-protected-resource', access: { kind: 'public' }, handler: (ctx) => this.connector.protectedResource(ctx) },
+      { method: 'GET', pattern: '.well-known/oauth-protected-resource/mcp', access: { kind: 'public' }, handler: (ctx) => this.connector.protectedResource(ctx) },
+      { method: 'GET', pattern: '.well-known/oauth-authorization-server', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizationServer(ctx) },
+      { method: 'POST', pattern: 'connector/register', access: { kind: 'public' }, handler: (ctx) => this.connector.register(ctx) },
+      { method: 'GET', pattern: 'connector/authorize', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizePage(ctx) },
+      { method: 'POST', pattern: 'connector/authorize', access: { kind: 'public' }, handler: (ctx) => this.connector.authorizeDecision(ctx) },
+      { method: 'POST', pattern: 'connector/session', access: { kind: 'public' }, handler: (ctx) => this.connector.keepSession(ctx) },
+      { method: 'POST', pattern: 'connector/sign-out', access: { kind: 'public' }, handler: (ctx) => this.connector.signOut(ctx) },
+      { method: 'POST', pattern: 'connector/token', access: { kind: 'public' }, handler: (ctx) => this.connector.token(ctx) },
+      { method: 'POST', pattern: 'connector/revoke', access: { kind: 'public' }, handler: (ctx) => this.connector.revoke(ctx) },
 
       // ---- Files (BAK-006) --------------------------------------------------
       {
@@ -938,6 +1032,10 @@ export class HttpServer {
         handler: (ctx) => this.oauth.callback(ctx)
       },
       { method: 'POST', pattern: 'oauth/exchange', access: { kind: 'public' }, handler: (ctx) => this.oauth.exchange(ctx) },
+      // Backend audit 2026-12 item 9: a guest account, and the same account kept with an address and a password.
+      // Public and self-governing, as the other sign-in doors here: the handlers ask the signup rule and the budget.
+      { method: 'POST', pattern: 'auth/guest', access: { kind: 'public' }, handler: (ctx) => this.oauth.guest(ctx) },
+      { method: 'POST', pattern: 'auth/guest/upgrade', access: { kind: 'public' }, handler: (ctx) => this.oauth.upgradeGuest(ctx) },
       {
         method: 'POST',
         pattern: 'auth/magic-link',
@@ -990,6 +1088,26 @@ export class HttpServer {
         handler: async (ctx) => {
           const user = await users.requireUser(ctx.req);
           await this.oauth.unlinkIdentity(ctx, user.objectId as string, ctx.params.id);
+        }
+      },
+
+      // P141: the apps a person has connected to their account (Claude, a custom connector), and ending one.
+      {
+        method: 'GET',
+        pattern: 'users/me/connections',
+        access: { kind: 'session' },
+        handler: async (ctx) => {
+          const user = await users.requireUser(ctx.req);
+          await this.connector.ownList(ctx, user.objectId as string);
+        }
+      },
+      {
+        method: 'DELETE',
+        pattern: 'users/me/connections/:id',
+        access: { kind: 'session' },
+        handler: async (ctx) => {
+          const user = await users.requireUser(ctx.req);
+          await this.connector.ownRevoke(ctx, user.objectId as string);
         }
       },
 
@@ -1226,6 +1344,9 @@ export class HttpServer {
       { method: 'PUT', pattern: 'admin/views/:collection/:name', access: { kind: 'admin' }, handler: (ctx) => this.adminViews.save(ctx) },
       { method: 'DELETE', pattern: 'admin/views/:collection/:name', access: { kind: 'admin' }, handler: (ctx) => this.adminViews.remove(ctx) },
       { method: 'GET', pattern: 'admin/keys', access: { kind: 'admin' }, handler: (ctx) => adminSec.listKeys(ctx) },
+      // P141: every app a person connected by signing in (`?userId=` narrows to one person), and ending one.
+      { method: 'GET', pattern: 'admin/connections', access: { kind: 'admin' }, handler: (ctx) => this.connector.adminList(ctx) },
+      { method: 'POST', pattern: 'admin/connections/:id/revoke', access: { kind: 'admin' }, handler: (ctx) => this.connector.adminRevoke(ctx) },
       { method: 'POST', pattern: 'admin/keys', access: { kind: 'admin' }, handler: (ctx) => adminSec.createKey(ctx) },
       { method: 'PUT', pattern: 'admin/keys/:id', access: { kind: 'admin' }, handler: (ctx) => adminSec.updateKey(ctx) },
       {
@@ -1354,6 +1475,12 @@ export class HttpServer {
         access: { kind: 'admin' },
         handler: (ctx) => adminWorkflows.cancel(ctx)
       },
+
+      // ---- P139: things waiting for a person (a `propose` step's proposals) -----
+      // `session`: the handler decides who may see and decide each one (a decider is not an admin).
+      { method: 'GET', pattern: 'proposals', access: { kind: 'session' }, handler: (ctx) => proposals.list(ctx) },
+      { method: 'GET', pattern: 'proposals/:id', access: { kind: 'session' }, handler: (ctx) => proposals.get(ctx) },
+      { method: 'POST', pattern: 'proposals/:id/decide', access: { kind: 'session' }, handler: (ctx) => proposals.decide(ctx) },
 
       // ---- Admin: backups / export-import / promotion (BAK-007) -----------
       { method: 'GET', pattern: 'admin/backups', access: { kind: 'admin' }, handler: (ctx) => adminBackups.list(ctx) },
@@ -1539,8 +1666,24 @@ export class HttpServer {
       // ops/audit-actions): it would bury real entries under dashboard polling,
       // and the read is already in the access log with actor and request id.
       { method: 'GET', pattern: 'admin/audit', access: { kind: 'admin' }, handler: (ctx) => this.getAudit(ctx) },
+
+      // ---- Admin: where people get stuck (P137 STK S1) ----------------------
+      // Every aggregate leaves through the small-group guard (analytics/guard.ts); these routes only pass it on.
+      { method: 'GET', pattern: 'admin/analytics', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.summary(ctx) },
+      { method: 'GET', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.listFunnels(ctx) },
+      { method: 'POST', pattern: 'admin/analytics/funnels', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.saveFunnel(ctx) },
+      { method: 'DELETE', pattern: 'admin/analytics/funnels/:id', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.deleteFunnel(ctx) },
+      // P137 STK S2: the two switches (R7, R18), audited.
+      { method: 'POST', pattern: 'admin/analytics/settings', access: { kind: 'admin' }, handler: (ctx) => this.analyticsRoutes.settings(ctx) },
+      // P137 STK S2: what a visitor's browser reaches. The ingest route answers 204 whatever it was sent (§3.1); the
+      // script is MIT and public, like the page that loads it.
+      { method: 'POST', pattern: 'analytics/events', access: { kind: 'ingest' }, handler: (ctx) => this.analyticsRoutes.ingest(ctx) },
+      { method: 'GET', pattern: 'analytics.js', access: { kind: 'public' }, handler: (ctx) => this.analyticsRoutes.script(ctx) },
       { method: 'GET', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.getOps(ctx) },
       { method: 'PUT', pattern: 'admin/ops', access: { kind: 'admin' }, handler: (ctx) => this.putOps(ctx) },
+
+      // ---- The back office for staff (P140) ---------------------------------
+      ...this.officeRoutes(),
 
       // ---- The served admin dashboard (BAK-005) ---------------------------
       // Empty when `--no-admin` was passed: the route is absent, not disabled.
@@ -1559,13 +1702,33 @@ export class HttpServer {
     const dashboard = this.dashboard;
     return [
       { method: 'GET', pattern: '_admin', access: { kind: 'public' }, handler: (ctx) => dashboard.serve(ctx) },
-      { method: 'GET', pattern: '_admin/whoami', access: { kind: 'admin' }, handler: (ctx) => dashboard.whoami(ctx) },
+      // P140: any back-office page at all — an admin, or a person whose roles see one (`{ page: '*' }`).
+      { method: 'GET', pattern: '_admin/whoami', access: { kind: 'page', page: '*' }, handler: (ctx) => dashboard.whoami(ctx) },
       // BMG-014. `login` is public because a password is what it checks — it
       // sits on the auth budget (rate-limit.ts) and its failures count against
       // the same per-IP budget as a wrong token. `setup` is admin-gated: the
       // credential (or a full admin) is the proof that makes the first account.
       { method: 'POST', pattern: '_admin/login', access: { kind: 'public' }, takesCredential: true, handler: (ctx) => dashboard.login(ctx) },
       { method: 'POST', pattern: '_admin/setup', access: { kind: 'admin' }, handler: (ctx) => dashboard.setup(ctx) }
+    ];
+  }
+
+  /**
+   * P140: granting (admin) and working (a page per collection). Not behind `--no-admin`: a made editor (the backend
+   * kit) can be a back office too, and these are API routes, not the dashboard's document.
+   */
+  private officeRoutes(): RouteDef[] {
+    const office = this.office;
+    const page = { kind: 'page' as const, collectionParam: 'collection' };
+    return [
+      { method: 'GET', pattern: 'admin/backoffice', access: { kind: 'admin' }, handler: (ctx) => office.getConfig(ctx) },
+      { method: 'PUT', pattern: 'admin/backoffice/roles/:role', access: { kind: 'admin' }, handler: (ctx) => office.putRole(ctx) },
+      { method: 'DELETE', pattern: 'admin/backoffice/roles/:role', access: { kind: 'admin' }, handler: (ctx) => office.deleteRole(ctx) },
+      { method: 'GET', pattern: 'admin/office/:collection', access: page, handler: (ctx) => office.list(ctx) },
+      { method: 'POST', pattern: 'admin/office/:collection', access: page, handler: (ctx) => office.create(ctx) },
+      { method: 'GET', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.fetch(ctx) },
+      { method: 'PUT', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.update(ctx) },
+      { method: 'DELETE', pattern: 'admin/office/:collection/:id', access: page, handler: (ctx) => office.remove(ctx) }
     ];
   }
 
@@ -1600,6 +1763,7 @@ export class HttpServer {
           this.inFlight.delete(res);
           this.logRequest(req, res, trace);
           this.recordAudit(res, trace);
+          this.recordStuckSignal(req, res, trace);
           recordRequest(trace.rateClass || 'unmatched', trace.method, res.statusCode, Date.now() - trace.startedAt);
         };
         res.on('finish', finish);
@@ -1608,7 +1772,12 @@ export class HttpServer {
         // P112-OWN023-FILEURLHOST: every File this request is answered with is addressed where it came in.
         withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace)).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
+          trace.caught = err;
           if (err instanceof RuleRefusal) this.noteRefusal(trace, err);
+          // P141: every 401 on the MCP door says where to sign in (RFC 9728 §5.1, the MCP spec's MUST).
+          if (err instanceof HttpError && err.status === 401 && trace.route === 'mcp' && !res.headersSent) {
+            res.setHeader('WWW-Authenticate', this.connector.challenge(req));
+          }
           sendError(res, err);
         });
       });
@@ -1812,6 +1981,27 @@ export class HttpServer {
   }
 
   /**
+   * P137 STK S1: the "where people get stuck" signal of one finished request (sign-up, failed sign-in, a rule's
+   * refusal, a 5xx), read from what the trace already holds. Never the address, the body or the credentials
+   * (`analytics/httpSignals.ts`). A function's own outcome is the runner's to record.
+   */
+  private recordStuckSignal(req: http.IncomingMessage, res: http.ServerResponse, trace: RequestTrace): void {
+    if (!this.analytics) return;
+    try {
+      const signal = signalFromRequest({
+        method: trace.method,
+        route: trace.route,
+        status: res.statusCode,
+        routeClass: trace.rateClass || null,
+        error: trace.caught
+      });
+      if (signal) this.analytics.record(signal, visitIdFrom(req.headers[VISIT_HEADER]));
+    } catch {
+      /* counting is never a reason a request fails */
+    }
+  }
+
+  /**
    * P124-S1-DOORREFUSALUNSEEN: make a rule's refusal this request's audit entry,
    * within the per-caller cap. A request that already carries an action keeps it
    * (its own entry records the failure). The caller is the principal and actor,
@@ -1883,7 +2073,7 @@ export class HttpServer {
   /** Does any route on these segments — any method — declare admin access? */
   private isAdminControlPlane(seg: string[]): boolean {
     for (const route of this.routes) {
-      if (route.access.kind !== 'admin') continue;
+      if (route.access.kind !== 'admin' && route.access.kind !== 'page') continue;
       if (segmentsMatch(route.pattern, seg)) return true;
     }
     return false;
@@ -1962,7 +2152,9 @@ export class HttpServer {
     // An admin token gains nothing here. It arrives as an anonymous principal
     // like every other hook caller and is then compared against THAT hook's
     // secret, which it is not — so it is refused, with the webhook's message.
-    const selfAuthenticatingRoute = route.access.kind === 'webhook';
+    // P137 STK S2: the ingest route is a visitor's beacon, and asks for no credential either: one sent by mistake is
+    // never resolved, so it can neither be refused (the answer is always 204) nor charged to a bucket.
+    const selfAuthenticatingRoute = route.access.kind === 'webhook' || route.access.kind === 'ingest';
     let principal: Principal;
     if (selfAuthenticatingRoute) {
       principal = { kind: 'anonymous' };
@@ -1970,7 +2162,8 @@ export class HttpServer {
       try {
         principal = await this.security.resolvePrincipal(req);
       } catch (e) {
-        this.authLimiter.recordFailure(authBucket);
+        // P141: an expired connector token is not a guess (StaleCredential); everything else is counted.
+        if (!(e instanceof StaleCredential)) this.authLimiter.recordFailure(authBucket);
         // A rejected credential IS an audited event — it is the one an operator
         // reads when asking "is somebody trying?" — and it is recorded whatever
         // route was being reached for.
@@ -2068,6 +2261,15 @@ export class HttpServer {
       }
     } else {
       const decision = this.rateLimiter.check(routeClass, limitKey);
+      if (!decision.allowed && route.access.kind === 'ingest') {
+        // P137 STK S2: still 204. A beacon cannot act on a 429, and the page must learn nothing from this route.
+        recordRateLimited(routeClass);
+        this.analytics?.noteDropped('rateLimited');
+        req.resume();
+        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       if (!decision.allowed) refuse(decision, routeClass, `${routeClass} requests`);
     }
 
@@ -2113,6 +2315,11 @@ export class HttpServer {
 
     // Steps 2–3: dev-open fast-path, then the route gate.
     const gated = this.checkAccess(route.access, principal, params, body, query);
+    // P141: a connector token is audience-bound. One issued for another address of this backend (a `baseUrl` set
+    // since, another host name) is refused like an unknown one, and the client signs in again.
+    if (principal.kind === 'apiKey' && principal.connection && principal.connection.resource !== this.connector.resource(req)) {
+      throw new HttpError(401, 'Unauthorized.');
+    }
     // P116 ONT-004: what a path rule narrows this caller to, per collection.
     const narrowings = new Map<string, AclOption['only']>();
     if (gated?.narrow) narrowings.set(gated.collection, { collection: gated.collection, where: gated.narrow });
@@ -2221,9 +2428,35 @@ export class HttpServer {
         );
       }
       if (principal.kind !== 'apiKey') {
+        // P141: the 401 carries `WWW-Authenticate` (added where errors are sent), which is how an MCP client finds
+        // the backend's sign-in; the sentence is for a person reading a raw response.
         throw new HttpError(
           401,
-          'This endpoint needs a NodeGX API key, in X-NodeGX-Api-Key or as a Bearer token.'
+          'This endpoint needs you to sign in: an MCP client (Claude on the web, on a phone, a custom connector) does ' +
+            'it for you from the WWW-Authenticate header. Or send a NodeGX API key, in X-NodeGX-Api-Key or as a Bearer token.'
+        );
+      }
+      return;
+    }
+
+    // P141: a token a person allowed an MCP client is for `/mcp` and nothing else (RFC 8707 audience). Refused here,
+    // after the MCP gate and before every other one, in the sentence any unknown credential gets.
+    if (principal.kind === 'apiKey' && principal.connection) {
+      throw new HttpError(401, 'Unauthorized.');
+    }
+
+    // Step 2a¾ (P140): a back-office page. Beside the admin gate and for its reason: dev-open never relaxes it.
+    if (access.kind === 'page') {
+      if (principal.kind === 'admin') return;
+      if (principal.kind !== 'user') throw new HttpError(401, 'Unauthorized.');
+      const page = 'page' in access ? access.page : COLLECTION_PAGE_PREFIX + params[access.collectionParam];
+      if (!maySeePage(this.office.accessFor(principal), page)) {
+        throw new HttpError(
+          403,
+          page === '*'
+            ? 'This account has no access to the backend manager. An admin gives it on the Roles page.'
+            : `This account does not have the ${page.startsWith(COLLECTION_PAGE_PREFIX) ? page.slice(COLLECTION_PAGE_PREFIX.length) : page} page in the back office. An admin gives it on the Roles page.`,
+          119
         );
       }
       return;
@@ -2317,6 +2550,10 @@ export class HttpServer {
         // loudly into the execution record. No CLP/session gate applies — the
         // secret is the credential.
         return;
+
+      case 'ingest':
+        // P137 STK S2: self-enforcing. The contract's validator decides what is kept; nothing is gated on who.
+        return;
     }
   }
 
@@ -2350,7 +2587,11 @@ export class HttpServer {
    */
   private functionWritesRecords(name: string): boolean {
     const runner = this.getRunner();
-    return runner ? runner.functionWritesRecords(name) : false;
+    if (runner && runner.functionWritesRecords(name)) return true;
+    // P138 BOS-002: a callable workflow with a step that makes, changes or deletes a row is a door that writes too,
+    // so a public one gets DEF-009's default budget exactly as a public record-writing graph does.
+    const def = runner && runner.hasFunction(name) ? undefined : this.getWorkflows()?.callable(name);
+    return !!def && def.steps.some((s) => s.kind === 'create-record' || s.kind === 'update-record' || s.kind === 'delete-record');
   }
 
   /**
@@ -2525,7 +2766,14 @@ export class HttpServer {
         enforced: !this.security.devOpenActive,
         migratedThisStart: this.security.migratedThisStart
       },
-      workflows: runner ? runner.getStatus() : { initialized: false, workflowCount: 0, functions: [] }
+      workflows: runner ? runner.getStatus() : { initialized: false, workflowCount: 0, functions: [] },
+      // OVN1211-HEALTHWORKFLOWS (n1-kit-stranger, 2026-12-11): `workflows` above counts graph function bundles, and
+      // read "0, none" while two callable workflows answered `POST /functions/<id>`. The project's workflows, and the
+      // ones plain code may call, are counted here.
+      automations: (() => {
+        const defs = this.getWorkflows()?.registry.list() ?? [];
+        return { workflowCount: defs.length, callable: defs.filter((d) => d.callable === true).map((d) => d.id) };
+      })()
     };
   }
 
@@ -2624,7 +2872,11 @@ export class HttpServer {
     // body + headers verbatim (session tokens ride along in headers).
     const body = await readJSONBody(ctx.req);
     const request = { body: JSON.stringify(body), headers: ctx.req.headers as Record<string, unknown> };
+    // P138 BOS-002: where no graph function has the name, a workflow marked callable answers it. A graph wins, and a
+    // name used by both is refused at write time (both ways), so this is never a choice made here.
+    const callable = runner.hasFunction(name) ? undefined : this.getWorkflows()?.callable(name);
     const invoke = async (): Promise<RunnerResponseLike> => {
+      if (callable) return this.runCallableWorkflow(ctx, callable, body);
       // P124-S2-ACTSASHTTP: a key bound to a person passed the rule gate as them and the run saw nobody. The run is
       // shown a session for that person, minted and released per run, exactly as the MCP door shows it.
       const session = await sessionForActingKey(this.facade, ctx.principal);
@@ -2635,7 +2887,14 @@ export class HttpServer {
           // BAK-009: 'webhook' is the historical trigger type for a direct call
           // (see RunTriggerContext); what is new is the request id, so the
           // execution this call creates can be found from the access log.
-          { type: 'webhook', source: `POST /functions/${name}`, requestId: ctx.requestId, callerUserId: callerUserIdOf(ctx.principal) }
+          {
+            type: 'webhook',
+            source: `POST /functions/${name}`,
+            requestId: ctx.requestId,
+            callerUserId: callerUserIdOf(ctx.principal),
+            // P137 STK S1: a person's call, so the runner counts it (with the tab's visit id, when the app sent one).
+            journey: { visit: visitIdFrom(ctx.req.headers[VISIT_HEADER]) }
+          }
         );
       } finally {
         if (session) await session.release();
@@ -2654,6 +2913,70 @@ export class HttpServer {
     }
 
     await this.runFunctionIdempotently(ctx, name, request.body, policy, invoke);
+  }
+
+  /**
+   * P138 BOS-002 — a workflow marked `callable`, run for the person who called it.
+   *
+   * The gate has already applied `functions.<id>`'s rule and rate limit (the dispatcher's `function` access kind is
+   * name-keyed, so a workflow meets exactly what a graph function of that name would). Who the run is for comes from
+   * the principal, never from the request: the caller's session (or one minted for a key bound to a person, as the
+   * graph path does), their roles and email. Its record steps act as them, unless the rule says `runAs: "system"`;
+   * the admin credential acts as the app.
+   *
+   * The answer is `{ result }`, the run's `return` (else its last step's output), as a graph function answers. A run
+   * that fails answers the failing step's own words: 400 for a refused or failed step, 504 when it timed out.
+   */
+  private async runCallableWorkflow(ctx: RequestContext, def: WorkflowDefinition, body: unknown): Promise<RunnerResponseLike> {
+    const workflows = this.getWorkflows();
+    if (!workflows) return { statusCode: 503, body: JSON.stringify({ error: 'Workflows are still starting up' }) };
+    const p = ctx.principal;
+    const acting = await sessionForActingKey(this.facade, p);
+    try {
+      const userId = p.kind === 'user' ? p.userId : p.kind === 'apiKey' ? (p.actsAs?.userId ?? '') : p.kind === 'admin' ? (p.userId ?? '') : '';
+      const roles = p.kind === 'user' ? p.roles : p.kind === 'apiKey' ? (p.actsAs?.roles ?? []) : p.kind === 'admin' ? (p.roles ?? []) : [];
+      const header = ctx.req.headers['x-parse-session-token'];
+      const ownToken = p.kind === 'user' ? (Array.isArray(header) ? header[0] : header) : undefined;
+      let email: string | undefined;
+      if (userId) {
+        try {
+          const row = (await this.facade.rawFetch('_User', userId)) as Record<string, unknown> | null;
+          if (row && typeof row.email === 'string') email = row.email;
+        } catch {
+          // The run goes ahead without an email; a step that needs it says so.
+        }
+      }
+      const asApp = p.kind === 'admin' || this.security.config.functions[def.id]?.runAs === 'system';
+      const result = await workflows.runCalled(def, {
+        body,
+        caller: { userId, roles, ...(email ? { email } : {}), ...(acting?.token || ownToken ? { sessionToken: acting?.token || ownToken } : {}), asApp },
+        source: `POST /functions/${def.id}`,
+        requestId: ctx.requestId
+      });
+      if (result.status === 'success') {
+        return { statusCode: 200, body: JSON.stringify({ result: result.output === undefined ? null : result.output }) };
+      }
+      // P138 × P139 (merged 2026-12-11): the workflow asked a person (a `propose` step) and ended waiting. Not a
+      // failure: 202, the proposal it waits on, and no result yet. The decision finishes the run as this caller.
+      if (result.status === 'waiting' && result.waitingOn) {
+        return {
+          statusCode: 202,
+          body: JSON.stringify({ result: null, waiting: { proposalId: result.waitingOn.proposalId, executionId: result.executionId } })
+        };
+      }
+      // OVN1211-VALIDATEPREFIX (n1-kit-stranger, 2026-12-11): a member who left the date out read `Step "check"
+      // rejected the data: Choose a date.; … (the rule could not be evaluated: …)`. When the failed step has words
+      // for the person (a validate step's own rule messages), the answer is those: the first as `error`, all of them
+      // as `messages`. The run record keeps the whole account (`executionId`).
+      const forPerson = result.failedStep?.forPerson;
+      const said = forPerson?.[0] || result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
+      return {
+        statusCode: result.timedOut ? 504 : 400,
+        body: JSON.stringify({ error: said, ...(forPerson ? { messages: forPerson } : {}), executionId: result.executionId })
+      };
+    } finally {
+      if (acting) await acting.release();
+    }
   }
 
   /**
@@ -2860,7 +3183,10 @@ export class HttpServer {
       const sub = (s || {}) as Record<string, unknown>;
       return {
         collection: typeof sub.collection === 'string' ? sub.collection : '',
-        filter: sub.filter && typeof sub.filter === 'object' ? (sub.filter as Record<string, unknown>) : undefined
+        filter: sub.filter && typeof sub.filter === 'object' ? (sub.filter as Record<string, unknown>) : undefined,
+        // P138 BOS-001: the two opt-ins `@nodegx/client` asks for; anything but `true` is not asking.
+        ...(sub.leave === true ? { leave: true } : {}),
+        ...(sub.wire === true ? { wire: true } : {})
       };
     });
 

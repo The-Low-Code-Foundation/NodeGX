@@ -142,6 +142,15 @@ export function patchFileRules(projectDir: string, files: Record<string, unknown
   return { file, before };
 }
 
+/** OVN1212-SIGNUPRULENOTOOL: who may make an account (guests included), kept in nodegx.security.json as the backend holds it. */
+export function patchSignup(projectDir: string, signup: unknown, backendConfig: Record<string, unknown>): { file: string; before: string | null } {
+  const file = path.join(projectDir, PROJECT_RULES_FILE);
+  const before = readText(file);
+  const base = before ? (JSON.parse(before) as Record<string, unknown>) : { ...backendConfig, devOpen: false };
+  writeAtomic(file, serializeV2File({ ...base, signup }, before));
+  return { file, before };
+}
+
 /**
  * Run a backend write, then keep it in the project. `mirror` patches the file from the write's answer;
  * if it throws, `undo` puts the backend back and the call fails saying so. Not this project's backend:
@@ -155,6 +164,17 @@ export async function writeBoth<T>(args: {
   mirror: (projectDir: string, answer: T) => unknown | Promise<unknown>;
   undo: () => Promise<void>;
 }): Promise<{ answer: T; project: ProjectFileNote }> {
+  // GUILD-MCPLOCALONLY: what a deploy carries (rules, permissions, sign-in, automations) lives in the project's files.
+  // Changed on the online app alone, the next deploy would put the project's version back, so it is not changed there.
+  if (args.client.descriptor.deployed) {
+    throw new ToolError(
+      'read-only',
+      `${args.client.descriptor.id} is your app online, and ${args.fileName} is what a deploy puts there. Change it in ` +
+        'the project (the same tool, with no backendId, changes the project and its backend here), then deploy again: ' +
+        '`npx @nodegx/backend deploy cloudflare`.',
+      { backendId: args.client.descriptor.id, file: args.fileName }
+    );
+  }
   const target = projectOf(args.binding, args.client);
   // BKO-005: a change the person made in the file that the agent has not been told of yet stays to be told
   const unseen = args.fileName === PROJECT_AUTOMATIONS_FILE && 'projectDir' in target ? args.binding?.peek()?.automationsSinceSeen() : null;

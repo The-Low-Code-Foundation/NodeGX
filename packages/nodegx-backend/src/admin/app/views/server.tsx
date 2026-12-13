@@ -19,6 +19,7 @@ export const ROUTE_CLASSES: Array<{ id: string; label: string; line: string }> =
   { id: 'files', label: 'Files', line: 'uploads and downloads' },
   { id: 'functions', label: 'Cloud functions', line: 'calls to deployed functions' },
   { id: 'hooks', label: 'Webhooks', line: 'triggers fired from outside' },
+  { id: 'analytics', label: 'Analytics', line: 'the browser script’s batches, per visitor address' },
   { id: 'admin', label: 'This manager', line: 'admin routes and agents' },
   { id: 'public', label: 'Everything else', line: 'health, docs and public pages' }
 ];

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/nodes-v2.json",
+  "componentId": "0a39c255-394b-5736-833c-6bb02ef1f7c5",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "lr_row",
+      "type": "Group",
+      "label": "Evidence",
+      "children": [
+        "lr_head",
+        "lr_text"
+      ],
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "column",
+        "alignItems": "stretch",
+        "paddingTop": "var(--space-1)",
+        "paddingBottom": "var(--space-1)",
+        "paddingLeft": "var(--space-2)",
+        "paddingRight": "var(--space-2)",
+        "borderRadius": "var(--radius-md)",
+        "styleCss": "box-sizing: border-box",
+        "rowGap": "var(--space-0-5)"
+      },
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "lr_time",
+      "type": "Text",
+      "label": "Where it comes from",
+      "parent": "lr_head",
+      "parameters": {
+        "text": "",
+        "fontFamily": "var(--font-mono)",
+        "fontSize": "var(--text-xs)",
+        "color": "var(--muted-foreground)",
+        "sizeMode": "contentSize"
+      },
+      "x": 160,
+      "y": 280
+    },
+    {
+      "id": "lr_name",
+      "type": "Text",
+      "label": "Label",
+      "parent": "lr_head",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-xs)",
+        "fontWeight": "var(--font-semibold)",
+        "color": "var(--muted-foreground)"
+      },
+      "x": 160,
+      "y": 640
+    },
+    {
+      "id": "lr_text",
+      "type": "Text",
+      "label": "Text",
+      "parent": "lr_row",
+      "parameters": {
+        "text": "",
+        "fontSize": "var(--text-sm)",
+        "lineHeight": "var(--leading-normal)",
+        "color": "var(--foreground)"
+      },
+      "x": 160,
+      "y": 760
+    },
+    {
+      "id": "lr_in",
+      "type": "Component Inputs",
+      "label": "The evidence",
+      "ports": [
+        {
+          "name": "label",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "at",
+          "plug": "output",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "plug": "output",
+          "type": "string"
+        }
+      ],
+      "x": 410,
+      "y": 280
+    },
+    {
+      "id": "lr_head",
+      "type": "Group",
+      "label": "Label and where it comes from",
+      "parent": "lr_row",
+      "parameters": {
+        "width": {
+          "value": 100,
+          "unit": "%"
+        },
+        "sizeMode": "contentHeight",
+        "flexDirection": "row",
+        "alignItems": "center",
+        "columnGap": "var(--space-2)"
+      },
+      "metadata": {
+        "comment": "One line above the text: the label on the left, where it comes from on the right."
+      },
+      "children": [
+        "lr_name",
+        "lr_time"
+      ],
+      "x": 100,
+      "y": 160
+    }
+  ],
+  "visualRoots": [
+    "lr_row"
+  ]
+}

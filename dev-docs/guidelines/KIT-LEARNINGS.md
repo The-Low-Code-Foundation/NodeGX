@@ -49,6 +49,8 @@ Where it goes:
 | how a build is run with the person (brief, rounds, what not to build up front, notes) | `profiles/core/skills/nodegx-first-project/SKILL.md` |
 | a game or 3D trap, with symptom → cause → fix | `profiles/core/skills/nodegx-making-a-game/traps.md` (its group) |
 | one of the game traps that cost the most | `nodegx-making-a-game/SKILL.md`, and only by replacing a weaker one |
+| plain code beside a backend: the client library, keys, a script in another language, deciding a proposal in your own page | `profiles/core/skills/nodegx-plain-code-beside/SKILL.md` |
+| putting an app online: the Cloudflare deploy, the online back office, a domain, cleaning up before handing over | `profiles/core/skills/nodegx-putting-it-online/SKILL.md` |
 | NodeGX's own mechanics (a node, the format, the server) | not a skill: the server's guidance or a node's notes (OWN-010's `kit:` route) |
 
 A new skill is a decision for Richard; propose it in the handoff with the entries that would fill it.

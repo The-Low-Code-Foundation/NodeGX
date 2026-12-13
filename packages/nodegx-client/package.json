@@ -1,0 +1,39 @@
+{
+  "name": "@nodegx/client",
+  "version": "0.1.0",
+  "description": "Plain code beside a NodeGX backend: sign-in, records, upsert, functions, files and live updates in one import. No dependencies; browser, Node 18+ and Cloudflare Workers.",
+  "author": "The Low Code Foundation <contact@thelowcodefoundation.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/The-Low-Code-Foundation/NodeGX.git",
+    "directory": "packages/nodegx-client"
+  },
+  "keywords": ["nodegx", "backend", "client", "parse", "cloudflare-workers"],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs && node ../../scripts/licence-reach.mjs @nodegx/client && node ../noodl-mcp/check-pack-paths.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs"
+  }
+}

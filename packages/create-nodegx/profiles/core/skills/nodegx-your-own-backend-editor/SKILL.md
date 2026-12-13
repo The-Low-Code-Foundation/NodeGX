@@ -78,6 +78,8 @@ do when the app has no backend on this computer.
 
 **The admin credential stays in your server.** It opens every row and every rule. A page never holds it. Your page
 asks your server, and your server asks the backend. The NodeGX backend map works this way.
+An editor that only changes the rows of one table (a word list, a price list) needs less: a key for that table alone,
+`create_backend_api_key` with `classes:<Table>:*`, which reads and writes that table and nothing else.
 
 `readFacts` gives you everything at once:
 
@@ -173,6 +175,22 @@ const { total, runs: list } = await runs(since);   // each { name, kind, status,
 A request a rule turned away never ran, so it isn't in that list. Read refusals from the audit:
 `be.get('/admin/audit?action=access.denied')`. Each entry names the caller, the table or function and the rule that
 refused.
+
+### What waits for a person
+
+A workflow with a `propose` step stops until a person approves, edits or rejects what it proposes. Your editor can
+show that inbox and decide from it:
+
+```js
+import { makeProposals } from '@nodegx/backend-kit';
+const inbox = makeProposals({ be });               // as the operator; { be, session } as a signed-in person
+const waiting = await inbox.waiting();
+await inbox.edit(waiting[0].id, { price: 15 }, 'Rounded up');   // or inbox.approve(id), inbox.reject(id, note)
+```
+
+An editor that runs in a page for the person's staff, each signed in with their own account, uses `@nodegx/client`
+in place of the kit: `ngx.proposals.list()`, `approve`, `edit`, `reject` (the `nodegx-plain-code-beside` skill,
+section 4). Both reach the same three routes, and the backend decides who may see and decide each one.
 
 ## Done means PASS
 

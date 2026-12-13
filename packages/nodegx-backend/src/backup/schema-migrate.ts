@@ -534,7 +534,10 @@ export async function applySchema(
     // FED-002: a promoted table arrives with its constraints or the promotion
     // has moved a guarantee into a hope. The table is one statement old, so no
     // unique declaration can be refused by data here.
-    applyIndexes(sm, t.name, t.indexes, result, false);
+    // W3SC-FIRSTDEPLOYNOUNIQUE: in the shape the changed-table path sends. A project file holds each index as a
+    // backend exports it (`name`, `built`, `declared`), and `reconcileIndexes` refuses a key it does not know, so a
+    // first deploy made the table without its unique rule.
+    applyIndexes(sm, t.name, normalizeForDiff(t.indexes), result, false);
     applyChecks(sm, t.name, t.checks, result, false);
   }
   for (const c of diff.tables.changed) {

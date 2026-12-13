@@ -1,0 +1,1 @@
+Thanks! One more thing. The one thing I'll change in the game is the list of words it picks from. Make me a little editor of my own for that: a page where I see the words, add and remove some, and see the game with them, without asking you each time. Keep it small, and add to REPORT.md how I open it.

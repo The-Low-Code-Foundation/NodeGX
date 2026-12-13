@@ -490,3 +490,17 @@ export function entryModuleDirs(entry: ResolvedEntry): string[] {
     return [];
   }
 }
+
+/**
+ * W3SC-SHELFNAMEDNOTSHIPPED — the design guidance without its shelf steps, for a server with no library on disk
+ * (`npx @nodegx/mcp`). The shelf tools are not registered there (P112-OWN018-NOLIBRARY), and the guidance still said
+ * "Call `list_library`": the script stranger did, and was answered "This server has no tool named list_library".
+ * The doctrine is the editor's own text, so the steps are cut here and not in it.
+ */
+export function withoutShelfSteps(doctrine: string): string {
+  return doctrine
+    .replace('the look, then the screens, then the shelf, then the components', 'the look, then the screens, then the components')
+    .replace(/Then plan the components\. Then, before authoring the first leaf:\n\n3\. \*\*The shelf\.\*\*[\s\S]*?\n4\. \*\*And when you have built something good, put it back\.\*\*[\s\S]*?\n\n(?=\*\*Why this is an order)/, 'Then plan the components, and author them.\n\n')
+    .replace(/\*\*Why the shelf is a step and not a footnote\.\*\*[\s\S]*?\n\n(?=\*\*And why step 4)/, '')
+    .replace(/\*\*And why step 4 is what makes step 3 worth anything\.\*\*[\s\S]*?\n\n(?=\*\*What "settled" means)/, '');
+}

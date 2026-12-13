@@ -90,12 +90,57 @@ export interface CheckTypographyHierarchyOptions {
    * check must stay quiet about.
    */
   connectedInputs?: ReadonlySet<string>;
+  /**
+   * P123-GH-LINTWEIGHT — which of the project's styles set a weight. **Omitted means "no style information"**, and a
+   * node that wears a style (a named `variant`, or a `textStyle`) then counts as weighted: the check cannot see the
+   * style, so it does not say the page sets nothing. Greenhouse's Plant page was called unstyled while every one of its
+   * 13 texts wore a style that set its weight.
+   */
+  styleWeights?: StyleWeights;
 }
 
-function hasWeight(node: ParameterizedNode, connected: ReadonlySet<string> | undefined): boolean {
-  const value = node.parameters?.['fontWeight'];
-  if (value !== undefined && value !== null && value !== '') return true;
-  return !!connected?.has(`${node.id}::fontWeight`);
+/**
+ * The project's styles that set `fontWeight`, read from `nodegx.styles.json`.
+ *
+ * `variants` holds `` `${typename}::${name}` `` for each variant whose parameters set it, with an empty name for a
+ * type's element style (a variant with no name dresses every node of its type that names none). `textStyles` holds
+ * the names of the text styles that set it.
+ */
+export interface StyleWeights {
+  variants: ReadonlySet<string>;
+  textStyles: ReadonlySet<string>;
+}
+
+/** A node as this check reads it: its own parameters, and the style it wears. */
+export type WeightedNode = ParameterizedNode & { variant?: string | null };
+
+function setsWeight(params: Record<string, unknown> | null | undefined): boolean {
+  const value = params?.['fontWeight'];
+  return value !== undefined && value !== null && value !== '';
+}
+
+/** {@link StyleWeights} from a styles file's `variants` and `textStyles`. */
+export function styleWeightsOf(styles: {
+  variants?: ReadonlyArray<{ name?: string | null; typename?: string; parameters?: Record<string, unknown> | null }>;
+  textStyles?: Record<string, Record<string, unknown> | null | undefined>;
+} | null | undefined): StyleWeights {
+  const variants = new Set<string>();
+  for (const v of styles?.variants ?? []) {
+    if (v && typeof v.typename === 'string' && setsWeight(v.parameters)) variants.add(`${v.typename}::${v.name ?? ''}`);
+  }
+  const textStyles = new Set<string>();
+  for (const [name, style] of Object.entries(styles?.textStyles ?? {})) if (setsWeight(style)) textStyles.add(name);
+  return { variants, textStyles };
+}
+
+function hasWeight(node: WeightedNode, connected: ReadonlySet<string> | undefined, styles: StyleWeights | undefined): boolean {
+  if (setsWeight(node.parameters)) return true;
+  if (connected?.has(`${node.id}::fontWeight`)) return true;
+  const variant = typeof node.variant === 'string' ? node.variant : '';
+  const textStyle = node.parameters?.['textStyle'];
+  if (!styles) return variant !== '' || (typeof textStyle === 'string' && textStyle !== '');
+  if (typeof textStyle === 'string' && styles.textStyles.has(textStyle)) return true;
+  return styles.variants.has(`${node.type}::${variant}`);
 }
 
 /**
@@ -108,24 +153,24 @@ function hasWeight(node: ParameterizedNode, connected: ReadonlySet<string> | und
  * `checkPageShape` already use.
  */
 export function checkTypographyHierarchy(
-  nodes: readonly ParameterizedNode[],
+  nodes: readonly WeightedNode[],
   options: CheckTypographyHierarchyOptions
 ): Diagnostic[] {
-  const { component, connectedInputs } = options;
+  const { component, connectedInputs, styleWeights } = options;
 
   const page = nodes.find((n) => n.type === PAGE_NODE_TYPE);
   if (!page) return [];
 
   const textNodes = nodes.filter((n) => TEXT_WEIGHT_TYPES.has(n.type));
   if (textNodes.length < MIN_TEXT_NODES) return [];
-  if (textNodes.some((n) => hasWeight(n, connectedInputs))) return [];
+  if (textNodes.some((n) => hasWeight(n, connectedInputs, styleWeights))) return [];
 
   return [
     {
       code: DiagnosticCode.MonotoneTypography,
       severity: 'info',
       message:
-        `None of this page's ${textNodes.length} text nodes sets fontWeight, so every word on it renders at the ` +
+        `None of this page's ${textNodes.length} text nodes sets fontWeight, itself or through a style, so every word on it renders at the ` +
         'same weight and nothing is emphasised over anything else — which is what an unstyled page measures ' +
         'like. Set it explicitly where the hierarchy lives: var(--font-bold) on the one display headline, ' +
         'var(--font-semibold) on section headings and card titles, and leave body text alone.',

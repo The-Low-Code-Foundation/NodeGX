@@ -79,8 +79,12 @@ function services(stepId: string): CloudServices {
   return s;
 }
 
-/** On unless the workflow says `false` (R5: on by default). */
+/**
+ * On unless the workflow says `false` (R5: on by default). A run someone CALLED (P138 BOS-002) is the exception: it
+ * acts as its caller, or as the app only where the function's rule in `nodegx.security.json` says `runAs: "system"`.
+ */
 export function ignoresPrivacyRules(ctx: StepExecContext): boolean {
+  if (ctx.caller) return ctx.caller.asApp;
   return ctx.workflow.ignorePrivacyRules !== false;
 }
 
@@ -239,6 +243,9 @@ async function call(
       headers['x-parse-master-key'] = svc.masterKey;
       // HLT-023: the run header is honoured only beside the app's key, so a visitor's request is charged as one.
       if (runId) headers['x-nodegx-run'] = runId;
+    } else if (ctx.caller?.sessionToken) {
+      // P138 BOS-002: as the person who called the run, so the tables' rules and a row's owner apply to them.
+      headers['x-parse-session-token'] = ctx.caller.sessionToken;
     }
     // P115 HST-010: the backend's own transport when the host handed one (a Worker: in-process), else the global one.
     const res = await ((svc.fetch ?? globalThis.fetch) as unknown as Fetch)(svc.endpoint + path, {
@@ -258,16 +265,27 @@ async function call(
   };
   const runner = asApp ? getRunner() : null;
   if (!runner) return send();
-  return runner.functionRuns.within(`workflow:${ctx.workflow.id}/${ctx.step.id}`, () => send(runner.functionRuns.currentRunId()));
+  // OVN1211-SYSTEMRUNOWNER (n1-kit-stranger, 2026-12-11): a called workflow with `runAs: "system"` made the member's
+  // booking with no ACL, so under the locked defaults the member who booked couldn't see it. The run carries the
+  // signed-in caller, the way a cloud function's does (P112-OWN026-OPENSTAT, Richard 2026-10-25: the caller owns it),
+  // so a record it creates in a creator-owned table is the caller's. A step shares one by saying so: an `ACL` field of
+  // its own, or a table whose rules set `creatorOwns: false`.
+  return runner.functionRuns.within(
+    `workflow:${ctx.workflow.id}/${ctx.step.id}`,
+    () => send(runner.functionRuns.currentRunId()),
+    ctx.caller?.userId || undefined
+  );
 }
 
 /** A non-2xx answer as a step failure, in the backend's own words, saying who the step acted as. */
 function refused(ctx: StepExecContext, what: string, res: { status: number; json: Record<string, unknown> }): StepExecutionError {
   const said = typeof res.json.error === 'string' ? res.json.error : JSON.stringify(res.json);
-  const who =
-    !ignoresPrivacyRules(ctx) && (res.status === 401 || res.status === 403 || res.status === 404)
-      ? ' The step acted as a visitor because this workflow\'s "Ignore privacy rules" is off.'
-      : '';
+  const denied = !ignoresPrivacyRules(ctx) && (res.status === 401 || res.status === 403 || res.status === 404);
+  const who = !denied
+    ? ''
+    : ctx.caller
+      ? ' The step acted as the person who called the workflow, so the table\'s rules for them decided.'
+      : ' The step acted as a visitor because this workflow\'s "Ignore privacy rules" is off.';
   return new StepExecutionError(`Step "${ctx.step.id}" could not ${what}: ${said} (${res.status}).${who}`, res.status);
 }
 

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/component-v2.json",
+  "id": "7f23115b-7ed4-5364-81ad-8a2a8f51956d",
+  "name": "ProposalCard",
+  "path": "/Rows/ProposalCard",
+  "type": "visual",
+  "created": "2026-11-17T14:20:39.596Z",
+  "modified": "2026-12-04T09:49:40.000Z",
+  "modifiedBy": "noodl-mcp",
+  "description": "One proposal with its kind, its status and the person's buttons: Confirm, Later (with a note on what would settle it), Reject. A click selects it (Noodl.Variables.reviewSelected); every decision goes through window.reviewDecide, which the Review page sets."
+}

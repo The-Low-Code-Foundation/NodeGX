@@ -1,5 +1,7 @@
 # Phase 137: Where people get stuck
 
+> **Ruled 2026-12-13** ([RULINGS.md](../../rulings/RULINGS.md), #18 and #34): R11–R17, R19–R27 and R29 stay as built (R17 and R22 are small follow-ups), and R28 is "drop the address from the log line of the two analytics routes" (a task). Nothing owed remains.
+
 **Scoped:** 2026-12-09, at HEAD `b169a5ff3` on `cline-dev`, from Richard's ruling of the same day (the five points
 are in [BRIEF.md](BRIEF.md)). **State:** 📋 SCOPED, **§8 ruled 2026-12-09 (all ten as recommended)**, on `BOARD.md`
 under lane 9: S1 only, after the D9 backend audit's first findings (R9). **Prefix:** `STK`. **Read first:** [BRIEF.md](BRIEF.md), then §0 for the words and §2 for what the code already
@@ -381,3 +383,162 @@ cell is now the ruling.
   events, but none of them answers "where do people get stuck".
 - **A standalone collector** for non-NodeGX backends (R8).
 - **Exporting to other analytics tools.** The data stays in the app's backend.
+
+---
+
+## 10. Session log
+
+### S1, session 1 (2026-12-11, branch `s5-stuck-s1` from `backend-first`, not merged)
+
+**S1's "done when" holds on both targets.** I ran the same scripted run on each: 30 checkouts with known refusals,
+15 followed orders, 7 failed sign-ins, 2 refused sign-ups, 5 reads refused by a rule, and a saved "Checkout" funnel.
+
+- **Node:** `packages/nodegx-backend/tests/p137-stk-s1-marketplace.test.ts` starts the real service over HTTP. It runs
+  the marketplace template's own functions under its own `nodegx.security.json`. 11 tests: the counts, the reasons,
+  "fewer than 5" with its text hidden, the column test (§3.8), the run record of a refusal, and the audited funnel routes.
+- **Cloudflare (workerd `--local`):** `s1/drive-checkouts.mjs --check` against `deploy.mjs <copy of
+  templates/marketplace> --local` reports *CHECK PASSED: every count is what the run put in.* The Worker's
+  `GET /admin/schema` does not list the `_nodegx_*` tables. A dump of those tables from the Durable Object's own
+  database finds no IP address and no value a person typed. The one stored text is a refusal reason, kept as R6 says,
+  and the readout hides it. Journeys on that Worker: `s1/journeys-on-workerd.jpg`.
+- **The MCP tool** (`where_do_people_get_stuck`, in noodl-mcp's deferred backend group): `packages/noodl-mcp/tests/
+  p137StuckTool.test.ts`, with 3 tests against a stand-in backend. Its opt-in live arm returned the run's counts from
+  the workerd Worker (4/4).
+
+**What was built** (new files unless marked):
+
+| part | where |
+|---|---|
+| the event shapes, visit id (`X-Nodegx-Visit`, UUID only), duration buckets | `src/analytics/events.ts` |
+| the store: `<dataDir>/analytics.sqlite` on Node, the object's one database on a Worker; `_nodegx_event_batches`, `_nodegx_daily`, `_nodegx_funnels`; the daily row cap | `src/analytics/AnalyticsStore.ts`, `rollup.ts` |
+| the small-group guard (rebuilt from `_library/prefabs/min-count-disclosure-guard`): one `serve()` choke point, a registry, hidden rows merged per function | `src/analytics/guard.ts` |
+| the readout and its one sentence; the only caller of `store.totals()` | `src/analytics/reads.ts` |
+| the nightly sweep as a `CronScheduler` user (`20 3 * * *`, a maintenance run record, wake mode on a Worker) | `src/analytics/AnalyticsSubsystem.ts` |
+| sign-up, failed sign-in, rule refusal and 5xx signals from the request's finish hook | `src/analytics/httpSignals.ts`; `src/server/HttpServer.ts` (changed) |
+| function calls and how they ended; the refusal marker, so a refusal's run record says `HTTP 400 refused: <reason>` and `refused: true` (§7.1 fixed) | `src/workflow/WorkflowRunner.ts` (changed); `noodl-viewer-cloud/src/nodes/cloud/response.ts` (changed, `refused: true` on the failure payload) |
+| admin routes: `GET admin/analytics`, `GET/POST admin/analytics/funnels`, `DELETE admin/analytics/funnels/:id` (saves and deletes audited) | `src/analytics/routes.ts` |
+| Journeys, "Where people get stuck", under Activity in the nav; it declares its routes in `JOURNEYS_PAGE_ACCESS` | `src/admin/app/views/journeys.tsx` |
+| the MCP tool | `packages/noodl-mcp/src/tools/backendTools.ts` (changed) |
+
+**Tests:** 29 new in the backend (marketplace 11, guard 12, Journeys view 6) and 3 (+1 opt-in) in noodl-mcp, all
+green. Neighbouring suites are green as well: 176 backend tests in 13 suites, all 222 admin-app tests, noodl-mcp's
+disclosure and provision tests (31), and the viewer-cloud Response tests. Two pins changed, each with its reason: the
+admin route tally in `ops-rate-limit.test.ts` (106 → 110, four new admin routes) and the failure payload in
+`response-node.test.ts`. A mutant check made the guard hide only 1–3 instead of 1–4, and the guard test went red.
+
+**§7 re-measured:** rows 3, 5, 6 and 9 of §2 hold as written. §7.1 is fixed here. §7.2 and §7.3 belong to S2/S3 and
+weren't touched. §7.4 (unaudited sign-ins) is left to the D9 audit: S1 *counts* failed sign-ins and doesn't audit them.
+§7.5 is avoided by the `_nodegx_` names, which `listTables` already skips. R4 holds on Node: the backup's
+`CONFIG_FILES` allow-list leaves out `analytics.sqlite` and `analytics.json`.
+
+**Logged:** `dev-docs/bugs/p137-stk-localdevviewer-…` (low, needs-ruling). A local Cloudflare run refuses the
+checkout's development viewer, saying its source would be "readable by anyone", but nothing is published.
+
+### New rulings S1 raised (with my recommendation)
+
+| # | the question | recommended |
+|---|---|---|
+| **R11** | Until S2's script sends a visit id, the server sees no visit. **What does the guard count a call without one as?** | **A visit of its own** (built). The other choice is to hide every visitless group, which would hide almost everything until S2. The cost: one person who repeats the same refusal 5 times without a visit id makes their reason show. The text is still only what the function said, so no person is named. Re-ask when S2 lands, since its script sends the id. |
+| **R12** | **Two published numbers can be subtracted.** "placeOrder refused" minus the visible reasons gives the calls behind the hidden ones, and the 30-day view minus the 7-day view gives the earlier days. | **Accept and name it**, as built (the guard's docblock works it through). What it reveals is a number of calls, never a reason's text or a person. The page is admin-only, and it is the owner's own data. Re-ask before any non-admin role sees Journeys (see R14). |
+| **R13** | The nightly sweep runs at **03:20 server-local time** (UTC on a Worker). | Accept. Nobody reads it at that hour, and it makes a run record ("analytics-sweep") in Runs. |
+| **R14** | **Who sees Journeys?** | **Admin only for now** (the routes are `kind: 'admin'`). The page declares `JOURNEYS_PAGE_ACCESS = { reads, writes, shows: 'aggregates' }` so that s3's role-generic page access can offer it to a staff role later. Re-ask R12 first. |
+| **R15** | **Not counted in S1:** sign-ups through OAuth or a magic link, and row-level refusals that answer 404 (by design they look like "not found"). | Leave them out until someone asks. The 404 case can't be counted without breaking what the 404 hides. |
+| **R16** | **Saved funnels are not in backups** (they live in `analytics.sqlite`, which R4 keeps out). | Accept. A funnel is two to twelve function names and quick to redraw. If that changes, move funnel definitions into a settings JSON the backup carries. |
+| **R17** | **The deployed backend's own `/mcp` endpoint** (scoped keys) doesn't have the tool yet. Only noodl-mcp (Claude Desktop, Studio) has it. | A small follow-up after S1 is judged: one read tool on `toolSurface.ts`, behind a read scope. |
+| **R18** | `analytics.json` has a `serverSignals` switch (default on, R7), with **no button for it yet**. | Add the switch to the Journeys page in S2, beside the browser script's own switch, so both are in one place. |
+
+### S2, session 1 (2026-12-11, branch `w2-stuck-s2` from `backend-first`, not merged)
+
+**S2's "done when" holds on both targets, in real Chrome.** `s2/drive-senders.mjs` runs the conformance journey (23
+visits: 6 browse, 5 hesitate, 7 refused, 5 buy) in headless Chrome, with real mouse events and typing and a fresh tab
+per visit, from two senders that are not NodeGX:
+
+| sender | Node backend | Cloudflare (workerd `--local`) |
+|---|---|---|
+| plain HTML, one `<script src="<backend>/analytics.js">` tag, a real page load per page | CHECK PASSED | CHECK PASSED |
+| Vite React shop (React Router, client-side navigation), `import where from '@nodegx/where-contract/browser/nodegx-where.js'` | CHECK PASSED | CHECK PASSED |
+
+"CHECK PASSED" means the readout is exactly what `conformance/expected-daily.json` says: the linked funnel
+`/basket → /delivery → placeOrder → /thanks` reached by 23 → 17 → 12 → 5 visits, most stopping at placeOrder (7 of 12,
+"Say where it goes.", 14 calls); 7 visits refused twice and 5 blocked twice ("trying again and failing"); the rage click
+on /thanks; the JS error (from a React click handler too); the blocked submits naming `phone`; the pages, with
+`/product/:id` never the real id. Journeys on the Worker: `s2/journeys-linked-funnel-workerd.jpg`.
+
+- **§3.8, on what was written:** `s2/scan-collector.mjs` reads every cell of the collector's three tables (Node's
+  `analytics.sqlite`, and a copy of each Worker's Durable Object database) for what the visitor typed, the arrival
+  link's query and fragment, the product's id, an address, a user agent: nothing, on all four runs. Its control (told
+  to forbid `placeOrder`) fails, so the absence means something. The jest arm scans every column too.
+- **The cap on a real Worker:** `s2/drive-cap.mjs` (local Workers only) sent 20,020 batches. All were answered 204, and
+  counting stopped at exactly 20,000 rows written (the Worker's share, R5), 69 dropped. Journeys shows "Counting
+  stopped at 22:00 UTC today…".
+- **GPC and opt-out send nothing:** jsdom (inline tag and `start()`), and end to end on the shipped marketplace (no
+  beacon, no `X-Nodegx-Visit` on the app's own call, no row with a visit). `storage: 'none'` counts but links nothing.
+- **How the React app was run:** copied to the scratchpad (never a workspace), `npm pack` of the contract,
+  `npm install ../where-contract.tgz && npx vite build` with Node 22, served by the drive from its own origin. Its
+  lockfile is kept in `conformance/react-shop/` as a fixture. The package README gives the commands.
+
+**What the real browser found that jsdom could not** (`dev-docs/bugs/p137-stk-s2-fieldclick-…`, fixed): a person
+clicks each field before typing, and the script took the delivery form's `data-step` for a control. Every field click
+was a "click on delivery" (34 too many), and three fields in a second made a rage click. Now a click into a text field
+is typing, and a form's own `data-step` names the form, not a control. Each guard has a test that goes red without it.
+
+**What was built:**
+
+| part | where |
+|---|---|
+| `@nodegx/where-contract` (new, MIT, no dependencies): the one event list, limits, `validateBatch` (strict, rebuilds the batch from named fields), `normalisePath`, funnel steps (`/page/*`, `click:Name`, a function) and `stepsReached` | `packages/nodegx-where-contract/src/index.ts` |
+| the browser script (UMD, no framework, 19 KB source, 9.8 KB minified, 4.1 KB gzipped): page views, clicks, rage clicks, submits (names, never values), JS errors; the visit id in the real `sessionStorage`; `storage: 'none'`; GPC and `optOut()` do nothing at all; `sendBeacon` as `text/plain` (no preflight), `fetch` keepalive as the fallback | `packages/nodegx-where-contract/browser/nodegx-where.js` (+ `src/whereScript.ts`, generated) |
+| the conformance journey, its expected rows, the plain-HTML and React shops, a jsdom page harness | `packages/nodegx-where-contract/conformance/` |
+| `POST analytics/events`: always 204 (garbage, too big, another app, a server event, off, rate-limited, over the cap), off by default (R7), the app id must be this backend's, one row per batch under the cap | `src/analytics/routes.ts`, `AnalyticsSubsystem.ts`, `AnalyticsStore.ts`; `src/server/HttpServer.ts` |
+| `GET analytics.js`: the script with this backend's app id baked in (it starts itself), or a no-op while the switch is off | the same |
+| `POST admin/analytics/settings`: the two switches (R18), audited as `analytics.settings.update` | the same; `src/ops/audit-actions.ts` |
+| the `analytics` rate class (300/min, burst 100, per address, in memory), shown on the Server page | `src/ops/model.ts`, `rate-limit.ts`; `src/admin/app/views/server.tsx` |
+| linked funnels: per day per visit, ordered by `at − dt`, rolled into `_nodegx_daily`, rebuilt from the rolled raw rows when a funnel is saved or changed; repeat-failed (a form, a function) counted in visits | `src/analytics/rollup.ts`, `AnalyticsStore.ts`, `reads.ts` |
+| the guard for every browser row: a hidden page, click, form or error row keeps NO label and they merge into one | `src/analytics/guard.ts` |
+| Journeys: the linked funnel (reached it, went no further, "most people stop here"), on the pages, the two switches and the tag to paste, the cap's notice; the funnel editor takes pages seen, functions, or a typed step | `src/admin/app/views/journeys.tsx` |
+
+**Routes added (3):** `POST analytics/events` (access `ingest`, class `analytics`), `GET analytics.js` (public),
+`POST admin/analytics/settings` (admin). The tally in `tests/ops-rate-limit.test.ts` on this branch: admin 121,
+analytics 1, auth 20, data 25, files 4, functions 1, hooks 1, public 14, realtime 2. Recount it at the merge. The
+Worker routes both new public paths on its own (`routeFamilies` reads the route table).
+
+**Tests:** `@nodegx/where-contract` 62 (contract 41, script 21). Backend: `p137-stk-s2-browser` 16 (the jsdom plain
+arm on the shipped marketplace over HTTP, conformance, §3.8, GPC, opt-out, no-storage, the ingest route, the cap), guard
++1, Journeys view +4. All p137 suites, ops-rate-limit and storage-views pass (89), the whole admin app passes (236), and
+noodl-mcp's backendTools and p137StuckTool pass (35, 1 skipped). `npm run typecheck` is clean, and so is the contract's
+`tsc`. Two pins changed, each with its reason: the route tally, and the Server page's rate classes (7 → 8). The MCP test
+now expects the `analytics` policy.
+
+**Mutants** (applied from a saved copy, one test file each). All went red: the validator accepting an unknown field (batch
+or event); the script keeping the query; ignoring GPC (in the contract and end to end); ignoring opt-out; keeping a
+visit id with `storage: 'none'`; merging quick blocked attempts; counting a field click; a form's `data-step` as a
+control; ingest answering 200; ingest not checking the app; the per-visit order by write order, or by receipt time
+instead of `at − dt`; funnel steps counted out of order (the contract test); the guard keeping labels on a hidden
+browser row. One survived, and it is equivalent: storing the raw body instead of the rebuilt batch, because the
+validator is strict (an unknown field is refused), so the two hold the same fields.
+
+**§7 re-measured:** §2 row 8 holds: `X-Nodegx-Visit` is in the allowed headers, and CORS `*` let both cross-origin
+shops call `placeOrder` with it, in real Chrome, on both targets. Row 4: the Worker's share is 20,000 rows, measured
+above. Row 7: the backend logs addresses elsewhere, and the collector stores none (scanned). §7.2 (`NoodlApp_Navigated`) and §7.3
+(`sessionStorageArea`) belong to S3's adapter. The script itself uses the real `sessionStorage`, and a test proves it.
+Fresh objectIds on Node are UUIDs, so the id rule caught all 300 sampled.
+
+**Merge notes** (also in the shared notes folder): the new workspace needs `npm install` at the merge (its lock entries
+are in, and `lockfile:check` passes). A worktree needs `node_modules/@nodegx/where-contract` linked. The backend's jest
+maps `@nodegx/where-contract` to source. `dist/` in this worktree is local, not the primary checkout's.
+
+### New rulings S2 raised (with my recommendation)
+
+| # | the question | recommended |
+|---|---|---|
+| **R19** | R11, re-asked now that the script sends a visit id: a call that carries none (an app that doesn't add `where.headers()`, a script call) still counts as **a visit of its own**. | **Keep it** (as built). Otherwise a plain app that skips the one line disappears from every count. A linked funnel counts only visits with an id, and says so under the table. |
+| **R20** | **When is `@nodegx/where-contract` published to npm** (R3)? Its `main` is TypeScript today, so it needs a small build (CJS, ESM, types). | **At the end of S3**, so the NodeGX adapter, the exports and the two senders here ship from one version. Until then the backend serves the script, and nothing needs npm. |
+| **R21** | §3.3 said **"about 3 KB minified"**. The script is 9.8 KB minified, 4.1 KB gzipped (19 KB with its comments). | **Accept the size, and serve a minified copy** at `/analytics.js` (made at build time; the package keeps the commented source). 4 KB on the wire is still smaller than any analytics library. |
+| **R22** | The **id rule is a heuristic**. It catches digits, UUIDs, hex, long mixed tokens and anything with `@` (all 300 fresh objectIds). It misses a 10-letter Parse-style id with no digit, and a slug that is a name (`/u/abena-owusu`). | **Add a `paths` option** (`['/u/:id', '/product/:id']`, and `data-paths` on the tag), whose patterns always win over the heuristic. In S3 the NodeGX adapter passes the router's own page parameters. Say in the docs that `pageName(url)` is the escape hatch. |
+| **R23** | **When is a funnel "linked"?** As built: once its first step was reached by at least 5 visits that carried an id. Below that, Journeys shows S1's calls view. | **Accept.** Under 5 visits the guard would hide the reach anyway. |
+| **R24** | A JS error's **file and line** are kept in the raw rows only (30 days). The daily totals group by page and message. | **Accept.** A file name can carry a build hash, which would split the totals for nothing. |
+| **R25** | **Saving or changing a funnel re-reads up to 30 days of raw rows.** On a Worker at the cap that is up to 600,000 rows read, about 12% of a free day's 5M. | **Accept.** Saving a funnel is rare. If a builder edits often, cap the rebuild at 7 days and say so in the editor. |
+| **R26** | The **`analytics` rate class**: 300 batches a minute per address, burst 100. A rate-limited batch is still answered 204, and counted as `rateLimited`. | **Accept.** A school or office behind one address (30 people, one batch every 10 s each) stays well inside it. |
+| **R27** | **Switching the script on is one switch** on Journeys. R7 said "until the builder switches it on **and picks a country profile**", and the profiles are S5. | **The switch alone until S5.** S5 puts the profile choice beside it, and makes it a step of switching on. |
+| **R28** | §3.8 says IP addresses are **never stored, anywhere**. The collector stores none. But the backend's request log line (§2 row 7) carries `ip` for `POST analytics/events`, as it does for every route, and on Cloudflare the Worker's logs may be kept. | **Drop `ip` from the access log line for `analytics/events` and `analytics.js`.** The rate limiter keeps using it in memory. It is a two-line change, which I didn't make without your word, because it changes a log every operator reads. |
+| **R29** | **The backend now owns `/analytics/…` and `/analytics.js` on the app's own address.** Route families come from the route table, so on a Worker and with Node `--serve-app`, an app page at `/analytics` (a builder's own "Analytics" page) would reach the backend instead. No shipped template has one (checked). | **Keep the plain name** (§3.3 ruled it, against hiding from blockers), and have `validate_project` warn about a page whose path starts `/analytics`, saying why. A rename later would break every pasted tag. |

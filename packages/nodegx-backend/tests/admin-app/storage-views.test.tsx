@@ -26,6 +26,7 @@ import { SearchView, textFields } from '../../src/admin/app/views/search';
 import { ServerView, listsProblem, proxyProblem } from '../../src/admin/app/views/server';
 import { AuditView } from '../../src/admin/app/views/audit';
 import { NAV } from '../../src/admin/app/nav';
+import { OFFICE_VIEW, officeGroup } from '../../src/admin/app/office';
 import { VIEWS } from '../../src/admin/app/views';
 
 // ------------------------------------------------------------ the backend --
@@ -230,7 +231,10 @@ describe('BMG-011 pure rules', () => {
     const ids = VIEWS.map((v) => v.id);
     for (const id of ['secrets', 'search', 'server', 'audit', 'files', 'backups']) expect(ids).toContain(id);
     const navIds = NAV.reduce<string[]>((all, g) => all.concat(g.entries.map((e) => e.id)), []);
-    expect(navIds).toEqual(ids);
+    // P140 SBO-003: the office view has no fixed nav entry — its entries are built per person from the
+    // collections their role was given (officeGroup) — so it is the one registered view the static NAV lacks.
+    expect([...navIds, OFFICE_VIEW]).toEqual(ids);
+    expect(officeGroup({ pages: [], collections: { Order: { fields: null, edit: [], create: false, delete: false } } } as any)!.entries.map((e) => e.id)).toEqual([OFFICE_VIEW]);
     expect(NAV.find((g) => g.label === 'Activity')!.entries[0].label).toBe('Activity');
   });
 });
@@ -471,7 +475,8 @@ describe('BMG-011 Server page', () => {
     click(q(root, '#save-cors'));
     await settle(20);
     expect(sent('PUT', /\/admin\/ops$/)[0].body).toEqual({ cors: { origins: ['https://app.example.com'], credentials: false } });
-    expect(qa(root, '#rate-table .list-row[data-class]').length).toBe(7);
+    // 8 since P137 STK S2: `analytics`, the browser script's batches.
+    expect(qa(root, '#rate-table .list-row[data-class]').length).toBe(8);
     expect(text(q(root, '#metrics-url'))).toMatch(/\/metrics$/);
     unmount(root);
   });

@@ -112,6 +112,7 @@ describe('BWF-004 each formula computes, and fails loudly in its own words', () 
     ],
     ['multiply', fn('multiply', p('body.price'), 2), 25, fn('multiply', 2, true), /"Multiply" needs a number/],
     ['divide', fn('divide', 9, 4), 2.25, fn('divide', 1, 0), /"Divide" cannot divide by zero/],
+    ['remainder', fn('remainder', 17, 5), 2, fn('remainder', 1, 0), /"Remainder" cannot divide by zero/],
     ['round', fn('round', 2.345, 2), 2.35, fn('round', 2.3, 1.5), /"Round" needs a whole number from 0 to 10/],
     [
       'min',

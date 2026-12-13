@@ -225,8 +225,8 @@ describe('the declaration and the code are the same declaration', () => {
 });
 
 describe('the neutral filter is read the same way for every dialect', () => {
-  it('refuses a node with two keys', () => {
-    expect(() => parseFilterNode({ a: { equalTo: 1 }, b: { equalTo: 2 } } as Filter)).toThrow(/exactly one key/);
+  it('reads a node with two keys as an `and` of both (OVN1212-RECORDSFILTERONEKEY)', () => {
+    expect(parseFilterNode({ a: { equalTo: 1 }, b: { equalTo: 2 } } as Filter)).toMatchObject({ kind: 'group', combinator: 'and' });
   });
 
   it('refuses a leaf with two operators instead of silently taking the first', () => {

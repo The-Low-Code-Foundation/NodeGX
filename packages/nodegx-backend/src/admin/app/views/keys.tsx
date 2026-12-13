@@ -12,8 +12,9 @@ import { Drawer, EmptyState, Picker } from '../composers';
 import { ago, when } from '../format';
 import { navigate } from '../router';
 import { ActionCell, Btn, Check, Chip, Field, Gap, Hint, Notice, Page, Row, Table, WriteBtn, confirmDestructive, copyText, fail, toast } from '../ui';
-import { ScopeChoice, NOTHING, fromScopes, isEmptyChoice, describeScopes, toScopes } from '../scopes';
+import { ScopeChoice, NOTHING, fromScopes, isEmptyChoice, describeScopes, tableScopeWords, toScopes } from '../scopes';
 import type { ViewProps } from './index';
+import { ConnectionsSection } from './connections';
 
 interface ApiKey {
   objectId: string;
@@ -144,6 +145,8 @@ export function KeysView({ params }: ViewProps) {
           )}
         />
       ) : null}
+      <Gap />
+      <ConnectionsSection />
       {opened === 'new' || editing ? (
         <KeyDrawer
           key={opened}
@@ -317,7 +320,7 @@ export interface ScopePickerProps {
 }
 
 /**
- * Two groups of boxes with a select-all each. Data: read, write. Functions:
+ * Two groups of boxes with a select-all each. Data: read, write, delete. Functions:
  * "any" is the select-all and greys the named list. Names a stored key still
  * carries but the backend no longer serves stay ticked and say so, so that
  * saving the form does not silently drop them.
@@ -326,7 +329,7 @@ export function ScopePicker({ choice, onChange, functions, disabled }: ScopePick
   const served = functions || [];
   const gone = choice.functions.filter((n) => served.indexOf(n) === -1);
   const names = served.concat(gone);
-  const allData = choice.read && choice.write;
+  const allData = choice.read && choice.write && !!choice.delete;
 
   const setFn = (name: string, on: boolean) => {
     const next = choice.functions.filter((n) => n !== name);
@@ -344,11 +347,11 @@ export function ScopePicker({ choice, onChange, functions, disabled }: ScopePick
             checked={allData}
             disabled={disabled}
             ref={(el) => {
-              if (el) el.indeterminate = !allData && (choice.read || choice.write);
+              if (el) el.indeterminate = !allData && (choice.read || choice.write || !!choice.delete);
             }}
             onChange={(e) => {
               const on = (e.currentTarget as HTMLInputElement).checked;
-              onChange({ ...choice, read: on, write: on });
+              onChange({ ...choice, read: on, write: on, delete: on });
             }}
           />
           <b>Data</b>
@@ -360,6 +363,14 @@ export function ScopePicker({ choice, onChange, functions, disabled }: ScopePick
           <Check checked={choice.write} disabled={disabled} onChange={(on) => onChange({ ...choice, write: on })}>
             Write records
           </Check>
+          <Check checked={!!choice.delete} disabled={disabled} onChange={(on) => onChange({ ...choice, delete: on })}>
+            Delete records
+          </Check>
+          {(choice.tables || []).map((scope) => (
+            <Check key={scope} checked={true} disabled={disabled} onChange={() => onChange({ ...choice, tables: (choice.tables || []).filter((t) => t !== scope) })}>
+              Only: {tableScopeWords(scope)} records
+            </Check>
+          ))}
         </div>
       </div>
       <div class="scope-group">

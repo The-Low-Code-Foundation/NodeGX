@@ -56,8 +56,12 @@ import { SecretValueScrubber } from './ops/log-scrub';
 import { AuditLog, ensureAuditTable } from './ops/audit';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
+import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
+import { carryLegacyCheckpoints } from './workflow/RunCheckpointStore';
+import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
 import { ScheduleClock } from './triggers/scheduleClock';
+import { AnalyticsSubsystem } from './analytics/AnalyticsSubsystem';
 import { BackupSubsystem } from './backup/BackupSubsystem';
 import { FileSubsystem } from './storage/FileSubsystem';
 import { ensureFilesTable } from './storage/MetadataStore';
@@ -70,6 +74,7 @@ import { isTemplateId, renderTemplate } from './email/templates';
 import { AuthConfigState } from './auth/AuthConfigState';
 import { DEFAULT_SESSION_IDLE_DAYS } from './auth/model';
 import { ensureIdentityTable } from './auth/identities';
+import { ensureConnectorTables } from './connector/ConnectorStore';
 import { clearDiscoveryCache } from './auth/oidc';
 import { attachDataDirStore } from './config/dataDirStore';
 
@@ -147,6 +152,8 @@ export class BackendService {
   private scheduleClock: ScheduleClock | null = null;
   private backups: BackupSubsystem | null = null;
   private files: FileSubsystem | null = null;
+  /** P137 STK S1: where people get stuck — its own store, the recorder, the nightly sweep. */
+  private analytics: AnalyticsSubsystem | null = null;
   private emailConfig: EmailConfigState | null = null;
   private auth: AuthConfigState | null = null;
   private ops: OpsState | null = null;
@@ -478,7 +485,12 @@ export class BackendService {
       executions: this.executions,
       getRunner: () => this.runner,
       backendId: this.options.backendId,
-      backendName: this.options.backendName
+      backendName: this.options.backendName,
+      // P139 PIL-001: a `propose` step's proposals are records (`_Proposal`), so they outlive the process.
+      getProposals: () => (this.facade ? new ProposalStore(this.facade) : null),
+      // P142 DUR-001: a run outlives the process that started it. Its checkpoints sit beside the run history
+      // (`run_checkpoints` in executions.sqlite / the Durable Object), never in the app's database (ruled 2026-12-12).
+      ...(this.executions.runCheckpoints() ? { checkpoints: this.executions.runCheckpoints()! } : {})
     });
 
     // 2.5 Realtime (BAK-001): the change bus taps the adapter's post-commit
@@ -496,7 +508,9 @@ export class BackendService {
         const acl = security.aclFor(principal, 'read', { collection, where: narrow }, collection);
         const found = await facade.rawQuery(collection, { where: { objectId: id }, limit: 1, acl });
         return found.results.length > 0;
-      }
+      },
+      // P138 BOS-001: a subscription that asks `wire: true` gets each record in the shape a query answers.
+      serialize: (collection, record) => (facade as AdapterFacade).wireShape(collection, record)
     });
 
     // 2.6 Triggers (WF-005): the registry loads triggers.json (loud on invalid).
@@ -504,6 +518,8 @@ export class BackendService {
     //     dispatcher becomes the bus's SECOND consumer via bus.subscribe(); no
     //     second tap. Webhook secrets share the one secrets.json convention.
     this.scheduleClock = this.options.scheduleWake ? new ScheduleClock(this.options.scheduleWake) : null;
+    // P142 DUR-003: a run waiting on a long wait is woken by the same clock as the schedules (a Durable Object's alarm).
+    if (this.scheduleClock) this.workflows.useHostClock(this.scheduleClock.wakeFor('runs'));
     this.triggers = new TriggerSubsystem({
       wake: this.scheduleClock?.wakeFor('triggers'),
       dataDir: this.options.dataDir,
@@ -574,6 +590,20 @@ export class BackendService {
       filesBucket: this.options.filesBucket,
       imageTransformer: this.options.imageTransformer
     });
+    // 2.67 P137 STK S1: where people get stuck. Its own `analytics.sqlite` (never the app's database, never in a
+    //      backup: R4), and the FOURTH user of the same CronScheduler class, for the nightly sweep. Never a reason
+    //      the backend refuses to start: a store that cannot open is disabled and says so.
+    this.analytics = new AnalyticsSubsystem({
+      wake: this.scheduleClock?.wakeFor('analytics'),
+      dataDir: this.options.dataDir,
+      executions: this.executions,
+      backendId: this.options.backendId,
+      backendName: this.options.backendName,
+      dailyRowCap: this.options.analyticsDailyRowCap,
+      // S2: a browser batch must name this app (it cannot send X-Parse-Application-Id from a beacon).
+      appId: this.options.backendId
+    });
+
     // PRD-005: the signed-URL secret is settled NOW — before the port opens — rather than on
     // the first signed URL, so a deploy told not to invent secrets refuses at start and not on
     // a request a week later. Under the default stance this mints it, as first use would have.
@@ -642,6 +672,7 @@ export class BackendService {
       auth: this.auth,
       ops: this.ops,
       audit: this.audit,
+      analytics: this.analytics,
       // BMG-011: a restore from the manager swaps the database this process
       // serves. The adapter reopens the SAME path, so every holder of the
       // facade sees the restored rows; the schema manager is remade by
@@ -759,6 +790,8 @@ export class BackendService {
       // CWF-018: read live, so a timeout edited through CWF-017's panel applies
       // to the next call — same stance as the realtime cap above.
       getFunctionTimeoutMs: (name) => (this.security ? functionTimeoutMs(this.security.config, name) : undefined),
+      // P138 BOS-002 AC4: a function may not take a callable workflow's name.
+      isCallableWorkflow: (name) => !!this.workflows?.callable(name),
       // CWF-013: the value-based half of a `Log` node's redaction. The service is the only
       // thing that holds a SecretsStore, and it deliberately stays that way — the scrubber
       // exposes `scrub(text)` and nothing that hands a value back, so this is not a way around
@@ -775,20 +808,56 @@ export class BackendService {
       httpValidators: new HttpCacheStore(this.facade),
       // FED-004 §3.3 — a name on the door. Read live, like the timeout above,
       // because the public URL it names is edited through the admin surface.
-      getHttpUserAgent: () => this.outboundUserAgent()
+      getHttpUserAgent: () => this.outboundUserAgent(),
+      // P137 STK S1: a person's function call, counted for "where people get stuck".
+      recordJourney: (event, visit) => this.analytics?.record(event, visit)
     });
     await this.runner.initialize();
     await this.runner.loadWorkflows();
 
-    // 5.5 WF-001 durability recovery: any execution left `running` from a prior
-    //     process (a restart mid-run) is marked failed+interrupted now — nothing
-    //     silently half-runs. In-memory runs do not resume (v1 policy).
-    const interruptedRecovered = this.workflows.start();
+    // 5.5 WF-001 durability recovery, P142: a run with a checkpoint carries on from its last step (or goes back to the
+    //     clock, when it waits on a long wait); an execution left `running` with none is marked failed+interrupted —
+    //     nothing silently half-runs.
+    // A checkpoint P142's first build left in the app's database (`_RunCheckpoint`) moves beside the history first,
+    // so a run that was waiting when the backend was upgraded still wakes.
+    const checkpoints = this.executions.runCheckpoints();
+    if (this.facade && checkpoints) {
+      try {
+        const moved = await carryLegacyCheckpoints(this.facade, checkpoints);
+        // eslint-disable-next-line no-console
+        if (moved > 0) console.warn(`[nodegx-backend] P142: moved ${moved} run checkpoint(s) out of the app's database, beside the run history.`);
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn(`[nodegx-backend] P142: the old run checkpoints could not be moved: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    const recovered = await this.workflows.start();
+    const interruptedRecovered = recovered.interrupted;
+    if (recovered.resumed > 0 || recovered.waiting > 0) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[nodegx-backend] P142: carrying on ${recovered.resumed} run(s) the last process was running; ${recovered.waiting} run(s) wait to be woken.`
+      );
+    }
+
+    // P139 PIL-003: the built-in role that decides proposals without being an admin, on every backend from its first
+    // start, so a `propose` step's default (`deciders: ["approver"]`) names a role that exists. Never re-created once
+    // an operator deleted it? It is: a missing role would make every default proposal decidable by admins only, which
+    // is a silent change of meaning; an empty role changes nothing.
+    try {
+      await new RoleStore(this.facade).createIfAbsent(
+        APPROVER_ROLE,
+        'Decides what the app proposes (approve, edit or reject) without being an admin.'
+      );
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] could not create the "${APPROVER_ROLE}" role: ${e instanceof Error ? e.message : String(e)}`);
+    }
     if (interruptedRecovered > 0) {
       // eslint-disable-next-line no-console
       console.warn(
         `[nodegx-backend] WF-001: marked ${interruptedRecovered} in-flight execution(s) as interrupted ` +
-          '(a prior run did not survive a restart; in-memory runs do not resume in v1).'
+          '(a prior run kept no checkpoint, so it could not carry on after the restart).'
       );
     }
 
@@ -801,9 +870,13 @@ export class BackendService {
 
     // 6.6 The orphan-sweep schedule (BAK-006), same mechanism, disabled by default.
     this.files.start();
+    // 6.7 P137 STK S1: the nightly sweep, the same mechanism a fourth time.
+    this.analytics.start();
     if (this.scheduleClock) {
-      const { triggers, backups, files } = this;
-      for (const sub of [triggers, backups, files]) if (sub) this.scheduleClock.register(() => sub.fireDue());
+      const { triggers, backups, files, analytics } = this;
+      for (const sub of [triggers, backups, files, analytics]) if (sub) this.scheduleClock.register(() => sub.fireDue());
+      const workflows = this.workflows;
+      this.scheduleClock.register(() => workflows.fireDue());
     }
 
     return {
@@ -862,6 +935,9 @@ export class BackendService {
       this.triggers.stop();
       this.triggers = null;
     }
+    if (this.workflows) {
+      this.workflows.stop();
+    }
     if (this.backups) {
       this.backups.stop();
       this.backups = null;
@@ -869,6 +945,10 @@ export class BackendService {
     if (this.files) {
       this.files.stop();
       this.files = null;
+    }
+    if (this.analytics) {
+      this.analytics.stop();
+      this.analytics = null;
     }
     // PRD-003: a reclaim step scheduled for the next tick must not run against a process that
     // is leaving. The handle itself was never closed here (see ExecutionHistory.close).
@@ -1158,6 +1238,9 @@ export class BackendService {
     // back unbound — which fails OPEN, into the exact "the key sees everybody's
     // rows" behaviour the binding exists to stop.
     sm.addColumn('_ApiKey', { name: 'actsAsUserId', type: 'String' });
+    // P141: the connector's rows (MCP clients signing a person in): registrations, codes, connections, token pairs.
+    // System collections like `_ApiKey`, so they are off /classes by construction and live in the record store.
+    ensureConnectorTables(sm);
     // BAK-002: password-reset / verify-email tokens — hashed at rest, single-use.
     // BAK-004 adds two columns for magic links: `email`, because a signup link
     // is issued before any user exists (so `userId` is empty and the address is
@@ -1193,6 +1276,9 @@ export class BackendService {
     // rules keep it off every front door, which is the point: what a person
     // opens is the node's `Conditional` port, not the bookkeeping behind it.
     ensureHttpCacheTable(sm);
+    // P139 PIL-001: the proposals `propose` steps write, each holding its run's continuation. A system collection,
+    // so the only way in is the proposal routes, which decide who may see and decide each one.
+    if (this.facade) ensureProposalTable(this.facade);
   }
 
   /**

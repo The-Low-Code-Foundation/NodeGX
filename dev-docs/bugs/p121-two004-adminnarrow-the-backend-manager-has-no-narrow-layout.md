@@ -1,7 +1,9 @@
 ---
 id: P121-TWO004-ADMINNARROW
 title: The backend's admin app has no narrow layout — below 768 px every page runs off the right
-status: open
+status: fixed
+commit: 7951d1f03
+regression: packages/nodegx-backend/tests/p140-staff-backoffice-phone.test.ts (ccb0aea77)
 severity: low
 area: backend / admin app (`packages/nodegx-backend/src/admin/ui/styles.css`: no `@media` rule)
 found: P121 TWO-004 s11, 2026-10-15
@@ -29,3 +31,13 @@ wanted on whether the admin app owes a phone layout (P104's lane).
 **Ruled by Richard, 2026-10-26: not for the Beta.** Asked: *"Does the backend admin app need to work on a phone?"*
 Answer: "Not for beta. If they want a mobile backend viewer they can ask Claude to build a custom one". Row stays open,
 after the Beta.
+
+**Fixed in P140 SBO-004, 2026-12-11, on branch `s3-staff-backoffice` (not merged yet).** It was taken up after the
+Beta because the staff back office (audit item 6) is used at a counter, on a phone. At 720 px and below, the sidebar
+becomes a Menu button, the top bar wraps, grids go to one column, and drawers and dialogs take the full width
+(`src/admin/ui/styles.css`, the last block).
+
+`tests/p140-staff-backoffice-phone.test.ts` drives Chrome at 390 × 844 over CDP and measures overflow against the
+device width. The staff pages and all 18 operator pages are at 0 px over. With the `@media` rule disabled, the same
+spec measures 237 px over (culprit `div.topbar`), so the spec would catch a return of this bug. Screenshots are in
+`dev-docs/tasks/phase-140-a-back-office-for-staff/shots/`.

@@ -1,0 +1,55 @@
+# quick gates (22:05-22:07)
+tc-backend exit=0 secs=6 errors=0
+tc-client exit=0 secs=0 errors=0
+tc-mcp exit=0 secs=15 errors=0
+tc-where-contract exit=0 secs=1 errors=0
+tc-backend-contract exit=0 secs=1 errors=0
+tc-viewer-cloud exit=0 secs=2 errors=0
+tc-runtime exit=0 secs=9 errors=0
+tc-viewer-react exit=0 secs=8 errors=0
+tc-node-spec exit=0 secs=4 errors=0
+tc-export exit=0 secs=8 errors=0
+tc-editor exit=0 secs=16 errors=0
+tc-backend-tests exit=2 secs=17 errors=9
+tc-preview exit=2 secs=6 errors=2
+canon-check exit=0 secs=0 errors=0
+catalog-check exit=0 secs=2 errors=0
+spec-golden-check exit=0 secs=11 errors=0
+lint-ci exit=0 secs=13 errors=0
+colors exit=0 secs=0 errors=0
+vocabulary exit=0 secs=1 errors=0
+type exit=0 secs=1 errors=0
+icons-css exit=0 secs=0 errors=0
+tsfixme exit=1 secs=10 errors=0
+bugs-check exit=1 secs=0 errors=0
+lockfile-workspaces exit=0 secs=0 errors=0
+QUICK GATES DONE 22:07:14
+
+# suites, one at a time (22:07-00:32)
+client exit=0 secs=2 | # tests 23 # pass 23 # fail 0 # skipped 0 
+where-contract exit=0 secs=2 | files 2 (failed 0, pending 0); tests 62: passed 62, failed 0, pending 0
+backend-contract exit=0 secs=2 | files 10 (failed 0, pending 0); tests 237: passed 237, failed 0, pending 0
+viewer-cloud exit=0 secs=11 | files 18 (failed 0, pending 0); tests 275: passed 275, failed 0, pending 0
+create-nodegx exit=0 secs=2 | # tests 45 # pass 45 # fail 0 # skipped 0 
+backend-npm exit=0 secs=1 | # tests 6 # pass 6 # fail 0 # skipped 0 
+Terminated: 15             ( cd "$W/$d" && nice -n 19 npx jest --runInBand --json --outputFile="$G/$n.json" "$@" ) > "$G/$n.log" 2>&1
+node-spec exit=143 secs=819 | NO JSON: ENOENT: no such file or directory, open '/private/tmp/claude-501/s/206501177966/scratchpad/gates/node-spec.json'
+conformance exit=1 secs=1568 | files 1 (failed 1, pending 0); tests 257: passed 131, failed 1, pending 125; red/skipped files: conformance.test.ts
+preview exit=0 secs=114 | files 32 (failed 0, pending 0); tests 165: passed 165, failed 0, pending 0
+viewer-react exit=0 secs=34 | files 177 (failed 0, pending 0); tests 2040: passed 2040, failed 0, pending 0
+SUITES DONE (client where-contract backend-contract viewer-cloud create-nodegx backend-npm node-spec conformance preview viewer-react) 22:50:32
+mcp exit=0 secs=685 | files 326 (failed 0, pending 2); tests 5244: passed 5232, failed 0, pending 12; red/skipped files: renderReportModule.test.ts, hls013-deploy-cloud-functions.test.ts, dep002DeployToVm.drive.test.ts, p137StuckTool.test.ts, guildMcpLocalOnly.workerd.test.ts
+SUITES DONE (mcp) 23:02:01
+export exit=1 secs=999 | files 187 (failed 2, pending 0); tests 5732: passed 5699, failed 2, pending 31; red/skipped files: the-same-graph-in-swift-s3.test.ts, html-a-drag.test.ts, hls002-cli.test.ts, the-same-graph-in-swift-s2.test.ts, the-same-graph-in-swift-s7.test.ts, node-spec-graph-swift.test.ts, hls006-serve.test.ts, date-column.test.ts, html-the-kits.test.ts, the-same-graph-in-swift.test.ts, node-spec-conformance.test.ts
+SUITES DONE (export) 23:18:40
+backend exit=1 secs=2793 | files 390 (failed 1, pending 12); tests 4493: passed 4220, failed 1, pending 272; red/skipped files: ac2-page-editor-drag-drive.test.ts, fed-003-live-cache.test.ts, audit-2026-12-items9-10-workerd.test.ts, isl010-ask-the-owl-drive.test.ts, p141-history-wellknown-workerd.test.ts, storage-driver.test.ts, two-004-paystack-mutants.test.ts, transform.test.ts, p140-staff-backoffice-workerd.test.ts, two-005-moderate-mutants.test.ts, two-003-checkout-mutants.test.ts, two-003-enquire-mutants.test.ts, two-005-feed-mutants.test.ts, two-003-orders-mutants.test.ts, two-005-profile-mutants.test.ts, two-005-join-mutants.test.ts, two-003-name-mutants.test.ts, two-005-prayer-mutants.test.ts, two-005-kinds-mutants.test.ts
+SUITES DONE (backend) 00:05:13
+test:ci starts 00:05:13; screen locked: <true/>; swap: total = 5120.00M  used = 3507.62M  free = 1612.38M  (encrypted)
+test-ci exit=0 secs=149 | Jasmine: 3090 specs, 0 failures (passed). 
+CHAIN B DONE 00:07:42
+node-spec-ns exit=0 secs=580 | files 42 (failed 0); tests 2078: passed 2078, failed 0, pending 0
+CHAIN C DONE 00:17:22
+export rebuild exit=0
+export2 exit=1 secs=900 | files 187 (failed 1); tests 5732: passed 5700, failed 1, pending 31; failed files: date-column.test.ts
+create-nodegx2 exit=0 | # tests 45 # pass 45 # fail 0 # skipped 0 
+CHAIN D DONE 00:32:29

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://opennoodl.dev/schemas/project-v2.json",
+  "name": "Review window",
+  "id": "0b6f2d5c-7e1a-4c39-9a84-3f2e1d0c9b7a",
+  "version": 5,
+  "nodegxVersion": "0.0.0",
+  "runtimeVersion": "react19",
+  "created": "2026-12-12T12:00:00.000Z",
+  "modified": "2026-12-12T12:00:00.000Z",
+  "settings": {
+    "htmlTitle": "Review window"
+  },
+  "structure": {
+    "componentsDir": "components",
+    "assetsDir": "assets"
+  },
+  "metadata": {
+    "backendOnly": true,
+    "dbCollections": [
+      {
+        "name": "Outbox",
+        "columns": [
+          { "name": "to", "type": "String" },
+          { "name": "subject", "type": "String" },
+          { "name": "text", "type": "String" },
+          { "name": "proposal_id", "type": "String" }
+        ]
+      },
+      {
+        "name": "Purchase",
+        "columns": [
+          { "name": "what", "type": "String" },
+          { "name": "amount", "type": "Number" },
+          { "name": "note", "type": "String" },
+          { "name": "proposal_id", "type": "String" }
+        ]
+      },
+      {
+        "name": "Notice",
+        "columns": [
+          { "name": "title", "type": "String" },
+          { "name": "text", "type": "String" },
+          { "name": "proposal_id", "type": "String" }
+        ]
+      },
+      {
+        "name": "DecisionLog",
+        "columns": [
+          { "name": "kind", "type": "String" },
+          { "name": "subject", "type": "String" },
+          { "name": "title", "type": "String" },
+          { "name": "outcome", "type": "String" },
+          { "name": "edited", "type": "Boolean" },
+          { "name": "note", "type": "String" },
+          { "name": "proposal_id", "type": "String" },
+          { "name": "decided_by", "type": "String" }
+        ]
+      }
+    ]
+  }
+}

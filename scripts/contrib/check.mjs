@@ -14,7 +14,12 @@
  *   2. the README: present, a `## Provenance` section naming the manifest's origin, a `## What was stripped` section;
  *   3. the scrub (`scrub.mjs`): no path that never travels, no secret, email, IP, server host, home path, deny term,
  *      or person-shaped name in data the manifest does not declare invented;
- *   4. the project: `npm run validate:project -- <project> --quiet` (SUB-006's semantic validator), exit 0.
+ *   4. the project: `npm run validate:project -- <project> --quiet` (SUB-006's semantic validator), exit 0;
+ *   5. the backend's files, when the project has them (`nodegx.automations.json`, `nodegx.security.json`): they parse,
+ *      every step a workflow points at exists, a `propose` step has both of its routes, and each rule names who in
+ *      the backend's words. The validator in 4 reads components only, so a template with no page had no check at all.
+ *
+ * Two entries may not share a slug, whatever their kinds: `contrib:promote <slug>` would pick one of them.
  *
  * Exit 0 when every entry passes (none is a pass: the pipeline is wired before the first harvest lands), 1 otherwise.
  * Wired into `.github/workflows/pr.yml`, job Lint, beside `canon:check`.
@@ -25,7 +30,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { NEVER_CARRIED, report, scan } from './scrub.mjs';
+import { NEVER_CARRIED, maskHost, report, scan } from './scrub.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -88,6 +93,75 @@ export function readmeProblems(text, m) {
   return p;
 }
 
+const RULE_WORD = /^(public|authenticated|creator|nobody|role:[A-Za-z0-9_.-]+)$/;
+
+/**
+ * Every problem with the backend files a project carries, read with no backend: the JSON, the references inside a
+ * workflow, and the words of each rule. It does not know the step kinds or their params (the backend's own validator
+ * does, and it is not run here: W3RW-GATEBLINDTOBACKEND), so a clean answer means "it hangs together", not "it runs".
+ */
+export function backendFilesProblems(project) {
+  const p = [];
+  const read = (name) => {
+    const file = path.join(project, name);
+    if (!fs.existsSync(file)) return undefined;
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      p.push(`${name}: not JSON (${e.message})`);
+      return undefined;
+    }
+  };
+
+  const auto = read('nodegx.automations.json');
+  for (const w of auto?.workflows ?? []) {
+    const at = `nodegx.automations.json, workflow "${w?.id ?? '?'}"`;
+    if (!w || typeof w.id !== 'string' || !Array.isArray(w.steps)) {
+      p.push(`${at}: needs an id and a list of steps`);
+      continue;
+    }
+    const ids = w.steps.map((s) => s?.id);
+    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+    if (twice) p.push(`${at}: two steps are called "${twice}"`);
+    if (!ids.includes(w.entry)) p.push(`${at}: its entry "${w.entry}" is not one of its steps`);
+    for (const s of w.steps) {
+      if (!s || typeof s.id !== 'string' || typeof s.kind !== 'string') {
+        p.push(`${at}: a step needs an id and a kind`);
+        continue;
+      }
+      const targets = [...(s.next ?? []), ...Object.values(s.routes ?? {}).flat()];
+      for (const to of targets) if (!ids.includes(to)) p.push(`${at}: step "${s.id}" points at "${to}", which is not a step`);
+      if (s.kind === 'propose') {
+        if (s.next?.length) p.push(`${at}: the propose step "${s.id}" has a "next"; what follows a decision goes on its approved or rejected route`);
+        for (const r of ['approved', 'rejected']) {
+          if (!s.routes?.[r]?.length) p.push(`${at}: the propose step "${s.id}" has no "${r}" route`);
+        }
+      }
+    }
+  }
+
+  const rules = read('nodegx.security.json');
+  if (rules) {
+    const who = (value, where) => {
+      for (const v of Array.isArray(value) ? value : [value]) {
+        if (typeof v !== 'string' || !RULE_WORD.test(v)) p.push(`nodegx.security.json, ${where}: "${String(v).slice(0, 40)}" is not public, authenticated, creator, nobody or role:<name>`);
+      }
+    };
+    const perms = (o, where) => Object.entries(o?.permissions ?? {}).forEach(([op, v]) => who(v, `${where} ${op}`));
+    perms(rules.defaults, 'defaults');
+    for (const [name, c] of Object.entries(rules.collections ?? {})) perms(c, name);
+    for (const [name, f] of Object.entries(rules.functions ?? {})) if (f?.call !== undefined) who(f.call, `function ${name}`);
+  }
+  return p;
+}
+
+/** Slugs that more than one entry folder carries, across kinds. */
+export function duplicateSlugs(dirs) {
+  const seen = new Map();
+  for (const d of dirs) seen.set(path.basename(d), [...(seen.get(path.basename(d)) ?? []), d]);
+  return [...seen].filter(([, list]) => list.length > 1).map(([slug]) => slug);
+}
+
 /** Read a deny file: one term per line, `#` comments. */
 export function readDeny(file) {
   return fs
@@ -114,6 +188,7 @@ export function checkEntry(dir, { deny = [], validate = true } = {}) {
   const project = path.join(dir, 'project');
   const hasProject = fs.existsSync(path.join(project, 'nodegx.project.json'));
   if (!hasProject) problems.push('project/ is not a NodeGX v2 project (no project/nodegx.project.json)');
+  else problems.push(...backendFilesProblems(project));
 
   const result = scan(dir, {
     deny,
@@ -267,6 +342,55 @@ function selfTest() {
     );
     expect('a host the manifest allows, with its reason, passes', !host.has('host'));
 
+    // A template with no page: the project validator reads components only, so the backend's files are read here.
+    const flow = (steps, entry = 'a') => JSON.stringify({ version: 1, triggers: [], workflows: [{ id: 'ask', entry, steps }] });
+    const loose = rules(
+      writeEntry(tmp, 'loose-backend', {
+        files: {
+          'project/nodegx.automations.json': flow([
+            { id: 'a', kind: 'propose', params: {}, next: ['gone'], routes: { approved: ['b'] } },
+            { id: 'b', kind: 'return', params: {} }
+          ]),
+          'project/nodegx.security.json': JSON.stringify({ version: 1, collections: { Thing: { permissions: { find: 'the staff, mostly' } } } })
+        }
+      })
+    );
+    const said = (frag) => [...loose].some((s) => s.includes(frag));
+    for (const frag of ['points at "gone"', 'has a "next"', 'no "rejected" route', 'is not public, authenticated'])
+      expect(`the gate refuses backend files where: ${frag}`, said(frag));
+    const sound = checkEntry(
+      writeEntry(tmp, 'sound-backend', {
+        files: {
+          'project/nodegx.automations.json': flow([
+            { id: 'a', kind: 'propose', params: {}, routes: { approved: ['b'], rejected: ['b'] } },
+            { id: 'b', kind: 'return', params: {} }
+          ]),
+          'project/nodegx.security.json': JSON.stringify({
+            version: 1,
+            collections: { Thing: { permissions: { find: ['role:approver', 'authenticated'], create: 'nobody' } } },
+            functions: { ask: { call: 'role:agent' } }
+          })
+        }
+      }),
+      { validate: false }
+    );
+    expect('backend files that hang together pass', sound.problems.length === 0 && sound.scrub.length === 0);
+
+    expect(
+      'two entries with one slug, a template and a component, are refused',
+      duplicateSlugs([path.join(tmp, 'templates', 'same-name'), path.join(tmp, 'components', 'same-name'), path.join(tmp, 'templates', 'other')]).join() === 'same-name'
+    );
+
+    const dots = checkEntry(writeEntry(tmp, 'dots-entry', { files: { 'project/notes.md': 'Copy the rest as it is ... and so on.\n' } }), {
+      validate: false,
+      deny: ['...', '--', 'ab']
+    });
+    expect('a deny term with fewer than three letters or digits ("...") denies nothing', dots.scrub.length === 0);
+
+    // A report must not republish what it found: a host is masked label by label.
+    const masked = maskHost('hub.acme-tools.io');
+    expect(`a host in a report is masked (${masked})`, !masked.includes('acme-tools') && !masked.includes('hub.'));
+
     // The editor's NEVER_SHARED list must not gain a path this gate would carry.
     const share = fs.readFileSync(
       path.join(repo, 'packages/noodl-editor/src/editor/src/models/template/shareAsTemplate.ts'),
@@ -307,7 +431,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       console.log('contrib:check: no entries in contrib/ yet; the gate is wired and waits for the first.');
       process.exit(0);
     }
-    const ok = list.map((d) => print(checkEntry(d, { deny, validate }))).every(Boolean);
+    const twice = dirs.length ? [] : duplicateSlugs(list);
+    for (const slug of twice) console.error(`FAIL  two entries are called "${slug}"; a slug names one entry, whatever its kind`);
+    const ok = list.map((d) => print(checkEntry(d, { deny, validate }))).every(Boolean) && twice.length === 0;
     console.log(ok ? `\ncontrib:check: ${list.length} entr${list.length === 1 ? 'y' : 'ies'}, every one clean.` : '');
     if (!ok) {
       console.error('contrib:check: an entry carries content, or does not say where it came from. contrib/CONTRIBUTING.md says how to fix each.');

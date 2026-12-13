@@ -70,7 +70,9 @@ export type StepKind =
   // P132 BWF-007: an email, through the backend's own SMTP settings
   | 'send-email'
   // P132 BWF-013 (R6): a reusable piece, a workflow others run
-  | 'run-workflow';
+  | 'run-workflow'
+  // P139 PIL-001: a proposal a person approves, edits or rejects. The run ends here, and the decision resumes it
+  | 'propose';
 
 export interface WorkflowStep {
   /** Unique within the workflow. Doubles as the execution-history `nodeId`. */
@@ -159,6 +161,13 @@ export interface WorkflowDefinition {
    * nobody for every trigger, so the table's rules for a visitor apply.
    */
   ignorePrivacyRules?: boolean;
+  /**
+   * P138 BOS-002: plain code may call this workflow, `POST /functions/<id>`, as the signed-in person. The call passes
+   * `nodegx.security.json`'s `functions.<id>` rule (default: signed in) and rate limit exactly as a graph function's
+   * does; the run's record steps act as the caller unless that rule says `runAs: "system"`, and the answer is the
+   * run's `return`, as `{ result }`. A graph function with the same name is refused at write time, both ways.
+   */
+  callable?: boolean;
   steps: WorkflowStep[];
   createdAt: string;
   updatedAt: string;
@@ -173,11 +182,32 @@ export interface WorkflowInput {
   timeoutMs?: number;
   stepTimeoutMs?: number;
   ignorePrivacyRules?: boolean;
+  callable?: boolean;
   steps: WorkflowStep[];
 }
 
+/**
+ * P138 BOS-002: who a run started by a call is for. Set in process only, by `POST /functions/<id>`, never from a header
+ * or a body: a caller cannot name themselves.
+ */
+export interface RunCaller {
+  /** The signed-in person, or '' for a key that acts as nobody. */
+  userId: string;
+  roles: string[];
+  email?: string;
+  /** The session the record steps send: the caller's own, or one minted for a key bound to a person. */
+  sessionToken?: string;
+  /** `functions.<id>.runAs: "system"`: the record steps act as the app, past the tables' rules. */
+  asApp: boolean;
+}
+
 /** Engine-level outcome of a single run. */
-export type RunStatus = 'success' | 'error' | 'cancelled';
+/**
+ * P139 PIL-001: `waiting` — the run reached a `propose` step and ended there, its state in the proposal row. It is
+ * not running (it holds no slot and nothing in memory) and it did not fail: a person's decision starts a new run that
+ * finishes it (`resumedFrom`).
+ */
+export type RunStatus = 'success' | 'error' | 'cancelled' | 'waiting';
 
 export interface WorkflowRunResult {
   /** The execution-history record id (the run is queryable at /executions/:id). */
@@ -190,7 +220,7 @@ export interface WorkflowRunResult {
    * P132-RUNERRORNOREASON: the step that halted the run with no error route, and its own message. `error` alone said
    * "a step failed", and an agent testing a workflow through the MCP has no tool that reads the per-step record.
    */
-  failedStep?: { id: string; name?: string; message: string };
+  failedStep?: { id: string; name?: string; message: string; forPerson?: string[] };
   /** True when a per-workflow (or the abort) timeout tripped. */
   timedOut: boolean;
   /** Steps actually executed (excludes skipped). */
@@ -223,6 +253,16 @@ export interface WorkflowRunResult {
   test?: boolean;
   /** P132 BWF-002: the run was asked to stop after this step and did; the steps after it are skipped, not failed. */
   stoppedAfter?: string;
+  /** P139 PIL-001: the run ended `waiting` on this proposal (its `propose` step). */
+  waitingOn?: { proposalId: string; stepId: string };
+  /** P139 PIL-002: this run finishes the run that ended `waiting` on a proposal. */
+  resumedFrom?: { executionId: string; proposalId: string };
+  /** P142 DUR-003: the run ended `waiting` on a long wait, and is woken at this instant (ISO 8601). */
+  waitingUntil?: string;
+  /** P142 DUR-002: how many restarts the run came through, carried on each time from its last step. */
+  restarts?: number;
+  /** P142 DUR-004: where the run stands, in plain words ("waiting until …", "resumed after a restart"). */
+  said?: string;
   error?: string;
 }
 

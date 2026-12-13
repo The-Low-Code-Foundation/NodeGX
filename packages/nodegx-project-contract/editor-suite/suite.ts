@@ -251,6 +251,7 @@ export async function runSuite(
       const r = reference.apply(edit);
       referenceIds.push(r?.id);
       if (edit.edit === 'move') movedIds.add(edit.id);
+      if (edit.edit === 'unset' && edit.field === 'position') movedIds.add(edit.id);
       if (edit.edit === 'add_node' && (edit.x !== undefined || edit.y !== undefined) && r?.id) movedIds.add(r.id);
       void i;
     }

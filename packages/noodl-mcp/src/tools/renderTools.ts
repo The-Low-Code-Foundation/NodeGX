@@ -210,14 +210,17 @@ export function registerRenderTools(
         'browser: nothing carries over from the last call. Steps (each an object with one verb): {tap: T}, ' +
         '{type: "text", into?: T, replace?: true} (appends to what the field holds unless replace), {key: "Enter"}, ' +
         '{wait_for: {text|testid|selector|url|expression}, timeout_ms?}, {read: {text: T}|{look: T}|{variable: name}|' +
-        '{storage: key}|{url: true}|{stub: path}|{expression}, expect?: value|{contains}} — {look: T} is what a person ' +
+        '{storage: key}|{url: true}|{stub: path}|{expression}|{console_errors: true}|{network_errors: true}|' +
+        '{other_origins: true}, expect?: value|{contains}} — {look: T} is what a person ' +
         'sees once it settles: {visible, backgroundName: "green", colorName, readable, …}, and its expect names only what ' +
-        'matters ({backgroundName: "green"}) — or, as lists so far, ' +
-        '{console_errors: true}|{network_errors: true}|{other_origins: true} (expect [] = none yet), {navigate: "/route"}, ' +
+        'matters ({backgroundName: "green"}); the last three read lists of what the run has seen so far ' +
+        '({read: {console_errors: true}, expect: []} = none yet). Also {navigate: "/route"}, ' +
         '{viewport: "phone"|"390x844"}, {screenshot: name}, {seed_storage: {key: value}} or {seed_storage: "key", ' +
         'edit: "js changing v"} (applied again on the next load, before the app can overwrite it), ' +
         '{clear_storage: true}, {stub_route: "/api/x", json?, body?, status?} (answers that path itself; put it ' +
-        'first to meet a fetch made at boot), {reduced_motion: true|false}, {reload: true} (reload THIS page, as a person ' +
+        'first to meet a fetch made at boot), {reduced_motion: true|false}, {color_scheme: "dark"|"light"}, {clock: "2026-12-31T23:59:50"} or {clock: ' +
+        '{advance_ms}} (the page\'s Date from here on, across reloads; put it first to set it before the app mounts), ' +
+        '{reload: true} (reload THIS page, as a person ' +
         'does), {watch: {look: T or [T, T, …]}, for_ms?, expect?: {never: {backgroundName: "green"}}} (every state each T ' +
         'showed DURING a change — a look waits for it to settle and misses a moment\'s flash; watch EVERY answer, ' +
         'not one: a colour left over lands by position). A target T is {text: "exact label"} or {text_contains} (a field\'s ' +

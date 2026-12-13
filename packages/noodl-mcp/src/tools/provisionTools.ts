@@ -32,7 +32,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { requireBackend } from '../backend/client';
+import { boundBackendId, requireBackend } from '../backend/client';
 import { ensureProjectId } from '../backend/projectIdentity';
 import {
   censusBackends,
@@ -49,6 +49,7 @@ import type { ProjectBinding } from '../project/ProjectBinding';
 import type { ProjectStore } from '../project/ProjectStore';
 import { guarded, jsonResult } from './util';
 import { ENFORCED_RULES_NOTE, OPEN_RULES_NOTE } from '../backend/enforcedRulesNote';
+import { functionCallName } from '../backend/functionTarget';
 
 const collectionSchema = z.object({
   name: z.string().describe('Collection name, e.g. "Puppy"'),
@@ -65,6 +66,13 @@ const collectionSchema = z.object({
       'The columns this collection should have. Pre-seeding, not a prerequisite — the backend creates a ' +
         'collection on first write anyway. What declaring them buys is typed prop-* ports on the Record ' +
         'nodes, which is the difference between a Create Record node you can wire and an empty one.'
+    ),
+  unique: z
+    .array(z.union([z.string(), z.array(z.string())]))
+    .optional()
+    .describe(
+      'What may never repeat: a column ("email"), or columns that together never repeat (["court","date","hour"]: ' +
+        'one booking per court per hour). A unique index, so two presses at once cannot both win; a check before the write cannot.'
     )
 });
 
@@ -80,8 +88,23 @@ function declaredCollections(projectFile: unknown): ProvisionCollection[] {
         .filter((c): c is { name: string; type: string } => !!c && typeof c.name === 'string' && typeof c.type === 'string')
         .filter((c) => !['objectId', 'createdAt', 'updatedAt', 'ACL'].includes(c.name))
         .map((c) => ({ name: c.name, type: c.type })),
-      ...rulesOf((t as { checks?: unknown }).checks)
+      ...rulesOf((t as { checks?: unknown }).checks),
+      ...uniquesOf((t as { indexes?: unknown }).indexes)
     }));
+}
+
+/**
+ * OVN1212-UNIQUEONLYVIAAPPLY — a declared table's unique indexes, as `provisionBackend` takes them (`unique`). The file
+ * holds them as the backend reports them (`{ fields, unique, declared }`, written back by keepTablesInProject) and as
+ * `create_project` writes them (`{ fields, unique }`); an undeclared one is drift the backend found, not a declaration.
+ */
+function uniquesOf(indexes: unknown): { unique?: string[][] } {
+  if (!Array.isArray(indexes)) return {};
+  const unique = indexes
+    .filter((i) => i && typeof i === 'object' && (i as { unique?: unknown }).unique === true && (i as { declared?: unknown }).declared !== false)
+    .map((i) => (i as { fields?: unknown }).fields)
+    .filter((f): f is string[] => Array.isArray(f) && f.length > 0 && f.every((x) => typeof x === 'string'));
+  return unique.length ? { unique } : {};
 }
 
 /**
@@ -144,7 +167,7 @@ export function registerProvisionTools(server: McpServer, binding: ProjectBindin
           .describe('Repoint a project that is already bound to a different endpoint. Off by default, on purpose.')
       }
     },
-    guarded(async (args: { name: string; collections?: { name: string; columns: { name: string; type: string }[] }[]; force?: boolean }) => {
+    guarded(async (args: { name: string; collections?: { name: string; columns: { name: string; type: string }[]; unique?: (string | string[])[] }[]; force?: boolean }) => {
       const store = binding.require();
       // Refuse BEFORE spawning anything: a provision that creates a process and
       // then fails to bind it has left durable machine state for nothing.
@@ -267,11 +290,27 @@ export function registerProvisionTools(server: McpServer, binding: ProjectBindin
     },
     guarded(async (args: { backendId?: string; force?: boolean }) => {
       const store = binding.require();
-      const client = await requireBackend(args.backendId);
+      // P123-GH-MCPBACKENDID: no backendId means this project's own backend first.
+      const client = await requireBackend(args.backendId, boundBackendId(binding));
       const result = await deployProjectCloudFunctions(store.projectDir, client, { force: args.force });
 
+      // W3SC-FUNCTIONCALLNAME: `name` is the component's path ("/#__cloud__/Cloud Functions/Start Run"), and the
+      // backend answers to it without the cloud prefix. The asteroids stranger found the second by probing.
+      const callable = result.functions
+        .filter((f) => f.status !== 'failed')
+        .map((f) => ({ function: f.name, callAs: functionCallName(f.name) }));
       return jsonResult({
         ...result,
+        ...(callable.length
+          ? {
+              callable,
+              calling:
+                'From code a function is called by `callAs`: `client.functions.call(callAs, params)` in @nodegx/client, ' +
+                '`POST /functions/<callAs>` over HTTP. A function nobody has set a rule for answers signed-in callers ' +
+                '(anyone, when its Request node allows calls without sign-in) and "Permission denied" to the rest; ' +
+                'set_function_permissions changes who may call it.'
+            }
+          : {}),
         backendId: client.descriptor.id,
         backendName: client.descriptor.name,
         endpoint: `http://127.0.0.1:${client.descriptor.port}`,

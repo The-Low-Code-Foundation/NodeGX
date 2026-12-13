@@ -21,7 +21,7 @@ const path = require('path');
 
 /** The server this release sets up. `test/create.test.js` holds it equal to the checkout's `@nodegx/mcp` version. */
 const MCP_PACKAGE = '@nodegx/mcp';
-const MCP_VERSION = '0.2.14';
+const MCP_VERSION = '0.2.16';
 const PREVIEW_PACKAGE = '@nodegx/preview';
 const SERVER_NAME = 'nodegx';
 
@@ -93,6 +93,9 @@ const AGENT_NOTE = [
   `To see an app: \`npx ${PREVIEW_PACKAGE} <the app's folder> --open\` — it starts the app's own backend too, when it`,
   'has one on this computer, so it is also how the app opens again another day. To try it on a phone on the same',
   "Wi-Fi, add `--host 0.0.0.0` and open the address it prints on the phone (the link carries the preview's token).",
+  // OVN1211-BACKENDONLYSTART: a project with no pages printed "✗ No renderable root node" here; now it starts the backend.
+  'An app with no pages (a backend for code of their own) opens again the same way: the command starts its backend',
+  'and prints its address and its back office (`/_admin`), with `--open` opening the back office.',
   '',
   // P112 OWN-023 round 3: two strangers handed an app with no docs each wrote Python over the component JSON to
   // list nodes and wires before reading anything. The page they wrote for themselves ships; read it, not the JSON.
@@ -119,7 +122,12 @@ const AGENT_NOTE = [
   // Beta S3 (P115, RS1 2026-11-07): the Cloudflare deploy is on npm as `@nodegx/backend`; the steps are a skill.
   'If I ask to put an app online, read `nodegx-putting-it-online` (`.claude/skills/nodegx-putting-it-online/SKILL.md`)',
   "first. On a free Cloudflare account, one command puts the whole app online, its data and accounts included:",
-  "`npx @nodegx/backend deploy cloudflare <the app's folder>`, after `npx @nodegx/backend sign-in cloudflare` once.",
+  // YT1212-NOBUCKET (YouTube series ep 1): this line had no `--no-bucket`, and it was the one copied into the app's plan.
+  "`npx @nodegx/backend deploy cloudflare <the app's folder> --no-bucket`, after `npx @nodegx/backend sign-in cloudflare`",
+  'once. Leave `--no-bucket` out only when the app takes uploads.',
+  // YT1212-NODE22 (YouTube series ep 2): on Node 20 the sign-in stopped on wrangler's own line, and every new
+  // conversation found a newer Node again.
+  'That sign-in needs Node.js 22.12 or newer. On an older one it says so; run it on a newer Node.js.',
   '',
   // P112 OWN-007 (R3): the method for building an editor of one's own is a skill in this folder, not a server tool.
   'If I ask for an editor, a viewer or a tool of my own that reads or changes an app here, the guide is the skill',
@@ -128,6 +136,10 @@ const AGENT_NOTE = [
   // P127 BKO-009: the backend's twin, for a tool that shows or changes the app's backend.
   "If it shows or changes the app's backend (its tables, rules, people, triggers or runs), the guide is",
   '`nodegx-your-own-backend-editor` (`.claude/skills/nodegx-your-own-backend-editor/SKILL.md`).',
+  '',
+  // P138 BOS-003/BOS-001 (R5): a backend for code the person writes is a project with no pages, and the client is a package.
+  'If I want a backend for code I write myself (a site, a game, a script), read `nodegx-plain-code-beside`',
+  '(`.claude/skills/nodegx-plain-code-beside/SKILL.md`) first: a NodeGX project with no pages, and `@nodegx/client`.',
   '',
   // P18 EXP-023 (Richard, 2026-10-21): the off-ramp is on npm, and the note says how to leave.
   'If I want to leave NodeGX with the source: `npx @nodegx/export export <the app\'s folder> --dry-run` says first what',

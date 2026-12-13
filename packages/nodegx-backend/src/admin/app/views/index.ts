@@ -23,6 +23,9 @@ import { SecretsView } from './secrets';
 import { SearchView } from './search';
 import { ServerView } from './server';
 import { AuditView } from './audit';
+import { OfficeView } from './office';
+import { InboxView } from './inbox';
+import { JourneysView } from './journeys';
 
 export interface ViewProps {
   params: string[];
@@ -53,7 +56,14 @@ export const VIEWS: ViewDef[] = [
   { id: 'secrets', feature: 'secrets', component: SecretsView },
   { id: 'search', feature: 'search', component: SearchView },
   { id: 'server', feature: 'ops', component: ServerView },
-  { id: 'audit', feature: 'ops', component: AuditView }
+  { id: 'audit', feature: 'ops', component: AuditView },
+  // P137 STK S1: where people get stuck (R10: "Journeys" in the nav).
+  { id: 'journeys', feature: 'journeys', component: JourneysView },
+  // P139 PIL-004: things waiting for a person, where workflows run. After the operator pages on purpose: the dashboard lands on the
+  // first view it can show, and moving the landing page is ruling PR7's, not this entry's (the nav lists it first).
+  { id: 'inbox', feature: 'workflows', component: InboxView },
+  // P140: a granted collection, for staff (`#/office/Order`). Not in NAV: the nav makes one entry per collection.
+  { id: 'office', feature: 'collections', component: OfficeView }
 ];
 
 export function findView(id: string): ViewDef | undefined {

@@ -939,6 +939,16 @@ export enum DiagnosticCode {
   RowOfWordsFillsItsColumn = 'row-of-words-fills-its-column',
 
   /**
+   * P112-OWN026-BUTTONFILLSROW (FILLGROW's family: warn and teach) — a Button whose width is Width's unset default,
+   * 100%, alone in growing beside a sibling in a row. Its own default is Content Size; set to Content Height (as on a
+   * full-width button) it takes its width from Width, and in a row a percentage width grows, so it takes everything its
+   * sibling leaves (Watering Can's "Sign out" stretched beside "My plants", and space-between had nothing to space).
+   * `justify-content-distributes-nothing` leaves one grower alone on purpose (one side filling is usually meant); a
+   * button is not. A warning on the Button, in `ALL_RULES`. See `rules/layoutFillTraps.ts`.
+   */
+  ControlFillsItsRow = 'control-fills-its-row',
+
+  /**
    * P112 OWN-028 AC3 (P112-OWN027-NOSHELLGATE) — a band whose content is not inside one shell. The style vocabulary
    * says it in prose (the `band` composition: "a band always holds exactly one shell, and a band whose content is not
    * inside one runs edge to edge"), and a 2B model building the tree never reads that sentence: Gemma 4 E2B built 13

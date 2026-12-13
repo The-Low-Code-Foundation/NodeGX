@@ -151,18 +151,25 @@ describe('applyProject: a project reaches a running backend, and a second deploy
   });
 
   test('a table in the database that no one declared (on a Worker: the execution history\'s) is not made a collection', async () => {
-    // On a Worker `node:sqlite` is the object's one database, so the history's tables sit beside the records and
-    // `GET /admin/schema` lists them. Made here the same way: a table written straight into the records' database.
+    // On a Worker `node:sqlite` is the object's one database, so the history's tables sit beside the records. Made here
+    // the same way: tables written straight into the records' database. Since P141-HISTORYTOOLS (which closed
+    // P115-HST014-HISTORYTABLES) `GET /admin/schema` no longer lists the history's; a stray table nobody declared
+    // still is, and keeps this arm grading `applyProject`'s own rule (never declare what the backend did not).
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { DatabaseSync } = require('node:sqlite');
     const db = new DatabaseSync(path.join(app.dataDir, 'data', 'local.db'));
     db.exec('CREATE TABLE IF NOT EXISTS workflow_executions (id TEXT PRIMARY KEY)');
+    db.exec('CREATE TABLE IF NOT EXISTS stray_table (id TEXT PRIMARY KEY)');
     db.close();
     const listed = await req<{ tables: Array<{ name: string }> }>(app.base, 'GET', '/admin/schema', undefined, app.admin);
-    expect(listed.json.tables.map((t) => t.name)).toContain('workflow_executions');
+    const names = listed.json.tables.map((t) => t.name);
+    expect(names).toContain('stray_table');
+    expect(names).not.toContain('workflow_executions');
     const report = await applyProject(app.call, fixtureState(), { firstDeploy: false });
-    expect(report.tablesAdded).not.toContain('workflow_executions');
-    expect(report.kept.join('\n')).not.toMatch(/workflow_executions/);
+    for (const t of ['workflow_executions', 'stray_table']) {
+      expect(report.tablesAdded).not.toContain(t);
+      expect(report.kept.join('\n')).not.toMatch(new RegExp(t));
+    }
   });
 
   test('a role the owner deleted is not made again by a redeploy, and the report says how to', async () => {
@@ -198,7 +205,8 @@ describe('routeOf: one origin, split by the service\'s own route table (AC4)', (
     expect(families.length).toBeGreaterThan(15);
     for (const f of families) {
       for (const method of ['GET', 'HEAD', 'POST']) expect([f, method, routeOf(method, `/${f}`, known)]).toEqual([f, method, 'backend']);
-      expect(routeOf('GET', `/${f}/anything/below`, known)).toBe('backend');
+      // P141 follow-up: a `.well-known` family is one exact document; below it is the site's (`/.well-known/security.txt`).
+      expect(routeOf('GET', `/${f}/anything/below`, known)).toBe(f.startsWith('.well-known/') ? 'asset' : 'backend');
     }
   });
 

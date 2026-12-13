@@ -1,0 +1,16 @@
+http://127.0.0.1:8882 — @nodegx/client proposals on workerd
+ok   the approver signs in: w3-cafe-cdf085
+ok   list: what waits for this person, and none of another role's: 9 waiting; 0 of the manager's 7
+ok   get: one proposal, with what it proposes and no snapshot: {"item":"flat white","price":3.2}
+ok   edit: the run carries on with the edited value: {"item":"flat white","price":3.4}
+ok   approve: the run carries on as proposed: {"item":"cortado","price":3}
+ok   reject: the rejected route runs, with the note kept: {"kept":true}
+ok   a second decision is the backend's 409: 409 This proposal was already rejected on 2026-12-12T16:26:31.748Z.
+ok   an edit the step did not open is refused (400), and it still waits: 400 "item" may not be changed here; approve or reject it as proposed.
+ok   a signed-in person outside the deciders: an empty list, 403 to read, 403 to decide: 0 listed; 403; 403 Only the role "approver" may decide this proposal.
+ok   a visitor (nobody signed in) is refused 401 in the backend's words: 401 Sign in to see the things waiting for a person.
+ok   paging: limit and skip count this person's own (the manager's 7 sit between); all() joins the pages: 6 in one page, in pages of 2 and from all()
+ok   a session the backend no longer knows: signed out (209), the stored session cleared: 400 code 209
+ok   after every refusal the proposal still waits, as proposed: waiting
+
+13/13 against http://127.0.0.1:8882
