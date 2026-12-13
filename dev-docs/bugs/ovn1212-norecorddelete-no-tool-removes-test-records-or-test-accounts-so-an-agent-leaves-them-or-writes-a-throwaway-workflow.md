@@ -7,6 +7,8 @@ kit: mcp
 area: mcp / backend tools (no record or user delete); `export_backend_collection`/`import_backend_collection` only
 found: overnight 2026-12-12 n9-final-stranger (the final stranger round, from packs of overnight-1211 5eb87fbc3)
 evidence: dev-docs/reviews/overnight-2026-12-11/n9-final-stranger.md
+commit: 6037194c0
+regression: packages/noodl-mcp/tests/backendRecordTools.test.ts "delete_backend_records deletes the named rows and test accounts, answers what went, and refuses the rest whole"
 ---
 
 What a person sees: test accounts (`ann…@club.test`, `bob…`) in their back office's Users. The club stranger

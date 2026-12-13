@@ -7,8 +7,8 @@ kit: backend
 area: backend / API key scopes (`packages/nodegx-backend/src/security/model.ts`)
 found: w3-stranger-cut, 2026-12-12, the visit-dashboard stranger (BOS-005 brief 3)
 evidence: dev-docs/reviews/w3-stranger-cut-2026-12-12.md
-commit: none
-regression: packages/nodegx-backend/tests/audit-2026-12-item10-collection-key.test.ts ("write cannot delete…")
+commit: 51d2552e5
+regression: packages/nodegx-backend/tests/audit-2026-12-item10-collection-key.test.ts "write cannot delete; delete deletes and does nothing else; * does all three"
 ---
 
 What a person sees: nothing, until the key leaks. The stranger read the row back without the key (the table is
