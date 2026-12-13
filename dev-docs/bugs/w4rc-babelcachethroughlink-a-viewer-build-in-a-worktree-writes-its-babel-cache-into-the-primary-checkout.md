@@ -45,3 +45,12 @@ Related, read in the source and not run: `npm run build:editor:_viewer` (`script
 runs `npm i` in the viewer package before the build (:27) and `npx lerna clean --yes` after it (:59). In a worktree
 both act on the primary's `node_modules` through the same link. The build it wraps is safe to run by hand:
 `cd packages/noodl-viewer-react && npx webpack --config webpack-configs/webpack.prod.js`.
+
+## 2026-12-13: ruling n-worktree, and what it does not cover
+
+Richard ruled "Copy them" (`dev-docs/rulings/2026-12-13-weekend.answers.md`): `make-worktree.sh` now copies every build
+output it used to link (each `dist/`, `build/`, `dist-types/`, `external/viewer`, `external/deploy` and the MCP
+server's dist files), and refuses to finish if one is still a link. This row stays open: the cache here goes through a
+package's `node_modules` link, which is installed modules, not build output, and the ruling was about builds. The
+fix would be `cacheDirectory: false` in `webpack.ssr.common.js` (as the other two halves have), or a real
+`node_modules/.cache` in each worktree package.
