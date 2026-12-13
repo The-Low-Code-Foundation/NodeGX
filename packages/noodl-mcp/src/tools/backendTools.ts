@@ -51,7 +51,7 @@ const clpShape = z
 
 const scopeList = z
   .array(z.string())
-  .describe('API-key scopes: classes:read | classes:write | classes:* (every collection) | classes:<Collection>:read|write|* (one collection, e.g. classes:Score:write) | functions:<name> | functions:*');
+  .describe('API-key scopes: classes:read | classes:write (create and change, never delete) | classes:delete | classes:* (read, write and delete, every collection) | classes:<Collection>:read|write|delete|* (one collection, e.g. classes:Score:write) | functions:<name> | functions:*. Give a key only what it needs: a script that adds rows gets write, not delete.');
 
 /**
  * Backend audit item 12 (backend-audit-2026-12 §6): the agent reads and writes ONE row at a time, to seed an app and

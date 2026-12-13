@@ -138,10 +138,45 @@ describe('audit item 10: a key scoped to one collection', () => {
     // saving the page's boxes unchanged keeps the scope (before, fromScopes dropped it and a save lost it)
     expect(toScopes(choice).sort()).toEqual(['classes:Score:write', 'classes:read', 'functions:submit']);
     expect(validateScopes(toScopes(choice))).toBeNull();
-    expect(describeScopes(['classes:Score:write', 'classes:Level:*'])).toEqual(['write Score', 'read and write Level']);
+    expect(describeScopes(['classes:Score:write', 'classes:Level:*', 'classes:Visit:delete'])).toEqual([
+      'write Score',
+      'read, write and delete Level',
+      'delete Visit'
+    ]);
     const only = fromScopes(['classes:Score:write']);
     expect(isEmptyChoice(only)).toBe(false);
     expect(isEmptyChoice({ ...only, tables: [] })).toBe(true);
+  });
+
+  // Ruling n-writekey (Richard, 2026-12-13): "No: delete gets its own scope". `write` creates and changes; deleting
+  // needs `delete` (or `*`), for one collection and for all of them alike.
+  it('write cannot delete; delete deletes and does nothing else; * does all three', async () => {
+    expect(validateScopes(['classes:Score:delete', 'classes:delete'])).toBeNull();
+    const w = await key('score writer', ['classes:Score:write']);
+    const row = await req<{ objectId: string }>('POST', '/classes/Score', { player: 'ed', points: 4 }, w);
+    expect(row.status).toBe(201);
+    const refused = await req<{ error: string }>('DELETE', `/classes/Score/${row.json.objectId}`, undefined, w);
+    expect(refused.status).toBe(403);
+    const batchDel = await req('POST', '/api/_batch', { operations: [{ method: 'delete', collection: 'Score', objectId: row.json.objectId }] }, w);
+    expect(JSON.stringify(batchDel.json)).toMatch(/denied|scope/i);
+
+    const d = await key('score remover', ['classes:Score:delete']);
+    expect((await req('POST', '/classes/Score', { player: 'fy', points: 1 }, d)).status).toBe(403);
+    expect((await req('GET', '/classes/Score', undefined, d)).status).toBe(403);
+    expect((await req('DELETE', `/classes/Account/${otherId}`, undefined, d)).status).toBe(403);
+    expect((await req('DELETE', `/classes/Score/${row.json.objectId}`, undefined, d)).status).toBe(200);
+    expect((await req('GET', `/classes/Score/${row.json.objectId}`)).status).toBe(404);
+
+    const all = await key('score everything', ['classes:Score:*']);
+    const again = await req<{ objectId: string }>('POST', '/classes/Score', { player: 'gu', points: 2 }, all);
+    expect((await req('DELETE', `/classes/Score/${again.json.objectId}`, undefined, all)).status).toBe(200);
+
+    const anyWriter = await key('any writer', ['classes:write']);
+    const third = await req<{ objectId: string }>('POST', '/classes/Score', { player: 'hu', points: 5 }, anyWriter);
+    expect(third.status).toBe(201);
+    expect((await req('DELETE', `/classes/Score/${third.json.objectId}`, undefined, anyWriter)).status).toBe(403);
+    const anyRemover = await key('any remover', ['classes:delete']);
+    expect((await req('DELETE', `/classes/Score/${third.json.objectId}`, undefined, anyRemover)).status).toBe(200);
   });
 
   it('the old all-collection scopes are unchanged', async () => {

@@ -48,6 +48,9 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 - **"Never twice" is declared with the table.** One vote each, one booking per court per hour: the backend refuses
   the second one even when two arrive at the same moment.
 - **A key for one table**, so an hourly script can write its numbers and nothing else.
+- **Deleting is its own key scope.** A key that may "write" adds and changes rows and can no longer delete them: it
+  needs `delete` as well (`classes:delete`, or `classes:Visit:delete` for one table). A leaked script key cannot empty
+  its table. A key made with `classes:write` before this release loses delete; give it `classes:delete` if it needs it.
 - **Guests in an app with pages.** `Noodl.Users.signInAsGuest()` saves a player's progress before they sign up, and
   `keepGuest()` turns the guest into a real account with the same saves.
 - **Your AI coder can test what a page does tomorrow.** When it drives a page it can set the date and time or move

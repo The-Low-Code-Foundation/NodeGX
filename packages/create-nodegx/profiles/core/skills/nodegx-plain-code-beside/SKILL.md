@@ -146,7 +146,8 @@ const top = await ngx.records('Score').find({ order: '-points', limit: 10 });
 
 - **A script on a server** uses a key, not a person: `createClient({ url, key })`. Make the key in `/_admin` (API keys),
   scoped to the one function or table the script needs (`functions:submit-score`, or `classes:Score:write` for one
-  table).
+  table). `write` creates and changes rows but never deletes: deleting is its own scope (`classes:Score:delete`), and
+  reading is `classes:Score:read`. A script that must read back what it wrote gets `read` as well.
 - **A script in another language** (Python, a shell with `curl`) speaks HTTP to the same address, with the key as
   `Authorization: Bearer <key>` and JSON bodies. `POST /classes/Visit` with the row creates one. `POST /classes/Visit`
   with `{ "_method": "GET", "where": { "site": "north" }, "order": "-createdAt", "limit": 10 }` reads, and answers

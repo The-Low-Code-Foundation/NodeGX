@@ -53,7 +53,7 @@ import {
   UnresolvedFunction,
   unresolvedFunctionRules,
   proposedFunctionsBlock,
-  keyCoversData
+  keyCoversRows
 } from './model';
 import { writeDataJSON } from '../config/dataDirStore';
 import { ACCESS_PREFIX as CONNECTOR_ACCESS_PREFIX, keyScopesFor } from '../connector/model';
@@ -660,7 +660,7 @@ export class SecurityState {
     if (principal.kind === 'apiKey') {
       // A key scoped to one collection (`classes:Score:write`) covers that collection only; with no collection named,
       // only the all-collection scopes count (audit 2026-12 item 10).
-      const covered = keyCoversData(principal.scopes, access, collection);
+      const covered = keyCoversRows(principal.scopes, access, collection);
       if (!covered) return { access, keys: [] };
       // 🔴 FED-005 §3.3 — a BOUND key stops bypassing. This one line is what
       // makes "whose rows does a key see?" have an answer other than "all of

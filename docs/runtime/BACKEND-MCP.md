@@ -65,7 +65,8 @@ back; lose it and you issue another.
 |---|---|
 | `classes:read` | `_find` and `_get` tools, for every collection the key may read |
 | `classes:write` | `_create` and `_update` tools |
-| `classes:*` | both of the above |
+| `classes:delete` | nothing here: this endpoint has no delete tool. Over HTTP it lets a key delete rows |
+| `classes:*` | read and write above, and delete over HTTP |
 | `functions:<name>` | one cloud function |
 | `functions:*` | every cloud function |
 
