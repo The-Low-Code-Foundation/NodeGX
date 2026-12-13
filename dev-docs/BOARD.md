@@ -135,6 +135,8 @@ to play with it to make whatever they want"*). Backend workflows and triggers mo
 map, functions and automations are drawn in Studio inside the conversation for any app. Only then the full-stack run
 (BKO-006), which replaces "a simple app" in the Beta test with three briefs no template covers.
 
+**The canon everywhere, opened by Richard 2026-10-27 (P128, lanes 2, 3 and 7):** the three surfaces (the part in the chat, Studio, the NodeGX editor) say the same thing from one text, `docs/CANON.md`, and the Beta gate run is the audit's §8 (`reviews/the-three-surfaces-audit-2026-10-27.md`). Eight sessions across three repos, in order, in [P128 NEXT-SESSION-PROMPT](tasks/phase-128-the-canon-everywhere/NEXT-SESSION-PROMPT.md); a session on lane 2, 3 or 7 takes the first unticked one. Lane 9 stays first.
+
 **Backend workflows built by hand, opened by Richard 2026-11-02 (P132, lanes 9 and 2):** after testing Studio's Backend
 tab on Greenhouse (*"I expected it to be something akin to Bubble's backend workflows, or in my dreams something like
 n8n … our ethos is … that they'd have the option of visually editing if they want to"*). On the Beta walk (his Beta says
@@ -181,6 +183,8 @@ backend calls itself in-process ✅ 2026-11-05; HST-011 the data dir in a store 
 
 **Lane 10 next: Online from Claude Desktop (P135, scoped 2026-11-07 on Richard's ruling):** *"let's get it online with Cloudflare"* in Claude Desktop → a Cloudflare page, Allow, a yes to a price, a link; no terminal, no key. Measured: the extension has no npm, esbuild, wrangler or backend, so the sign-in is the smallest of three gaps. First task: four measurements on a private OAuth client on Richard's account (R1 asks how it is created). Starts when P115 closes; never ahead of lanes 9, 2, 3. [P135 README](tasks/phase-135-online-from-claude-desktop/README.md).
 
+**Side lane, not product: An AI in your building (P136, opened by Richard 2026-11-08). 🚚 MOVED 2026-11-17 to its own repo, `vscode_projects/ai-in-your-building`: work on it from a session there, not here.** Its NodeGX product bugs stay in `bugs/` (p136-editoradopt, p136-wfstepref, p136-lbx017-unaryright). History below. A lab for Digital Bricks' "I'll give you a local AI and train your staff" offer to firms around Sarlat, Périgueux, Bergerac and Brive. It covers eight fictional firms with French synthetic mail, specialised decision machines (one closed choice each, yes/no gates for the risks) and a playground, all on the Mistral Vibe key (R2). s1–s4 measured the mail engine (on a 16 GB laptop, two open models sort ≈ 59 % of mail alone at 99 %, every trap to a person). **R7 (2026-11-09): the offer moves to drafting sales and support replies, securing what staff already use AI for, automations built in NodeGX, and silver/gold from the firm's data**; s5 built the drafting bench (LBX-012). Next: its dev grade, then the test half. Never ahead of the Beta lanes. [P136 README](tasks/phase-136-an-ai-in-your-building/README.md).
+
 | release | what is in it | state 2026-10-23 |
 |---|---|---|
 | **0.4.2** | the editor Richard's two jobs | ✅ published 2026-10-20 |
@@ -212,7 +216,10 @@ the strangers' corpus and the defect bed; no new template opens as a phase), the
 live on nodegx.io/gala/; its builds are OWN-026 part 3's material), and the game prototypes in [`parked/`](parked/README.md)
 (Threadspace, THREE in nodes), and **the Dig grows up** ([P133](tasks/phase-133-the-buried-world/README.md), opened
 2026-11-03: a landed ship, a pulse that finds hollows, a buried civilisation Claude extends each night for everyone,
-accounts shared with the todo app, Betr's prediction loop in it; DIG-001 ✅ private repo `dig`; round 7 built 11-03, waits on Richard's look and iPhone play; never spoil the lore to Richard). A session takes one only when Richard names it. Their learnings and objects (not
+accounts shared with the todo app, Betr's prediction loop in it; DIG-001 ✅ private repo `dig`; round 7 built 11-03, waits on Richard's look and iPhone play; never spoil the lore to Richard), and the canon's test ([P130](tasks/phase-130-platform/README.md): a fresh Opus builds a
+drowned-tower colony game under a harness whose gates bind the canon, beside a bare copy, then Richard plays the fussy
+owner; **CLOSED 2026-10-31**: both games fun, the bare arm's nearer finished and its on-demand monster editor better;
+Richard: "this lane might be a dead end"; verdict for CANON draft 3 in its RESULTS.md). and **the graph says who feeds whom** ([P131](tasks/phase-131-the-graph-says-who-feeds-whom/README.md), opened 2026-10-30 from Mats's proposal: the name-keyed edges the `--graph` page leaves out, printed and pushed into write results, never a refusal; GRF-000 the replay first) A session takes one only when Richard names it. Their learnings and objects (not
 their roadmaps) are lane 8's material.
 
 ## 3. Waits on Richard

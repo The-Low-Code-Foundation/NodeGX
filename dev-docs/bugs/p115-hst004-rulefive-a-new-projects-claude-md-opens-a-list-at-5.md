@@ -19,3 +19,7 @@ lost. Same text in the OWN-034 runs' seeded files (`dev-docs/tasks/phase-112-you
 
 The quote is pinned word for word against `docs/CANON.md` (`p128CanonPin.test.ts`), so the fix is the canon lane's
 call: quote from the rule's first word (dropping "5. "), number the rule apart in the canon, or quote the whole list.
+
+**Seen again 2026-12-08** by the `guild` course's week 1 dry run (`guild/dryrun/week-1-margaux/Jardins Office/CLAUDE.md`):
+the course's owners read this file in week 1. The fix by dropping "5. " passes `scripts/canon-check.mjs`, which compares
+runs of words (`driftAt`, :110–116). See `dev-docs/reviews/guild-course-answers-2026-12.md` §9.
