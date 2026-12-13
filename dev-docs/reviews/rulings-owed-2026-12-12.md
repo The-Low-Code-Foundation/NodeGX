@@ -923,3 +923,11 @@ Each of these reads as owed somewhere on the branch and is not on the sheet.
 - Re-read in the code before recommending: what a one-table key may do (`security/model.ts`); that staff saves skip the app's rules (`server/admin-office.ts`, `persistence/AdapterFacade.ts`); that a rule can already freeze every field but one (`nodegx-backend-contract/src/storage.ts`), which contradicts the bug row that says it cannot; how the inbox page is opened to a role since the staff back office merged (`proposals/inboxPage.ts`, `admin/office/model.ts`); the guest limit (`server/oauth-routes.ts`).
 - Measured tonight in the main folder, reading only: the same six files still stand in the way; the two Star Class test files still match the branch byte for byte; `cline-dev` has one commit the branch lacks, and a trial merge of the two committed trees has no conflict; the branch is 24 commits past the last full run of the suites.
 - Not done: nothing was built, run or tested. The staff-rules recommendation is a reading of the code, not a measurement. Whether the R28 log change and the R29 project-check warning exist yet was not confirmed; both are listed as asked. The older rows in section 5 were taken from their bug rows as written.
+
+## Richard's answers, 13 December 2026
+
+Answered on the weekend sheet of 13 Dec (the artifact "NodeGX: what waits on you" replaced the earlier answer sheet,
+which held no answers), and signed off in chat. His words are in `dev-docs/rulings/2026-12-13-weekend.answers.md`.
+Seven were his own choices (#1, #6, #8, #9, #11, #27 and the worktree copy); the other 41 here and the five found
+later were "Take all the recommendations". What each settled, and what was built or is left, is in
+`dev-docs/rulings/RULINGS.md`. Every question on this page is ruled.

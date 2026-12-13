@@ -1,5 +1,7 @@
 # Phase 142 — Runs that survive
 
+> **Ruled 2026-12-13** ([RULINGS.md](../../rulings/RULINGS.md), #17 and #33): DR2–DR9 stay as built; DR1, an interrupted step, runs again only if it changes nothing outside the run, otherwise it fails with "interrupted by a restart; it may or may not have happened".
+
 **Scoped:** 2026-12-11, from the backend audit's ranked item 8 ([`dev-docs/reviews/backend-audit-2026-12.md`](../../reviews/backend-audit-2026-12.md)
 §5 "A person in the loop", §6 row 8), on branch `w2-durable-runs` (off `backend-first` at `b5241e958`). Richard:
 *"launch second wave"* (2026-12-11). **State:** 🟡 building (session 1). **Prefix: `DUR`.** **Lane:** 9 (the backend),

@@ -1,5 +1,7 @@
 # Phase 137: Where people get stuck
 
+> **Ruled 2026-12-13** ([RULINGS.md](../../rulings/RULINGS.md), #18 and #34): R11–R17, R19–R27 and R29 stay as built (R17 and R22 are small follow-ups), and R28 is "drop the address from the log line of the two analytics routes" (a task). Nothing owed remains.
+
 **Scoped:** 2026-12-09, at HEAD `b169a5ff3` on `cline-dev`, from Richard's ruling of the same day (the five points
 are in [BRIEF.md](BRIEF.md)). **State:** 📋 SCOPED, **§8 ruled 2026-12-09 (all ten as recommended)**, on `BOARD.md`
 under lane 9: S1 only, after the D9 backend audit's first findings (R9). **Prefix:** `STK`. **Read first:** [BRIEF.md](BRIEF.md), then §0 for the words and §2 for what the code already

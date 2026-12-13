@@ -1,5 +1,7 @@
 # Phase 139 — A person in the loop
 
+> **Ruled 2026-12-13** ([RULINGS.md](../../rulings/RULINGS.md), #13–#16, #24, #30): PR1–PR6 and PR8 stay as built; PR7 (the inbox first), PR9 (the inbox opens to any decider role), PR10 (the proposer reads its proposal) and the decider's name are ruled as recommended and wait as tasks; PR11 is as built (plain code decides in its own page, no node yet).
+
 **Scoped:** 2026-12-11, from the backend audit's ranked item 1 ([`dev-docs/reviews/backend-audit-2026-12.md`](../../reviews/backend-audit-2026-12.md)
 §5 "A person in the loop", §6 row 1), on branch `s1-propose-inbox` (off `backend-first`). Richard: *"launch all five"*
 (2026-12-11). **State:** 🟡 building (session 1; session 2 built PIL-007). **Prefix: `PIL`.** **Lane:** 9 (the backend), beside P138.

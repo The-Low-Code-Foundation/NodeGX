@@ -1,5 +1,7 @@
 # Phase 141 — Sign in to your backend from Claude (OAuth on `/mcp`)
 
+> **Ruled 2026-12-13** ([RULINGS.md](../../rulings/RULINGS.md), #32): R1, R2 and the run-history rule stay as built. R3, the live claude.ai test, is Richard's to run.
+
 **Lane 9 (the backend), D9's audit, ranked item 7.** Fixes **P78-DBT-MCPOAUTH** (HIGH). Started 2026-12-11 as stream 4
 of the five launched that day ("launch all five"), on branch `s4-mcp-oauth` off `backend-first`.
 
