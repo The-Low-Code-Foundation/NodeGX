@@ -10,6 +10,9 @@
  *   2. the site: `nodegx deploy` of a copy (the interpreter, every node runs as in the preview), the production viewer
  *      swapped in when `--viewer` names one; the backend address is not baked: the Worker answers
  *      `nodegx-config.json` with its own origin, so the same site works at any address
+ *   Steps 1 and 2 run only when the project has cloud functions / pages (P138 BOS-003). Both tools are GPL-3.0 and
+ *   run as separate programs; `@nodegx/backend` (MIT) carries neither and fetches them with npx at that step, saying
+ *   which and why (P138 BOS-004, `nodegxTools.ts`)
  *   3. the Worker: `worker.ts` and the whole backend bundled with the backend's own esbuild settings
  *   4. a search of every file that would be uploaded for the admin credential and the project's `.env` values (AC3)
  *   5. up to Cloudflare: through its API with NodeGX's own sign-in when this computer has one (P135 ODT-002,
@@ -31,14 +34,16 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { collectCode, printCodeModule, refusalSentence } from '../../noodl-runtime/src/printcode';
-import { cloudBundleNameFrom, deployCloudBundle, type CloudBundleParts, type CloudDeployTransport } from '../../noodl-editor/src/editor/src/utils/exporter/cloudDeployCore';
-import { readViewerBuild } from '../../noodl-preview/src/viewerBuild';
+// P138 BOS-004: both were the editor's and the preview's (GPL-labelled); their one copy is here now, beside the deploy.
+import { cloudBundleNameFrom, deployCloudBundle, type CloudBundleParts, type CloudDeployTransport } from './cloudDeployCore';
+import { readViewerBuild } from './viewerBuild';
 import { applyAutomations } from './applyAutomations';
 import { applyProject, type AdminCall } from './applyProject';
 import { ApiDeployError, chooseRoute, deployThroughApi, type ApiDeployResult } from './deployApi';
 import { guideLink, secretNamesRead, secretsReport, type GuideSection, type SecretsListing } from './guide';
 import { domainProblem, emailProblem, workerNameFrom, workerNameProblem, wranglerConfig } from './wranglerConfig';
 import { realHost, spawnFailure, wranglerCommandFor, wranglerNodeRefusal } from './wranglerSpawn';
+import { fetchCommand, fetchSentence, fetchSpec, type ToolKind } from './nodegxTools';
 import { projectEnvSecretNames } from '../src/config/projectEnvFile';
 
 /** Where this file is: `packages/nodegx-backend/cloudflare` (the launcher sets it; the bundle's own dir is `.build`). */
@@ -260,12 +265,32 @@ function writeRecord(dir: string, record: DeploymentRecord): void {
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. Cloud functions
 
-function cloudFunctions(projectDir: string): { bundleName: string; projectId?: string; parts: CloudBundleParts } {
-  const entry = process.env.NODEGX_CLOUD_BUNDLE || path.join(PACKAGES, 'noodl-mcp', 'dist', 'cloud-bundle.cjs');
-  if (!fs.existsSync(entry)) {
-    throw new DeployError(`The cloud-function bundler is not here (${entry}): run \`npm run build\` in packages/noodl-mcp.`);
+/**
+ * A GPL tool's command line (P138 BOS-004): its local copy when this deploy has one (`local`, a file), else fetched
+ * with npx at the exact version `@nodegx/backend` was packed with (`nodegx-backend/cloudflare/nodegxTools.ts`), said
+ * first in words. `null` when there is neither.
+ */
+function toolCommand(kind: ToolKind, local: string | null, args: string[], why: string): { argv: string[]; fetched: boolean } | null {
+  if (local) return { argv: [process.execPath, local, ...args], fetched: false };
+  const spec = fetchSpec(kind);
+  if (!spec) return null;
+  say(`  ${fetchSentence(kind, spec, why)}`);
+  return { argv: fetchCommand(kind, spec, args, realHost([])), fetched: true };
+}
+
+function cloudFunctions(projectDir: string, why: string): { bundleName: string; projectId?: string; parts: CloudBundleParts } {
+  const named = process.env.NODEGX_CLOUD_BUNDLE;
+  const checkout = path.join(PACKAGES, 'noodl-mcp', 'dist', 'cloud-bundle.cjs');
+  if (named && !fs.existsSync(named)) throw new DeployError(`The cloud-function bundler is not here (${named}).`);
+  const command = toolCommand('bundler', named || (fs.existsSync(checkout) ? checkout : null), [projectDir], why);
+  if (!command) {
+    throw new DeployError(`The cloud-function bundler is not here (${checkout}): run \`npm run build\` in packages/noodl-mcp.`);
   }
-  const run = spawnSync(process.execPath, [entry, projectDir], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
+  const [cmd, ...args] = command.argv;
+  // A first fetch downloads the package: minutes on a slow line, where the local bundler takes seconds.
+  // The environment the deploy reads (its NODEGX_* settings, the PATH that finds npx), given to the child by name.
+  const run = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: command.fetched ? 600_000 : 120_000, env: process.env });
+  if (run.error && command.fetched) throw new DeployError(`npx could not be started to fetch the cloud-function bundler (${run.error.message}).`);
   if (run.status !== 0) throw new DeployError(`Could not build this project's cloud functions:\n${(run.stderr || '').trim() || 'no output'}`);
   return JSON.parse(run.stdout);
 }
@@ -284,7 +309,8 @@ const VIEWER_HINT = '\nName a production viewer with --viewer <folder holding no
  */
 function siteThroughCli(copy: string, out: string, allowDev: boolean): string[] | null {
   const cli = process.env.NODEGX_CLI || path.join(PACKAGES, 'nodegx-export', 'dist', 'cli.mjs');
-  if (!process.env.NODEGX_CLI && process.env.NODEGX_DEPLOY_CLI && !fs.existsSync(cli)) return null;
+  // The engine instead: named (Claude Desktop's extension), or fetched (`@nodegx/backend` from npm, P138 BOS-004).
+  if (!process.env.NODEGX_CLI && (process.env.NODEGX_DEPLOY_CLI || fetchSpec('site')) && !fs.existsSync(cli)) return null;
   const args = [cli, 'deploy', copy, out];
   if (allowDev) args.push('--allow-development-engine');
   const run = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -298,12 +324,16 @@ function siteThroughCli(copy: string, out: string, allowDev: boolean): string[] 
  * The engine itself (`nodegx-deploy.cjs`), as `deploy_to_vm` runs it: its report is the last line of its stdout. The
  * two refusals `nodegx deploy` adds on top of a report are kept: a report that is not `ok`, and a blank site.
  */
-function siteThroughEngine(copy: string, out: string, allowDev: boolean): string[] {
-  const engine = process.env.NODEGX_DEPLOY_CLI as string;
-  if (!fs.existsSync(engine)) throw new DeployError(`NODEGX_DEPLOY_CLI is set to ${engine}, and there is nothing there.`);
-  const args = [engine, copy, out];
+function siteThroughEngine(copy: string, out: string, allowDev: boolean, why: string): string[] {
+  const engine = process.env.NODEGX_DEPLOY_CLI;
+  if (engine && !fs.existsSync(engine)) throw new DeployError(`NODEGX_DEPLOY_CLI is set to ${engine}, and there is nothing there.`);
+  const args = [copy, out];
   if (allowDev) args.push('--allow-development-engine');
-  const run = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const command = toolCommand('site', engine || null, args, why);
+  if (!command) throw new DeployError('There is no site builder: neither `nodegx deploy` nor the engine (NODEGX_DEPLOY_CLI) is here.');
+  const [cmd, ...rest] = command.argv;
+  const run = spawnSync(cmd, rest, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: process.env });
+  if (run.error && command.fetched) throw new DeployError(`npx could not be started to fetch the site builder (${run.error.message}).`);
   const last = (run.stdout || '').trim().split('\n').pop() || '';
   let report: {
     ok?: boolean;
@@ -332,7 +362,7 @@ function siteThroughEngine(copy: string, out: string, allowDev: boolean): string
   return notes;
 }
 
-function buildSite(project: Project, name: string, siteDir: string, o: DeployOptions): string[] {
+function buildSite(project: Project, name: string, siteDir: string, o: DeployOptions, why: string): string[] {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegx-cf-site-'));
   try {
     const copy = path.join(work, 'project');
@@ -344,7 +374,7 @@ function buildSite(project: Project, name: string, siteDir: string, o: DeployOpt
 
     const out = path.join(work, 'site');
     const allowDev = !!(o.viewer || o.allowDevelopmentEngine);
-    const notes = siteThroughCli(copy, out, allowDev) ?? siteThroughEngine(copy, out, allowDev);
+    const notes = siteThroughCli(copy, out, allowDev) ?? siteThroughEngine(copy, out, allowDev, why);
     if (o.viewer) {
       for (const f of ['noodl.deploy.js', 'noodl.deploy.js.LICENSE.txt']) {
         const from = path.join(o.viewer, f);
@@ -383,11 +413,15 @@ function buildSite(project: Project, name: string, siteDir: string, o: DeployOpt
  * needs), and an installed deploy copies it (`NODEGX_CLOUDFLARE_WORKER`): no esbuild and no backend source on the
  * person's machine. A pack passes its own `esbuild` (the deploy it requires may sit where none resolves). The backend's admin dashboard (`build/admin/`, `scripts/build-admin-app.js`) must exist first.
  */
-export async function bundleWorker(outfile: string, plugins: unknown[] = [], esbuild: any = require('esbuild')): Promise<void> {
+export async function bundleWorker(outfile: string, plugins: unknown[] = [], esbuild: any = require('esbuild')): Promise<string[]> {
   const { shared } = require(path.join(HERE, '..', 'scripts', 'build.js'));
   const nodeSqlite = path.join(HERE, 'nodeSqlite.ts');
-  await esbuild.build({
+  // P138 BOS-004: what went in, as absolute paths, for the licence gate (`scripts/licence-reach.mjs`). The working
+  // folder is named rather than left to esbuild, whose default is the folder it was first loaded in, not this one.
+  const base = process.cwd();
+  const built = await esbuild.build({
     ...shared,
+    absWorkingDir: base,
     entryPoints: [path.join(HERE, 'worker.ts')],
     outfile,
     format: 'esm',
@@ -413,8 +447,10 @@ export async function bundleWorker(outfile: string, plugins: unknown[] = [], esb
         }
       },
       ...plugins
-    ]
+    ],
+    metafile: true
   });
+  return Object.keys(built.metafile?.inputs ?? {}).map((p) => path.resolve(base, p));
 }
 
 /** The prebuilt Worker's two imports: the app's own modules, which every deploy writes beside it. */
@@ -718,7 +754,7 @@ export async function deploy(o: DeployOptions): Promise<number> {
   if (parts.known && parts.cloudFunctions.length === 0) {
     say('  skipped: the project has no cloud function (nothing under __cloud__/), so the bundler did not run.');
   } else {
-    functions = cloudFunctions(project.dir);
+    functions = cloudFunctions(project.dir, parts.known ? `this project has ${parts.cloudFunctions.length} cloud function(s)` : 'this project may have cloud functions');
     if (functions.parts.failures.length) {
       throw new DeployError(`Cloud functions that cannot be bundled:\n${functions.parts.failures.map((f) => `  ${f.name}: ${f.reason}`).join('\n')}`);
     }
@@ -737,7 +773,7 @@ export async function deploy(o: DeployOptions): Promise<number> {
     fs.writeFileSync(path.join(siteDir, 'index.html'), backendOnlySite(project.name));
     say('  skipped: the project has no page, so no site was built. The Worker answers its API, and its back office at /_admin.');
   } else {
-    for (const n of buildSite(project, name, siteDir, o)) say(`  ${n}`);
+    for (const n of buildSite(project, name, siteDir, o, parts.known ? `this project has ${parts.pages.length} page(s)` : 'this project may have pages')) say(`  ${n}`);
   }
 
   step('3. The Worker', 'worker');

@@ -43,17 +43,15 @@ const CF = path.join(BACKEND, 'cloudflare');
 const require = createRequire(import.meta.url);
 
 /**
- * Build the deploy and the prebuilt Worker.
+ * The deploy's esbuild options: one definition, for the pack and for `scripts/licence-reach.mjs` (P138 BOS-004), which
+ * builds the same deploy with a metafile, and a mutant of it from another `entry`, to grade what it reaches.
  *
- * @param {{ deploy: string, worker: string, root: string }} at  the two files to write, and the package folder they
- *   ship in (the paths esbuild writes into comments are made relative to it, as every bundle of this package's are)
+ * @param {{ entry: string, outfile: string, root: string }} at
  */
-export async function buildCloudflareDeploy(at) {
-  mkdirSync(path.dirname(at.deploy), { recursive: true });
-  mkdirSync(path.dirname(at.worker), { recursive: true });
-  const built = await esbuild.build({
-    entryPoints: [path.join(CF, 'deployCloudflare.ts')],
-    outfile: at.deploy,
+export function deployBuildOptions(at) {
+  return {
+    entryPoints: [at.entry],
+    outfile: at.outfile,
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -65,25 +63,44 @@ export async function buildCloudflareDeploy(at) {
     logOverride: { 'direct-eval': 'silent' }, // the runtime's node.ts, which the code printer reaches; never run here
     plugins: [nodeModulesThroughLink],
     metafile: true
-  });
+  };
+}
+
+/**
+ * Build the deploy and the prebuilt Worker.
+ *
+ * @param {{ deploy: string, worker: string, root: string }} at  the two files to write, and the package folder they
+ *   ship in (the paths esbuild writes into comments are made relative to it, as every bundle of this package's are)
+ */
+export async function buildCloudflareDeploy(at) {
+  mkdirSync(path.dirname(at.deploy), { recursive: true });
+  mkdirSync(path.dirname(at.worker), { recursive: true });
+  const built = await esbuild.build(deployBuildOptions({ entry: path.join(CF, 'deployCloudflare.ts'), outfile: at.deploy, root: at.root }));
   // The Worker, by the deploy just built (its `require('esbuild')` finds the repo's from here), told where its source is.
   const { buildAdminApp } = require(path.join(BACKEND, 'scripts', 'build-admin-app.js'));
   await buildAdminApp();
   const before = { src: process.env.NODEGX_CLOUDFLARE_SRC, cwd: process.cwd() };
+  let workerInputs = [];
   process.env.NODEGX_CLOUDFLARE_SRC = CF;
   process.chdir(at.root);
   try {
     delete require.cache[at.deploy];
     const { bundleWorker } = require(at.deploy);
     if (typeof bundleWorker !== 'function') throw new Error(`${at.deploy} exports no bundleWorker: deployCloudflare.ts changed its seam.`);
-    await bundleWorker(at.worker, [nodeModulesThroughLink], esbuild);
+    workerInputs = await bundleWorker(at.worker, [nodeModulesThroughLink], esbuild);
   } finally {
     process.chdir(before.cwd);
     if (before.src === undefined) delete process.env.NODEGX_CLOUDFLARE_SRC;
     else process.env.NODEGX_CLOUDFLARE_SRC = before.src;
   }
   copyFileSync(path.join(BACKEND, 'LICENSE'), path.join(path.dirname(at.worker), 'LICENSE'));
-  return { deployBytes: statSync(at.deploy).size, workerBytes: statSync(at.worker).size, deployInputs: Object.keys(built.metafile.inputs) };
+  return {
+    deployBytes: statSync(at.deploy).size,
+    workerBytes: statSync(at.worker).size,
+    deployInputs: Object.keys(built.metafile.inputs),
+    // Absolute paths (empty from a deploy older than BOS-004's `bundleWorker`, which returned nothing).
+    workerInputs: Array.isArray(workerInputs) ? workerInputs : []
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -110,7 +110,8 @@ fs.writeFileSync(
 // P112-S16-CONTRACTREADME: npm's reader gets the README written for them (how to open, read, change and validate a
 // project); README.md is this folder's notes for the repository.
 fs.copyFileSync(path.join(here, 'README.publish.md'), path.join(out, 'README.md'));
-fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
+// P138 BOS-004: MIT, this package's own LICENSE (all its commits are Richard's; it was GPL-3.0, the root's, before).
+fs.copyFileSync(path.join(here, 'LICENSE'), path.join(out, 'LICENSE'));
 
 const own = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));
 const version = (name) => '^' + JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
@@ -119,7 +120,7 @@ const manifest = {
   name: own.name,
   version: own.version,
   description: 'The NodeGX project format outside the editor: the v2 file types, JSON Schemas and validator, design tokens and their codecs, the world files, and the editor suite that grades any editor against the format.',
-  license: 'GPL-3.0-only',
+  license: 'MIT',
   homepage: 'https://nodegx.io',
   repository: { type: 'git', url: 'git+https://github.com/The-Low-Code-Foundation/NodeGX.git', directory: 'packages/nodegx-project-contract' },
   main: './index.js',

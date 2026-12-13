@@ -28,6 +28,10 @@ The second puts the app online and prints its address. It runs four steps:
 3. it uploads the site and the backend to one Worker,
 4. it applies the app's collections, rules and roles to the running backend.
 
+Steps 1 and 2 run only when the app has cloud functions made of nodes, or pages. For those two steps the deploy
+fetches NodeGX's own tools with `npx` the first time (`@nodegx/mcp` for the functions, `@nodegx/preview` for the
+site) and says which one and why. An app that is only a backend fetches nothing.
+
 `--no-bucket` leaves out file storage. Leave it off when the app lets people upload files. Then the
 deploy makes an R2 bucket for them, and R2 has to be switched on in your Cloudflare dashboard first.
 
@@ -64,10 +68,12 @@ cannot buy names.
 
 - Node.js 22.12 or newer, and npm. The sign-in runs wrangler, which refuses anything older; the command says so
   and how to get a newer one.
-- A Cloudflare account. wrangler (Cloudflare's command line) is fetched by `npx` the first time.
+- A Cloudflare account. wrangler (Cloudflare's command line) is fetched by `npx` the first time, and so are NodeGX's
+  bundler and site builder when the app needs them.
 
 ## Licence
 
-GPL-3.0-only (it carries the NodeGX editor's cloud-function bundler). The backend inside the Worker
-(`dist/worker/`) is MIT; its licence is beside it. The app it serves isn't under the GPL: its pages, data and
+MIT. For a project with pages or graph cloud functions it runs NodeGX's GPL tools as separate programs: the
+cloud-function bundler (`@nodegx/mcp`) and the site builder (`@nodegx/preview`), both GPL-3.0, fetched by `npx` at
+the step that needs them and never part of this package. The app it serves isn't under the GPL: its pages, data and
 assets belong to whoever built it, and the NodeGX runtime the app runs on is MIT.

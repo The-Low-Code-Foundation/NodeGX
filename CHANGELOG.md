@@ -107,7 +107,11 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 
 - The Icon and status-bar fixes reach an app through `@nodegx/mcp` 0.2.16 and `@nodegx/preview` 0.2.11. The desktop
   editor gets them with its next release.
-- `@nodegx/client` is MIT, so your own code can ship with it under any licence.
+- `@nodegx/client`, `@nodegx/backend` and `@nodegx/project-contract` are MIT, so your own code can ship with them
+  under any licence. `@nodegx/backend` no longer carries NodeGX's cloud-function bundler or depends on its site
+  builder. When an app has pages, or cloud functions made of nodes, the deploy fetches those tools (`@nodegx/mcp`,
+  `@nodegx/preview`, both GPL) with `npx`, says so, and runs them as separate programs. An app that is only a backend
+  fetches neither.
 - Update `@nodegx/mcp` and `@nodegx/backend` together. `create-nodegx` 0.2.19 pins `@nodegx/mcp` 0.2.16.
 - Studio 0.2.1 carries its own copy of `@nodegx/mcp` 0.2.11 and does not get these changes until it is cut again.
 
