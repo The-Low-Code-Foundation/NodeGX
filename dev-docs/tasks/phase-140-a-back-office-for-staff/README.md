@@ -174,6 +174,13 @@ Screenshots are in [`shots/`](shots/): `p140-phone-staff-orders.png`, `p140-phon
 Each was carried on with the recommendation. Each is reversible.
 
 **R1. Do the app's own rules bind staff in the back office?**
+
+> **Ruled 2026-12-13 (`n-staff`): "Yes, invariant rules still apply"**, against what was built. Built the same day on
+> `w4-integration`: the grant still decides who may touch a collection (no collection rule or row ACL is asked of
+> staff), and the record's own `onlyWhile` rules (a condition, `moves`, `frozen`, a delete that is `never`) now hold
+> for staff writes and deletes, on Node and on a local Worker. An admin still overrides them. The text below is the
+> original question, kept as it was asked.
+
 - *Recommended: no.* A grant makes staff a **narrowed admin** on what they were given. They see every row of a
   granted collection and write through the same admin path the Collections page uses. The app's `security.json`
   rules do not apply to those writes: collection permissions, row ACLs, `moves`, `frozen`.

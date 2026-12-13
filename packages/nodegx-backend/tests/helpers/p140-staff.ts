@@ -40,6 +40,20 @@ export async function call<T = any>(base: string, method: string, p: string, bod
 
 export const ORDER_FIELDS = ['number', 'customer', 'status', 'note'];
 
+/** The orders' own rules (security.json `onlyWhile`): forward only, deleted only while new. */
+export const ORDER_INVARIANTS = {
+  update: {
+    moves: {
+      status: {
+        new: { to: ['packed', 'shipped'] },
+        packed: { to: ['shipped'] },
+        shipped: { to: [], says: 'A shipped order never goes back.' }
+      }
+    }
+  },
+  delete: { where: { status: 'new' }, says: 'An order is deleted only while it is new.' }
+};
+
 /** Register the cases against a target the spec starts in `beforeAll` and stops in `afterAll`. */
 export function describeStaffBackoffice(label: string, target: () => Target, opts: { node?: boolean } = {}): void {
   describe(`P140 staff back office (${label})`, () => {
@@ -160,6 +174,37 @@ export function describeStaffBackoffice(label: string, target: () => Target, opt
       expect(r.json.record.status).toBe('shipped');
       const seen = await admin('GET', `/api/Order/${orderId}`);
       expect([seen.json.status, seen.json.note, seen.json.total]).toEqual(['shipped', 'left with the neighbour', 42.5]);
+    });
+
+    // Ruling n-staff (Richard, 2026-12-13, "Yes, invariant rules still apply"): the grant lets Marie touch the orders,
+    // and the orders' own rules still hold for her. Only an admin overrides them.
+    it('the order\'s own rules still bind Marie: forward only, and a shipped order is not deleted', async () => {
+      const back = await marie('PUT', `/admin/office/Order/${orderId}`, { status: 'new' });
+      expect(back.status).toBe(409);
+      expect(back.json.error).toContain('A shipped order never goes back.');
+      expect((await admin('GET', `/api/Order/${orderId}`)).json.status).toBe('shipped');
+      // A change the rule does not hold is still hers to make.
+      expect((await marie('PUT', `/admin/office/Order/${orderId}`, { note: 'left with the neighbour' })).status).toBe(200);
+
+      const del = await admin('PUT', '/admin/backoffice/roles/clearer', { collections: { Order: { fields: ['number', 'status'], delete: true } }, addMembers: ['marie'] });
+      expect(del.status).toBe(200);
+      const gone = await marie('DELETE', `/admin/office/Order/${orderId}`);
+      expect(gone.status).toBe(409);
+      expect(gone.json.error).toContain('An order is deleted only while it is new.');
+      expect((await admin('GET', `/api/Order/${orderId}`)).status).toBe(200);
+      expect((await admin('DELETE', '/admin/backoffice/roles/clearer')).json.removed).toBe(true);
+
+      // A grant reaches every order, even one whose row is private to someone else: the rule holds there too.
+      const priv = await admin('POST', '/api/Order', { number: 'A-1009', customer: 'Cy', status: 'packed', ACL: { someoneElse: { read: true, write: true } } });
+      expect(priv.status).toBe(201);
+      expect((await marie('PUT', `/admin/office/Order/${priv.json.objectId}`, { status: 'shipped' })).status).toBe(200);
+      const privBack = await marie('PUT', `/admin/office/Order/${priv.json.objectId}`, { status: 'packed' });
+      expect([privBack.status, privBack.json.error]).toEqual([409, expect.stringContaining('A shipped order never goes back.')]);
+      expect((await admin('DELETE', `/api/Order/${priv.json.objectId}`)).status).toBe(200);
+
+      // The admin may override: back to new, then forward again.
+      expect((await admin('PUT', `/admin/office/Order/${orderId}`, { status: 'new' })).status).toBe(200);
+      expect((await admin('PUT', `/admin/office/Order/${orderId}`, { status: 'shipped' })).status).toBe(200);
     });
 
     it('Marie is refused the total, with the fields she may change named, and nothing is saved', async () => {

@@ -92,6 +92,13 @@ export interface StorageAclOption {
    * an adapter. Absent when every collection answers `'all'`.
    */
   reach?: { get: CollectionReach; find: CollectionReach };
+  /**
+   * Ruling n-staff (Richard, 2026-12-13, "Yes, invariant rules still apply") — the row ACL does not narrow this
+   * caller: every row passes it and `keys` is not read. `only` still applies, which is how the record's own
+   * "what must stay true" rules (`onlyWhile`: `where`, `moves`, `frozen`, a delete that is `never`) still hold. Set by
+   * the backend for staff writing in the back office, whose grant already decided which collection they may touch.
+   */
+  everyRow?: boolean;
 }
 
 /** P116 bug INCLUDECLP — one rule's answer for one caller, per collection. */

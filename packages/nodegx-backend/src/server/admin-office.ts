@@ -19,9 +19,13 @@
  *
  * The page gate (dispatcher) says WHO reaches a collection; these handlers say WHAT of it: the fields shown, the fields
  * changed, the filters and sorts allowed (a filter on a hidden field would read it one question at a time, so it is
- * refused like a read of it). Writes are an admin's writes (ruling R1, `admin/office/model.ts`), through the same
- * `facade.raw*` calls the Collections page's `/api/:table` routes make as an admin, so triggers, realtime and the
- * record's own checks see the same write either way.
+ * refused like a read of it). Writes go through the same `facade.raw*` calls the Collections page's `/api/:table`
+ * routes make as an admin, so triggers, realtime and the record's own checks see the same write either way.
+ *
+ * Ruling n-staff (Richard, 2026-12-13, "Yes, invariant rules still apply"): the grant decides who may touch a
+ * collection, and no collection rule or row ACL is asked of staff. But a record's own "what must stay true" rules
+ * (`onlyWhile` in security.json: a condition, `moves`, `frozen`, a delete that is `never`) bind staff as they bind
+ * everyone else. Only an admin overrides them. `SecurityState.staffWriteFor` builds that option.
  *
  * @module nodegx-backend/server/admin-office
  */
@@ -211,7 +215,7 @@ export class AdminOfficeRoutes {
     dropCallerOwner(ctx.principal, data, this.facade.schemaManager?.getTableSchema(collection) ?? null);
     ctx.audit({ collection, keys: Object.keys(data) });
     try {
-      const record = await this.facade.rawSave(collection, ctx.params.id, data);
+      const record = await this.facade.rawSave(collection, ctx.params.id, data, ctx.security.staffWriteFor(ctx.principal));
       sendJSON(ctx.res, 200, { record: pick(record, this.shownFields(grant, columns)) });
     } catch (e) {
       const settled = notWhileToHttp(e);
@@ -246,7 +250,7 @@ export class AdminOfficeRoutes {
       throw new HttpError(404, 'Record not found');
     }
     try {
-      await this.facade.rawDelete(collection, ctx.params.id);
+      await this.facade.rawDelete(collection, ctx.params.id, ctx.security.staffWriteFor(ctx.principal));
     } catch (e) {
       throw stillLinkedToHttp(e) || notWhileToHttp(e) || new HttpError(404, 'Record not found');
     }

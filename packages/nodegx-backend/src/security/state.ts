@@ -646,6 +646,25 @@ export class SecurityState {
   }
 
   /**
+   * Ruling n-staff (Richard, 2026-12-13, "Yes, invariant rules still apply") — the write option for a member of staff
+   * working in the back office. Their grant decides WHO may touch a collection, so the row ACL does not narrow them
+   * (`everyRow`) and no collection rule is asked. The records' own "what must stay true" rules (`onlyWhile`: a
+   * condition, `moves`, `frozen`, a delete that is `never`) still hold, for every collection a delete can reach.
+   * Undefined for an admin, who may override them, under dev-open, which switches every rule off, and when the app
+   * has no such rule (the write is then exactly the admin path it was).
+   */
+  staffWriteFor(principal: Principal): AclOption | undefined {
+    if (this.devOpenActive || principal.kind === 'admin') return undefined;
+    const onlyWhile: NonNullable<AclOption['onlyWhile']> = {};
+    for (const name of Object.keys(this.config.collections)) {
+      const rule = onlyWhileFor(this.config, name, principal);
+      if (rule) onlyWhile[name] = rule;
+    }
+    if (!Object.keys(onlyWhile).length) return undefined;
+    return { access: 'write', keys: [], everyRow: true, onlyWhile };
+  }
+
+  /**
    * P116 ONT-012 — the fields this caller may not read, per collection, for a reader that holds no
    * ACL option (live updates). `{}` for every caller the row ACL does not bind.
    */

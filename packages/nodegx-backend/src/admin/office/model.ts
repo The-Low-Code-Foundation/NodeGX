@@ -25,6 +25,11 @@
  * not decide what staff see in the back office, any more than they decide what an admin sees there. What narrows staff
  * is this file: the collections, the fields, the edits.
  *
+ * Ruled by Richard on 2026-12-13 (`n-staff`, "Yes, invariant rules still apply"): what a grant replaces is the app's
+ * rules about WHO may touch a collection (its permissions and row ACLs). It does not switch off what must stay true
+ * about a record (`onlyWhile`: a condition, `moves`, `frozen`, a delete that is `never`): those bind staff as they bind
+ * everyone, and only an admin overrides them (`SecurityState.staffWriteFor`).
+ *
  * Several roles' grants add up (a person in `staff` and `cashier` sees what either sees). Admin (full or read-only)
  * always sees everything and is never narrowed by this file.
  *

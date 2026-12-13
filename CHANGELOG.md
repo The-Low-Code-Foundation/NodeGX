@@ -40,7 +40,9 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 - **A workflow a signed-in person can call.** Mark it callable and it answers `functions.call` as the person who
   called it, under your rules.
 - **Back-office access by role.** "Give Marie access to orders only" is one request to your AI coder. She signs in at
-  `/_admin` with her own account and sees those pages.
+  `/_admin` with her own account and sees those pages. Your app's own rules about a record still hold for her: if an
+  order only ever moves forward, she cannot move it back, and a frozen amount stays frozen. Only an admin overrides
+  them.
 - **Where people get stuck.** The back office has a Journeys page: where visitors give up, which form fails twice,
   what they click in frustration. Your AI coder can read the same summary.
 - **Claude on the web or a phone can connect to your deployed backend** by signing in, with no key to copy. The API

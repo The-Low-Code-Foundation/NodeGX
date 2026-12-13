@@ -11,7 +11,7 @@ import * as path from 'path';
 
 import { registerOfficePage, unregisterOfficePageForTests } from '../src/admin/office/pages';
 import { BackendService } from '../src/service';
-import { call, describeStaffBackoffice, type Target } from './helpers/p140-staff';
+import { ORDER_INVARIANTS, call, describeStaffBackoffice, type Target } from './helpers/p140-staff';
 
 jest.setTimeout(60000);
 
@@ -23,7 +23,14 @@ const POLICY = {
     creatorOwns: true
   },
   // The app's own rules keep Orders from every signed-in person: the back office is not the app.
-  collections: { Order: { permissions: { find: 'role:admin', get: 'role:admin', create: 'role:admin', update: 'role:admin', delete: 'nobody' } } },
+  collections: {
+    Order: {
+      permissions: { find: 'role:admin', get: 'role:admin', create: 'role:admin', update: 'role:admin', delete: 'nobody' },
+      // What must stay true about an order (ruling n-staff: these bind staff too): it goes forward, never back, and is
+      // deleted only while it is new.
+      onlyWhile: ORDER_INVARIANTS
+    }
+  },
   functions: {},
   files: { upload: 'authenticated', read: 'public', delete: 'nobody' },
   signup: 'public'

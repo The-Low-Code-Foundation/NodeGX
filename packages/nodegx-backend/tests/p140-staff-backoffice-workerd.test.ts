@@ -20,7 +20,7 @@ import * as path from 'path';
 import { printCodeModule } from '@noodl/runtime/src/printcode';
 import { buildWorker } from '../cloudflare/deployCloudflare';
 import { wranglerConfig } from '../cloudflare/wranglerConfig';
-import { describeStaffBackoffice, type Target } from './helpers/p140-staff';
+import { describeStaffBackoffice, type Target, ORDER_INVARIANTS } from './helpers/p140-staff';
 
 const ON = process.env.NODEGX_P140_WORKERD === '1';
 
@@ -33,7 +33,14 @@ const POLICY = {
     permissions: { find: 'authenticated', get: 'authenticated', create: 'authenticated', update: 'authenticated', delete: 'nobody' },
     creatorOwns: true
   },
-  collections: { Order: { permissions: { find: 'role:admin', get: 'role:admin', create: 'role:admin', update: 'role:admin', delete: 'nobody' } } },
+  collections: {
+    Order: {
+      permissions: { find: 'role:admin', get: 'role:admin', create: 'role:admin', update: 'role:admin', delete: 'nobody' },
+      // What must stay true about an order (ruling n-staff: these bind staff too): it goes forward, never back, and is
+      // deleted only while it is new.
+      onlyWhile: ORDER_INVARIANTS
+    }
+  },
   functions: {},
   files: { upload: 'authenticated', read: 'public', delete: 'nobody' },
   signup: 'public'

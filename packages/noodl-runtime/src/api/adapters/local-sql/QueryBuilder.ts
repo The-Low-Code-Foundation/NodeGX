@@ -72,6 +72,8 @@ export interface AclContext {
   keys: string[];
   /** P116 ONT-004: a collection rule's narrowing, applied beside the keys. See the contract's `StorageAclOption.only`. */
   only?: { collection: string; where: Record<string, unknown> };
+  /** Ruling n-staff: every row passes the row ACL (the keys are not read); `only` still narrows. See the contract. */
+  everyRow?: boolean;
 }
 
 /** A built statement: the SQL text and its bound parameters, in order. */
@@ -388,7 +390,11 @@ export function buildAclPredicate(
   const access = acl.access === 'write' ? 'write' : 'read';
   const aclCol = `${escapeTable(tableName)}."ACL"`;
   let predicate: string;
-  if (acl.keys.length === 0) {
+  if (acl.everyRow) {
+    // Ruling n-staff (2026-12-13): a caller who may reach every row of this collection (staff on a granted table) but
+    // whose writes are still held to the record's own rules, which arrive in `only` below.
+    predicate = '(1 = 1)';
+  } else if (acl.keys.length === 0) {
     // No principal keys at all: only un-ACL'd (public) rows qualify.
     predicate = `(${aclCol} IS NULL)`;
   } else {
