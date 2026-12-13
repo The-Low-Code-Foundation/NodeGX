@@ -1,0 +1,15 @@
+ABSENT n-writekey: @nodegx/backend worker: a collection scope may say delete
+ABSENT n-writekey: @nodegx/backend worker: the back office offers "Delete records"
+ABSENT n-staff: @nodegx/backend worker: the staff write carries the row rules (everyRow)
+ABSENT n-delete: @nodegx/mcp dist/noodl-mcp.cjs: delete_backend_records
+ABSENT n-delete: @nodegx/mcp dist/noodl-mcp.cjs: never through call_tool
+ABSENT n-licence: @nodegx/backend is MIT, with an MIT LICENSE file
+ABSENT n-licence: @nodegx/backend depends on nothing
+ABSENT n-licence: @nodegx/backend carries no GPL cloud bundle
+ABSENT n-licence: @nodegx/backend dist/tools.json pins @nodegx/mcp 0.2.16 and @nodegx/preview 0.2.11
+ABSENT n-licence: @nodegx/mcp answers --cloud-bundle
+ABSENT n-licence: @nodegx/project-contract is MIT
+in     n-licence: @nodegx/client is MIT
+ABSENT n-writekey skill: create-nodegx nodegx-plain-code-beside: deleting is its own scope
+ABSENT n-delete skill: create-nodegx nodegx-putting-it-online: clean up with delete_backend_records
+1/14 in ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs

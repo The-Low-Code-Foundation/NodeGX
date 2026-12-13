@@ -1,0 +1,64 @@
+chain starts 18:13:15
+tc-backend exit=0 secs=8 errors=0
+tc-client exit=0 secs=1 errors=0
+tc-mcp exit=0 secs=18 errors=0
+tc-where-contract exit=0 secs=2 errors=0
+tc-backend-contract exit=0 secs=2 errors=0
+tc-viewer-cloud exit=0 secs=1 errors=0
+tc-runtime exit=0 secs=12 errors=0
+tc-viewer-react exit=0 secs=11 errors=0
+tc-node-spec exit=0 secs=5 errors=0
+tc-export exit=0 secs=10 errors=0
+tc-editor exit=0 secs=49 errors=0
+tc-backend-tests exit=2 secs=26 errors=9
+tc-preview exit=2 secs=12 errors=2
+canon-check exit=0 secs=0 errors=0
+catalog-check exit=0 secs=3 errors=0
+spec-golden-check exit=0 secs=13 errors=0
+lint-ci exit=0 secs=16 errors=0
+colors exit=0 secs=0 errors=0
+vocabulary exit=0 secs=1 errors=0
+type exit=0 secs=1 errors=0
+icons-css exit=0 secs=0 errors=0
+tsfixme exit=0 secs=9 errors=0
+bugs-check exit=1 secs=1 errors=0
+lockfile-workspaces exit=0 secs=0 errors=0
+QUICK GATES DONE 18:16:36
+backend-contract exit=0 secs=2 | files 10 (failed 0, pending 0); tests 237: passed 237, failed 0, pending 0
+preview exit=1 secs=116 | files 32 (failed 1, pending 0); tests 165: passed 165, failed 0, pending 0; red/skipped files: n7-made-editor.test.ts
+SUITES DONE (backend-contract preview) 18:18:34
+== pack 18:18:34
+== runtime-types 18:18:34
+== core 18:18:37
+== canvas-look 18:18:37
+== node-spec 18:18:38
+== export 18:18:42
+== backend 18:18:46
+== contract 18:18:46
+== pack packages/nodegx-backend-npm 18:18:52
+== pack packages/noodl-mcp 18:18:53
+== pack packages/noodl-preview 18:19:30
+== pack packages/nodegx-export 18:20:08
+== pack packages/nodegx-node-spec 18:20:09
+== pack packages/nodegx-project-contract/dist/publish 18:20:16
+== pack packages/nodegx-canvas-look 18:20:16
+== pack packages/nodegx-client 18:20:17
+== pack packages/create-nodegx 18:20:18
+== pack packages/create-nodegx/vibe 18:20:18
+== pack packages/create-nodegx/cline 18:20:18
+== pack dev-docs/tasks/phase-127-the-backend-in-the-open/kit 18:20:19
+-rw-r--r--@ 1 me  staff     82814 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/create-nodegx-0.2.19.tgz
+-rw-r--r--@ 1 me  staff     14105 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/create-nodegx-cline-0.2.19.tgz
+-rw-r--r--@ 1 me  staff     13817 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/create-nodegx-vibe-0.2.19.tgz
+-rw-r--r--@ 1 me  staff   1315857 Dec 13 18:18 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-backend-0.1.8.tgz
+-rw-r--r--@ 1 me  staff     58010 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-backend-kit-0.2.0.tgz
+-rw-r--r--@ 1 me  staff      7643 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-canvas-look-0.1.1.tgz
+-rw-r--r--@ 1 me  staff     17443 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-client-0.1.0.tgz
+-rw-r--r--@ 1 me  staff   7498362 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-export-0.2.8.tgz
+-rw-r--r--@ 1 me  staff  14043373 Dec 13 18:19 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-mcp-0.2.16.tgz
+-rw-r--r--@ 1 me  staff   6498473 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-node-spec-0.2.4.tgz
+-rw-r--r--@ 1 me  staff   6402146 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-preview-0.2.11.tgz
+-rw-r--r--@ 1 me  staff    246754 Dec 13 18:20 ~/vscode_projects/OpenNoodl-worktrees/w4-cut-packs-2026-12-13/nodegx-project-contract-0.2.3.tgz
+DONE
+PACK OK
+CHAIN DONE 18:20:19
