@@ -137,6 +137,61 @@ type Payload = Record<string, any>;
     expect((await admin('GET', '/classes/Order?count=1&limit=0')).count).toBe(3);
   });
 
+  // Ruling n-delete (Richard, 2026-12-13): local only, named, never through call_tool.
+  it('delete_backend_records deletes the named rows and test accounts, answers what went, and refuses the rest whole', async () => {
+    const a = await admin('POST', '/classes/Order', { item: 'test-a', qty: 1 });
+    const b = await admin('POST', '/classes/Order', { item: 'test-b', qty: 1 });
+    await fetch(base + '/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'tester1', email: 'tester1@example.test', password: 'pw-tester-1234567' }) });
+    const before = (await admin('GET', '/classes/Order?count=1&limit=0')).count;
+
+    const nothing = await call<Payload>(session, 'delete_backend_records', {});
+    expect(nothing.data.error.code).toBe('invalid-argument');
+    const noTable = await call<Payload>(session, 'delete_backend_records', { objectIds: [a.objectId] });
+    expect(noTable.data.error.code).toBe('invalid-argument');
+    const sys = await call<Payload>(session, 'delete_backend_records', { collection: '_User', objectIds: ['x'] });
+    expect(sys.data.error.code).toBe('invalid-argument');
+
+    // One name that matches nothing: nothing is deleted, not even the rows that exist.
+    const partly = await call<Payload>(session, 'delete_backend_records', { collection: 'Order', objectIds: [a.objectId, 'nope'] });
+    expect(partly.data.error.code).toBe('not-found');
+    expect(partly.data.error.message).toContain('Order nope');
+    expect((await admin('GET', '/classes/Order?count=1&limit=0')).count).toBe(before);
+
+    const done = await call<Payload>(session, 'delete_backend_records', { collection: 'Order', objectIds: [a.objectId, b.objectId], accounts: ['tester1'] });
+    expect(done.isError).toBe(false);
+    expect(done.data.deleted.collection).toBe('Order');
+    expect(done.data.deleted.rows.map((r: Payload) => [r.objectId, r.was.item])).toEqual([
+      [a.objectId, 'test-a'],
+      [b.objectId, 'test-b']
+    ]);
+    expect(done.data.deleted.accounts).toEqual([expect.objectContaining({ username: 'tester1', email: 'tester1@example.test' })]);
+    expect((await admin('GET', '/classes/Order?count=1&limit=0')).count).toBe(before - 2);
+    expect((await admin('GET', '/admin/users?q=tester1')).users).toEqual([]);
+  });
+
+  it('delete_backend_records refuses an account with backend access, and deletes nothing', async () => {
+    const made = await admin('POST', '/admin/users', { username: 'boss2', email: 'boss2@example.test', password: 'pw-boss-1234567' });
+    expect(made.objectId).toBeTruthy();
+    const granted = await admin('PUT', `/admin/users/${made.objectId}`, { adminAccess: 'readonly' });
+    expect(granted.error).toBeUndefined();
+    const refused = await call<Payload>(session, 'delete_backend_records', { accounts: ['boss2@example.test'] });
+    expect(refused.data.error.code).toBe('conflict');
+    expect(refused.data.error.message).toMatch(/backend access/);
+    expect((await admin('GET', '/admin/users?q=boss2')).users).toHaveLength(1);
+  });
+
+  it('delete_backend_records is never run through call_tool, and a read-only server does not offer it', async () => {
+    const via = await call<Payload>(session, 'call_tool', { name: 'delete_backend_records', arguments: { accounts: ['ada'] } });
+    expect(JSON.stringify(via.data)).toMatch(/never run through call_tool/);
+    const ro = await connect(projectDir, false);
+    try {
+      await reveal(ro, 'backend');
+      expect((await ro.client.listTools()).tools.map((t) => t.name)).not.toContain('delete_backend_records');
+    } finally {
+      await ro.close();
+    }
+  });
+
   it('a read-only server offers the read and not the write', async () => {
     const ro = await connect(projectDir, false);
     try {

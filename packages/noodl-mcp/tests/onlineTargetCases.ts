@@ -173,6 +173,17 @@ export function defineOnlineTargetCases(label: string, app: () => OnlineApp, fix
       expect((await admin('GET', '/classes/Order?count=1&limit=0')).count).toBe(4);
     });
 
+    // Ruling n-delete (2026-12-13): the delete tool is local only, whatever NODEGX_ONLINE_WRITES says.
+    it('delete_backend_records is refused online even with the app allowed, and nothing goes', async () => {
+      process.env.NODEGX_ONLINE_WRITES = NAME;
+      const rows = (await admin('GET', '/classes/Order?limit=1')).results as Payload[];
+      const del = await tool('delete_backend_records', { backendId: ID, collection: 'Order', objectIds: [rows[0].objectId] });
+      expect(del.isError).toBe(true);
+      expect(del.data.error.code).toBe('read-only');
+      expect(del.data.error.message).toMatch(/only on a backend running on this computer/);
+      expect((await admin('GET', '/classes/Order?count=1&limit=0')).count).toBe(4);
+    });
+
     it('what a deploy carries (its rules) is not changed online, allowed or not', async () => {
       process.env.NODEGX_ONLINE_WRITES = NAME;
       const before = JSON.stringify(await admin('GET', '/admin/permissions'));

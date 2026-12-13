@@ -49,6 +49,10 @@ A free Cloudflare account is enough. It needs no card. On the free plan, Cloudfl
 - `--dry-run` builds everything and checks that nothing private would be uploaded, then stops. It needs no sign-in.
 - Data is kept on Cloudflare, not on their computer. The preview's local backend and the online one are separate, so
   test accounts made in the preview don't exist online.
+- Clean up what you made while testing, on the local backend, before you hand over: `delete_backend_records` deletes the
+  rows you name (`collection` + `objectIds`) and the test accounts you name (`accounts`), and answers what went. It
+  never works on the app online and never through `call_tool`, so the person approves each call. Rows online are
+  deleted by the person in `/_admin`.
 - The backend's dashboard is at `<the address>/_admin`. Its admin credential is in
   `~/.nodegx/cloudflare/<name>/deployment.json`, which only they can read. It is never uploaded. Never paste it into the
   chat or a project file, and never print it.

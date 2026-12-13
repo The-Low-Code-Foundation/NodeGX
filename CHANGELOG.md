@@ -60,6 +60,9 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 
 ### Changed
 
+- **Your AI coder can clean up its test rows and test accounts.** A new tool deletes the rows and accounts it names,
+  only on the backend on your computer, never online, and asks your approval each time. An admin account is never
+  deleted this way.
 - **Your AI coder is told the name each cloud function is called by** when it deploys them, and who may call it.
 - **Dates in a workflow take a time zone**, and a workflow formula can take a remainder.
 - **A `for-each` step can run a workflow per record**, so a review goes through everything it found.

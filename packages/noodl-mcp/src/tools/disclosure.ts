@@ -583,6 +583,12 @@ export function backendRevealPayload(revealed: readonly string[]): { backendTool
  */
 export const DIRECT_ONLY_WHEN_LISTED = /^(deploy|restore|delete|revoke|rotate)_/;
 
+/**
+ * Ruling n-delete (Richard, 2026-12-13): the tool that deletes records and test accounts is never run through
+ * `call_tool`, listed or not, so the person's client asks them to approve each call by the tool's own name.
+ */
+export const NEVER_THROUGH_CALL_TOOL: ReadonlySet<string> = new Set(['delete_backend_records']);
+
 const CALL_TOOL_DESCRIPTION =
   "Run any of this server's tools by name, even one your list never showed. describe: true returns its " +
   'description and arguments instead; comma-separate names for several.';
@@ -638,6 +644,14 @@ export function registerCallTool(server: McpServer, disclosure: ToolDisclosure):
               .registeredNames()
               .filter((n) => n !== 'call_tool')
               .join(', ')}.`
+          );
+        }
+        if (!args.describe && NEVER_THROUGH_CALL_TOOL.has(args.name)) {
+          throw new ToolError(
+            'conflict',
+            `${args.name} is never run through call_tool: call it by its own name, so the person can approve it. If ` +
+              'it is not in your tool list, ask for the backend tools (find_tools with group "backend") first.',
+            { tool: args.name }
           );
         }
         if (!args.describe && handle.enabled && DIRECT_ONLY_WHEN_LISTED.test(args.name)) {

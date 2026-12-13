@@ -1086,6 +1086,96 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     })
   );
 
+  /**
+   * Ruling n-delete (Richard, 2026-12-13, "Yes"; rulings sheet #27, record-delete-tool): after testing, an AI coder
+   * cleans up its own test rows and test accounts instead of leaving them in the person's app or writing a throwaway
+   * workflow. Three limits, all of them the ruling's:
+   * - **Local only.** A backend that is an app online is refused, whatever `NODEGX_ONLINE_WRITES` says.
+   * - **Named.** Each call names the rows (by objectId, in one table) or the accounts (by id, username or email) it
+   *   deletes, at most 50; there is no filter and no "every row". The answer lists what went, as it was.
+   * - **Never through `call_tool`** (`disclosure.ts` `NEVER_THROUGH_CALL_TOOL`), so the client asks the person to
+   *   approve each call by this tool's own name.
+   * An account with backend access (an admin, full or read-only) is refused: those are removed by hand.
+   */
+  server.registerTool(
+    'delete_backend_records',
+    {
+      title: 'Delete named test rows or test accounts (local backend only)',
+      description:
+        'Delete the rows you name (`collection` + `objectIds`) or the accounts you name (`accounts`: ids, usernames ' +
+        'or emails), at most 50, on a backend running on this computer. For cleaning up what YOU made while testing: ' +
+        'never the person\'s own data unless they asked. Refused on an app online and on an admin account. Answers ' +
+        'what was deleted, as it was, and what was not found.',
+      inputSchema: {
+        backendId: z.string().optional(),
+        collection: z.string().optional().describe('The table the rows are in (with objectIds)'),
+        objectIds: z.array(z.string()).optional().describe('The rows to delete, by objectId'),
+        accounts: z.array(z.string()).optional().describe('Test accounts to delete: objectId, username or email')
+      }
+    },
+    guarded(async ({ backendId, collection, objectIds, accounts }) => {
+      const ids = [...new Set(objectIds ?? [])];
+      const people = [...new Set(accounts ?? [])];
+      if (!ids.length && !people.length) {
+        throw new ToolError('invalid-argument', 'Name what to delete: `collection` and `objectIds`, or `accounts`. Nothing was deleted.');
+      }
+      if (ids.length && !collection) throw new ToolError('invalid-argument', '`objectIds` needs the `collection` they are in. Nothing was deleted.');
+      if (ids.length + people.length > 50) {
+        throw new ToolError('invalid-argument', `At most 50 a call; this names ${ids.length + people.length}. Nothing was deleted.`);
+      }
+      const client = await requireBackend(backendId);
+      if (client.descriptor.deployed) {
+        throw new ToolError(
+          'read-only',
+          `${client.descriptor.id} is your app online. delete_backend_records works only on a backend running on this ` +
+            'computer, whatever NODEGX_ONLINE_WRITES says: rows and accounts online are deleted by a person, in the ' +
+            "app's back office (/_admin). Nothing was deleted.",
+          { backendId: client.descriptor.id }
+        );
+      }
+      // Find everything first: a name that matches nothing, or an admin account, refuses the whole call, so it never
+      // deletes half of what it was asked to.
+      const rows: Array<{ objectId: string; was: unknown }> = [];
+      const missing: string[] = [];
+      for (const id of ids) {
+        const { status, json } = await client.request('GET', recordRoute(collection!, id), undefined, [404]);
+        if (status === 404) missing.push(`${collection} ${id}`);
+        else rows.push({ objectId: id, was: json });
+      }
+      type Person = { objectId: string; username?: string; email?: string; adminAccess?: string | null };
+      const found: Person[] = [];
+      for (const who of people) {
+        const direct = await client.request('GET', `/admin/users/${encodeURIComponent(who)}`, undefined, [400, 404]);
+        let person = direct.status === 200 ? ((direct.json as { user?: Person }).user ?? null) : null;
+        if (!person) {
+          const { json } = await client.request('GET', `/admin/users?q=${encodeURIComponent(who)}&limit=50`, undefined, [400, 404]);
+          const list = ((json as { users?: Person[]; results?: Person[] })?.users ?? (json as { results?: Person[] })?.results ?? []) as Person[];
+          person = list.find((u) => u.username === who || u.email === who) ?? null;
+        }
+        if (!person) missing.push(`account ${who}`);
+        else if (person.adminAccess) {
+          throw new ToolError(
+            'conflict',
+            `${person.username || person.email || person.objectId} has backend access (${person.adminAccess}): an admin ` +
+              'account is removed by a person in the back office, never by this tool. Nothing was deleted.'
+          );
+        } else if (!found.some((f) => f.objectId === person!.objectId)) found.push(person);
+      }
+      if (missing.length) {
+        throw new ToolError('not-found', `Not found: ${missing.join(', ')}. Nothing was deleted; name only what exists.`, { missing });
+      }
+      for (const row of rows) await client.request('DELETE', recordRoute(collection!, row.objectId));
+      for (const person of found) await client.request('DELETE', `/admin/users/${encodeURIComponent(person.objectId)}`);
+      return jsonResult({
+        deleted: {
+          ...(rows.length ? { collection, rows } : {}),
+          ...(found.length ? { accounts: found.map((p) => ({ objectId: p.objectId, username: p.username, email: p.email })) } : {})
+        },
+        backend: client.descriptor.id
+      });
+    })
+  );
+
   server.registerTool(
     'assign_role_user',
     {
