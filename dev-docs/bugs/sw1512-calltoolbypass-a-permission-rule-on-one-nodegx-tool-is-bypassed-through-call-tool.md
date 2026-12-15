@@ -10,7 +10,7 @@ evidence: hiveclip/tutorials/clients/nodegx/build/wk-a/turn3.json, wk-a/turn5.js
 ---
 What a person sees: they disallow `mcp__nodegx__open_studio` in Claude Code's settings so it won't open windows on their
 screen. Claude calls `mcp__nodegx__call_tool {name: "open_studio"}`, and a NodeGX Studio tab opens in their browser
-anyway. In the Shorts week this happened twice on Richard's own screen during a quiet, headless filming run.
+anyway. In the Shorts week it happened three times on Richard's own screen during a quiet, headless filming run: 10:39 CET (wk-a/turn3, http://127.0.0.1:62953/), 10:43 (wk-a/turn5, the same port, from a separate `claude -p` process: the first run's Studio server outlived the run that started it and the second reused it) and 10:52 (wk-e/turn1, port 63993). Each was `ok:true` from open_studio reached through call_tool.
 
 Why: the host's permission rules see only the tool name it called (`call_tool`). Any rule a person writes against a
 single NodeGX tool is therefore advisory: every tool the server has is reachable through the proxy.
