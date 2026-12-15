@@ -23,3 +23,12 @@ Fix: include the project's head code in the headless page, and add a `color_sche
 `Emulation.setEmulatedMedia`).
 
 **Fixed 2026-12-12 (w4-yt1212).** The page `render_report` and `drive_page` render now carries the project's head code (`settings.headCode`) where the deployed page puts it: after the design tokens, before the host stylesheet. `drive_page` has a `color_scheme` step (`"dark"` or `"light"`), held across reloads, set before the page first loads when it leads the list, and sent together with `reduced_motion` so neither undoes the other. Driven in a real headless Chrome on a project with head code of its own. Not done: `render_report` itself takes no colour scheme (a `drive_page` run with `color_scheme` and a `screenshot` step is the way to see dark mode). Measured on the way: with no `color_scheme` step the headless page follows the computer's own light or dark setting (dark on the Mac this was fixed on), so a run that cares should say which it wants.
+
+**Seen again 2026-12-15 (Shorts week, published @nodegx/mcp 0.2.15, so without the fix).** The fix (`7926c1368`)
+landed after the 0.2.19 release commit (`1204b10a0`) and is in no published version yet. What it cost this time:
+- A builder conversation set the dark tokens itself with `style.setProperty` and marked "light and dark" as passed.
+  Its own dark screenshot shows a white page with the title nearly invisible.
+- A fresh checker conversation found dark mode was the biggest difference but said, wrongly, that the app has no dark
+  mode. It read `prefers-color-scheme: dark = true`, `body bg = rgb(255,255,255)`, `--background = #f6f8f6`.
+Evidence: `hiveclip/tutorials/clients/nodegx/build/wk-f/turn9.json` (builder) and `wk-g/turn1.json` (checker), on a
+copy of the habit tracker. Release the fix.
