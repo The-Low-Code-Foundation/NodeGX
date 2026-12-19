@@ -944,20 +944,31 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       title: 'Turn backend rules on or off',
       description:
         "Turn a local backend's permission rules on (enforced) or off (dev-open). Enforced, they hold on this " +
-        'machine as they do deployed. Also sets who may sign up.',
+        'machine as they do deployed. Also sets who may sign up, and whether a new collection stays closed until it has rules.',
       inputSchema: {
         backendId: z.string().optional(),
         enforced: z.boolean().optional().describe('true: enforce the rules; false: dev-open'),
         // OVN1212-SIGNUPRULENOTOOL: written once by create_project, and no tool changed it
-        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)')
+        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)'),
+        // P143 NCB-006
+        newCollections: z
+          .enum(['open', 'closed'])
+          .optional()
+          .describe('"closed": a collection refuses everyone but the admin for any action with no rule written yet; "open": it follows the defaults')
       }
     },
-    guarded(async ({ backendId, enforced, signup }) => {
-      if (enforced === undefined && signup === undefined) throw new ToolError('invalid-argument', 'Give enforced, signup, or both.');
+    guarded(async ({ backendId, enforced, signup, newCollections }) => {
+      if (enforced === undefined && signup === undefined && newCollections === undefined)
+        throw new ToolError('invalid-argument', 'Give enforced, signup, newCollections, or any of them.');
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/permissions');
       const current = json as { config: Record<string, unknown> };
-      const next = { ...current.config, ...(enforced === undefined ? {} : { devOpen: !enforced }), ...(signup ? { signup } : {}) };
+      const next = {
+        ...current.config,
+        ...(enforced === undefined ? {} : { devOpen: !enforced }),
+        ...(signup ? { signup } : {}),
+        ...(newCollections ? { newCollections } : {})
+      };
       let project: unknown;
       let put: { json: unknown };
       if (signup) {
@@ -2463,6 +2474,10 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         s3SecretAccessKey: z.string().optional(),
         thumbnailPresets: z.record(thumbPreset).optional().describe('Replaces the FULL preset set (e.g. { sm: {width:64,height:64,fit:"cover"} })'),
         signedUrlTtlSeconds: z.number().int().positive().optional(),
+        privateByDefault: z
+          .boolean()
+          .optional()
+          .describe('true: every upload is private (only its uploader, the roles it names and a signed link open it); only the admin can still publish one'),
         orphanSweep: z
           .object({ enabled: z.boolean(), cron: z.string() })
           .nullable()
@@ -2470,7 +2485,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           .describe('5-field cron (or @preset); null/omitted-enabled disables the schedule. Sweeps are report-only.')
       }
     },
-    guarded(async ({ backendId, maxUploadBytes, contentTypes, driver, s3AccessKeyId, s3SecretAccessKey, thumbnailPresets, signedUrlTtlSeconds, orphanSweep }) => {
+    guarded(async ({ backendId, maxUploadBytes, contentTypes, driver, s3AccessKeyId, s3SecretAccessKey, thumbnailPresets, signedUrlTtlSeconds, privateByDefault, orphanSweep }) => {
       const client = await requireBackend(backendId);
       const body: Record<string, unknown> = {};
       if (maxUploadBytes !== undefined) body.maxUploadBytes = maxUploadBytes;
@@ -2481,6 +2496,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       }
       if (thumbnailPresets !== undefined) body.thumbnails = { presets: thumbnailPresets };
       if (signedUrlTtlSeconds !== undefined) body.signedUrlTtlSeconds = signedUrlTtlSeconds;
+      if (privateByDefault !== undefined) body.privateByDefault = privateByDefault;
       if (orphanSweep !== undefined) body.orphanSweep = orphanSweep;
       const { json } = await client.request('PUT', '/admin/files/config', body);
       return jsonResult(json);

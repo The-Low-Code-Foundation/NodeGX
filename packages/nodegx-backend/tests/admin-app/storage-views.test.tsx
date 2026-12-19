@@ -305,6 +305,24 @@ describe('BMG-011 Storage page', () => {
     unmount(root);
   });
 
+  it('P143 NCB-005: "Every upload is private" shows the stored setting and saves it', async () => {
+    const root = mount(<FilesView params={[]} />);
+    await settle(30);
+    const sw = q<HTMLInputElement>(root, '#private-by-default');
+    expect(sw.checked).toBe(false);
+    change(sw, true);
+    await settle();
+    click(q(root, '#save-limits'));
+    await settle(20);
+    const put = sent('PUT', /\/admin\/files\/config$/).pop()!;
+    expect(put.body!.privateByDefault).toBe(true);
+    unmount(root);
+    const again = mount(<FilesView params={[]} />);
+    await settle(30);
+    expect(q<HTMLInputElement>(again, '#private-by-default').checked).toBe(true);
+    unmount(again);
+  });
+
   it('AC3: presets edited in the list are sent as thumbnails.presets', async () => {
     const root = mount(<FilesView params={[]} />);
     await settle(30);

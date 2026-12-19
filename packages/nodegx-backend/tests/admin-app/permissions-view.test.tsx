@@ -384,3 +384,73 @@ describe('ISL-040 DEVOPEN: the Permissions page has the dev-open switch', () => 
     unmount(root);
   });
 });
+
+describe('P143 NCB-006: the Permissions page keeps a collection closed until it has rules', () => {
+  const realFetch = globalThis.fetch;
+  let closed: boolean;
+  let puts: Array<Record<string, unknown>>;
+  const config = () => ({
+    version: 1,
+    devOpen: false,
+    defaults: { permissions: { find: 'authenticated', get: 'authenticated', create: 'authenticated', update: 'authenticated', delete: 'nobody' }, creatorOwns: false },
+    collections: { Brief: { permissions: { find: 'authenticated' } } },
+    functions: {},
+    files: { upload: 'authenticated', read: 'public', delete: 'nobody' },
+    signup: 'public',
+    ...(closed ? { newCollections: 'closed' } : {})
+  });
+
+  beforeEach(() => {
+    puts = [];
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const method = (init && init.method) || 'GET';
+      let body: unknown;
+      if (url === '/admin/permissions' && method === 'PUT') {
+        const sent = JSON.parse(String(init!.body));
+        puts.push(sent);
+        closed = sent.newCollections === 'closed';
+        body = { success: true, config: config(), etag: '"e"' };
+      } else if (url === '/admin/permissions') body = { config: config(), etag: '"e"', enforced: true, loopback: true };
+      else if (url === '/_admin/whoami') body = { security: { devOpen: false, enforced: true, hasReadonlyTier: false } };
+      else if (url === '/admin/roles') body = { roles: [] };
+      else if (url === '/admin/schema') body = { tables: [{ name: 'Brief' }, { name: 'Pet' }] };
+      return { status: body ? 200 : 404, json: async () => body || { error: 'no such route in this spec' } } as Response;
+    }) as typeof fetch;
+    session.set({ credential: { kind: 'token', value: 't' }, readonly: false });
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  async function open(): Promise<HTMLElement> {
+    const root = mount(<PermissionsView params={[]} />);
+    for (let i = 0; i < 20 && !root.querySelector('#new-collections-closed'); i++) await settle(20);
+    await settle(20);
+    return root;
+  }
+
+  it('closed: the switch is on, the page says so, and a collection with no rules reads as closed', async () => {
+    closed = true;
+    const root = await open();
+    expect(q<HTMLInputElement>(root, '#new-collections-closed').checked).toBe(true);
+    expect(text(root)).toContain('New collections are closed on this backend');
+    const pet = q(root, 'tr[data-collection="Pet"]');
+    expect(text(pet)).toContain('closed');
+    expect(text(q(root, 'tr[data-collection="Brief"]'))).toContain('its own rules');
+    unmount(root);
+  });
+
+  it('open: turning the switch on and saving writes newCollections "closed"', async () => {
+    closed = false;
+    const root = await open();
+    expect(q<HTMLInputElement>(root, '#new-collections-closed').checked).toBe(false);
+    expect(text(root)).not.toContain('New collections are closed on this backend');
+    change(q<HTMLInputElement>(root, '#new-collections-closed'), true);
+    await settle(20);
+    const save = qa<HTMLButtonElement>(root, 'button').find((b) => text(b) === 'Save')!;
+    save.click();
+    for (let i = 0; i < 20 && puts.length === 0; i++) await settle(20);
+    expect(puts.map((p) => p.newCollections)).toEqual(['closed']);
+    unmount(root);
+  });
+});

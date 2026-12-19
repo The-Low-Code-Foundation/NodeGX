@@ -81,6 +81,7 @@ interface FilesConfig {
   driver?: DriverConfig;
   contentTypes?: { denyList?: string[]; allowList?: string[] | null };
   signedUrlTtlSeconds?: number;
+  privateByDefault?: boolean;
   thumbnails?: { presets?: Record<string, Preset> };
   orphanSweep?: { enabled?: boolean; cron?: string };
   sweepStatus?: { lastReport?: SweepReport | null; nextRunAt?: string | null };
@@ -684,6 +685,7 @@ function LimitsCard({ config, reload }: { config: FilesConfig; reload: () => voi
   const { readonly } = useSession();
   const [maxMb, setMaxMb] = useState(String(Math.round((config.maxUploadBytes || 0) / (1024 * 1024))));
   const [ttl, setTtl] = useState(String(config.signedUrlTtlSeconds || 300));
+  const [allPrivate, setAllPrivate] = useState(!!config.privateByDefault);
   const [kinds, setKinds] = useState<RefusedKinds>(kindsFrom((config.contentTypes && config.contentTypes.denyList) || []));
 
   const toggle = (id: string, on: boolean) =>
@@ -693,7 +695,8 @@ function LimitsCard({ config, reload }: { config: FilesConfig; reload: () => voi
     api('PUT', '/admin/files/config', {
       maxUploadBytes: Math.max(1, Number(maxMb) || 1) * 1024 * 1024,
       contentTypes: { denyList: denyListFrom(kinds) },
-      signedUrlTtlSeconds: Math.max(1, Number(ttl) || 300)
+      signedUrlTtlSeconds: Math.max(1, Number(ttl) || 300),
+      privateByDefault: allPrivate
     })
       .then(() => {
         toast('Storage settings saved.', 'ok');
@@ -711,6 +714,14 @@ function LimitsCard({ config, reload }: { config: FilesConfig; reload: () => voi
         <Field label="A private file's link stays open for (seconds)">
           <input type="number" min="1" id="signed-ttl" value={ttl} disabled={readonly} onInput={(e) => setTtl((e.currentTarget as HTMLInputElement).value)} />
         </Field>
+      </div>
+      <Gap h={8} />
+      <Switch id="private-by-default" checked={allPrivate} onChange={setAllPrivate} disabled={readonly}>
+        Every upload is private
+      </Switch>
+      <div class="switch-why">
+        On, a file opens only for the person who uploaded it, the roles it is shared with and a link that expires. Only
+        you can still make a file public.
       </div>
       <Gap />
       <div class="field-head">

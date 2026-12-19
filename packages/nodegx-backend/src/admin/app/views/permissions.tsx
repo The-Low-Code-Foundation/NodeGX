@@ -480,6 +480,8 @@ interface DefaultsDraft {
   owns: boolean;
   files: Matrix<FileOp>;
   signup: RuleValue;
+  /** P143 NCB-006: a collection with no rule refuses everyone but you. */
+  closed: boolean;
 }
 
 /** The whole config as the defaults page writes it. */
@@ -488,7 +490,8 @@ function configFrom(c: Config, d: DefaultsDraft): Config {
     ...c,
     defaults: { permissions: rulesFrom(d.defaults, CLP_OPS as unknown as ClpOp[]) as Record<ClpOp, RuleValue>, creatorOwns: d.owns },
     files: rulesFrom(d.files, FILE_OPS) as Record<FileOp, RuleValue>,
-    signup: d.signup
+    signup: d.signup,
+    newCollections: d.closed ? 'closed' : 'open'
   };
 }
 
@@ -507,7 +510,13 @@ function DefaultsPage() {
     const c = l.config;
     const defaults = matrixFrom((c.defaults && c.defaults.permissions) || {}, CLP_OPS as unknown as ClpOp[]);
     const files = matrixFrom(c.files || {}, FILE_OPS);
-    const fresh = { defaults, owns: !!(c.defaults && c.defaults.creatorOwns), files, signup: c.signup === undefined ? 'nobody' : c.signup };
+    const fresh = {
+      defaults,
+      owns: !!(c.defaults && c.defaults.creatorOwns),
+      files,
+      signup: c.signup === undefined ? 'nobody' : c.signup,
+      closed: c.newCollections === 'closed'
+    };
     setDraft(fresh);
     setBaseline(JSON.stringify(configFrom(c, fresh)));
     setDefaultRoles(rolesNamed(matrixRules(defaults, CLP_OPS as unknown as ClpOp[])));
@@ -590,6 +599,16 @@ function DefaultsPage() {
       ) : null}
 
       <h2>Any collection without rules of its own</h2>
+      <Card id="new-collections">
+        <Switch id="new-collections-closed" checked={draft.closed} disabled={readonly} onChange={(closed) => setDraft({ ...draft, closed })}>
+          Keep a collection closed until it has rules
+        </Switch>
+        <div class="switch-why">
+          On, a collection refuses everyone but you for any action you have not written a rule for, including the
+          collections you already have. Off, it follows the defaults below.
+        </div>
+      </Card>
+      <Gap h={8} />
       <Card id="defaults">
         <RuleMatrix<ClpOp>
           id="defaults-matrix"
