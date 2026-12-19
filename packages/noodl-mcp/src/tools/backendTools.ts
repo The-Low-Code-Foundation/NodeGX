@@ -1247,13 +1247,17 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Set backend email config',
       description:
-        'Configure the email subsystem (BAK-002) on a running backend: SMTP host/port/security/username, ' +
+        'Configure the email subsystem (BAK-002) on a running backend: how mail leaves (`transport`: smtp, or ' +
+        'brevo\'s HTTP API, the one that works on Cloudflare), SMTP host/port/security/username, ' +
         'from-address/name, the base-URL (shared with BAK-004 — set it once here), and the verification policy. ' +
-        'Pass `smtpPassword` to (re)set the SMTP credential — it is stored in the backend\'s secrets.json, never ' +
+        'Pass `smtpPassword` or `apiKey` to (re)set a credential — stored in the backend\'s secrets.json, never ' +
         'echoed back by any read tool. Omitted fields keep their current value.',
       inputSchema: {
         backendId: z.string().optional(),
         enabled: z.boolean().optional().describe('Master on/off switch for sending mail'),
+        transport: z.enum(['smtp', 'brevo']).optional().describe('smtp (default), or brevo: its HTTP API, which a Worker can reach'),
+        api: z.object({ endpoint: z.string().optional() }).optional().describe('An HTTP transport\'s address, when not the provider\'s own'),
+        apiKey: z.string().optional().describe('The HTTP transport\'s key — write-only, stored in secrets.json'),
         smtp: z
           .object({
             host: z.string().optional(),
@@ -1274,10 +1278,11 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           .optional()
       }
     },
-    guarded(async ({ backendId, smtpPassword, ...config }) => {
+    guarded(async ({ backendId, smtpPassword, apiKey, ...config }) => {
       const client = await requireBackend(backendId);
       const body: Record<string, unknown> = { config };
       if (smtpPassword !== undefined) body.smtpPassword = smtpPassword;
+      if (apiKey !== undefined) body.apiKey = apiKey;
       const { json } = await client.request('PUT', '/admin/email/config', body);
       return jsonResult(json);
     })
