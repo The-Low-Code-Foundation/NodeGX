@@ -75,6 +75,17 @@ interface Config {
   functions?: Record<string, FunctionEntry | undefined>;
   files?: Partial<Record<FileOp, RuleValue>>;
   signup?: RuleValue;
+  /** P143 NCB-006: `closed`, a collection with no rule refuses everyone but the admin until one is written. */
+  newCollections?: 'open' | 'closed';
+}
+
+/**
+ * P143 NCB-006: what a collection with no rule of its own gets: the defaults, or, on a backend that keeps new
+ * collections closed, nobody for every operation.
+ */
+function inheritedRules(c: Config): Partial<Record<string, RuleValue>> {
+  if (c.newCollections === 'closed') return Object.fromEntries((CLP_OPS as unknown as string[]).map((op) => [op, 'nobody' as RuleValue]));
+  return (c.defaults && c.defaults.permissions) || {};
 }
 
 interface Loaded {
@@ -645,6 +656,12 @@ function DefaultsPage() {
       </Row>
 
       <h2>Collections</h2>
+      {loaded.config.newCollections === 'closed' ? (
+        <Notice>
+          New collections are closed on this backend. A collection with no rule for an operation refuses it to everyone but
+          you, until you write one. The defaults above are not used.
+        </Notice>
+      ) : null}
       <Table
         columns={['Collection', 'Rules', '']}
         rows={collections}
@@ -661,8 +678,8 @@ function DefaultsPage() {
               <td>
                 <b>{name}</b>
               </td>
-              <td class={own ? undefined : 'hint'}>{entrySummary(entry, (c.defaults && c.defaults.permissions) || {})}</td>
-              <td>{own ? <Chip kind="accent">its own rules</Chip> : <Chip>defaults</Chip>}</td>
+              <td class={own ? undefined : 'hint'}>{entrySummary(entry, inheritedRules(c))}</td>
+              <td>{own ? <Chip kind="accent">its own rules</Chip> : c.newCollections === 'closed' ? <Chip>closed</Chip> : <Chip>defaults</Chip>}</td>
             </tr>
           );
         }}
@@ -703,7 +720,7 @@ function CollectionPage({ name }: { name: string }) {
 
   if (!loaded || !matrix) return <Page title={name} />;
   const c = loaded.config;
-  const defaults = matrixFrom((c.defaults && c.defaults.permissions) || {}, ops);
+  const defaults = matrixFrom(inheritedRules(c), ops);
   const known = visibleCollections(loaded.tables);
   const entry = (c.collections || {})[name];
   if (name.startsWith('_')) {

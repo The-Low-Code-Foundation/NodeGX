@@ -59,6 +59,8 @@ import {
   rulePrincipal,
   callerUserIdOf,
   validateAclShape,
+  closedForWantOfRule,
+  noRuleYetMessage,
   type AccessDecision
 } from '../security/model';
 import type { TriggerSubsystem } from '../triggers/TriggerSubsystem';
@@ -2660,7 +2662,8 @@ export class HttpServer {
     const decision = this.security.checkClp(principal, collection, op);
     if (!decision.allowed) {
       throw new RuleRefusal(
-        `Permission denied for this operation on "${collection}".`,
+        // P143 NCB-006: a collection closed for want of a rule says so, so the builder knows what to write.
+        closedForWantOfRule(this.security.config, collection, op) ? noRuleYetMessage(collection, op) : `Permission denied for this operation on "${collection}".`,
         { collection },
         { op, rule: decision.rule, reason: decision.reason }
       );

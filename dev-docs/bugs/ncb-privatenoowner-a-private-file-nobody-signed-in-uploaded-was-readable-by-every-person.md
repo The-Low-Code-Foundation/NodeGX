@@ -2,7 +2,7 @@
 id: NCB-PRIVATENOOWNER
 title: "A private file uploaded by the admin credential, a cloud function or an API key was readable by every person: its row got no ACL, and no ACL reads as \"anyone\""
 status: fixed
-commit: 4b59e5014
+commit: 24b4be583
 kit: backend
 regression: packages/nodegx-backend/tests/ncb-005-private-files.test.ts "a private file the admin (or a function, or a key) made is readable by no person"
 severity: high

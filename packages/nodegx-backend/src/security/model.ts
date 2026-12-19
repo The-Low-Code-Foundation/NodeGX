@@ -818,7 +818,18 @@ export interface SecurityConfig {
   functions: Record<string, FunctionRules>;
   files: FileRules;
   signup: RuleValue;
+  /**
+   * P143 NCB-006: what a collection with no rule written for an operation does. `open` (absent): it takes
+   * `defaults.permissions`. `closed`: it refuses that operation to everyone but the admin credential and an unbound
+   * server key (which no collection rule binds), until a rule is written for it. It holds for every collection with no
+   * rule, the ones made before it was switched on included. A save of the rules that leaves it out keeps it; only
+   * `open`, said, opens again.
+   */
+  newCollections?: NewCollections;
 }
+
+export type NewCollections = 'open' | 'closed';
+export const NEW_COLLECTIONS: readonly NewCollections[] = ['open', 'closed'];
 
 /** The default posture: authenticated CRUD, creator-owns, dev-open. */
 export function defaultSecurityConfig(): SecurityConfig {
@@ -854,9 +865,12 @@ export function validateSecurityConfig(raw: unknown): string[] {
   }
   const cfg = raw as Record<string, unknown>;
 
-  const TOP_KEYS = new Set(['version', 'devOpen', 'defaults', 'collections', 'functions', 'files', 'signup']);
+  const TOP_KEYS = new Set(['version', 'devOpen', 'defaults', 'collections', 'functions', 'files', 'signup', 'newCollections']);
   for (const key of Object.keys(cfg)) {
     if (!TOP_KEYS.has(key)) errors.push(`unknown top-level key "${key}"`);
+  }
+  if (cfg.newCollections !== undefined && !(NEW_COLLECTIONS as readonly unknown[]).includes(cfg.newCollections)) {
+    errors.push(`newCollections must be one of: ${NEW_COLLECTIONS.join(', ')}`);
   }
 
   if (cfg.version !== 1) errors.push(`unsupported version ${JSON.stringify(cfg.version)} (expected 1)`);
@@ -1039,7 +1053,21 @@ export function effectiveRule(config: SecurityConfig, collection: string, op: Cl
   if (isSystemCollection(collection)) return 'nobody';
   const entry = config.collections[collection];
   const rule = entry && entry.permissions && entry.permissions[op];
-  return rule !== undefined ? rule : config.defaults.permissions[op];
+  if (rule !== undefined) return rule;
+  // P143 NCB-006: a backend that closes a collection until its rule is written.
+  return config.newCollections === 'closed' ? 'nobody' : config.defaults.permissions[op];
+}
+
+/** P143 NCB-006: is this operation refused only because no rule is written for it on a closed backend? */
+export function closedForWantOfRule(config: SecurityConfig, collection: string, op: ClpOp): boolean {
+  if (config.newCollections !== 'closed' || isSystemCollection(collection)) return false;
+  const entry = config.collections[collection];
+  return !(entry && entry.permissions && entry.permissions[op] !== undefined);
+}
+
+/** The words a caller is told when {@link closedForWantOfRule}. */
+export function noRuleYetMessage(collection: string, op: ClpOp): string {
+  return `Permission denied for this operation on "${collection}": it has no rule for ${op} yet, and this backend keeps a collection closed until one is written.`;
 }
 
 /**
@@ -1249,7 +1277,13 @@ export function checkClp(config: SecurityConfig, principal: Principal, collectio
   }
   return ruleAllows(rule, principal)
     ? { allowed: true, rule, reason: `rule ${JSON.stringify(rule)} grants ${op} to ${principal.kind}`, ...narrowed(rule, principal) }
-    : { allowed: false, rule, reason: `rule ${JSON.stringify(rule)} denies ${op} to ${principal.kind}` };
+    : {
+        allowed: false,
+        rule,
+        reason: closedForWantOfRule(config, collection, op)
+          ? `no rule is written for ${op} on "${collection}" yet, and newCollections is closed`
+          : `rule ${JSON.stringify(rule)} denies ${op} to ${principal.kind}`
+      };
 }
 
 /** The `narrow` field of a decision, when the rule narrows. */

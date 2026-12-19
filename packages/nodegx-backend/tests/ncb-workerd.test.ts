@@ -24,6 +24,8 @@ import { mailCases } from './helpers/ncb-cases-mail';
 import { appendOnlyCases } from './helpers/ncb-cases-append';
 import { sessionCases } from './helpers/ncb-cases-session';
 import { limitCases } from './helpers/ncb-cases-limits';
+import { fileCases } from './helpers/ncb-cases-files';
+import { closedCases } from './helpers/ncb-cases-closed';
 
 const ON = process.env.NODEGX_NCB_WORKERD === '1';
 
@@ -158,6 +160,8 @@ class Worker {
   mailCases('workerd', () => worker.target);
   appendOnlyCases('workerd', () => worker.target);
   sessionCases('workerd', () => worker.target);
+  fileCases('workerd', () => worker.target);
+  closedCases('workerd', () => worker.target);
   // Last: it spends the caller's budgets and leaves them spent.
   limitCases('workerd', () => worker.target, { restart: () => worker.restart(), edgeNamesTheCaller: true });
 });
