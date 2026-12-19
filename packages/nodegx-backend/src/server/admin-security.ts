@@ -46,7 +46,8 @@ import {
   onlyWhileSchemaProblems,
   validateSecurityConfig,
   validateScopes,
-  ruleAllows
+  ruleAllows,
+  appendOnlyLifted
 } from '../security/model';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
 import { ROLE_DESCRIPTION_MAX, ROLE_NAME_RULE, RoleStore, isValidRoleName } from '../roles/RoleStore';
@@ -95,7 +96,7 @@ export function configEtag(config: SecurityConfig): string {
  * P116 ONT-012 — the collection keys the permissions page does not draw, so a save or a revert from
  * it keeps them (see `putCollection`).
  */
-const UNDRAWN_KEYS = ['onlyWhile', 'fields'] as const;
+const UNDRAWN_KEYS = ['onlyWhile', 'fields', 'appendOnly'] as const;
 
 export class AdminSecurityRoutes {
   private readonly security: SecurityState;
@@ -173,6 +174,7 @@ export class AdminSecurityRoutes {
     if (errors.length > 0) {
       throw new HttpError(400, `Invalid security config:\n${errors.map((e) => `- ${e}`).join('\n')}`);
     }
+    refuseLiftingAppendOnly(this.security.config, candidate);
     // The interlock, live form: dev-open cannot be turned on while bound
     // beyond loopback (the startup check's runtime twin).
     if (candidate.devOpen && requiresAuth(this.options)) {
@@ -246,6 +248,7 @@ export class AdminSecurityRoutes {
     if (errors.length > 0) {
       throw new HttpError(400, `Invalid collection rules:\n${errors.map((e) => `- ${e}`).join('\n')}`);
     }
+    refuseLiftingAppendOnly(this.security.config, candidate);
     this.security.config.collections[name] = entry as SecurityConfig['collections'][string];
     this.security.save();
     sendJSON(ctx.res, 200, { success: true, collection: name, rules: entry });
@@ -729,4 +732,18 @@ export class AdminSecurityRoutes {
     if (!revoked) throw new HttpError(404, `No such key: ${ctx.params.id}`);
     sendJSON(ctx.res, 200, { success: true, objectId: ctx.params.id, revoked: true });
   }
+}
+
+/**
+ * P143 NCB-002: the add-only mark is one-way. A rules write that would take it off any collection is refused whole,
+ * before anything is changed (so an admin key cannot lift it, delete a row and put it back).
+ */
+function refuseLiftingAppendOnly(current: SecurityConfig, next: SecurityConfig): void {
+  const lifted = appendOnlyLifted(current, next);
+  if (!lifted.length) return;
+  throw new HttpError(
+    409,
+    `${lifted.map((c) => `"${c}"`).join(', ')} ${lifted.length === 1 ? 'is' : 'are'} add-only, and the mark cannot be taken off: ` +
+      'nothing was changed. Only restoring a backup takes it off.'
+  );
 }

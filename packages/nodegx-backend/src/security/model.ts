@@ -404,6 +404,28 @@ export interface CollectionRules {
    * a live filter, a search) is refused by name. See {@link fieldMask}.
    */
   fields?: Record<string, { read: RuleValue }>;
+  /**
+   * P143 NCB-002 (bug GUILD-NEVERBINDSAPP, ruled 2026-12-19: fix it, no compromise) — *"a decision is never changed
+   * or deleted"*. Rows are added and never changed or deleted, by ANY caller: a person, a key, the app's own admin
+   * key, a workflow, a cloud function, an import, a link's cascade. The schema actions that would lose rows (delete
+   * the collection, drop, retype or rename a column, rename the collection) are refused too, and every refused
+   * attempt leaves an `_Audit` line. It cannot be taken off through any route once set: restoring a backup is the
+   * only way back. Enforced in `AdapterFacade` (one choke point for every data door) and `byob-admin` (the schema).
+   */
+  appendOnly?: boolean;
+}
+
+/** P143 NCB-002 — is this collection add-only? */
+export function isAppendOnly(config: SecurityConfig, collection: string): boolean {
+  return config.collections[collection]?.appendOnly === true;
+}
+
+/**
+ * P143 NCB-002 — the add-only collections `next` would take the mark off, or none. A rules write that does is refused
+ * whole: the mark is one-way, so an admin key cannot lift it, delete a row and put it back.
+ */
+export function appendOnlyLifted(current: SecurityConfig, next: SecurityConfig): string[] {
+  return Object.keys(current.collections).filter((name) => isAppendOnly(current, name) && !isAppendOnly(next, name));
 }
 
 /**
@@ -883,7 +905,7 @@ export function validateSecurityConfig(raw: unknown): string[] {
       }
       const e = entry as Record<string, unknown>;
       for (const key of Object.keys(e)) {
-        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields') {
+        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields' && key !== 'appendOnly') {
           errors.push(`unknown key "${key}" in collections.${name}`);
         }
       }
@@ -909,6 +931,9 @@ export function validateSecurityConfig(raw: unknown): string[] {
       }
       if (e.creatorOwns !== undefined && typeof e.creatorOwns !== 'boolean') {
         errors.push(`collections.${name}.creatorOwns must be a boolean`);
+      }
+      if (e.appendOnly !== undefined && typeof e.appendOnly !== 'boolean') {
+        errors.push(`collections.${name}.appendOnly must be a boolean`);
       }
     }
   }

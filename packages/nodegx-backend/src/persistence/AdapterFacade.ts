@@ -54,6 +54,7 @@ import { HttpError } from '../server/http-util';
 import { addressFile, currentFileOrigin } from '../storage/fileAddress';
 import { reachOf, refuseHiddenNamed, stripHidden, type NamedFields } from './fieldRules';
 import { heldCascade, heldWhile, whyRefused, type Held } from './onlyWhile';
+import { AppendOnlyRefusal, type AppendOnlyAttempt, type AppendOnlyGuard } from './appendOnly';
 
 // QueryBuilder is the adapter's own SQL/serialization helper — reused here so
 // BAK-007 import writes serialize values EXACTLY as create()/save() do (JSON
@@ -137,6 +138,49 @@ export class AdapterFacade implements IStorageFacade {
   constructor(adapter: IStorageAdapter, getPageCap?: () => PageCap) {
     this.adapter = adapter;
     this.getPageCap = getPageCap || (() => DEFAULT_PAGE_CAP);
+  }
+
+  // ==========================================================================
+  // P143 NCB-002 — add-only collections (`appendOnly.ts`). Asked by every method below that changes or removes a
+  // row, whoever calls it: there is no ACL, key or principal that skips it.
+  // ==========================================================================
+
+  private appendOnly: AppendOnlyGuard | null = null;
+
+  /** Set once the rules are loaded (`BackendService`). Without one, no collection is add-only. */
+  setAppendOnlyGuard(guard: AppendOnlyGuard | null): void {
+    this.appendOnly = guard;
+  }
+
+  /** Is `collection` add-only right now? (Read live: a rules write takes effect on the next call.) */
+  isAppendOnly(collection: string): boolean {
+    return !!this.appendOnly && this.appendOnly.isAppendOnly(collection);
+  }
+
+  /** Refuse, and leave the audit line, when `collection` is add-only. */
+  private holdAppendOnly(attempt: AppendOnlyAttempt): void {
+    if (!this.isAppendOnly(attempt.collection)) return;
+    try {
+      this.appendOnly!.refused(attempt);
+    } catch {
+      /* the audit line is best effort (ops/audit.ts §3); the refusal is not */
+    }
+    throw new AppendOnlyRefusal(attempt);
+  }
+
+  /** The refusal for a caller outside this class (a schema action, a migration plan): throws when add-only. */
+  refuseAppendOnly(attempt: AppendOnlyAttempt): void {
+    this.holdAppendOnly(attempt);
+  }
+
+  /** The same refusal, as a rejected promise, for the methods that answer with one. */
+  private refusedAppendOnly(attempt: AppendOnlyAttempt): Promise<never> | null {
+    try {
+      this.holdAppendOnly(attempt);
+      return null;
+    } catch (e) {
+      return Promise.reject(e);
+    }
   }
 
   // ==========================================================================
@@ -336,6 +380,7 @@ export class AdapterFacade implements IStorageFacade {
     acl?: AclOption,
     expect?: Record<string, string | number | boolean | null>
   ): Promise<Record<string, unknown>> {
+    this.holdAppendOnly({ collection, op: 'update', objectId });
     // HLT-016: `expect` is only sent when there is one, so a save without a precondition
     // reaches the adapter with exactly the options it always did.
     if (expect) this.refuseHidden(collection, { expect }, acl);
@@ -368,6 +413,7 @@ export class AdapterFacade implements IStorageFacade {
    * a delete no rule and no Relation reaches is the plain one.
    */
   async rawDelete(collection: string, objectId: string, acl?: AclOption): Promise<void> {
+    this.holdAppendOnly({ collection, op: 'delete', objectId });
     // P116 ONT-012: "deleted only while a draft" is held inside the delete, like the row ACL.
     const held = heldWhile(collection, acl, 'delete');
     if (!held.rule) return this.deleteHeld(collection, objectId, acl);
@@ -382,13 +428,22 @@ export class AdapterFacade implements IStorageFacade {
         schema: sm,
         query: (c, options) => this.rawQueryAll(c, options),
         count: (c, where) => this.call('count', { collection: c, where }),
-        save: (c, id, data) => this.call('save', { collection: c, objectId: id, data }),
-        delete: (c, id, a) => this.call('delete', { collection: c, objectId: id, acl: a }),
-        unpair: (c, id, field, relatedId) => this.call('removeRelation', { collection: c, objectId: id, key: field, targetObjectId: relatedId }),
+        // P143 NCB-002: a link's cascade reaches rows of other collections; an add-only one is neither emptied nor
+        // taken with it, so the delete that would do either is refused.
+        save: (c, id, data) => this.refusedAppendOnly({ collection: c, op: 'update', objectId: id }) ?? this.call('save', { collection: c, objectId: id, data }),
+        delete: (c, id, a) => this.refusedAppendOnly({ collection: c, op: 'delete', objectId: id }) ?? this.call('delete', { collection: c, objectId: id, acl: a }),
+        unpair: (c, id, field, relatedId) =>
+          this.refusedAppendOnly({ collection: c, op: 'unlink', objectId: id }) ??
+          this.call('removeRelation', { collection: c, objectId: id, key: field, targetObjectId: relatedId }),
         // Bug P116-S18-CASCADEHOLD (R-i): the rows the delete reaches, by their own rules, before anything
         // goes — and only once the caller may delete their own record: a stranger's delete is refused by the
         // delete itself, never by a 409 that tells them what links to it.
         held: async (plan) => {
+          // P143 NCB-002: before anything goes. A cascade that would empty a link on, take away, or unpair a row of
+          // an add-only collection is refused whole, so the refusal has touched nothing.
+          for (const g of plan.gone.slice(1)) this.holdAppendOnly({ collection: g.collection, op: 'delete', objectId: g.objectId });
+          for (const u of plan.unlinked) this.holdAppendOnly({ collection: u.collection, op: 'update', objectId: u.objectId });
+          for (const p of plan.unpaired) this.holdAppendOnly({ collection: p.collection, op: 'unlink', objectId: p.objectId });
           if (!acl?.onlyWhile) return;
           if ((await this.call<number>('count', { collection, where: { objectId }, acl })) === 0) return;
           await heldCascade((c, where) => this.call('count', { collection: c, where }), acl, { gone: plan.gone.slice(1), unlinked: plan.unlinked });
@@ -411,6 +466,9 @@ export class AdapterFacade implements IStorageFacade {
     properties: Record<string, number>,
     acl?: AclOption
   ): Promise<Record<string, unknown>> {
+    // Not `async`: a refusal is a rejected promise, never a synchronous throw a `.catch()` would miss.
+    const refused = this.refusedAppendOnly({ collection, op: 'update', objectId });
+    if (refused) return refused;
     const held = heldWhile(collection, acl, 'update', Object.keys(properties));
     const done = held.rule
       ? this.call<Record<string, unknown>>('increment', { collection, objectId, properties, acl: held.acl }).catch((e) =>
@@ -504,11 +562,11 @@ export class AdapterFacade implements IStorageFacade {
   }
 
   addRelation(collection: string, objectId: string, key: string, targetObjectId: string): Promise<void> {
-    return this.call('addRelation', { collection, objectId, key, targetObjectId });
+    return this.refusedAppendOnly({ collection, op: 'link', objectId }) ?? this.call('addRelation', { collection, objectId, key, targetObjectId });
   }
 
   removeRelation(collection: string, objectId: string, key: string, targetObjectId: string): Promise<void> {
-    return this.call('removeRelation', { collection, objectId, key, targetObjectId });
+    return this.refusedAppendOnly({ collection, op: 'unlink', objectId }) ?? this.call('removeRelation', { collection, objectId, key, targetObjectId });
   }
 
   // ==========================================================================
@@ -848,6 +906,13 @@ export class AdapterFacade implements IStorageFacade {
     rows: { objectId?: string; data: Record<string, unknown> }[]
   ): Promise<{ created: number; updated: number }> {
     if (rows.length === 0) return { created: 0, updated: 0 };
+
+    // P143 NCB-002: an import may add to an add-only collection, never overwrite a row of it.
+    if (this.isAppendOnly(collection)) {
+      const named = rows.map((r) => r.objectId).filter((id): id is string => typeof id === 'string' && id.length > 0);
+      const there = named.length ? await this.existingIds(collection, named) : new Set<string>();
+      if (there.size) this.holdAppendOnly({ collection, op: 'import-update', objectId: [...there][0] });
+    }
 
     // BRG-005: an adapter that offers its own awaitable batch — one real
     // transaction on its own connection — is preferred over the SQLite-handle

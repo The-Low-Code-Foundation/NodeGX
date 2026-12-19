@@ -76,6 +76,7 @@ import { AdminUserRoutes } from './admin-users';
 import { AdminSecurityRoutes } from './admin-security';
 import { verifyFileAccess } from '../storage/signing';
 import { withFileOrigin } from '../storage/fileAddress';
+import { withRequestScope, type AppendOnlyAttempt } from '../persistence/appendOnly';
 import { AdminViewRoutes, ViewsStore } from './admin-views';
 import { AdminSecretsRoutes } from './admin-secrets';
 import { SecretsStore } from '../config/SecretsStore';
@@ -113,6 +114,7 @@ import {
   AUDIT_LOGIN_FAILURE,
   AUDIT_LOGIN_SUCCESS,
   auditActionFor,
+  AUDIT_APPEND_ONLY_REFUSED,
   declaredAuditActions
 } from '../ops/audit-actions';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../ops/request-id';
@@ -1770,7 +1772,9 @@ export class HttpServer {
         res.on('close', finish);
 
         // P112-OWN023-FILEURLHOST: every File this request is answered with is addressed where it came in.
-        withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace)).catch((err) => {
+        // P143 NCB-002: a refusal deep in the data layer lands on this request's audit line.
+        const scope = { appendOnlyRefused: (attempt: AppendOnlyAttempt) => this.noteAppendOnly(trace, attempt) };
+        withRequestScope(scope, () => withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace))).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
           trace.caught = err;
           if (err instanceof RuleRefusal) this.noteRefusal(trace, err);
@@ -1965,19 +1969,37 @@ export class HttpServer {
     // BMG-014: a sign-in that was refused is `admin.login.failed`, the same
     // entry a wrong credential writes — one action to search for either way.
     const action = trace.auditAction === AUDIT_LOGIN_SUCCESS && status >= 400 ? AUDIT_LOGIN_FAILURE : trace.auditAction;
-    void this.auditLog.record({
-      action,
+    // P143 NCB-002: a refused add-only write is a failure even when the request answers 200 (a batch reports it per
+    // operation), and an audited route that met one keeps its own action with the refusal in its detail.
+    const attempts = trace.auditDetail?.appendOnlyRefused as AppendOnlyAttempt[] | undefined;
+    const refusedAddOnly = action === AUDIT_APPEND_ONLY_REFUSED || !!attempts;
+    const base = {
       actorKind: trace.principal,
       actor: trace.actor,
-      target: trace.auditTarget,
-      detail: trace.auditDetail,
-      outcome: status >= 200 && status < 400 ? 'success' : 'failure',
       status,
       ip: trace.clientIp,
       requestId: trace.requestId,
       method: trace.method,
       route: trace.route || undefined
+    };
+    void this.auditLog.record({
+      ...base,
+      action,
+      target: trace.auditTarget,
+      detail: trace.auditDetail,
+      outcome: status >= 200 && status < 400 && !refusedAddOnly ? 'success' : 'failure'
     });
+    // ... and one search finds every attempt on an add-only collection: a route with its own action (an import, the
+    // schema route, a workflow run) writes the add-only line too, naming the entry it belongs with.
+    if (attempts && action !== AUDIT_APPEND_ONLY_REFUSED) {
+      void this.auditLog.record({
+        ...base,
+        action: AUDIT_APPEND_ONLY_REFUSED,
+        target: { collection: attempts[0].collection, ...(attempts[0].objectId ? { objectId: attempts[0].objectId } : {}) },
+        detail: { appendOnlyRefused: attempts, alongside: action },
+        outcome: 'failure'
+      });
+    }
   }
 
   /**
@@ -1999,6 +2021,22 @@ export class HttpServer {
     } catch {
       /* counting is never a reason a request fails */
     }
+  }
+
+  /**
+   * P143 NCB-002: an add-only refusal is this request's audit entry (or, on a route already audited, part of its
+   * detail). Several in one request (a batch) are one entry listing each.
+   */
+  private noteAppendOnly(trace: RequestTrace, attempt: AppendOnlyAttempt): void {
+    if (!trace.auditAction) {
+      trace.auditAction = AUDIT_APPEND_ONLY_REFUSED;
+      trace.auditTarget = { collection: attempt.collection, ...(attempt.objectId ? { objectId: attempt.objectId } : {}) };
+    }
+    const detail = (trace.auditDetail = trace.auditDetail || {});
+    const list = (Array.isArray(detail.appendOnlyRefused) ? detail.appendOnlyRefused : []) as AppendOnlyAttempt[];
+    if (list.length < 20) list.push(attempt);
+    detail.appendOnlyRefused = list;
+    if (trace.functionRun) detail.functionRun = trace.functionRun;
   }
 
   /**
