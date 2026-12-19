@@ -55,6 +55,7 @@ import {
   resourceIsOurs,
   type ConnectorScope
 } from './model';
+import { isSessionMarker, readCookie, SESSION_COOKIE as APP_SESSION_COOKIE } from '../auth/sessionCookie';
 
 const SESSION_COOKIE = 'nodegx_connect';
 const COOKIE_PATH = '/connector';
@@ -393,7 +394,9 @@ export class ConnectorRoutes {
   async keepSession(ctx: RequestContext): Promise<void> {
     this.enforce(ctx, 'connector:page', ConnectorRoutes.PAGE_POLICY);
     const body = await readBody(ctx.req);
-    const token = typeof body.sessionToken === 'string' ? body.sessionToken : '';
+    const sent = typeof body.sessionToken === 'string' ? body.sessionToken : '';
+    // P143 NCB-003: on a backend that keeps sign-ins in a cookie, the page holds a marker and the token is the cookie's.
+    const token = isSessionMarker(sent) ? readCookie(ctx.req.headers.cookie, APP_SESSION_COOKIE) : sent;
     const who = token ? await this.userForSession(token) : null;
     if (!who) throw new HttpError(400, 'That sign-in is not valid any more. Sign in again.');
     ctx.res.writeHead(204, { 'Set-Cookie': this.cookie(ctx.req, token), 'Cache-Control': 'no-store' });

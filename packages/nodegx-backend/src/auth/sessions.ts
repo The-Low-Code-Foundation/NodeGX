@@ -23,14 +23,20 @@
  * working and is given an end (and made renewing) by its next use, or by `settle()` on start —
  * the deploy that brings the rule in must not sign everyone out.
  *
+ * P143 NCB-003: the token a person holds is never stored: a row keeps its hash (`sessionHash.ts`, applied in the facade),
+ * `resolve()` finds a row by hashing what it is handed, and `settle()` hashes any row kept from before.
+ *
  * @module nodegx-backend/auth/sessions
  */
 
 import * as crypto from 'crypto';
+import type * as http from 'http';
 
 import type { IStorageFacade } from '@noodl/backend-contract';
 
 import { logger } from '../ops/logger';
+import { isHashedSessionToken } from './sessionHash';
+import { appendSetCookie, newSessionMarker, sessionCookie, sessionMarkerOf, type SessionCarry } from './sessionCookie';
 import { DEFAULT_SESSION_IDLE_DAYS, MAX_SESSION_IDLE_DAYS } from './model';
 
 export { DEFAULT_SESSION_IDLE_DAYS, MAX_SESSION_IDLE_DAYS };
@@ -91,14 +97,44 @@ function renews(row: Row): boolean {
 export class Sessions {
   private readonly facade: IStorageFacade;
   private readonly idleDays: () => number;
+  private readonly carry: () => SessionCarry;
 
   /**
    * `idleDays` is read on every call, never captured, so a number saved on the Sign-in page takes
    * effect on the next request. Absent (an older harness) is the ruled default.
    */
-  constructor(facade: IStorageFacade, idleDays?: () => number) {
+  constructor(facade: IStorageFacade, idleDays?: () => number, carry?: () => SessionCarry) {
     this.facade = facade;
     this.idleDays = idleDays || (() => DEFAULT_SESSION_IDLE_DAYS);
+    this.carry = carry || (() => 'header');
+  }
+
+  /**
+   * P143 NCB-003: what a door that signs a person in answers with. The token itself, by default; with the sign-in
+   * setting `sessions.carry: "cookie"`, the token goes into an `HttpOnly` cookie and the answer is a marker
+   * (`sessionCookie.ts`).
+   */
+  handOver(res: http.ServerResponse, token: string): string {
+    if (this.carry() !== 'cookie') return token;
+    appendSetCookie(res, sessionCookie(token, this.idleMs() / 1000));
+    return newSessionMarker();
+  }
+
+  /**
+   * What a door that answers with the session it was sent (`/users/me`, the guest upgrade) echoes: the marker the
+   * request came with, never the cookie's token (and the cookie's life is moved on with the session's), or the header.
+   */
+  echo(req: http.IncomingMessage, res: http.ServerResponse): string | undefined {
+    const marker = sessionMarkerOf(req);
+    const token = req.headers['x-parse-session-token'] as string | undefined;
+    if (!marker) return token;
+    if (token) appendSetCookie(res, sessionCookie(token, this.idleMs() / 1000));
+    return marker;
+  }
+
+  /** Sign-out: a request that came with a marker has its cookie forgotten too. */
+  forget(req: http.IncomingMessage, res: http.ServerResponse): void {
+    if (sessionMarkerOf(req)) appendSetCookie(res, sessionCookie('', 0, true));
   }
 
   private idleMs(): number {
@@ -154,6 +190,16 @@ export class Sessions {
     const now = Date.now();
     let changed = 0;
     for (const session of results) {
+      // P143 NCB-003: a row kept from before tokens were hashed is rewritten as its hash (the write hashes it), so
+      // nobody is signed out by the change and no plain token stays in the table.
+      if (typeof session.sessionToken === 'string' && session.sessionToken && !isHashedSessionToken(session.sessionToken)) {
+        try {
+          await this.facade.rawSave('_Session', session.objectId as string, { sessionToken: session.sessionToken });
+          changed++;
+        } catch (e) {
+          logger.warn('auth.session-hash-failed', { error: e instanceof Error ? e.message : String(e) });
+        }
+      }
       if (isSessionExpired(session, now)) {
         await this.drop(session);
         changed++;

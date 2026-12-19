@@ -77,6 +77,7 @@ import { AdminSecurityRoutes } from './admin-security';
 import { verifyFileAccess } from '../storage/signing';
 import { withFileOrigin } from '../storage/fileAddress';
 import { withRequestScope, type AppendOnlyAttempt } from '../persistence/appendOnly';
+import { liftSessionCookie } from '../auth/sessionCookie';
 import { AdminViewRoutes, ViewsStore } from './admin-views';
 import { AdminSecretsRoutes } from './admin-secrets';
 import { SecretsStore } from '../config/SecretsStore';
@@ -1774,6 +1775,9 @@ export class HttpServer {
         // P112-OWN023-FILEURLHOST: every File this request is answered with is addressed where it came in.
         // P143 NCB-002: a refusal deep in the data layer lands on this request's audit line.
         const scope = { appendOnlyRefused: (attempt: AppendOnlyAttempt) => this.noteAppendOnly(trace, attempt) };
+        // P143 NCB-003: a sign-in carried in a cookie arrives as a marker in the session header; from here on the header
+        // holds the cookie's token, so every reader of it is unchanged (`auth/sessionCookie.ts`).
+        liftSessionCookie(req);
         withRequestScope(scope, () => withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace))).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
           trace.caught = err;

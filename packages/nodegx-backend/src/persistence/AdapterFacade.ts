@@ -55,6 +55,7 @@ import { addressFile, currentFileOrigin } from '../storage/fileAddress';
 import { reachOf, refuseHiddenNamed, stripHidden, type NamedFields } from './fieldRules';
 import { heldCascade, heldWhile, whyRefused, type Held } from './onlyWhile';
 import { AppendOnlyRefusal, type AppendOnlyAttempt, type AppendOnlyGuard } from './appendOnly';
+import { SESSION_COLLECTION, sessionTokensAtRest } from '../auth/sessionHash';
 
 // QueryBuilder is the adapter's own SQL/serialization helper — reused here so
 // BAK-007 import writes serialize values EXACTLY as create()/save() do (JSON
@@ -268,7 +269,9 @@ export class AdapterFacade implements IStorageFacade {
         }
       };
       const invoke = this.adapter[method] as unknown as (o: Record<string, unknown>) => void;
-      invoke.call(this.adapter, { ...options, ...cb });
+      // P143 NCB-003: a `_Session` token is stored, and looked up, as its hash; this is the one call every write and
+      // every lookup goes through (`auth/sessionHash.ts`).
+      invoke.call(this.adapter, { ...sessionTokensAtRest(options), ...cb });
     });
   }
 
@@ -906,6 +909,8 @@ export class AdapterFacade implements IStorageFacade {
     rows: { objectId?: string; data: Record<string, unknown> }[]
   ): Promise<{ created: number; updated: number }> {
     if (rows.length === 0) return { created: 0, updated: 0 };
+    // P143 NCB-003: an import of sessions keeps their tokens as hashes, like every other write to `_Session`.
+    if (collection === SESSION_COLLECTION) rows = sessionTokensAtRest({ collection, rows }).rows as typeof rows;
 
     // P143 NCB-002: an import may add to an add-only collection, never overwrite a row of it.
     if (this.isAppendOnly(collection)) {

@@ -3,6 +3,16 @@ const CloudStore = require('@noodl/runtime/src/api/cloudstore');
 const NoodlRuntime = require('@noodl/runtime');
 const RecordsAPI = require('@noodl/runtime/src/api/records');
 
+/**
+ * P143 NCB-003: 24 random bytes as hex, from the platform's cryptographic source (WebCrypto, which Node and Workers
+ * both have). With none, no session is minted: a guessable token is worse than none.
+ */
+function _strongToken() {
+  const c = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (!c || typeof c.getRandomValues !== 'function') throw Error('No cryptographic random source to mint a session with.');
+  return Array.from(c.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function createUsersAPI(modelScope) {
   let _cloudstore;
   const cloudstore = () => {
@@ -50,7 +60,7 @@ function createUsersAPI(modelScope) {
      * `user` column at all (`service.ts` `ensureSystemTables`). Both halves of
      * the old shape were broken by that, and the first one loudly:
      *
-     *  - the **reuse query** below asked for `user pointsTo <id>`, which the
+     *  - the **reuse query** (gone since P143 NCB-003: every call mints) asked for `user pointsTo <id>`, which the
      *    filter translator refuses outright without a schema saying which
      *    collection `user` points to — so `impersonate()` threw *"Filtering
      *    "user" by the record it points to needs the collection schema"* before
@@ -75,18 +85,7 @@ function createUsersAPI(modelScope) {
         throw Error('Could not find user.');
       }
 
-      // See if there is a session already
       const user = users[0];
-
-      const query = {
-        and: [{ userId: { equalTo: user.id } }, { expiresAt: { greaterThan: new Date() } }]
-      };
-
-      if (options && options.installationId) {
-        query.and.push({ installationId: { equalTo: options.installationId } });
-      }
-
-      const sessions = await Records.query('_Session', query);
 
       async function _fetchUser(sessionToken) {
         return new Promise((resolve, reject) => {
@@ -99,22 +98,20 @@ function createUsersAPI(modelScope) {
         });
       }
 
-      if (!sessions || sessions.length === 0) {
-        // No session, we need to create one
-        const session = await Records.create('_Session', {
-          userId: user.id,
-          installationId: options ? options.installationId : undefined,
-          sessionToken: 'r:' + Model.guid() + Model.guid(),
-          expiresAt: new Date(
-            Date.now() + (options && options.duration !== undefined ? options.duration : 24 * 60 * 60 * 1000)
-          ),
-          restricted: false
-        });
-
-        return _fetchUser(session.sessionToken);
-      } else {
-        return _fetchUser(sessions[0].sessionToken);
-      }
+      // P143 NCB-003: a fresh session every time, and the token used is the one minted here. The backend keeps only a
+      // hash of a session's token, so an existing session's token can no longer be read back to reuse; and the
+      // token is drawn from a strong random source, never `Math.random` (which `Model.guid` uses).
+      const sessionToken = 'r:' + _strongToken();
+      await Records.create('_Session', {
+        userId: user.id,
+        installationId: options ? options.installationId : undefined,
+        sessionToken,
+        expiresAt: new Date(
+          Date.now() + (options && options.duration !== undefined ? options.duration : 24 * 60 * 60 * 1000)
+        ),
+        restricted: false
+      });
+      return _fetchUser(sessionToken);
     }
   };
 

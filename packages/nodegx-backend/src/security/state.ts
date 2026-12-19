@@ -58,6 +58,7 @@ import {
 import { writeDataJSON } from '../config/dataDirStore';
 import { ACCESS_PREFIX as CONNECTOR_ACCESS_PREFIX, keyScopesFor } from '../connector/model';
 import type { ResolvedAccess } from '../connector/ConnectorStore';
+import type { SessionCarry } from '../auth/sessionCookie';
 
 export class SecurityStartupError extends Error {
   code: string;
@@ -225,6 +226,8 @@ export interface SecurityDeps {
    * `sessions.idleDays`), read on every session. Absent means the ruled default, 30.
    */
   sessionIdleDays?: () => number;
+  /** P143 NCB-003: `auth.json` `sessions.carry`, read on every sign-in. Absent means the header. */
+  sessionCarry?: () => SessionCarry;
   /**
    * PRD-005: refuse to start rather than mint a missing admin credential. The credential may
    * still arrive by `--token`, by `NODEGX_ADMIN_TOKEN` / `NODEGX_ADMIN_TOKEN_FILE`, or from an
@@ -254,7 +257,7 @@ export class SecurityState {
 
   constructor(deps: SecurityDeps) {
     this.deps = deps;
-    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays);
+    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays, deps.sessionCarry);
 
     // --- security.json ------------------------------------------------------
     const configPath = path.join(deps.dataDir, SECURITY_FILE);

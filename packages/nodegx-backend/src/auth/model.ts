@@ -36,6 +36,8 @@
  * @module nodegx-backend/auth/model
  */
 
+import { SESSION_CARRIES, type SessionCarry } from './sessionCookie';
+
 /** The two implementations. Adding a third is a product decision, not a config change. */
 export type ProviderKind = 'oidc' | 'github';
 
@@ -125,6 +127,12 @@ export interface AuthConfig {
 
 export interface SessionPolicy {
   idleDays: number;
+  /**
+   * P143 NCB-003: how a sign-in reaches the page. `header` (absent): the token is answered and sent back in
+   * `X-Parse-Session-Token`. `cookie`: it is kept in an `HttpOnly; Secure; SameSite=Strict` cookie and the page holds
+   * only a marker (`auth/sessionCookie.ts`).
+   */
+  carry?: SessionCarry;
 }
 
 export const DEFAULT_SESSION_IDLE_DAYS = 30;
@@ -343,6 +351,10 @@ export function validateAuthConfig(candidate: unknown): string[] {
       const days = (c.sessions as { idleDays?: unknown }).idleDays;
       if (days !== undefined && (typeof days !== 'number' || !Number.isFinite(days) || days <= 0 || days > MAX_SESSION_IDLE_DAYS)) {
         errors.push(`sessions.idleDays must be a number of days above 0 and at most ${MAX_SESSION_IDLE_DAYS}`);
+      }
+      const carry = (c.sessions as { carry?: unknown }).carry;
+      if (carry !== undefined && !(SESSION_CARRIES as readonly unknown[]).includes(carry)) {
+        errors.push(`sessions.carry must be one of: ${SESSION_CARRIES.join(', ')}`);
       }
     }
   }

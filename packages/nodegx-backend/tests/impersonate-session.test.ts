@@ -125,11 +125,13 @@ describe('Users.impersonate() mints a session this backend can resolve', () => {
 
   /**
    * ...narrowed to the ones `impersonate()` minted. `POST /users` and
-   * `POST /login` write a session too, and theirs carries no `expiresAt` —
-   * which is the only thing that tells the two apart on the wire.
+   * `POST /login` write a session too; theirs renews (below).
    */
   const impersonationSessionsFor = async (userId: string) =>
-    (await sessionsFor(userId)).filter((row) => Boolean((row as Record<string, unknown>).expiresAt));
+    // P143 NCB-003: an impersonation's row is the one with a fixed end; a sign-in's own (`Sessions.mint`) renews. Every
+    // row has an end since ISL-040, and `impersonate()` no longer reuses the sign-in's row, so the end alone no longer
+    // tells them apart.
+    (await sessionsFor(userId)).filter((row) => Boolean((row as Record<string, unknown>).expiresAt) && (row as Record<string, unknown>).renews !== true);
 
   beforeAll(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegx-impersonate-'));
@@ -213,16 +215,21 @@ describe('Users.impersonate() mints a session this backend can resolve', () => {
     expect(res.json.result.resolved).toBe('impersonated');
   });
 
-  it('reuses the live session instead of minting a second one', async () => {
+  /**
+   * P143 NCB-003: a session's token is kept only as its hash, so an existing session's token cannot be read back to
+   * reuse. Each call mints its own session (one more short-lived row), signs in with the token it minted, and the row
+   * holds the hash. Before, it reused the live row by reading its plain token out of the table.
+   */
+  it('mints its own session each time, kept as a hash, and signs in with it', async () => {
     const users = await http.get<{ results: ParseRecord[] }>('/api/_User?where=' + encodeURIComponent(JSON.stringify({ username: 'impersonated' })), admin);
     const userId = users.json.results[0].objectId as string;
 
     const before = await impersonationSessionsFor(userId);
-    expect(before.length).toBeGreaterThan(0);
     const res = await callImpersonate('impersonated');
     expect(res.json.result.resolved).toBe('impersonated');
 
     const after = await impersonationSessionsFor(userId);
-    expect(after.map((r) => r.objectId).sort()).toEqual(before.map((r) => r.objectId).sort());
+    expect(after.length).toBe(before.length + 1);
+    for (const row of after) expect(String(row.sessionToken)).toMatch(/^h:[0-9a-f]{64}$/);
   });
 });

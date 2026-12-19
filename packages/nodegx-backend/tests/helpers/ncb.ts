@@ -157,7 +157,9 @@ export const NCB_POLICY = {
  * A `BackendService` in this process on a fresh data dir, with a fake Brevo beside it. `restart()` stops it and
  * starts a new one on the SAME data dir, which is what a Worker's evicted object does (NCB-004).
  */
-export async function nodeTarget(name: string): Promise<{ target: Target; restart(): Promise<void>; stop(): Promise<void> }> {
+export async function nodeTarget(
+  name: string
+): Promise<{ target: Target; dataDir: string; service(): import('../../src/service').BackendService; restart(): Promise<void>; stop(): Promise<void> }> {
   // Required lazily so the helper stays importable by files that never start a service.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const fs = require('fs') as typeof import('fs');
@@ -179,6 +181,8 @@ export async function nodeTarget(name: string): Promise<{ target: Target; restar
   await start();
   return {
     target,
+    dataDir,
+    service: () => service as InstanceType<typeof BackendService>,
     async restart() {
       if (service) await service.stop();
       await start();

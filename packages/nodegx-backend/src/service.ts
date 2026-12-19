@@ -300,7 +300,9 @@ export class BackendService {
       facade: this.facade,
       // ISL-040: read per session, so the Sign-in page's number holds from the next request.
       // `auth` is built later in start(); until then (and on a service without one) the default.
-      sessionIdleDays: () => (this.auth ? this.auth.config.sessions.idleDays : DEFAULT_SESSION_IDLE_DAYS)
+      sessionIdleDays: () => (this.auth ? this.auth.config.sessions.idleDays : DEFAULT_SESSION_IDLE_DAYS),
+      // P143 NCB-003: header or cookie, read on every sign-in like the number above.
+      sessionCarry: () => this.auth?.config.sessions.carry ?? 'header'
     });
 
     // DEF-009 AC4. Deliberately OUTSIDE the non-loopback block above: those

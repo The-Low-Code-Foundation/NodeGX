@@ -22,6 +22,7 @@ import { wranglerConfig } from '../cloudflare/wranglerConfig';
 import { fakeBrevo, NCB_POLICY, type Target } from './helpers/ncb';
 import { mailCases } from './helpers/ncb-cases-mail';
 import { appendOnlyCases } from './helpers/ncb-cases-append';
+import { sessionCases } from './helpers/ncb-cases-session';
 
 const ON = process.env.NODEGX_NCB_WORKERD === '1';
 
@@ -155,4 +156,5 @@ class Worker {
 
   mailCases('workerd', () => worker.target);
   appendOnlyCases('workerd', () => worker.target);
+  sessionCases('workerd', () => worker.target);
 });

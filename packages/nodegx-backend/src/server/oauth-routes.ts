@@ -582,7 +582,7 @@ export class OAuthRoutes {
       // After the spread, as `/login` does: a stored `roles` column must never
       // outrank the live junction.
       roles: await this.deps.rolesForUser(handoff.userId),
-      sessionToken: handoff.sessionToken,
+      sessionToken: this.deps.sessions.handOver(ctx.res, handoff.sessionToken),
       /** How the account was resolved — `created`, `linked`, `linked-credentials-revoked`, `signed-in`. */
       authOutcome: handoff.outcome,
       /** A message worth showing the user, or null. Rule 5 is the case that sets it. */
@@ -631,7 +631,7 @@ export class OAuthRoutes {
     });
     ctx.res.setHeader('Cache-Control', 'no-store');
     // HLT-024: every response that hands out a session carries `roles`, resolved (a new guest's, normally none).
-    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, roles: await this.deps.rolesForUser(userId), sessionToken });
+    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, roles: await this.deps.rolesForUser(userId), sessionToken: this.deps.sessions.handOver(ctx.res, sessionToken) });
   }
 
   /**
@@ -679,7 +679,7 @@ export class OAuthRoutes {
     const wire = await this.deps.facade.wireRecord('_User', { ...user, ...saved, username, email, guest: false, emailVerified: false });
     ctx.res.setHeader('Cache-Control', 'no-store');
     // HLT-024: after the spread, as `/login` does, so a stored `roles` column never outranks the live junction.
-    sendJSON(ctx.res, 200, { ...wire, roles: await this.deps.rolesForUser(user.objectId as string), sessionToken: token });
+    sendJSON(ctx.res, 200, { ...wire, roles: await this.deps.rolesForUser(user.objectId as string), sessionToken: this.deps.sessions.echo(ctx.req, ctx.res) });
   }
 
   /**
@@ -1026,7 +1026,7 @@ export class OAuthRoutes {
     sendJSON(ctx.res, 200, {
       ...wire,
       roles: await this.deps.rolesForUser(signedIn.result.userId),
-      sessionToken: signedIn.sessionToken,
+      sessionToken: this.deps.sessions.handOver(ctx.res, signedIn.sessionToken),
       authOutcome: signedIn.result.outcome,
       authNotice: signedIn.result.notice
     });
