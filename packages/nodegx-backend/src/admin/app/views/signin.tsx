@@ -46,7 +46,7 @@ interface AuthConfig {
   magicLink?: { enabled?: boolean; ttlMinutes?: number; allowSignup?: boolean };
   linking?: { autoLinkVerifiedEmail?: boolean };
   redirectAllowList?: string[];
-  sessions?: { idleDays?: number };
+  sessions?: { idleDays?: number; carry?: 'header' | 'cookie' };
 }
 
 interface AuthData {
@@ -215,6 +215,7 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
   const [autoLink, setAutoLink] = useState((config.linking || {}).autoLinkVerifiedEmail !== false);
   const [origins, setOrigins] = useState<string[]>(config.redirectAllowList || []);
   const [idleDays, setIdleDays] = useState(String((config.sessions || {}).idleDays ?? 30));
+  const [inCookie, setInCookie] = useState((config.sessions || {}).carry === 'cookie');
   const signupClosed = signupClosedLine(data.signup);
 
   function savePolicy() {
@@ -227,7 +228,7 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
       redirectAllowList: origins,
       linking: { autoLinkVerifiedEmail: autoLink },
       // Sent as typed: a number the server refuses comes back as its sentence, not as a quiet 30.
-      sessions: { idleDays: Number(idleDays) }
+      sessions: { idleDays: Number(idleDays), carry: inCookie ? 'cookie' : 'header' }
     })
       .then(() => {
         toast('Sign-in policy saved.', 'ok');
@@ -278,6 +279,15 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
           A person stays signed in while they keep using your app. Each visit starts the count of days again. A sign-in left on a lost phone or a shared
           computer stops working once it has gone unused for this many days. A new number also applies to people who are already signed in.
         </Sub>
+        <Gap h={8} />
+        {/* P143 NCB-003 */}
+        <Switch id="session-cookie" checked={inCookie} disabled={readonly} onChange={setInCookie}>
+          Keep the sign-in in a cookie the page's scripts cannot read
+        </Switch>
+        <div class="switch-why">
+          Safer against a script injected into your page. It needs your app and this backend on the same address, served over https: a page on another
+          address cannot send the cookie, and its people would be signed out at once.
+        </div>
       </Card>
 
       <h2>Account linking</h2>
