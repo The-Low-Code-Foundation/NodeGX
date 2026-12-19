@@ -19,13 +19,14 @@ import * as path from 'path';
 import { printCodeModule } from '@noodl/runtime/src/printcode';
 import { buildWorker } from '../cloudflare/deployCloudflare';
 import { wranglerConfig } from '../cloudflare/wranglerConfig';
-import { fakeBrevo, NCB_POLICY, type Target } from './helpers/ncb';
+import { fakeBrevo, NCB_POLICY, nodeTarget, type Target } from './helpers/ncb';
 import { mailCases } from './helpers/ncb-cases-mail';
 import { appendOnlyCases } from './helpers/ncb-cases-append';
 import { sessionCases } from './helpers/ncb-cases-session';
 import { limitCases } from './helpers/ncb-cases-limits';
 import { fileCases } from './helpers/ncb-cases-files';
 import { closedCases } from './helpers/ncb-cases-closed';
+import { tenantCases, type WalkRoute } from './helpers/ncb-cases-tenant';
 
 const ON = process.env.NODEGX_NCB_WORKERD === '1';
 
@@ -162,6 +163,14 @@ class Worker {
   sessionCases('workerd', () => worker.target);
   fileCases('workerd', () => worker.target);
   closedCases('workerd', () => worker.target);
+  // The Worker's Durable Object serves the same HttpServer, so its route table is read from this build on Node.
+  let routes: WalkRoute[] = [];
+  beforeAll(async () => {
+    const node = await nodeTarget('ncb007-routes');
+    routes = node.service().getRouteTable();
+    await node.stop();
+  }, 60_000);
+  tenantCases('workerd', () => worker.target, () => routes);
   // Last: it spends the caller's budgets and leaves them spent.
   limitCases('workerd', () => worker.target, { restart: () => worker.restart(), edgeNamesTheCaller: true });
 });
