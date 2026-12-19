@@ -44,5 +44,8 @@ The workerd file runs every case above against one `wrangler dev`: 58 of 58. It 
 
 - The per-address budget for sending a code is 5 per 15 minutes. The approval page's spec asks for 3. Not one of the
   seven; left for the page's own session to raise.
+- A session has no cap on its whole life: `sessions.idleDays` ends it after that many days unused, and each use
+  moves the end on. The approval page's spec asks for 14 days at most. Not one of the seven; left for the page's own
+  session to raise.
 - `configure_backend_auth_policy` (MCP) does not set `sessions` at all (neither the idle days nor the cookie). The
   admin app's Sign-in page does.
