@@ -75,6 +75,17 @@ interface Config {
   functions?: Record<string, FunctionEntry | undefined>;
   files?: Partial<Record<FileOp, RuleValue>>;
   signup?: RuleValue;
+  /** P143 NCB-006: `closed`, a collection with no rule refuses everyone but the admin until one is written. */
+  newCollections?: 'open' | 'closed';
+}
+
+/**
+ * P143 NCB-006: what a collection with no rule of its own gets: the defaults, or, on a backend that keeps new
+ * collections closed, nobody for every operation.
+ */
+function inheritedRules(c: Config): Partial<Record<string, RuleValue>> {
+  if (c.newCollections === 'closed') return Object.fromEntries((CLP_OPS as unknown as string[]).map((op) => [op, 'nobody' as RuleValue]));
+  return (c.defaults && c.defaults.permissions) || {};
 }
 
 interface Loaded {
@@ -469,6 +480,8 @@ interface DefaultsDraft {
   owns: boolean;
   files: Matrix<FileOp>;
   signup: RuleValue;
+  /** P143 NCB-006: a collection with no rule refuses everyone but you. */
+  closed: boolean;
 }
 
 /** The whole config as the defaults page writes it. */
@@ -477,7 +490,8 @@ function configFrom(c: Config, d: DefaultsDraft): Config {
     ...c,
     defaults: { permissions: rulesFrom(d.defaults, CLP_OPS as unknown as ClpOp[]) as Record<ClpOp, RuleValue>, creatorOwns: d.owns },
     files: rulesFrom(d.files, FILE_OPS) as Record<FileOp, RuleValue>,
-    signup: d.signup
+    signup: d.signup,
+    newCollections: d.closed ? 'closed' : 'open'
   };
 }
 
@@ -496,7 +510,13 @@ function DefaultsPage() {
     const c = l.config;
     const defaults = matrixFrom((c.defaults && c.defaults.permissions) || {}, CLP_OPS as unknown as ClpOp[]);
     const files = matrixFrom(c.files || {}, FILE_OPS);
-    const fresh = { defaults, owns: !!(c.defaults && c.defaults.creatorOwns), files, signup: c.signup === undefined ? 'nobody' : c.signup };
+    const fresh = {
+      defaults,
+      owns: !!(c.defaults && c.defaults.creatorOwns),
+      files,
+      signup: c.signup === undefined ? 'nobody' : c.signup,
+      closed: c.newCollections === 'closed'
+    };
     setDraft(fresh);
     setBaseline(JSON.stringify(configFrom(c, fresh)));
     setDefaultRoles(rolesNamed(matrixRules(defaults, CLP_OPS as unknown as ClpOp[])));
@@ -579,6 +599,16 @@ function DefaultsPage() {
       ) : null}
 
       <h2>Any collection without rules of its own</h2>
+      <Card id="new-collections">
+        <Switch id="new-collections-closed" checked={draft.closed} disabled={readonly} onChange={(closed) => setDraft({ ...draft, closed })}>
+          Keep a collection closed until it has rules
+        </Switch>
+        <div class="switch-why">
+          On, a collection refuses everyone but you for any action you have not written a rule for, including the
+          collections you already have. Off, it follows the defaults below.
+        </div>
+      </Card>
+      <Gap h={8} />
       <Card id="defaults">
         <RuleMatrix<ClpOp>
           id="defaults-matrix"
@@ -645,6 +675,12 @@ function DefaultsPage() {
       </Row>
 
       <h2>Collections</h2>
+      {loaded.config.newCollections === 'closed' ? (
+        <Notice>
+          New collections are closed on this backend. A collection with no rule for an operation refuses it to everyone but
+          you, until you write one. The defaults above are not used.
+        </Notice>
+      ) : null}
       <Table
         columns={['Collection', 'Rules', '']}
         rows={collections}
@@ -661,8 +697,8 @@ function DefaultsPage() {
               <td>
                 <b>{name}</b>
               </td>
-              <td class={own ? undefined : 'hint'}>{entrySummary(entry, (c.defaults && c.defaults.permissions) || {})}</td>
-              <td>{own ? <Chip kind="accent">its own rules</Chip> : <Chip>defaults</Chip>}</td>
+              <td class={own ? undefined : 'hint'}>{entrySummary(entry, inheritedRules(c))}</td>
+              <td>{own ? <Chip kind="accent">its own rules</Chip> : c.newCollections === 'closed' ? <Chip>closed</Chip> : <Chip>defaults</Chip>}</td>
             </tr>
           );
         }}
@@ -703,7 +739,7 @@ function CollectionPage({ name }: { name: string }) {
 
   if (!loaded || !matrix) return <Page title={name} />;
   const c = loaded.config;
-  const defaults = matrixFrom((c.defaults && c.defaults.permissions) || {}, ops);
+  const defaults = matrixFrom(inheritedRules(c), ops);
   const known = visibleCollections(loaded.tables);
   const entry = (c.collections || {})[name];
   if (name.startsWith('_')) {

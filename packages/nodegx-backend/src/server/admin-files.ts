@@ -291,6 +291,8 @@ export class AdminFileRoutes {
     if (body.maxUploadBytes !== undefined) patch.maxUploadBytes = body.maxUploadBytes as number;
     if (body.contentTypes !== undefined) patch.contentTypes = body.contentTypes as FileConfigPatch['contentTypes'];
     if (body.signedUrlTtlSeconds !== undefined) patch.signedUrlTtlSeconds = body.signedUrlTtlSeconds as number;
+    // P143 NCB-005: checked by the store (a yes or a no), like every field above.
+    if (body.privateByDefault !== undefined) patch.privateByDefault = body.privateByDefault as boolean;
     if (body.thumbnails !== undefined) patch.thumbnails = body.thumbnails as FileConfigPatch['thumbnails'];
 
     // BMG-015: a bucket is probed BEFORE it is saved. The driver on the wire is

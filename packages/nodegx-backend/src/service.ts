@@ -37,7 +37,7 @@ import { WorkflowSubsystem } from './workflow/WorkflowSubsystem';
 import { SecurityState, SecurityStartupError } from './security/state';
 import { describeProjectAutomationsOutcome, seedProjectAutomations } from './automations/projectAutomations';
 import { applyProjectPolicy, describeProjectPolicyOutcome } from './security/projectPolicy';
-import { functionRateLimitAnnouncement, functionTimeoutMs } from './security/model';
+import { functionRateLimitAnnouncement, functionTimeoutMs, isAppendOnly } from './security/model';
 import { SearchState, SearchStartupError } from './search/SearchState';
 import { SearchIndexer, SearchCapabilityError } from './search/SearchIndexer';
 import { ChangeBus } from './realtime/ChangeBus';
@@ -54,6 +54,8 @@ import { logger } from './ops/logger';
 import type { SettingsReload } from './server/admin-backups';
 import { SecretValueScrubber } from './ops/log-scrub';
 import { AuditLog, ensureAuditTable } from './ops/audit';
+import { AUDIT_APPEND_ONLY_REFUSED } from './ops/audit-actions';
+import { currentRequestScope } from './persistence/appendOnly';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
 import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
@@ -77,6 +79,7 @@ import { ensureIdentityTable } from './auth/identities';
 import { ensureConnectorTables } from './connector/ConnectorStore';
 import { clearDiscoveryCache } from './auth/oidc';
 import { attachDataDirStore } from './config/dataDirStore';
+import { RATE_BUCKET_TABLE } from './ops/rate-store';
 
 /** The shape the Send Email node (noodl-viewer-cloud) calls `_noodl_send_email` with. */
 export interface SendEmailNodeRequest {
@@ -298,7 +301,11 @@ export class BackendService {
       facade: this.facade,
       // ISL-040: read per session, so the Sign-in page's number holds from the next request.
       // `auth` is built later in start(); until then (and on a service without one) the default.
-      sessionIdleDays: () => (this.auth ? this.auth.config.sessions.idleDays : DEFAULT_SESSION_IDLE_DAYS)
+      sessionIdleDays: () => (this.auth ? this.auth.config.sessions.idleDays : DEFAULT_SESSION_IDLE_DAYS),
+      // P143 NCB-003: header or cookie, read on every sign-in like the number above.
+      sessionCarry: () => this.auth?.config.sessions.carry ?? 'header',
+      // P143: a sign-in's whole life, read per session like the two above.
+      sessionMaxDays: () => this.auth?.config.sessions.maxDays ?? undefined
     });
 
     // DEF-009 AC4. Deliberately OUTSIDE the non-loopback block above: those
@@ -370,6 +377,25 @@ export class BackendService {
     //     entries the retention setting says should be gone.
     this.audit = new AuditLog({ facade: this.facade, getConfig: () => this.ops!.config.audit });
     void this.audit.prune();
+
+    // P143 NCB-002: add-only collections, held in the facade for every caller. A refusal inside an HTTP request is
+    // that request's audit line (the dispatcher knows the caller); outside one it is the system's.
+    (this.facade as AdapterFacade).setAppendOnlyGuard({
+      isAppendOnly: (collection) => !!this.security && isAppendOnly(this.security.config, collection),
+      refused: (attempt) => {
+        const scope = currentRequestScope();
+        if (scope) return scope.appendOnlyRefused(attempt);
+        void this.audit?.record({
+          action: AUDIT_APPEND_ONLY_REFUSED,
+          actorKind: 'system',
+          actor: 'in-process',
+          outcome: 'failure',
+          target: { collection: attempt.collection, ...(attempt.objectId ? { objectId: attempt.objectId } : {}) },
+          detail: { appendOnlyRefused: [attempt] },
+          ip: 'in-process'
+        });
+      }
+    });
 
     // 1.75 CWF-015: system-scoped user administration for cloud functions.
     //      Constructed beside the audit log because every write it makes goes
@@ -1261,6 +1287,8 @@ export class BackendService {
     // SRK-001: a six-digit code counts its wrong guesses. An ALTER, because
     // `createTable` leaves an existing table alone (see `_ApiKey` above).
     sm.addColumn('_EmailToken', { name: 'attempts', type: 'Number' });
+    // P143 NCB-004: the budgets on codes and links sent by mail, kept so a restart or an evicted object forgets none.
+    sm.createTable(RATE_BUCKET_TABLE);
     // BAK-004: (provider, subject) -> userId. A system collection like the
     // rest, so `isSystemCollection` keeps it off /api and /classes.
     ensureIdentityTable(sm);

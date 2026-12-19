@@ -32,11 +32,12 @@ import { dryRunMigration, migrationContextOf, migrationPlanProblems, rulesAfterM
 import type { BackupSubsystem } from '../backup/BackupSubsystem';
 import { BackupNotFileBackedError } from '../backup/BackupManager';
 import type { CollectionRules, SecurityConfig } from '../security/model';
-import { onlyWhileSchemaProblems, validateSecurityConfig, type DeclaredTable } from '../security/model';
+import { isAppendOnly, onlyWhileSchemaProblems, validateSecurityConfig, type DeclaredTable } from '../security/model';
 import type { SecurityState } from '../security/state';
 import { isVisibleAccountColumn } from '../users/accountColumns';
 import type { RequestContext } from './HttpServer';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
+import { appendOnlyStepIn } from '../persistence/appendOnly';
 import { seriesProblem } from '@noodl/runtime/src/api/adapters/series';
 
 /** The four columns every record carries (byob-admin.ts' `SYSTEM_FIELDS`). */
@@ -269,6 +270,9 @@ export class AdminWorldRoutes {
     if (touches.length) throw new HttpError(400, `Nothing was changed:\n${touches.map((p) => `- ${p}`).join('\n')}`);
 
     const { facade, security } = this.deps;
+    // P143 NCB-002: a plan that would rewrite an add-only collection is refused whole, before anything runs.
+    const addOnly = appendOnlyStepIn(plan as unknown as { steps: Array<Record<string, unknown>> }, (c) => isAppendOnly(security.config, c));
+    if (addOnly) (facade as unknown as { refuseAppendOnly?(a: typeof addOnly): void }).refuseAppendOnly?.(addOnly);
     const sm = facade.schemaManager;
     if (!sm) throw new HttpError(500, 'Schema manager not available');
     // ONT-014: a `rules` step is recorded during the run and written after it, once the rules of a

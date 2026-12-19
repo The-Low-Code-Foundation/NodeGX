@@ -68,6 +68,7 @@ export interface FileConfigPatch {
   thumbnails?: { presets?: Record<string, ThumbPreset> };
   signedUrlTtlSeconds?: number;
   orphanSweep?: OrphanSweepSchedule;
+  privateByDefault?: boolean;
 }
 
 export interface FileStorageConfig {
@@ -78,6 +79,12 @@ export interface FileStorageConfig {
   thumbnails: { presets: Record<string, ThumbPreset> };
   signedUrlTtlSeconds: number;
   orphanSweep: OrphanSweepSchedule;
+  /**
+   * P143 NCB-005: every upload is private (readable by its uploader, the roles it names, a signed address and the
+   * admin), whatever the caller asks. Only the admin credential may still publish a file, with
+   * `X-NodeGX-File-Private: false`. Off by default: an upload is public unless it asks to be private.
+   */
+  privateByDefault: boolean;
   sweepStatus: { lastReport: OrphanSweepReport | null; nextRunAt: string | null };
 }
 
@@ -114,6 +121,7 @@ export class FileConfigStore {
       thumbnails: { presets: { ...DEFAULT_PRESETS } },
       signedUrlTtlSeconds: 300,
       orphanSweep: { enabled: false, cron: '0 3 * * *' },
+      privateByDefault: false,
       sweepStatus: { lastReport: null, nextRunAt: null }
     };
   }
@@ -154,6 +162,7 @@ export class FileConfigStore {
         enabled: !!(p.orphanSweep && p.orphanSweep.enabled),
         cron: (p.orphanSweep && p.orphanSweep.cron) || base.orphanSweep.cron
       },
+      privateByDefault: p.privateByDefault === true,
       sweepStatus: {
         lastReport: (p.sweepStatus && p.sweepStatus.lastReport) || null,
         nextRunAt: (p.sweepStatus && p.sweepStatus.nextRunAt) || null
@@ -208,6 +217,10 @@ export class FileConfigStore {
         }
       }
       this.config.thumbnails = { presets: patch.thumbnails.presets };
+    }
+    if (patch.privateByDefault !== undefined) {
+      if (typeof patch.privateByDefault !== 'boolean') throw new FileConfigError('privateByDefault must be true or false');
+      this.config.privateByDefault = patch.privateByDefault;
     }
     if (patch.signedUrlTtlSeconds !== undefined) {
       if (!(patch.signedUrlTtlSeconds > 0)) throw new FileConfigError('signedUrlTtlSeconds must be a positive number');

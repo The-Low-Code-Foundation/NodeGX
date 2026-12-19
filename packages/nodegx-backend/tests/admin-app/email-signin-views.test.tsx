@@ -372,7 +372,35 @@ describe('Sign-in page (BMG-010 §3.2)', () => {
     click(qa<HTMLButtonElement>(root, 'button').find((b) => text(b) === 'Save policy')!);
     await settle(20);
     const put = calls.filter((c) => c.method === 'PUT' && /\/admin\/auth$/.test(c.url)).pop()!;
-    expect(put.body!.sessions).toEqual({ idleDays: 7 });
+    expect(put.body!.sessions).toEqual({ idleDays: 7, carry: 'header', maxDays: null });
+    unmount(root);
+  });
+
+  it('P143 NCB-009: the whole-life box is empty by default, and a number typed is saved as maxDays', async () => {
+    const root = mount(<SignInView params={[]} />);
+    await settle(20);
+    const box = q<HTMLInputElement>(root, '#session-max-days');
+    expect(box.value).toBe('');
+    typeInto(box, '14');
+    click(qa<HTMLButtonElement>(root, 'button').find((b) => text(b) === 'Save policy')!);
+    await settle(20);
+    const put = calls.filter((c) => c.method === 'PUT' && /\/admin\/auth$/.test(c.url)).pop()!;
+    expect(put.body!.sessions).toEqual(expect.objectContaining({ maxDays: 14 }));
+    unmount(root);
+  });
+
+  it('P143 NCB-003: the cookie switch is off by default, and on it saves the sign-in to be carried in a cookie', async () => {
+    const root = mount(<SignInView params={[]} />);
+    await settle(20);
+    const sw = q<HTMLInputElement>(root, '#session-cookie');
+    expect(sw.checked).toBe(false);
+    expect(text(q(root, '#session-length'))).toContain('same address');
+    change(sw, true);
+    await settle();
+    click(qa<HTMLButtonElement>(root, 'button').find((b) => text(b) === 'Save policy')!);
+    await settle(20);
+    const put = calls.filter((c) => c.method === 'PUT' && /\/admin\/auth$/.test(c.url)).pop()!;
+    expect(put.body!.sessions).toEqual(expect.objectContaining({ carry: 'cookie' }));
     unmount(root);
   });
 

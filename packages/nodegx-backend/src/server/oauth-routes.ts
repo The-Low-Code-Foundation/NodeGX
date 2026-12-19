@@ -57,6 +57,7 @@ import type { IStorageFacade } from '@noodl/backend-contract';
 import type { AuthConfigState } from '../auth/AuthConfigState';
 import type { Sessions } from '../auth/sessions';
 import type { AuthProvider } from '../auth/model';
+import { DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS, EMAIL_CODE_SEND_WINDOW_MINUTES } from '../auth/model';
 import type { EmailConfigState } from '../email/EmailConfigState';
 import type { Mailer } from '../email/Mailer';
 import type { EmailTokenStore } from '../email/tokens';
@@ -214,6 +215,18 @@ export class OAuthRoutes {
    */
   private enforce(ctx: RequestContext, bucket: string, policy: RateLimitPolicy): void {
     const decision = this.deps.limiter.checkPolicy(bucket, this.deps.clientAddress(ctx.req), policy);
+    if (decision.allowed) return;
+    ctx.res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+    throw new HttpError(429, `Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
+  }
+
+  /**
+   * P143 NCB-004: `enforce`, for the doors that send or take a code or a link by mail. Their budgets are kept in
+   * storage, so a restart (or, on Cloudflare, the object holding the backend being evicted) does not hand a guesser a
+   * fresh set of tries.
+   */
+  private async enforceKept(ctx: RequestContext, bucket: string, policy: RateLimitPolicy): Promise<void> {
+    const decision = await this.deps.limiter.checkDurable(bucket, this.deps.clientAddress(ctx.req), policy);
     if (decision.allowed) return;
     ctx.res.setHeader('Retry-After', String(decision.retryAfterSeconds));
     throw new HttpError(429, `Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
@@ -582,7 +595,7 @@ export class OAuthRoutes {
       // After the spread, as `/login` does: a stored `roles` column must never
       // outrank the live junction.
       roles: await this.deps.rolesForUser(handoff.userId),
-      sessionToken: handoff.sessionToken,
+      sessionToken: this.deps.sessions.handOver(ctx.res, handoff.sessionToken),
       /** How the account was resolved — `created`, `linked`, `linked-credentials-revoked`, `signed-in`. */
       authOutcome: handoff.outcome,
       /** A message worth showing the user, or null. Rule 5 is the case that sets it. */
@@ -631,7 +644,7 @@ export class OAuthRoutes {
     });
     ctx.res.setHeader('Cache-Control', 'no-store');
     // HLT-024: every response that hands out a session carries `roles`, resolved (a new guest's, normally none).
-    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, roles: await this.deps.rolesForUser(userId), sessionToken });
+    sendJSON(ctx.res, 201, { objectId: userId, username, guest: true, createdAt: user.createdAt, roles: await this.deps.rolesForUser(userId), sessionToken: this.deps.sessions.handOver(ctx.res, sessionToken) });
   }
 
   /**
@@ -679,7 +692,7 @@ export class OAuthRoutes {
     const wire = await this.deps.facade.wireRecord('_User', { ...user, ...saved, username, email, guest: false, emailVerified: false });
     ctx.res.setHeader('Cache-Control', 'no-store');
     // HLT-024: after the spread, as `/login` does, so a stored `roles` column never outranks the live junction.
-    sendJSON(ctx.res, 200, { ...wire, roles: await this.deps.rolesForUser(user.objectId as string), sessionToken: token });
+    sendJSON(ctx.res, 200, { ...wire, roles: await this.deps.rolesForUser(user.objectId as string), sessionToken: this.deps.sessions.echo(ctx.req, ctx.res) });
   }
 
   /**
@@ -691,7 +704,7 @@ export class OAuthRoutes {
    * in the server log, silent to the caller.
    */
   async requestMagicLink(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:magic-link', OAuthRoutes.MAGIC_SEND_POLICY);
+    await this.enforceKept(ctx, 'auth:magic-link', OAuthRoutes.MAGIC_SEND_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
     const redirect = typeof body.redirect === 'string' ? body.redirect : undefined;
@@ -845,7 +858,7 @@ export class OAuthRoutes {
    * for an attacker to find the gap in.
    */
   async magicLinkCallback(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:magic-consume', OAuthRoutes.MAGIC_CONSUME_POLICY);
+    await this.enforceKept(ctx, 'auth:magic-consume', OAuthRoutes.MAGIC_CONSUME_POLICY);
 
     const body = await this.readTokenBody(ctx.req);
     const token = typeof body.token === 'string' ? body.token : '';
@@ -895,7 +908,7 @@ export class OAuthRoutes {
    * `requestMagicLink` gives. Asking again spends the code already out.
    */
   async requestEmailCode(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:email-code', OAuthRoutes.CODE_SEND_POLICY);
+    await this.enforceKept(ctx, 'auth:email-code', OAuthRoutes.CODE_SEND_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
 
@@ -913,8 +926,18 @@ export class OAuthRoutes {
       logger.warn(off.event, { detail: off.reason });
       return;
     }
-    if (!this.deps.limiter.checkPolicy('auth:email-code-address', email, OAuthRoutes.CODE_SEND_POLICY).allowed) {
+    if (!(await this.deps.limiter.checkDurable('auth:email-code-address', email, OAuthRoutes.CODE_SEND_POLICY)).allowed) {
       logger.warn('auth.email-code-address-budget', { detail: 'Too many codes asked for one address. No mail was sent.' });
+      return;
+    }
+    // P143: the exact count over the last 15 minutes, from the codes this address was sent (the bucket above lets a
+    // burst refill within the window; this does not).
+    const allowed = this.deps.auth.config.emailCode.sendsPerAddress ?? DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS;
+    const since = Date.now() - EMAIL_CODE_SEND_WINDOW_MINUTES * 60_000;
+    if ((await this.deps.tokens.codesSentSince(email, since, allowed)) >= allowed) {
+      logger.warn('auth.email-code-address-budget', {
+        detail: `This address was sent ${allowed} codes in the last ${EMAIL_CODE_SEND_WINDOW_MINUTES} minutes. No mail was sent.`
+      });
       return;
     }
 
@@ -974,7 +997,7 @@ export class OAuthRoutes {
    * code today is one account, under the same linking rule.
    */
   async verifyEmailCode(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:email-code-verify', OAuthRoutes.CODE_VERIFY_POLICY);
+    await this.enforceKept(ctx, 'auth:email-code-verify', OAuthRoutes.CODE_VERIFY_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
     // People type codes with spaces in, and phones paste them with a newline.
@@ -984,7 +1007,7 @@ export class OAuthRoutes {
     const off = this.emailCodeUnavailable();
     if (off) throw new HttpError(400, off.reason, 101);
 
-    const budget = this.deps.limiter.checkPolicy('auth:email-code-verify-address', email, OAuthRoutes.CODE_VERIFY_ADDRESS_POLICY);
+    const budget = await this.deps.limiter.checkDurable('auth:email-code-verify-address', email, OAuthRoutes.CODE_VERIFY_ADDRESS_POLICY);
     if (!budget.allowed) {
       ctx.res.setHeader('Retry-After', String(budget.retryAfterSeconds));
       throw new HttpError(429, `Too many tries for this address. Try again in ${budget.retryAfterSeconds}s.`);
@@ -1026,7 +1049,7 @@ export class OAuthRoutes {
     sendJSON(ctx.res, 200, {
       ...wire,
       roles: await this.deps.rolesForUser(signedIn.result.userId),
-      sessionToken: signedIn.sessionToken,
+      sessionToken: this.deps.sessions.handOver(ctx.res, signedIn.sessionToken),
       authOutcome: signedIn.result.outcome,
       authNotice: signedIn.result.notice
     });

@@ -31,6 +31,38 @@ import { writeDataJSON } from '../config/dataDirStore';
 /** The secrets.json namespace this subsystem owns (see config/SecretsStore). */
 const EMAIL_SECRETS_NAMESPACE = 'email';
 const SMTP_PASSWORD_KEY = 'smtpPassword';
+/** The HTTP mail API's key (Brevo's `api-key`), beside the SMTP password in the same namespace. */
+const API_KEY_KEY = 'apiKey';
+
+/**
+ * How mail leaves this backend. `smtp` is nodemailer over a socket, which a Node process can open and a Cloudflare
+ * Worker cannot (HST-004 §6.4: "`nodemailer` cannot run on a Worker"). `brevo` is Brevo's transactional HTTP API, a
+ * `fetch`, which runs on both. Another provider is another value here and another branch in `Mailer`.
+ */
+export const EMAIL_TRANSPORTS = ['smtp', 'brevo'] as const;
+export type EmailTransport = (typeof EMAIL_TRANSPORTS)[number];
+
+/** Where each HTTP transport sends, unless `api.endpoint` says otherwise. */
+export const API_ENDPOINTS: Record<Exclude<EmailTransport, 'smtp'>, string> = {
+  brevo: 'https://api.brevo.com/v3/smtp/email'
+};
+
+/**
+ * An `api.endpoint` override is HTTPS, or plain HTTP on this machine only (a test's stand-in for the provider). The API
+ * key travels in a header to whatever this names, so a typo'd or plaintext remote address is refused, not used.
+ */
+export function endpointProblem(endpoint: string): string | null {
+  if (!endpoint) return null;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return `api.endpoint "${endpoint}" is not an address`;
+  }
+  if (url.protocol === 'https:') return null;
+  if (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return null;
+  return `api.endpoint must be https:// (or http:// on 127.0.0.1 for a test), not "${endpoint}"`;
+}
 
 const EMAIL_FILE = 'email.json';
 
@@ -38,6 +70,10 @@ export interface EmailConfig {
   version: 1;
   /** Master switch — off by default; loud-failure applies whether this is off or the SMTP fields are incomplete. */
   enabled: boolean;
+  /** How mail leaves: `smtp` (the default) or an HTTP mail API (`brevo`). See {@link EMAIL_TRANSPORTS}. */
+  transport: EmailTransport;
+  /** For an HTTP transport: `endpoint` overrides the provider's own address (blank = the provider's). */
+  api: { endpoint: string };
   smtp: {
     host: string;
     port: number;
@@ -68,6 +104,8 @@ export function defaultEmailConfig(): EmailConfig {
   return {
     version: 1,
     enabled: false,
+    transport: 'smtp',
+    api: { endpoint: '' },
     smtp: { host: '', port: 587, secure: false, username: '' },
     fromAddress: '',
     fromName: '',
@@ -96,6 +134,20 @@ export function validateEmailConfig(candidate: unknown): string[] {
     }
   }
   if (c.enabled !== undefined && typeof c.enabled !== 'boolean') errors.push('enabled must be a boolean');
+  if (c.transport !== undefined && !(EMAIL_TRANSPORTS as readonly string[]).includes(c.transport as string)) {
+    errors.push(`transport must be one of ${EMAIL_TRANSPORTS.join(', ')}`);
+  }
+  if (c.api !== undefined) {
+    if (typeof c.api !== 'object' || c.api === null) errors.push('api must be an object');
+    else {
+      for (const key of Object.keys(c.api)) if (key !== 'endpoint') errors.push(`unknown key "${key}" in api`);
+      if (c.api.endpoint !== undefined && typeof c.api.endpoint !== 'string') errors.push('api.endpoint must be a string');
+      else {
+        const problem = endpointProblem(c.api.endpoint || '');
+        if (problem) errors.push(problem);
+      }
+    }
+  }
   if (c.fromAddress !== undefined && typeof c.fromAddress !== 'string') errors.push('fromAddress must be a string');
   if (c.fromName !== undefined && typeof c.fromName !== 'string') errors.push('fromName must be a string');
   if (c.baseUrl !== undefined && typeof c.baseUrl !== 'string') errors.push('baseUrl must be a string');
@@ -142,6 +194,7 @@ export class EmailConfigState {
   readonly config: EmailConfig;
   private readonly dataDir: string;
   private smtpPassword: string;
+  private apiKey: string;
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
@@ -171,6 +224,7 @@ export class EmailConfigState {
         ...base,
         ...p,
         smtp: { ...base.smtp, ...(p.smtp || {}) },
+        api: { ...base.api, ...(p.api || {}) },
         verification: { ...base.verification, ...(p.verification || {}) },
         templates: { ...(p.templates || {}) }
       };
@@ -178,7 +232,9 @@ export class EmailConfigState {
       this.config = defaultEmailConfig();
     }
 
-    this.smtpPassword = new SecretsStore(dataDir).get(EMAIL_SECRETS_NAMESPACE, SMTP_PASSWORD_KEY) || '';
+    const secrets = new SecretsStore(dataDir);
+    this.smtpPassword = secrets.get(EMAIL_SECRETS_NAMESPACE, SMTP_PASSWORD_KEY) || '';
+    this.apiKey = secrets.get(EMAIL_SECRETS_NAMESPACE, API_KEY_KEY) || '';
   }
 
   save(): void {
@@ -204,6 +260,7 @@ export class EmailConfigState {
     for (const key of Object.keys(live)) delete live[key];
     Object.assign(live, fresh.config);
     this.smtpPassword = fresh.smtpPassword;
+    this.apiKey = fresh.apiKey;
   }
 
   /** The plaintext SMTP password. Never serialized as part of `config` / never sent to the panel/MCP verbatim. */
@@ -217,18 +274,41 @@ export class EmailConfigState {
     new SecretsStore(this.dataDir).set(EMAIL_SECRETS_NAMESPACE, SMTP_PASSWORD_KEY, password);
   }
 
+  /** The HTTP mail API's key. Never serialized as part of `config`, never sent to the panel or MCP. */
+  getApiKey(): string {
+    return this.apiKey;
+  }
+
+  /** Read-modify-write into `secrets.json` under the `email` namespace, as the SMTP password is. */
+  setApiKey(key: string): void {
+    this.apiKey = key;
+    new SecretsStore(this.dataDir).set(EMAIL_SECRETS_NAMESPACE, API_KEY_KEY, key);
+  }
+
+  /** The address an HTTP transport posts to: the override, else the provider's own. */
+  apiEndpoint(): string {
+    const transport = this.config.transport;
+    if (transport === 'smtp') return '';
+    return (this.config.api.endpoint || '').trim() || API_ENDPOINTS[transport];
+  }
+
   /**
    * Loud-failure gate: is there enough configuration to even attempt a send?
    * `enabled` is a deliberate second switch — an operator can have host/port
    * filled in while testing without every flow firing for real.
    */
   isConfigured(): boolean {
-    return Boolean(this.config.enabled && this.config.smtp.host && this.config.smtp.port && this.config.fromAddress);
+    if (!this.config.enabled || !this.config.fromAddress) return false;
+    if (this.config.transport === 'smtp') return Boolean(this.config.smtp.host && this.config.smtp.port);
+    return Boolean(this.apiKey);
   }
 
   /** Why sending isn't possible right now — the message that must reach flows, the node, and the panel. */
   notConfiguredReason(): string {
-    if (!this.config.smtp.host || !this.config.smtp.port) {
+    if (this.config.transport !== 'smtp' && !this.apiKey) {
+      return `Email is not configured for this backend: it sends through ${this.config.transport}'s API, and no API key is set. Set "apiKey" on the Email page of the backend manager (/_admin) or with the backend admin API before this can send mail.`;
+    }
+    if (this.config.transport === 'smtp' && (!this.config.smtp.host || !this.config.smtp.port)) {
       return 'Email is not configured for this backend: no SMTP host/port set. Set it up on the Email page of the backend manager (/_admin) or via the backend admin API before this can send mail.';
     }
     if (!this.config.fromAddress) {

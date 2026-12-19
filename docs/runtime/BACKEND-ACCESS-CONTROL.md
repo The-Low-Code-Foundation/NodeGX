@@ -48,6 +48,24 @@ The default for a fresh backend is `authenticated` for every operation. Edit
 per collection in the **Permissions** panel, over MCP, or by hand in
 `<dataDir>/security.json` (it deploys with the backend and diffs in review).
 
+**Closed until written.** Set `"newCollections": "closed"` in `security.json` (or
+turn on *Keep a collection closed until it has rules* on the Permissions page, or
+`set_backend_enforcement` with `newCollections` over MCP) and a collection with no
+rule written for an operation refuses that operation to everyone but the admin
+credential and an unbound API key. It applies to the collections you already have
+too. The refusal says the rule is missing. Writing a rule for `find` opens `find`
+and nothing else. Without the setting (or with `"open"`), such a collection takes
+the defaults, as above.
+
+**Add-only collections.** Mark a collection `"appendOnly": true` and nobody can
+change or delete a row in it once it is written, by any route: the admin
+credential, a key, a workflow, a cloud function, an import, a batch, a schema
+change and a cascade from another collection's delete included. A refused attempt
+answers 409 and leaves an audit line (`data.append-only.refused`). No route takes
+the mark off again: only restoring a backup does, or editing `security.json` while
+the backend is stopped. Use it for anything that is a record of what happened:
+decisions, approvals, ledgers.
+
 The system collections (`_User`, `_Session`, `_Role`, `_ApiKey`) are **not**
 world-readable and cannot be opened up — a mistake that has burned every BaaS.
 Users read themselves via `/users/me`; build a profile collection for anything
@@ -72,6 +90,47 @@ toggle (on by default): when a logged-in user creates a record, the backend
 stamps an `owner` pointer and a private ACL automatically. One checkbox, no
 hand-written ACL JSON. The Create/Set Record nodes' *Access Control Rules* can
 still set an explicit ACL when you need something other than private.
+
+## Private files
+
+An upload is public unless it says otherwise: the `X-NodeGX-File-Private: true`
+header (the Upload File node's *Private* input sends it), or
+`X-NodeGX-File-Readers: role:<name>` to share it with a role. A private file opens
+for its uploader, the roles it names, the admin, and a signed link
+(`GET /files/<name>/sign`, which lasts `signedUrlTtlSeconds`, 300 by default).
+
+To make **every** upload private, set `"privateByDefault": true` in `files.json`
+(*Every upload is private* on the Files page, or `configure_backend_files` over
+MCP). A person or a key can then no longer publish a file: only the admin
+credential can, by sending `X-NodeGX-File-Private: false` (a logo, say). A private
+file that nobody signed in uploaded (a cloud function, a workflow, a key) is read
+by no person at all until it is shared with a role or signed.
+
+## Sessions
+
+A session token is stored as a SHA-256 hash, never as it was given out, so a copy
+of the database holds no sign-in anyone could use. By default the app sends it in
+the `X-Parse-Session-Token` header. Set `sessions.carry` to `"cookie"` (*Keep the
+sign-in in a cookie* on the Sign-in page) and the backend instead sets it in an
+`HttpOnly`, `Secure`, `SameSite=Strict` cookie (`__Host-nodegx-session`), which no
+script in the page can read: the app's own code only ever holds a marker. This
+needs the app and the backend on the same address. A page on another address
+cannot send the cookie.
+
+Two more limits on a sign-in, both in `auth.json`: `sessions.idleDays` ends one
+after that many days unused (30 by default), and `sessions.maxDays` ends it that
+many days after it began, however much it is used (no limit by default). A new
+number for either reaches the sessions already out.
+
+An e-mailed sign-in code reaches one address at most `emailCode.sendsPerAddress`
+times in any 15 minutes (5 by default), counted from the codes it was actually
+sent. A request past that answers exactly as any other, and no mail goes.
+
+The limits on sending and checking e-mailed codes, magic links, password resets and
+verification e-mails are kept in storage (`_RateBucket`, hashed keys only), so a
+restart, or on Cloudflare a new Worker instance, does not hand a guesser a fresh
+set of tries. On Cloudflare the front Worker names the caller from
+`CF-Connecting-IP` and throws away any address the caller wrote itself.
 
 ## Roles and API keys
 
@@ -112,7 +171,13 @@ still set an explicit ACL when you need something other than private.
 4. Issue API keys for any external services; store the secrets. Bind one to a
    user (`actsAsUserId`) whenever it should see one person's rows rather than
    everybody's.
-5. Deploy. The admin credential in `secrets.json` travels with the backend (keep
+5. For an app where one customer must never see another's rows, set
+   `newCollections` to `closed`, give each customer a role, put that role in
+   the ACL of each of its rows, and write rows through a cloud function that
+   stamps the ACL from the caller's role: a collection rule cannot do that on a
+   create. `tests/ncb-007-tenant-walk.test.ts` in `packages/nodegx-backend`
+   walks every route as one tenant and is the pattern to copy for your own.
+6. Deploy. The admin credential in `secrets.json` travels with the backend (keep
    it secret); end users authenticate with sessions, not the admin token.
 
 If you deploy with dev-open still on, the service refuses to start and tells you

@@ -29,6 +29,7 @@ import type { RequestContext } from './HttpServer';
 import { assertSeriesWrite, seriesAnswer } from './series-door';
 import { dropCallerOwner, validateAclShape } from '../security/model';
 import { heldWhile, whyRefused } from '../persistence/onlyWhile';
+import { AppendOnlyRefusal } from '../persistence/appendOnly';
 // The adapter stack is plain CommonJS without type declarations (see AdapterFacade).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const QueryBuilder = require('@noodl/runtime/src/api/adapters/local-sql/QueryBuilder');
@@ -692,6 +693,8 @@ export class ParseWireRoutes {
       await this.facade.rawDelete(ctx.params.collection, ctx.params.id, ctx.acl('write'));
     } catch (e) {
       // P116 R10: a link's `blocks` rule refusing is a 409 that says what links to it, not a 404.
+      // P143 NCB-002: and an add-only collection's refusal is a 409 that says so, not a 404.
+      if (e instanceof AppendOnlyRefusal) throw e;
       throw stillLinkedToHttp(e) || notWhileToHttp(e) || new HttpError(404, 'Object not found.', 101);
     }
     sendJSON(ctx.res, 200, {});

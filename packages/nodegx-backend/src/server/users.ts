@@ -32,6 +32,7 @@ import type { SecurityState } from '../security/state';
 import type { EmailConfigState } from '../email/EmailConfigState';
 import type { EmailRoutes } from './email-routes';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
+import { hashSessionToken } from '../auth/sessionHash';
 import { ACCOUNT_DISABLED_MESSAGE, ADMIN_ONLY_USER_FIELDS, isAccountDisabled } from '../users/accountColumns';
 
 function safeLog(...args: unknown[]): void {
@@ -187,7 +188,7 @@ export class UserRoutes {
     // ever acquired a literal `roles` column — an admin-side import, a restored
     // backup — `wire` would carry it, and a stored value outranking the live
     // junction is exactly the lie this field must never tell.
-    sendJSON(res, 200, { ...wire, roles: await this.rolesFor(user.objectId), sessionToken });
+    sendJSON(res, 200, { ...wire, roles: await this.rolesFor(user.objectId), sessionToken: this.sessions.handOver(res, sessionToken) });
   }
 
   async logout(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -196,6 +197,7 @@ export class UserRoutes {
     if (session) {
       await this.facade.rawDelete('_Session', session.objectId as string);
     }
+    this.sessions.forget(req, res);
     sendJSON(res, 200, {});
   }
 
@@ -271,7 +273,7 @@ export class UserRoutes {
       // and hard-coding `[]` would be a guess that is wrong exactly when a
       // membership app's first screen depends on it.
       roles: await this.rolesFor(user.objectId),
-      sessionToken
+      sessionToken: this.sessions.handOver(res, sessionToken)
     });
   }
 
@@ -288,7 +290,7 @@ export class UserRoutes {
     sendJSON(res, 200, {
       ...wire,
       roles: await this.rolesFor(user.objectId),
-      sessionToken: req.headers['x-parse-session-token']
+      sessionToken: this.sessions.echo(req, res)
     });
   }
 
@@ -341,7 +343,8 @@ export class UserRoutes {
       // PRD-001 §3.3: every other session, not a page — see IdentityStore.revokeAllSessions.
       const { results: sessions } = await this.facade.rawQueryAll('_Session', { where: { userId: objectId } });
       for (const session of sessions) {
-        if (session.sessionToken !== currentToken) {
+        // P143 NCB-003: a row holds the token's hash, so the current session is the one whose hash is the header's.
+        if (!currentToken || session.sessionToken !== hashSessionToken(currentToken)) {
           await this.facade.rawDelete('_Session', session.objectId as string);
         }
       }

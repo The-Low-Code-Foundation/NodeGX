@@ -142,9 +142,12 @@ export class EmailRoutes {
     this.clientAddress = deps.clientAddress;
   }
 
-  /** Refuse with the same 429 + Retry-After every other rate-limited route sends. */
-  private enforce(req: http.IncomingMessage, bucket: string, policy: RateLimitPolicy): void {
-    const decision = this.limiter.checkPolicy(bucket, this.clientAddress(req), policy);
+  /**
+   * Refuse with the same 429 + Retry-After every other rate-limited route sends. P143 NCB-004: every budget here
+   * guards a token sent by mail, so each is kept in storage and outlives a restart or an evicted Durable Object.
+   */
+  private async enforce(req: http.IncomingMessage, bucket: string, policy: RateLimitPolicy): Promise<void> {
+    const decision = await this.limiter.checkDurable(bucket, this.clientAddress(req), policy);
     if (decision.allowed) return;
     throw new HttpError(429, `Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
   }
@@ -173,7 +176,7 @@ export class EmailRoutes {
 
   /** POST /requestPasswordReset — always 200/{} (anti-enumeration; see module doc). */
   async requestPasswordReset(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    this.enforce(req, 'email:reset-request', EmailRoutes.SEND_POLICY);
+    await this.enforce(req, 'email:reset-request', EmailRoutes.SEND_POLICY);
     const body = await readJSONBody(req);
     const email = String(body.email || '');
 
@@ -223,7 +226,7 @@ export class EmailRoutes {
     // A browser is on the other end of this one, so the refusal is a page
     // rather than the JSON 429 the API routes send — same limiter, same bucket
     // mechanics, presentation chosen by who is looking.
-    if (!this.limiter.checkPolicy('email:reset-consume', this.clientAddress(req), EmailRoutes.CONSUME_POLICY).allowed) {
+    if (!(await this.limiter.checkDurable('email:reset-consume', this.clientAddress(req), EmailRoutes.CONSUME_POLICY)).allowed) {
       sendHTML(res, 429, page('Too many attempts', '<h2 class="err">Invalid Link</h2><p>Too many attempts. Try again later.</p>'));
       return;
     }
@@ -276,7 +279,7 @@ export class EmailRoutes {
 
   /** POST /verificationEmailRequest — always 200/{} (same anti-enumeration posture as password reset). */
   async requestEmailVerification(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    this.enforce(req, 'email:verify-request', EmailRoutes.SEND_POLICY);
+    await this.enforce(req, 'email:verify-request', EmailRoutes.SEND_POLICY);
     const body = await readJSONBody(req);
     const email = String(body.email || '');
 
@@ -344,7 +347,7 @@ export class EmailRoutes {
       await this.consumeVerification(res, String(query.username || ''), String(query.token || ''));
       return;
     }
-    if (!this.allowVerifyAttempt(res, query.username)) return;
+    if (!(await this.allowVerifyAttempt(res, query.username))) return;
     const username = String(query.username || '');
     const token = String(query.token || '');
     const user = username ? await this.findUserBy('username', username) : null;
@@ -383,7 +386,7 @@ export class EmailRoutes {
   }
 
   private async consumeVerification(res: http.ServerResponse, username: string, token: string): Promise<void> {
-    if (!this.allowVerifyAttempt(res, username)) return;
+    if (!(await this.allowVerifyAttempt(res, username))) return;
     const user = username ? await this.findUserBy('username', username) : null;
     const userId = user && token ? await this.tokens.consume(token, 'verify', user.objectId as string) : null;
 
@@ -401,8 +404,8 @@ export class EmailRoutes {
    * in a browser that may be anywhere, and the thing worth rate-limiting is
    * guessing at one account's token.
    */
-  private allowVerifyAttempt(res: http.ServerResponse, username: string | undefined): boolean {
-    if (this.limiter.checkPolicy('email:verify-consume', username || 'anon', EmailRoutes.CONSUME_POLICY).allowed) return true;
+  private async allowVerifyAttempt(res: http.ServerResponse, username: string | undefined): Promise<boolean> {
+    if ((await this.limiter.checkDurable('email:verify-consume', username || 'anon', EmailRoutes.CONSUME_POLICY)).allowed) return true;
     sendHTML(res, 429, page('Too many attempts', '<h2 class="err">Invalid Verification Link</h2><p>Too many attempts. Try again later.</p>'));
     return false;
   }

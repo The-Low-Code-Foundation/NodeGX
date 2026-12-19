@@ -58,6 +58,7 @@ import {
 import { writeDataJSON } from '../config/dataDirStore';
 import { ACCESS_PREFIX as CONNECTOR_ACCESS_PREFIX, keyScopesFor } from '../connector/model';
 import type { ResolvedAccess } from '../connector/ConnectorStore';
+import type { SessionCarry } from '../auth/sessionCookie';
 
 export class SecurityStartupError extends Error {
   code: string;
@@ -225,6 +226,10 @@ export interface SecurityDeps {
    * `sessions.idleDays`), read on every session. Absent means the ruled default, 30.
    */
   sessionIdleDays?: () => number;
+  /** P143 NCB-003: `auth.json` `sessions.carry`, read on every sign-in. Absent means the header. */
+  sessionCarry?: () => SessionCarry;
+  /** P143: `auth.json` `sessions.maxDays`, read on every session. Absent: no limit but the idle days. */
+  sessionMaxDays?: () => number | undefined;
   /**
    * PRD-005: refuse to start rather than mint a missing admin credential. The credential may
    * still arrive by `--token`, by `NODEGX_ADMIN_TOKEN` / `NODEGX_ADMIN_TOKEN_FILE`, or from an
@@ -254,7 +259,7 @@ export class SecurityState {
 
   constructor(deps: SecurityDeps) {
     this.deps = deps;
-    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays);
+    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays, deps.sessionCarry, deps.sessionMaxDays);
 
     // --- security.json ------------------------------------------------------
     const configPath = path.join(deps.dataDir, SECURITY_FILE);
@@ -285,6 +290,8 @@ export class SecurityState {
       atomicWriteJSON(configPath, this.config);
       this.migratedThisStart = true;
     }
+
+    this.sealed = new Set(Object.keys(this.config.collections).filter((c) => this.config.collections[c]?.appendOnly === true));
 
     // --- secrets.json -------------------------------------------------------
     // Read-modify-write of the WHOLE file, preserving every namespace another
@@ -417,9 +424,22 @@ export class SecurityState {
     return { refused, message: undeclaredFunctionDeployMessage(unresolved, proposedFunctionsBlock(this.config, unresolved), refused) };
   }
 
+  /**
+   * P143 NCB-002: the collections marked add-only, as loaded or saved. The mark is one-way, so `save()` puts it back on
+   * any collection a write took it off, and refuses that write. Only `reloadConfig` (a restored backup) resets it.
+   */
+  private sealed = new Set<string>();
+
   /** Persist the (mutated) config. Callers mutate this.config then save. */
   save(): void {
+    const lifted = [...this.sealed].filter((c) => this.config.collections[c]?.appendOnly !== true);
+    for (const c of lifted) this.config.collections[c] = { ...(this.config.collections[c] || {}), appendOnly: true };
     atomicWriteJSON(path.join(this.deps.dataDir, SECURITY_FILE), this.config);
+    for (const c of Object.keys(this.config.collections)) if (this.config.collections[c]?.appendOnly === true) this.sealed.add(c);
+    if (lifted.length) {
+      // Every route checks before it writes (`appendOnlyLifted`); this is the backstop for one that does not.
+      throw new HttpError(409, `${lifted.map((c) => `"${c}"`).join(', ')} ${lifted.length === 1 ? 'is' : 'are'} add-only, and stays so: only restoring a backup takes the mark off.`);
+    }
   }
 
   /** Dev-open is only ever active on a loopback bind (the interlock guarantees it). */
@@ -446,6 +466,8 @@ export class SecurityState {
     const live = this.config as unknown as Record<string, unknown>;
     for (const key of Object.keys(live)) delete live[key];
     Object.assign(live, parsed);
+    // P143 NCB-002: a restore is the one way the add-only mark comes off; what is sealed is what the backup says.
+    this.sealed = new Set(Object.keys(this.config.collections).filter((c) => this.config.collections[c]?.appendOnly === true));
   }
 
   get devOpenActive(): boolean {

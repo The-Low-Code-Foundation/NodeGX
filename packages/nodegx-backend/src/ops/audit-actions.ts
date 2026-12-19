@@ -265,6 +265,13 @@ export const AUDIT_MCP_TOOL_CALL = 'mcp.tool.call';
 export const AUDIT_ACCESS_DENIED = 'access.denied';
 export const ACCESS_DENIED_AUDIT_CAP = 20;
 
+/**
+ * P143 NCB-002: an attempt to change or delete a record of an add-only collection (or to drop, retype or rename what
+ * holds them), refused whoever made it: a person, a key, the app's own admin key, a workflow, a function. Not capped:
+ * only a caller the collection's own rules already let write can get this far.
+ */
+export const AUDIT_APPEND_ONLY_REFUSED = 'data.append-only.refused';
+
 export const AUDIT_SYSTEM_ROLE_CREATE = 'role.system.create';
 export const AUDIT_SYSTEM_ROLE_USER_ADD = 'role.system.user.add';
 export const AUDIT_SYSTEM_ROLE_USER_REMOVE = 'role.system.user.remove';
@@ -300,6 +307,7 @@ export function declaredAuditActions(): string[] {
       AUDIT_SYSTEM_USER_DELETE,
       AUDIT_MCP_TOOL_CALL,
       AUDIT_ACCESS_DENIED,
+      AUDIT_APPEND_ONLY_REFUSED,
       AUDIT_SYSTEM_ROLE_CREATE,
       AUDIT_SYSTEM_ROLE_USER_ADD,
       AUDIT_SYSTEM_ROLE_USER_REMOVE

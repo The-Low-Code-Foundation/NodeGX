@@ -404,6 +404,28 @@ export interface CollectionRules {
    * a live filter, a search) is refused by name. See {@link fieldMask}.
    */
   fields?: Record<string, { read: RuleValue }>;
+  /**
+   * P143 NCB-002 (bug GUILD-NEVERBINDSAPP, ruled 2026-12-19: fix it, no compromise) — *"a decision is never changed
+   * or deleted"*. Rows are added and never changed or deleted, by ANY caller: a person, a key, the app's own admin
+   * key, a workflow, a cloud function, an import, a link's cascade. The schema actions that would lose rows (delete
+   * the collection, drop, retype or rename a column, rename the collection) are refused too, and every refused
+   * attempt leaves an `_Audit` line. It cannot be taken off through any route once set: restoring a backup is the
+   * only way back. Enforced in `AdapterFacade` (one choke point for every data door) and `byob-admin` (the schema).
+   */
+  appendOnly?: boolean;
+}
+
+/** P143 NCB-002 — is this collection add-only? */
+export function isAppendOnly(config: SecurityConfig, collection: string): boolean {
+  return config.collections[collection]?.appendOnly === true;
+}
+
+/**
+ * P143 NCB-002 — the add-only collections `next` would take the mark off, or none. A rules write that does is refused
+ * whole: the mark is one-way, so an admin key cannot lift it, delete a row and put it back.
+ */
+export function appendOnlyLifted(current: SecurityConfig, next: SecurityConfig): string[] {
+  return Object.keys(current.collections).filter((name) => isAppendOnly(current, name) && !isAppendOnly(next, name));
 }
 
 /**
@@ -796,7 +818,18 @@ export interface SecurityConfig {
   functions: Record<string, FunctionRules>;
   files: FileRules;
   signup: RuleValue;
+  /**
+   * P143 NCB-006: what a collection with no rule written for an operation does. `open` (absent): it takes
+   * `defaults.permissions`. `closed`: it refuses that operation to everyone but the admin credential and an unbound
+   * server key (which no collection rule binds), until a rule is written for it. It holds for every collection with no
+   * rule, the ones made before it was switched on included. A save of the rules that leaves it out keeps it; only
+   * `open`, said, opens again.
+   */
+  newCollections?: NewCollections;
 }
+
+export type NewCollections = 'open' | 'closed';
+export const NEW_COLLECTIONS: readonly NewCollections[] = ['open', 'closed'];
 
 /** The default posture: authenticated CRUD, creator-owns, dev-open. */
 export function defaultSecurityConfig(): SecurityConfig {
@@ -832,9 +865,12 @@ export function validateSecurityConfig(raw: unknown): string[] {
   }
   const cfg = raw as Record<string, unknown>;
 
-  const TOP_KEYS = new Set(['version', 'devOpen', 'defaults', 'collections', 'functions', 'files', 'signup']);
+  const TOP_KEYS = new Set(['version', 'devOpen', 'defaults', 'collections', 'functions', 'files', 'signup', 'newCollections']);
   for (const key of Object.keys(cfg)) {
     if (!TOP_KEYS.has(key)) errors.push(`unknown top-level key "${key}"`);
+  }
+  if (cfg.newCollections !== undefined && !(NEW_COLLECTIONS as readonly unknown[]).includes(cfg.newCollections)) {
+    errors.push(`newCollections must be one of: ${NEW_COLLECTIONS.join(', ')}`);
   }
 
   if (cfg.version !== 1) errors.push(`unsupported version ${JSON.stringify(cfg.version)} (expected 1)`);
@@ -883,7 +919,7 @@ export function validateSecurityConfig(raw: unknown): string[] {
       }
       const e = entry as Record<string, unknown>;
       for (const key of Object.keys(e)) {
-        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields') {
+        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields' && key !== 'appendOnly') {
           errors.push(`unknown key "${key}" in collections.${name}`);
         }
       }
@@ -909,6 +945,9 @@ export function validateSecurityConfig(raw: unknown): string[] {
       }
       if (e.creatorOwns !== undefined && typeof e.creatorOwns !== 'boolean') {
         errors.push(`collections.${name}.creatorOwns must be a boolean`);
+      }
+      if (e.appendOnly !== undefined && typeof e.appendOnly !== 'boolean') {
+        errors.push(`collections.${name}.appendOnly must be a boolean`);
       }
     }
   }
@@ -1014,7 +1053,21 @@ export function effectiveRule(config: SecurityConfig, collection: string, op: Cl
   if (isSystemCollection(collection)) return 'nobody';
   const entry = config.collections[collection];
   const rule = entry && entry.permissions && entry.permissions[op];
-  return rule !== undefined ? rule : config.defaults.permissions[op];
+  if (rule !== undefined) return rule;
+  // P143 NCB-006: a backend that closes a collection until its rule is written.
+  return config.newCollections === 'closed' ? 'nobody' : config.defaults.permissions[op];
+}
+
+/** P143 NCB-006: is this operation refused only because no rule is written for it on a closed backend? */
+export function closedForWantOfRule(config: SecurityConfig, collection: string, op: ClpOp): boolean {
+  if (config.newCollections !== 'closed' || isSystemCollection(collection)) return false;
+  const entry = config.collections[collection];
+  return !(entry && entry.permissions && entry.permissions[op] !== undefined);
+}
+
+/** The words a caller is told when {@link closedForWantOfRule}. */
+export function noRuleYetMessage(collection: string, op: ClpOp): string {
+  return `Permission denied for this operation on "${collection}": it has no rule for ${op} yet, and this backend keeps a collection closed until one is written.`;
 }
 
 /**
@@ -1224,7 +1277,13 @@ export function checkClp(config: SecurityConfig, principal: Principal, collectio
   }
   return ruleAllows(rule, principal)
     ? { allowed: true, rule, reason: `rule ${JSON.stringify(rule)} grants ${op} to ${principal.kind}`, ...narrowed(rule, principal) }
-    : { allowed: false, rule, reason: `rule ${JSON.stringify(rule)} denies ${op} to ${principal.kind}` };
+    : {
+        allowed: false,
+        rule,
+        reason: closedForWantOfRule(config, collection, op)
+          ? `no rule is written for ${op} on "${collection}" yet, and newCollections is closed`
+          : `rule ${JSON.stringify(rule)} denies ${op} to ${principal.kind}`
+      };
 }
 
 /** The `narrow` field of a decision, when the rule narrows. */

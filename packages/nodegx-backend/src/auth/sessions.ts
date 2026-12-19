@@ -23,14 +23,20 @@
  * working and is given an end (and made renewing) by its next use, or by `settle()` on start —
  * the deploy that brings the rule in must not sign everyone out.
  *
+ * P143 NCB-003: the token a person holds is never stored: a row keeps its hash (`sessionHash.ts`, applied in the facade),
+ * `resolve()` finds a row by hashing what it is handed, and `settle()` hashes any row kept from before.
+ *
  * @module nodegx-backend/auth/sessions
  */
 
 import * as crypto from 'crypto';
+import type * as http from 'http';
 
 import type { IStorageFacade } from '@noodl/backend-contract';
 
 import { logger } from '../ops/logger';
+import { isHashedSessionToken } from './sessionHash';
+import { appendSetCookie, newSessionMarker, sessionCookie, sessionMarkerOf, type SessionCarry } from './sessionCookie';
 import { DEFAULT_SESSION_IDLE_DAYS, MAX_SESSION_IDLE_DAYS } from './model';
 
 export { DEFAULT_SESSION_IDLE_DAYS, MAX_SESSION_IDLE_DAYS };
@@ -91,14 +97,74 @@ function renews(row: Row): boolean {
 export class Sessions {
   private readonly facade: IStorageFacade;
   private readonly idleDays: () => number;
+  private readonly carry: () => SessionCarry;
+  private readonly maxDays: () => number | undefined;
 
   /**
    * `idleDays` is read on every call, never captured, so a number saved on the Sign-in page takes
    * effect on the next request. Absent (an older harness) is the ruled default.
    */
-  constructor(facade: IStorageFacade, idleDays?: () => number) {
+  constructor(facade: IStorageFacade, idleDays?: () => number, carry?: () => SessionCarry, maxDays?: () => number | undefined) {
     this.facade = facade;
     this.idleDays = idleDays || (() => DEFAULT_SESSION_IDLE_DAYS);
+    this.carry = carry || (() => 'header');
+    this.maxDays = maxDays || (() => undefined);
+  }
+
+  /**
+   * P143: the moment this row's whole life ends (`sessions.maxDays` after it was made), or null when no limit is set.
+   * Read from the row's `createdAt`, so a new number reaches the sessions already out. A row whose making time cannot
+   * be read is held to the limit from now, never left without one.
+   */
+  private lifeEnd(session: Row, now: number): number | null {
+    const days = this.maxDays();
+    if (!days) return null;
+    const made = session.createdAt;
+    const at = typeof made === 'string' ? Date.parse(made) : made instanceof Date ? made.getTime() : NaN;
+    return (Number.isFinite(at) ? at : now) + days * DAY_MS;
+  }
+
+  /** Ended by its idle end or by its whole life. */
+  private ended(session: Row, now: number): boolean {
+    if (isSessionExpired(session, now)) return true;
+    const life = this.lifeEnd(session, now);
+    return life !== null && life <= now;
+  }
+
+  /** The end a renewing row moves to: the idle window from now, never past its whole life. */
+  private nextEnd(session: Row, now: number): number {
+    const life = this.lifeEnd(session, now);
+    const idle = now + this.idleMs();
+    return life === null ? idle : Math.min(idle, life);
+  }
+
+  /**
+   * P143 NCB-003: what a door that signs a person in answers with. The token itself, by default; with the sign-in
+   * setting `sessions.carry: "cookie"`, the token goes into an `HttpOnly` cookie and the answer is a marker
+   * (`sessionCookie.ts`).
+   */
+  handOver(res: http.ServerResponse, token: string): string {
+    if (this.carry() !== 'cookie') return token;
+    const max = this.maxDays();
+    appendSetCookie(res, sessionCookie(token, Math.min(this.idleMs(), max ? max * DAY_MS : Infinity) / 1000));
+    return newSessionMarker();
+  }
+
+  /**
+   * What a door that answers with the session it was sent (`/users/me`, the guest upgrade) echoes: the marker the
+   * request came with, never the cookie's token (and the cookie's life is moved on with the session's), or the header.
+   */
+  echo(req: http.IncomingMessage, res: http.ServerResponse): string | undefined {
+    const marker = sessionMarkerOf(req);
+    const token = req.headers['x-parse-session-token'] as string | undefined;
+    if (!marker) return token;
+    if (token) appendSetCookie(res, sessionCookie(token, this.idleMs() / 1000));
+    return marker;
+  }
+
+  /** Sign-out: a request that came with a marker has its cookie forgotten too. */
+  forget(req: http.IncomingMessage, res: http.ServerResponse): void {
+    if (sessionMarkerOf(req)) appendSetCookie(res, sessionCookie('', 0, true));
   }
 
   private idleMs(): number {
@@ -136,7 +202,7 @@ export class Sessions {
     const session = results[0] || null;
     if (!session) return null;
     const now = Date.now();
-    if (isSessionExpired(session, now)) {
+    if (this.ended(session, now)) {
       await this.drop(session);
       return null;
     }
@@ -154,14 +220,25 @@ export class Sessions {
     const now = Date.now();
     let changed = 0;
     for (const session of results) {
-      if (isSessionExpired(session, now)) {
+      // P143 NCB-003: a row kept from before tokens were hashed is rewritten as its hash (the write hashes it), so
+      // nobody is signed out by the change and no plain token stays in the table.
+      if (typeof session.sessionToken === 'string' && session.sessionToken && !isHashedSessionToken(session.sessionToken)) {
+        try {
+          await this.facade.rawSave('_Session', session.objectId as string, { sessionToken: session.sessionToken });
+          changed++;
+        } catch (e) {
+          logger.warn('auth.session-hash-failed', { error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      if (this.ended(session, now)) {
         await this.drop(session);
         changed++;
         continue;
       }
       const end = sessionExpiryMs(session.expiresAt);
-      if (end === null || (session.renews === true && end > now + this.idleMs())) {
-        await this.write(session, now + this.idleMs());
+      const next = this.nextEnd(session, now);
+      if (end === null || (session.renews === true && end > next)) {
+        await this.write(session, next);
         changed++;
       }
     }
@@ -170,8 +247,8 @@ export class Sessions {
 
   private async moveOn(session: Row, now: number): Promise<void> {
     const end = sessionExpiryMs(session.expiresAt);
-    const target = now + this.idleMs();
-    // No end yet, an end older than a step, or an end past a window made shorter since.
+    const target = this.nextEnd(session, now);
+    // No end yet, an end older than a step, or an end past a window made shorter since (or past the whole life).
     if (end !== null && end >= target - this.step() && end <= target) return;
     await this.write(session, target);
   }

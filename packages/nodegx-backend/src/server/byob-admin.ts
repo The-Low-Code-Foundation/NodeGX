@@ -23,6 +23,7 @@ import type { ExecutionHistory } from '../execution/ExecutionStore';
 import type { WorkflowRunner } from '../workflow/WorkflowRunner';
 import type { RequestContext } from './HttpServer';
 import { assertSeriesWrite } from './series-door';
+import { holdAppendOnlySchema } from '../persistence/appendOnly';
 import { seriesProblem } from '@noodl/runtime/src/api/adapters/series';
 import { TYPE_MAP } from '@noodl/runtime/src/api/adapters/local-sql/schemaCommon';
 import { unprintedCodeOnThisHost, type PrintableComponent } from '@noodl/runtime/src/printcode';
@@ -541,6 +542,9 @@ export class ByobAdminRoutes {
     // Each conversion is written down here rather than the whole `sm` arriving
     // as `any`, which is how these five reads used to typecheck (PLAT-004).
     const table = body.table as string;
+    // P143 NCB-002: an add-only collection keeps every row it has; the actions that would lose or rewrite one are
+    // refused here, before the schema manager is asked (and the attempt is audited).
+    holdAppendOnlySchema(this.facade, table, String(body.action));
     switch (body.action) {
       case 'createTable': {
         refuseHistoryName(table);

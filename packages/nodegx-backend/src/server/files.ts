@@ -31,11 +31,14 @@
  * ## Private files and signed URLs
  *
  * A file is private when uploaded with the `X-NodeGX-File-Private: true`
- * header (not wired into the shipped Upload File node — see BAK-006-NOTES
- * §private-upload-surface for why that is a deliberate v1 scope cut, not an
- * oversight) by an authenticated user; its `_Files` row gets an ACL granting
- * only the uploader read+write, reusing BAK-003's row-ACL model verbatim
- * (`canAccessRecord`) — there is no second permission system for files.
+ * header (the Upload File node's Private input sends it), or on a backend whose
+ * `files.json` says `privateByDefault: true` (P143 NCB-005: every upload is then
+ * private, and only the admin credential may publish one by sending `false`).
+ * Its `_Files` row gets an ACL granting only the uploader read+write, reusing
+ * BAK-003's row-ACL model verbatim (`canAccessRecord`) — there is no second
+ * permission system for files. A private file nobody signed in uploaded (the
+ * admin, a function, a key) gets an empty ACL: no person reads it, only the
+ * admin, an unbound key and a signed address.
  *
  * Reading a private file needs EITHER a principal the row's ACL admits
  * (checked the same way any ACL'd record is checked) OR a valid `?exp=&sig=`
@@ -145,8 +148,18 @@ interface ThumbSpec {
   fit: FitMode;
 }
 
+/** An ACL with no entry at all: a private file no person was named on. */
+function namesNobody(acl: unknown): boolean {
+  return !!acl && typeof acl === 'object' && Object.keys(acl as object).length === 0;
+}
+
 export class FileRoutes {
-  constructor(_dataDir: string, private readonly subsystem: FileSubsystem) {}
+  constructor(
+    _dataDir: string,
+    private readonly subsystem: FileSubsystem,
+    /** Dev-open on loopback: every rule is off (`SecurityState.devOpenActive`). Absent: never. */
+    private readonly devOpen: () => boolean = () => false
+  ) {}
 
   // ==========================================================================
   // Upload
@@ -192,8 +205,12 @@ export class FileRoutes {
 
     const hash = sha256hex(body);
     const storedName = `${crypto.randomBytes(8).toString('hex')}_${originalName}`;
+    // P143 NCB-005: on a backend that keeps every upload private, only the admin credential may publish one.
+    const asked = String(ctx.req.headers['x-nodegx-file-private'] || '').toLowerCase();
     const isPrivate =
-      readers.length > 0 || String(ctx.req.headers['x-nodegx-file-private'] || '').toLowerCase() === 'true';
+      readers.length > 0 ||
+      asked === 'true' ||
+      (config.privateByDefault && !(asked === 'false' && ctx.principal.kind === 'admin'));
     const owner = ctx.principal.kind === 'user' ? ctx.principal.userId : null;
 
     const driver = this.subsystem.getDriver();
@@ -320,6 +337,9 @@ export class FileRoutes {
       if (sig && verifyFileAccess(this.subsystem.getSigningSecret(), record.storedName, exp, sig)) return;
     }
     if (canAccessRecord(ctx.principal, record, 'read')) return;
+    // P143 NCB-005: a private file that names nobody (made by no one signed in) is closed to every person once the
+    // rules are enforced. Under dev-open, which switches every rule off for rows, it stays open as it always was.
+    if (this.devOpen() && namesNobody(record.ACL)) return;
     throw new HttpError(403, 'This file is private.', 119);
   }
 

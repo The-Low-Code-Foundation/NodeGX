@@ -944,20 +944,31 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       title: 'Turn backend rules on or off',
       description:
         "Turn a local backend's permission rules on (enforced) or off (dev-open). Enforced, they hold on this " +
-        'machine as they do deployed. Also sets who may sign up.',
+        'machine as they do deployed. Also sets who may sign up, and whether a new collection stays closed until it has rules.',
       inputSchema: {
         backendId: z.string().optional(),
         enforced: z.boolean().optional().describe('true: enforce the rules; false: dev-open'),
         // OVN1212-SIGNUPRULENOTOOL: written once by create_project, and no tool changed it
-        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)')
+        signup: z.enum(['public', 'nobody']).optional().describe('Who may make an account, guests too ("nobody": only you, in the back office)'),
+        // P143 NCB-006
+        newCollections: z
+          .enum(['open', 'closed'])
+          .optional()
+          .describe('"closed": a collection refuses everyone but the admin for any action with no rule written yet; "open": it follows the defaults')
       }
     },
-    guarded(async ({ backendId, enforced, signup }) => {
-      if (enforced === undefined && signup === undefined) throw new ToolError('invalid-argument', 'Give enforced, signup, or both.');
+    guarded(async ({ backendId, enforced, signup, newCollections }) => {
+      if (enforced === undefined && signup === undefined && newCollections === undefined)
+        throw new ToolError('invalid-argument', 'Give enforced, signup, newCollections, or any of them.');
       const client = await requireBackend(backendId);
       const { json } = await client.request('GET', '/admin/permissions');
       const current = json as { config: Record<string, unknown> };
-      const next = { ...current.config, ...(enforced === undefined ? {} : { devOpen: !enforced }), ...(signup ? { signup } : {}) };
+      const next = {
+        ...current.config,
+        ...(enforced === undefined ? {} : { devOpen: !enforced }),
+        ...(signup ? { signup } : {}),
+        ...(newCollections ? { newCollections } : {})
+      };
       let project: unknown;
       let put: { json: unknown };
       if (signup) {
@@ -1247,13 +1258,17 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Set backend email config',
       description:
-        'Configure the email subsystem (BAK-002) on a running backend: SMTP host/port/security/username, ' +
+        'Configure the email subsystem (BAK-002) on a running backend: how mail leaves (`transport`: smtp, or ' +
+        'brevo\'s HTTP API, the one that works on Cloudflare), SMTP host/port/security/username, ' +
         'from-address/name, the base-URL (shared with BAK-004 — set it once here), and the verification policy. ' +
-        'Pass `smtpPassword` to (re)set the SMTP credential — it is stored in the backend\'s secrets.json, never ' +
+        'Pass `smtpPassword` or `apiKey` to (re)set a credential — stored in the backend\'s secrets.json, never ' +
         'echoed back by any read tool. Omitted fields keep their current value.',
       inputSchema: {
         backendId: z.string().optional(),
         enabled: z.boolean().optional().describe('Master on/off switch for sending mail'),
+        transport: z.enum(['smtp', 'brevo']).optional().describe('smtp (default), or brevo: its HTTP API, which a Worker can reach'),
+        api: z.object({ endpoint: z.string().optional() }).optional().describe('An HTTP transport\'s address, when not the provider\'s own'),
+        apiKey: z.string().optional().describe('The HTTP transport\'s key — write-only, stored in secrets.json'),
         smtp: z
           .object({
             host: z.string().optional(),
@@ -1274,10 +1289,11 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           .optional()
       }
     },
-    guarded(async ({ backendId, smtpPassword, ...config }) => {
+    guarded(async ({ backendId, smtpPassword, apiKey, ...config }) => {
       const client = await requireBackend(backendId);
       const body: Record<string, unknown> = { config };
       if (smtpPassword !== undefined) body.smtpPassword = smtpPassword;
+      if (apiKey !== undefined) body.apiKey = apiKey;
       const { json } = await client.request('PUT', '/admin/email/config', body);
       return jsonResult(json);
     })
@@ -2458,6 +2474,10 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         s3SecretAccessKey: z.string().optional(),
         thumbnailPresets: z.record(thumbPreset).optional().describe('Replaces the FULL preset set (e.g. { sm: {width:64,height:64,fit:"cover"} })'),
         signedUrlTtlSeconds: z.number().int().positive().optional(),
+        privateByDefault: z
+          .boolean()
+          .optional()
+          .describe('true: every upload is private (only its uploader, the roles it names and a signed link open it); only the admin can still publish one'),
         orphanSweep: z
           .object({ enabled: z.boolean(), cron: z.string() })
           .nullable()
@@ -2465,7 +2485,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           .describe('5-field cron (or @preset); null/omitted-enabled disables the schedule. Sweeps are report-only.')
       }
     },
-    guarded(async ({ backendId, maxUploadBytes, contentTypes, driver, s3AccessKeyId, s3SecretAccessKey, thumbnailPresets, signedUrlTtlSeconds, orphanSweep }) => {
+    guarded(async ({ backendId, maxUploadBytes, contentTypes, driver, s3AccessKeyId, s3SecretAccessKey, thumbnailPresets, signedUrlTtlSeconds, privateByDefault, orphanSweep }) => {
       const client = await requireBackend(backendId);
       const body: Record<string, unknown> = {};
       if (maxUploadBytes !== undefined) body.maxUploadBytes = maxUploadBytes;
@@ -2476,6 +2496,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       }
       if (thumbnailPresets !== undefined) body.thumbnails = { presets: thumbnailPresets };
       if (signedUrlTtlSeconds !== undefined) body.signedUrlTtlSeconds = signedUrlTtlSeconds;
+      if (privateByDefault !== undefined) body.privateByDefault = privateByDefault;
       if (orphanSweep !== undefined) body.orphanSweep = orphanSweep;
       const { json } = await client.request('PUT', '/admin/files/config', body);
       return jsonResult(json);
@@ -2643,7 +2664,21 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
             allowSignup: z.boolean().optional().describe('May an unknown address create an account by clicking?')
           })
           .optional(),
-        linking: z.object({ autoLinkVerifiedEmail: z.boolean().optional() }).optional()
+        linking: z.object({ autoLinkVerifiedEmail: z.boolean().optional() }).optional(),
+        // P143
+        emailCode: z
+          .object({
+            enabled: z.boolean().optional(),
+            sendsPerAddress: z.number().int().optional().describe('Codes one address may get in any 15 minutes (default 5)')
+          })
+          .optional(),
+        sessions: z
+          .object({
+            idleDays: z.number().optional().describe('Ends after this many days unused'),
+            maxDays: z.number().nullable().optional().describe('Ends this many days after sign-in, however used; null: no cap'),
+            carry: z.enum(['header', 'cookie']).optional().describe('cookie: HttpOnly, needs the app on the same address')
+          })
+          .optional()
       }
     },
     guarded(async ({ backendId, ...policy }) => {
