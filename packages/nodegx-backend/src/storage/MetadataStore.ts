@@ -105,7 +105,9 @@ export class MetadataStore {
       const entries: Record<string, FileAclEntry> = {};
       if (input.owner) entries[input.owner] = { read: true, write: true };
       for (const reader of input.readers ?? []) entries[reader] = { read: true };
-      if (Object.keys(entries).length) acl = entries;
+      // P143 NCB-005: an empty ACL, not none, when nobody signed in made it: no ACL reads as "anyone may read", so a
+      // private file the admin, a function or a key uploaded was readable by every person (NCB-PRIVATENOOWNER).
+      acl = entries;
     }
     const record = await this.facade.rawCreate(FILES_COLLECTION, {
       storedName: input.storedName,

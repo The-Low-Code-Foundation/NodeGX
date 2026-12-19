@@ -633,7 +633,7 @@ export class HttpServer {
     });
     this.adminViews = new AdminViewRoutes(new ViewsStore(deps.options.dataDir));
     this.office = new AdminOfficeRoutes(deps.facade, deps.options.dataDir);
-    this.files = new FileRoutes(deps.options.dataDir, deps.files);
+    this.files = new FileRoutes(deps.options.dataDir, deps.files, () => deps.security.devOpenActive);
     this.fileSubsystem = deps.files;
     this.executions = deps.executions;
     this.adminFiles = new AdminFileRoutes(deps.files, deps.facade);
