@@ -98,15 +98,44 @@ export class Sessions {
   private readonly facade: IStorageFacade;
   private readonly idleDays: () => number;
   private readonly carry: () => SessionCarry;
+  private readonly maxDays: () => number | undefined;
 
   /**
    * `idleDays` is read on every call, never captured, so a number saved on the Sign-in page takes
    * effect on the next request. Absent (an older harness) is the ruled default.
    */
-  constructor(facade: IStorageFacade, idleDays?: () => number, carry?: () => SessionCarry) {
+  constructor(facade: IStorageFacade, idleDays?: () => number, carry?: () => SessionCarry, maxDays?: () => number | undefined) {
     this.facade = facade;
     this.idleDays = idleDays || (() => DEFAULT_SESSION_IDLE_DAYS);
     this.carry = carry || (() => 'header');
+    this.maxDays = maxDays || (() => undefined);
+  }
+
+  /**
+   * P143: the moment this row's whole life ends (`sessions.maxDays` after it was made), or null when no limit is set.
+   * Read from the row's `createdAt`, so a new number reaches the sessions already out. A row whose making time cannot
+   * be read is held to the limit from now, never left without one.
+   */
+  private lifeEnd(session: Row, now: number): number | null {
+    const days = this.maxDays();
+    if (!days) return null;
+    const made = session.createdAt;
+    const at = typeof made === 'string' ? Date.parse(made) : made instanceof Date ? made.getTime() : NaN;
+    return (Number.isFinite(at) ? at : now) + days * DAY_MS;
+  }
+
+  /** Ended by its idle end or by its whole life. */
+  private ended(session: Row, now: number): boolean {
+    if (isSessionExpired(session, now)) return true;
+    const life = this.lifeEnd(session, now);
+    return life !== null && life <= now;
+  }
+
+  /** The end a renewing row moves to: the idle window from now, never past its whole life. */
+  private nextEnd(session: Row, now: number): number {
+    const life = this.lifeEnd(session, now);
+    const idle = now + this.idleMs();
+    return life === null ? idle : Math.min(idle, life);
   }
 
   /**
@@ -116,7 +145,8 @@ export class Sessions {
    */
   handOver(res: http.ServerResponse, token: string): string {
     if (this.carry() !== 'cookie') return token;
-    appendSetCookie(res, sessionCookie(token, this.idleMs() / 1000));
+    const max = this.maxDays();
+    appendSetCookie(res, sessionCookie(token, Math.min(this.idleMs(), max ? max * DAY_MS : Infinity) / 1000));
     return newSessionMarker();
   }
 
@@ -172,7 +202,7 @@ export class Sessions {
     const session = results[0] || null;
     if (!session) return null;
     const now = Date.now();
-    if (isSessionExpired(session, now)) {
+    if (this.ended(session, now)) {
       await this.drop(session);
       return null;
     }
@@ -200,14 +230,15 @@ export class Sessions {
           logger.warn('auth.session-hash-failed', { error: e instanceof Error ? e.message : String(e) });
         }
       }
-      if (isSessionExpired(session, now)) {
+      if (this.ended(session, now)) {
         await this.drop(session);
         changed++;
         continue;
       }
       const end = sessionExpiryMs(session.expiresAt);
-      if (end === null || (session.renews === true && end > now + this.idleMs())) {
-        await this.write(session, now + this.idleMs());
+      const next = this.nextEnd(session, now);
+      if (end === null || (session.renews === true && end > next)) {
+        await this.write(session, next);
         changed++;
       }
     }
@@ -216,8 +247,8 @@ export class Sessions {
 
   private async moveOn(session: Row, now: number): Promise<void> {
     const end = sessionExpiryMs(session.expiresAt);
-    const target = now + this.idleMs();
-    // No end yet, an end older than a step, or an end past a window made shorter since.
+    const target = this.nextEnd(session, now);
+    // No end yet, an end older than a step, or an end past a window made shorter since (or past the whole life).
     if (end !== null && end >= target - this.step() && end <= target) return;
     await this.write(session, target);
   }

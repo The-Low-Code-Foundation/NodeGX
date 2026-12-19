@@ -184,6 +184,22 @@ export class EmailTokenStore {
     return row;
   }
 
+  /**
+   * P143: how many codes `email` was sent at or after `sinceMs`, counted up to `atMost` (the newest rows only:
+   * a spent code is kept, never deleted, so the table is the record of what was sent).
+   */
+  async codesSentSince(email: string, sinceMs: number, atMost: number): Promise<number> {
+    const { results } = await this.facade.rawQuery('_EmailToken', {
+      where: { email, kind: 'code' },
+      sort: '-createdAt',
+      limit: atMost
+    });
+    return results.filter((r) => {
+      const at = typeof r.createdAt === 'string' ? Date.parse(r.createdAt) : r.createdAt instanceof Date ? r.createdAt.getTime() : NaN;
+      return Number.isFinite(at) && at >= sinceMs;
+    }).length;
+  }
+
   /** The newest few, which is where an open one can be (two requests racing can leave two). */
   private async spendOpenCodes(email: string): Promise<void> {
     const { results } = await this.facade.rawQuery('_EmailToken', {

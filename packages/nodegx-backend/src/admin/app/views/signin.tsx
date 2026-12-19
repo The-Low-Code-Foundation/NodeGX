@@ -46,7 +46,7 @@ interface AuthConfig {
   magicLink?: { enabled?: boolean; ttlMinutes?: number; allowSignup?: boolean };
   linking?: { autoLinkVerifiedEmail?: boolean };
   redirectAllowList?: string[];
-  sessions?: { idleDays?: number; carry?: 'header' | 'cookie' };
+  sessions?: { idleDays?: number; carry?: 'header' | 'cookie'; maxDays?: number | null };
 }
 
 interface AuthData {
@@ -215,6 +215,7 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
   const [autoLink, setAutoLink] = useState((config.linking || {}).autoLinkVerifiedEmail !== false);
   const [origins, setOrigins] = useState<string[]>(config.redirectAllowList || []);
   const [idleDays, setIdleDays] = useState(String((config.sessions || {}).idleDays ?? 30));
+  const [maxDays, setMaxDays] = useState((config.sessions || {}).maxDays ? String((config.sessions || {}).maxDays) : '');
   const [inCookie, setInCookie] = useState((config.sessions || {}).carry === 'cookie');
   const signupClosed = signupClosedLine(data.signup);
 
@@ -228,7 +229,8 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
       redirectAllowList: origins,
       linking: { autoLinkVerifiedEmail: autoLink },
       // Sent as typed: a number the server refuses comes back as its sentence, not as a quiet 30.
-      sessions: { idleDays: Number(idleDays), carry: inCookie ? 'cookie' : 'header' }
+      // P143: empty is no cap, sent as null so a cap once set can be taken off.
+      sessions: { idleDays: Number(idleDays), carry: inCookie ? 'cookie' : 'header', maxDays: maxDays.trim() ? Number(maxDays) : null }
     })
       .then(() => {
         toast('Sign-in policy saved.', 'ok');
@@ -273,6 +275,17 @@ function PolicyForm({ data, readonly, onSaved }: { data: AuthData; readonly: boo
         <div class="grid2">
           <Field label="A sign-in ends after this many days unused">
             <input type="number" min={1} max={3650} value={idleDays} disabled={readonly} onInput={(e) => setIdleDays((e.currentTarget as HTMLInputElement).value)} />
+          </Field>
+          <Field label="A sign-in ends this many days after it began, however much it is used (empty: never)">
+            <input
+              type="number"
+              id="session-max-days"
+              min={1}
+              max={3650}
+              value={maxDays}
+              disabled={readonly}
+              onInput={(e) => setMaxDays((e.currentTarget as HTMLInputElement).value)}
+            />
           </Field>
         </div>
         <Sub style="margin:8px 0 0">

@@ -25,9 +25,11 @@ NodeGX on the condition that nothing in § 5 is given up. These are the seven th
 | **NCB-004** ✅ | The limits on sending and checking e-mailed codes, magic links, resets and verifications are kept in storage (`_RateBucket`, hashed keys), so they hold across a restart and a new Durable Object instance. The front Worker names the caller from `CF-Connecting-IP` and drops any forwarding header the caller wrote. | `tests/ncb-004-durable-limits.test.ts`, the limit cases on workerd (with `wrangler dev` stopped and started on the same storage) |
 | **NCB-005** ✅ | `files.json` `privateByDefault: true` makes every upload private; only the admin credential can still publish one. The Upload File node already uploaded privately (the stale docblock saying otherwise is corrected). Fixes **NCB-PRIVATENOOWNER** (a private file nobody signed in uploaded was readable by every person). On the Files page and in `configure_backend_files`. | `tests/ncb-005-private-files.test.ts`, the file cases on workerd |
 | **NCB-006** ✅ | `security.json` `newCollections: "closed"`: a collection with no rule for an operation refuses it to all but the admin and an unbound key, until a rule is written. On the Permissions page and in `set_backend_enforcement`. | `tests/ncb-006-closed-collections.test.ts`, the closed cases on workerd |
+| **NCB-008** ✅ | `auth.json` `emailCode.sendsPerAddress` (a whole number from 1 to 20; 5 when unset, the number every app already had): how many codes one address may be sent in any 15 minutes, counted from the codes it was actually sent (`_EmailToken`), so it is exact over any window and holds across restarts and Worker instances. A refused request answers exactly like any other. In `configure_backend_auth_policy`. | `tests/ncb-008-code-sends-and-session-life.test.ts`, the same cases on workerd |
+| **NCB-009** ✅ | `auth.json` `sessions.maxDays`: a sign-in ends that many days after it began, however much it is used, measured from the session row's making, so a new number reaches the sessions already out. The idle days still end it sooner. Unset: no cap, as before. On the Sign-in page and in `configure_backend_auth_policy`. | the same file, the same cases on workerd |
 | **NCB-007** ✅ | A test walks the whole route table as client A (an approver's session, and client A's studio key bound to a client-A user) with client B's ids in every path parameter, and proves nothing of B comes back and nothing of B changes. B's own callers, beside it, do see B's data. | `tests/ncb-007-tenant-walk.test.ts`, the tenant cases on workerd |
 
-The workerd file runs every case above against one `wrangler dev`: 58 of 58. It is opt-in
+The workerd file runs every case above against one `wrangler dev`: 66 of 66. It is opt-in
 (`NODEGX_NCB_WORKERD=1`, with Node 22.12 or later on the PATH for wrangler).
 
 ## 3. What the work found
@@ -42,10 +44,8 @@ The workerd file runs every case above against one `wrangler dev`: 58 of 58. It 
 
 ## 4. Not done here
 
-- The per-address budget for sending a code is 5 per 15 minutes. The approval page's spec asks for 3. Not one of the
-  seven; left for the page's own session to raise.
-- A session has no cap on its whole life: `sessions.idleDays` ends it after that many days unused, and each use
-  moves the end on. The approval page's spec asks for 14 days at most. Not one of the seven; left for the page's own
-  session to raise.
-- `configure_backend_auth_policy` (MCP) does not set `sessions` at all (neither the idle days nor the cookie). The
-  admin app's Sign-in page does.
+- Nothing the approval page's § 5 asks for. NCB-008 and NCB-009 closed the two gaps the first seven left (a code
+  could reach one address 5 times in 15 minutes; a session used often never ended), on Richard's words of
+  2026-12-19 in Growth Studio's session: *"Yes, close them"*.
+- The admin app has no page for the e-mailed code's settings (`emailCode` is set over the API or MCP), so
+  `sendsPerAddress` has no box. It had none for `enabled` either.

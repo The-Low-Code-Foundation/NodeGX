@@ -57,6 +57,7 @@ import type { IStorageFacade } from '@noodl/backend-contract';
 import type { AuthConfigState } from '../auth/AuthConfigState';
 import type { Sessions } from '../auth/sessions';
 import type { AuthProvider } from '../auth/model';
+import { DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS, EMAIL_CODE_SEND_WINDOW_MINUTES } from '../auth/model';
 import type { EmailConfigState } from '../email/EmailConfigState';
 import type { Mailer } from '../email/Mailer';
 import type { EmailTokenStore } from '../email/tokens';
@@ -927,6 +928,16 @@ export class OAuthRoutes {
     }
     if (!(await this.deps.limiter.checkDurable('auth:email-code-address', email, OAuthRoutes.CODE_SEND_POLICY)).allowed) {
       logger.warn('auth.email-code-address-budget', { detail: 'Too many codes asked for one address. No mail was sent.' });
+      return;
+    }
+    // P143: the exact count over the last 15 minutes, from the codes this address was sent (the bucket above lets a
+    // burst refill within the window; this does not).
+    const allowed = this.deps.auth.config.emailCode.sendsPerAddress ?? DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS;
+    const since = Date.now() - EMAIL_CODE_SEND_WINDOW_MINUTES * 60_000;
+    if ((await this.deps.tokens.codesSentSince(email, since, allowed)) >= allowed) {
+      logger.warn('auth.email-code-address-budget', {
+        detail: `This address was sent ${allowed} codes in the last ${EMAIL_CODE_SEND_WINDOW_MINUTES} minutes. No mail was sent.`
+      });
       return;
     }
 

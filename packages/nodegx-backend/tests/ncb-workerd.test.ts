@@ -27,6 +27,7 @@ import { limitCases } from './helpers/ncb-cases-limits';
 import { fileCases } from './helpers/ncb-cases-files';
 import { closedCases } from './helpers/ncb-cases-closed';
 import { tenantCases, type WalkRoute } from './helpers/ncb-cases-tenant';
+import { spec5Cases } from './helpers/ncb-cases-spec5';
 
 const ON = process.env.NODEGX_NCB_WORKERD === '1';
 
@@ -163,6 +164,7 @@ class Worker {
   sessionCases('workerd', () => worker.target);
   fileCases('workerd', () => worker.target);
   closedCases('workerd', () => worker.target);
+  spec5Cases('workerd', () => worker.target);
   // The Worker's Durable Object serves the same HttpServer, so its route table is read from this build on Node.
   let routes: WalkRoute[] = [];
   beforeAll(async () => {

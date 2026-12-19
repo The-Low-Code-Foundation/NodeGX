@@ -2664,7 +2664,21 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
             allowSignup: z.boolean().optional().describe('May an unknown address create an account by clicking?')
           })
           .optional(),
-        linking: z.object({ autoLinkVerifiedEmail: z.boolean().optional() }).optional()
+        linking: z.object({ autoLinkVerifiedEmail: z.boolean().optional() }).optional(),
+        // P143
+        emailCode: z
+          .object({
+            enabled: z.boolean().optional(),
+            sendsPerAddress: z.number().int().optional().describe('Codes one address may get in any 15 minutes (default 5)')
+          })
+          .optional(),
+        sessions: z
+          .object({
+            idleDays: z.number().optional().describe('Ends after this many days unused'),
+            maxDays: z.number().nullable().optional().describe('Ends this many days after sign-in, however used; null: no cap'),
+            carry: z.enum(['header', 'cookie']).optional().describe('cookie: HttpOnly, needs the app on the same address')
+          })
+          .optional()
       }
     },
     guarded(async ({ backendId, ...policy }) => {

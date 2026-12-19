@@ -228,6 +228,8 @@ export interface SecurityDeps {
   sessionIdleDays?: () => number;
   /** P143 NCB-003: `auth.json` `sessions.carry`, read on every sign-in. Absent means the header. */
   sessionCarry?: () => SessionCarry;
+  /** P143: `auth.json` `sessions.maxDays`, read on every session. Absent: no limit but the idle days. */
+  sessionMaxDays?: () => number | undefined;
   /**
    * PRD-005: refuse to start rather than mint a missing admin credential. The credential may
    * still arrive by `--token`, by `NODEGX_ADMIN_TOKEN` / `NODEGX_ADMIN_TOKEN_FILE`, or from an
@@ -257,7 +259,7 @@ export class SecurityState {
 
   constructor(deps: SecurityDeps) {
     this.deps = deps;
-    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays, deps.sessionCarry);
+    this.sessions = new Sessions(deps.facade, deps.sessionIdleDays, deps.sessionCarry, deps.sessionMaxDays);
 
     // --- security.json ------------------------------------------------------
     const configPath = path.join(deps.dataDir, SECURITY_FILE);

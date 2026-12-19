@@ -117,6 +117,15 @@ script in the page can read: the app's own code only ever holds a marker. This
 needs the app and the backend on the same address. A page on another address
 cannot send the cookie.
 
+Two more limits on a sign-in, both in `auth.json`: `sessions.idleDays` ends one
+after that many days unused (30 by default), and `sessions.maxDays` ends it that
+many days after it began, however much it is used (no limit by default). A new
+number for either reaches the sessions already out.
+
+An e-mailed sign-in code reaches one address at most `emailCode.sendsPerAddress`
+times in any 15 minutes (5 by default), counted from the codes it was actually
+sent. A request past that answers exactly as any other, and no mail goes.
+
 The limits on sending and checking e-mailed codes, magic links, password resets and
 verification e-mails are kept in storage (`_RateBucket`, hashed keys only), so a
 restart, or on Cloudflare a new Worker instance, does not hand a guesser a fresh

@@ -303,7 +303,9 @@ export class BackendService {
       // `auth` is built later in start(); until then (and on a service without one) the default.
       sessionIdleDays: () => (this.auth ? this.auth.config.sessions.idleDays : DEFAULT_SESSION_IDLE_DAYS),
       // P143 NCB-003: header or cookie, read on every sign-in like the number above.
-      sessionCarry: () => this.auth?.config.sessions.carry ?? 'header'
+      sessionCarry: () => this.auth?.config.sessions.carry ?? 'header',
+      // P143: a sign-in's whole life, read per session like the two above.
+      sessionMaxDays: () => this.auth?.config.sessions.maxDays ?? undefined
     });
 
     // DEF-009 AC4. Deliberately OUTSIDE the non-loopback block above: those

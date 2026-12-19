@@ -88,7 +88,18 @@ export interface EmailCodeConfig {
   ttlMinutes: number;
   /** May an unknown address create an account by typing a code? */
   allowSignup: boolean;
+  /**
+   * P143: how many codes one address may be sent in any 15 minutes, counted from the codes it was actually sent
+   * (`_EmailToken`), so it holds across restarts and Worker instances and is exact over any 15-minute window.
+   * Absent: {@link DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS}.
+   */
+  sendsPerAddress?: number;
 }
+
+/** P143: codes one address may be sent in any {@link EMAIL_CODE_SEND_WINDOW_MINUTES} minutes, unless set. */
+export const DEFAULT_EMAIL_CODE_SENDS_PER_ADDRESS = 5;
+export const MAX_EMAIL_CODE_SENDS_PER_ADDRESS = 20;
+export const EMAIL_CODE_SEND_WINDOW_MINUTES = 15;
 
 export interface AuthConfig {
   version: 1;
@@ -133,6 +144,11 @@ export interface SessionPolicy {
    * only a marker (`auth/sessionCookie.ts`).
    */
   carry?: SessionCarry;
+  /**
+   * P143: a sign-in ends this many days after it was made, however often it is used (`idleDays` still ends it sooner
+   * when it goes unused). Absent: no limit but `idleDays`. A new number reaches the sessions already out.
+   */
+  maxDays?: number;
 }
 
 export const DEFAULT_SESSION_IDLE_DAYS = 30;
@@ -318,6 +334,15 @@ export function validateAuthConfig(candidate: unknown): string[] {
           errors.push('emailCode.ttlMinutes must be at most 60 — six digits are guessable, so a code must not live long');
         }
       }
+      if (
+        m.sendsPerAddress !== undefined &&
+        (typeof m.sendsPerAddress !== 'number' ||
+          !Number.isInteger(m.sendsPerAddress) ||
+          m.sendsPerAddress < 1 ||
+          m.sendsPerAddress > MAX_EMAIL_CODE_SENDS_PER_ADDRESS)
+      ) {
+        errors.push(`emailCode.sendsPerAddress must be a whole number from 1 to ${MAX_EMAIL_CODE_SENDS_PER_ADDRESS}`);
+      }
     }
   }
 
@@ -355,6 +380,10 @@ export function validateAuthConfig(candidate: unknown): string[] {
       const carry = (c.sessions as { carry?: unknown }).carry;
       if (carry !== undefined && !(SESSION_CARRIES as readonly unknown[]).includes(carry)) {
         errors.push(`sessions.carry must be one of: ${SESSION_CARRIES.join(', ')}`);
+      }
+      const max = (c.sessions as { maxDays?: unknown }).maxDays;
+      if (max !== undefined && max !== null && (typeof max !== 'number' || !Number.isFinite(max) || max <= 0 || max > MAX_SESSION_IDLE_DAYS)) {
+        errors.push(`sessions.maxDays must be a number of days above 0 and at most ${MAX_SESSION_IDLE_DAYS}`);
       }
     }
   }
