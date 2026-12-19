@@ -78,6 +78,7 @@ import { verifyFileAccess } from '../storage/signing';
 import { withFileOrigin } from '../storage/fileAddress';
 import { withRequestScope, type AppendOnlyAttempt } from '../persistence/appendOnly';
 import { liftSessionCookie } from '../auth/sessionCookie';
+import { facadeBucketStore } from '../ops/rate-store';
 import { AdminViewRoutes, ViewsStore } from './admin-views';
 import { AdminSecretsRoutes } from './admin-secrets';
 import { SecretsStore } from '../config/SecretsStore';
@@ -547,6 +548,8 @@ export class HttpServer {
     this.servedApp = deps.servedApp || null;
     this.persistence = deps.persistence;
     this.facade = deps.facade;
+    // P143 NCB-004: the budgets on codes and links sent by mail outlive a restart and an evicted Durable Object.
+    this.rateLimiter.setStore(facadeBucketStore(deps.facade));
     this.getWorkflows = () => deps.workflows;
     this.security = deps.security;
     this.getRunner = deps.getRunner;

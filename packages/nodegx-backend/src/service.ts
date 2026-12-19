@@ -79,6 +79,7 @@ import { ensureIdentityTable } from './auth/identities';
 import { ensureConnectorTables } from './connector/ConnectorStore';
 import { clearDiscoveryCache } from './auth/oidc';
 import { attachDataDirStore } from './config/dataDirStore';
+import { RATE_BUCKET_TABLE } from './ops/rate-store';
 
 /** The shape the Send Email node (noodl-viewer-cloud) calls `_noodl_send_email` with. */
 export interface SendEmailNodeRequest {
@@ -1284,6 +1285,8 @@ export class BackendService {
     // SRK-001: a six-digit code counts its wrong guesses. An ALTER, because
     // `createTable` leaves an existing table alone (see `_ApiKey` above).
     sm.addColumn('_EmailToken', { name: 'attempts', type: 'Number' });
+    // P143 NCB-004: the budgets on codes and links sent by mail, kept so a restart or an evicted object forgets none.
+    sm.createTable(RATE_BUCKET_TABLE);
     // BAK-004: (provider, subject) -> userId. A system collection like the
     // rest, so `isSystemCollection` keeps it off /api and /classes.
     ensureIdentityTable(sm);

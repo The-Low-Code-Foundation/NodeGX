@@ -86,6 +86,7 @@ const INTERNAL_MEANING: Record<string, string> = {
   _Schema: 'the schema the adapter itself tracks',
   _Files: 'file RECORDS — the bytes live on disk beside the database, not in it',
   _EmailToken: 'password-reset and verification tokens',
+  _RateBucket: 'how often a mailed code or link was asked for or tried (hashed keys); it refills by itself',
   _UserIdentity: 'OAuth identities',
   _Audit: 'the audit log',
   _HttpCache: 'an HTTP response cache — it rebuilds itself, so the data phase may skip it'

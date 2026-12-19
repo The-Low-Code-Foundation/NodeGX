@@ -219,6 +219,18 @@ export class OAuthRoutes {
     throw new HttpError(429, `Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
   }
 
+  /**
+   * P143 NCB-004: `enforce`, for the doors that send or take a code or a link by mail. Their budgets are kept in
+   * storage, so a restart (or, on Cloudflare, the object holding the backend being evicted) does not hand a guesser a
+   * fresh set of tries.
+   */
+  private async enforceKept(ctx: RequestContext, bucket: string, policy: RateLimitPolicy): Promise<void> {
+    const decision = await this.deps.limiter.checkDurable(bucket, this.deps.clientAddress(ctx.req), policy);
+    if (decision.allowed) return;
+    ctx.res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+    throw new HttpError(429, `Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
+  }
+
   // ==========================================================================
   // Discovery for the app: what can I sign in with?
   // ==========================================================================
@@ -691,7 +703,7 @@ export class OAuthRoutes {
    * in the server log, silent to the caller.
    */
   async requestMagicLink(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:magic-link', OAuthRoutes.MAGIC_SEND_POLICY);
+    await this.enforceKept(ctx, 'auth:magic-link', OAuthRoutes.MAGIC_SEND_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
     const redirect = typeof body.redirect === 'string' ? body.redirect : undefined;
@@ -845,7 +857,7 @@ export class OAuthRoutes {
    * for an attacker to find the gap in.
    */
   async magicLinkCallback(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:magic-consume', OAuthRoutes.MAGIC_CONSUME_POLICY);
+    await this.enforceKept(ctx, 'auth:magic-consume', OAuthRoutes.MAGIC_CONSUME_POLICY);
 
     const body = await this.readTokenBody(ctx.req);
     const token = typeof body.token === 'string' ? body.token : '';
@@ -895,7 +907,7 @@ export class OAuthRoutes {
    * `requestMagicLink` gives. Asking again spends the code already out.
    */
   async requestEmailCode(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:email-code', OAuthRoutes.CODE_SEND_POLICY);
+    await this.enforceKept(ctx, 'auth:email-code', OAuthRoutes.CODE_SEND_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
 
@@ -913,7 +925,7 @@ export class OAuthRoutes {
       logger.warn(off.event, { detail: off.reason });
       return;
     }
-    if (!this.deps.limiter.checkPolicy('auth:email-code-address', email, OAuthRoutes.CODE_SEND_POLICY).allowed) {
+    if (!(await this.deps.limiter.checkDurable('auth:email-code-address', email, OAuthRoutes.CODE_SEND_POLICY)).allowed) {
       logger.warn('auth.email-code-address-budget', { detail: 'Too many codes asked for one address. No mail was sent.' });
       return;
     }
@@ -974,7 +986,7 @@ export class OAuthRoutes {
    * code today is one account, under the same linking rule.
    */
   async verifyEmailCode(ctx: RequestContext): Promise<void> {
-    this.enforce(ctx, 'auth:email-code-verify', OAuthRoutes.CODE_VERIFY_POLICY);
+    await this.enforceKept(ctx, 'auth:email-code-verify', OAuthRoutes.CODE_VERIFY_POLICY);
     const body = await readJSONBody(ctx.req);
     const email = String(body.email || '').trim().toLowerCase();
     // People type codes with spaces in, and phones paste them with a newline.
@@ -984,7 +996,7 @@ export class OAuthRoutes {
     const off = this.emailCodeUnavailable();
     if (off) throw new HttpError(400, off.reason, 101);
 
-    const budget = this.deps.limiter.checkPolicy('auth:email-code-verify-address', email, OAuthRoutes.CODE_VERIFY_ADDRESS_POLICY);
+    const budget = await this.deps.limiter.checkDurable('auth:email-code-verify-address', email, OAuthRoutes.CODE_VERIFY_ADDRESS_POLICY);
     if (!budget.allowed) {
       ctx.res.setHeader('Retry-After', String(budget.retryAfterSeconds));
       throw new HttpError(429, `Too many tries for this address. Try again in ${budget.retryAfterSeconds}s.`);

@@ -33,6 +33,13 @@
  * (WF-005's documented stance). Behind two replicas each gets its own budget;
  * that is a documented consequence, not an accident.
  *
+ * **P143 NCB-004: the budgets that guard a code or a link sent by mail are kept
+ * in storage too** (`checkDurable`, `rate-store.ts`). Memory alone forgot them
+ * whenever the process restarted, and on Cloudflare whenever the Durable Object
+ * that holds the backend was evicted (after a short idle): a guesser who waited
+ * a minute had a fresh ten tries at a code. Every Worker instance already
+ * reaches the one object, so storage is what makes them hold.
+ *
  * @module nodegx-backend/ops/rate-limit
  */
 
@@ -47,7 +54,7 @@ export interface RateDecision {
   policy: RateLimitPolicy;
 }
 
-interface Bucket {
+export interface Bucket {
   tokens: number;
   updatedAt: number;
   /** The policy this bucket was last filled under — what the sweep refills against. */
@@ -58,9 +65,24 @@ interface Bucket {
 /** Buckets idle this long with a full allowance are forgotten (memory bound). */
 const SWEEP_INTERVAL_MS = 60_000;
 
+/** Where `checkDurable` keeps a bucket between processes (P143 NCB-004). */
+export interface BucketStore {
+  load(id: string): Promise<Bucket | null>;
+  save(id: string, bucket: Bucket): Promise<void>;
+  /** Forget the rows that have refilled: they mean what no row means. */
+  sweep(now: number): Promise<void>;
+}
+
+/** How often the store is swept of refilled buckets. */
+const STORE_SWEEP_INTERVAL_MS = 10 * 60_000;
+
 export class RateLimiter {
   private readonly buckets = new Map<string, Bucket>();
   private lastSweep = 0;
+  private store: BucketStore | null = null;
+  private lastStoreSweep = 0;
+  /** One check at a time per bucket, so two requests at once cannot both spend the last token (NCB-004). */
+  private readonly queues = new Map<string, Promise<unknown>>();
 
   /** Config is read through a getter so an ops.json edit applies without a restart. */
   constructor(private readonly getConfig: () => RateLimitConfig) {}
@@ -128,6 +150,44 @@ export class RateLimiter {
     bucket.tokens -= 1;
     this.buckets.set(id, bucket);
     return { allowed: true, retryAfterSeconds: 0, remaining: Math.floor(bucket.tokens), policy };
+  }
+
+  /** P143 NCB-004: where the durable budgets are kept. Without one, `checkDurable` is `checkPolicy`. */
+  setStore(store: BucketStore | null): void {
+    this.store = store;
+  }
+
+  /**
+   * `checkPolicy`, for a budget that must outlive the process: the bucket is read from the store when memory does not
+   * hold it (a restart, an evicted Durable Object) and written back after each spend. A store that fails is logged by
+   * the caller's catch and never refuses a request on its own: the memory bucket still counts.
+   */
+  async checkDurable(bucketName: string, key: string, policy: RateLimitPolicy | undefined, now: number = Date.now()): Promise<RateDecision> {
+    const config = this.getConfig();
+    const store = this.store;
+    if (!store || !config.enabled || !policy || policy.burst <= 0 || policy.ratePerMinute <= 0) return this.checkPolicy(bucketName, key, policy, now);
+    const id = `${bucketName}:${key}`;
+    const prior = this.queues.get(id) || Promise.resolve();
+    const run = prior.then(async () => {
+      if (!this.buckets.has(id)) {
+        const kept = await store.load(id).catch(() => null);
+        if (kept) this.buckets.set(id, kept);
+      }
+      const decision = this.checkPolicy(bucketName, key, policy, now);
+      const bucket = this.buckets.get(id);
+      if (bucket) await store.save(id, { ...bucket }).catch(() => undefined);
+      if (now - this.lastStoreSweep >= STORE_SWEEP_INTERVAL_MS) {
+        this.lastStoreSweep = now;
+        void store.sweep(now).catch(() => undefined);
+      }
+      return decision;
+    });
+    const settled = run.catch(() => undefined);
+    this.queues.set(id, settled);
+    void settled.then(() => {
+      if (this.queues.get(id) === settled) this.queues.delete(id);
+    });
+    return run;
   }
 
   /**

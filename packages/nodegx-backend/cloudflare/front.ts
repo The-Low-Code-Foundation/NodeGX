@@ -51,8 +51,26 @@ export function isNavigation(request: Request): boolean {
   return h.get('sec-fetch-mode') === 'navigate' || h.get('sec-fetch-dest') === 'document' || /text\/html/.test(h.get('accept') || '');
 }
 
-export async function handleRequest(request: Request, deps: FrontDeps): Promise<Response> {
+/** The headers a caller could write to name some other caller. Only the edge says who called (P143 NCB-004). */
+const CALLER_HEADERS = ['x-forwarded-for', 'x-real-ip', 'forwarded', 'true-client-ip'];
+
+/**
+ * P143 NCB-004: the request as the backend's object receives it, saying who called. Every header a caller could write
+ * to name someone else is dropped, and `X-Forwarded-For` is set from `CF-Connecting-IP`, which Cloudflare's edge sets
+ * and a caller cannot. Without this, an address written into `X-Forwarded-For` was a new caller to every limit (a fresh
+ * set of tries at a mailed code on each request), and every audit line recorded what the caller wrote.
+ */
+export function withCaller(request: Request): Request {
+  const headers = new Headers(request.headers);
+  for (const name of CALLER_HEADERS) headers.delete(name);
+  const caller = request.headers.get('cf-connecting-ip');
+  if (caller) headers.set('x-forwarded-for', caller);
+  return new Request(request, { headers });
+}
+
+export async function handleRequest(incoming: Request, deps: FrontDeps): Promise<Response> {
   const { env } = deps;
+  const request = withCaller(incoming);
   const url = new URL(request.url);
   if (url.pathname === CONFIG_PATH && (request.method === 'GET' || request.method === 'HEAD')) {
     return Response.json(
