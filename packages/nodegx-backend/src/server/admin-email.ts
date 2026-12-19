@@ -3,7 +3,7 @@
  * config + templates, mirroring BAK-003's admin-security.ts shape:
  *
  *   GET  /admin/email/config              full config (never the SMTP password)
- *   PUT  /admin/email/config              update config; optional `smtpPassword` field writes the secret
+ *   PUT  /admin/email/config              update config; optional `smtpPassword` / `apiKey` fields write the secrets
  *   POST /admin/email/test                send a test email NOW — throws loudly if unconfigured/failed
  *   GET  /admin/email/templates           the effective (default-merged) templates + which are overridden
  *                                         + the variables each may use (BMG-010 AC3)
@@ -100,6 +100,7 @@ export class AdminEmailRoutes {
     sendJSON(ctx.res, 200, {
       config: this.emailConfig.config,
       hasSmtpPassword: Boolean(this.emailConfig.getSmtpPassword()),
+      hasApiKey: Boolean(this.emailConfig.getApiKey()),
       configured: this.emailConfig.isConfigured(),
       notConfiguredReason: this.emailConfig.isConfigured() ? null : this.emailConfig.notConfiguredReason()
     });
@@ -107,15 +108,17 @@ export class AdminEmailRoutes {
 
   async putConfig(ctx: RequestContext): Promise<void> {
     const body = await readJSONBody(ctx.req);
-    const { smtpPassword, config } = body as { smtpPassword?: string; config?: unknown };
+    const { smtpPassword, apiKey, config } = body as { smtpPassword?: string; apiKey?: string; config?: unknown };
     const candidate = (config !== undefined ? config : body) as Record<string, unknown>;
-    // smtpPassword never lives in the validated config object — strip it before validating/merging.
+    // The secrets never live in the validated config object — strip them before validating/merging.
     delete candidate.smtpPassword;
+    delete candidate.apiKey;
 
     const merged = {
       ...this.emailConfig.config,
       ...candidate,
       smtp: { ...this.emailConfig.config.smtp, ...((candidate.smtp as object) || {}) },
+      api: { ...this.emailConfig.config.api, ...((candidate.api as object) || {}) },
       verification: { ...this.emailConfig.config.verification, ...((candidate.verification as object) || {}) },
       templates: candidate.templates !== undefined ? candidate.templates : this.emailConfig.config.templates
     };
@@ -129,11 +132,15 @@ export class AdminEmailRoutes {
     if (typeof smtpPassword === 'string' && smtpPassword.length > 0) {
       this.emailConfig.setSmtpPassword(smtpPassword);
     }
+    if (typeof apiKey === 'string' && apiKey.length > 0) {
+      this.emailConfig.setApiKey(apiKey);
+    }
 
     sendJSON(ctx.res, 200, {
       success: true,
       config: this.emailConfig.config,
       hasSmtpPassword: Boolean(this.emailConfig.getSmtpPassword()),
+      hasApiKey: Boolean(this.emailConfig.getApiKey()),
       configured: this.emailConfig.isConfigured()
     });
   }
@@ -175,7 +182,7 @@ export class AdminEmailRoutes {
       to,
       subject: 'NodeGX backend: test email',
       text:
-        'This is a test email from your NodeGX backend. If you received this, SMTP is configured correctly.\n' +
+        `This is a test email from your NodeGX backend. If you received this, ${this.emailConfig.config.transport === 'smtp' ? 'SMTP' : 'its mail API'} is configured correctly.\n` +
         (usedFallback ? '\nNote: no baseUrl is set — reset/verify links will use a localhost fallback until you set one.' : '')
     });
     if (!result.success) {
