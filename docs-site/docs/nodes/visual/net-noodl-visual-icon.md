@@ -196,7 +196,7 @@ The spec's source, as the docs were generated. Helpers it imports live beside it
  *
  * R3 (a): the runtime wins by default. Every rule below cites the line it was read from.
  *
- * THE RULE, before the citations. An Icon is a `<div>` holding a glyph or an `<img>` (Icon.tsx :21-38, :44-48); it has no
+ * THE RULE, before the citations. An Icon is a `<div>` holding a glyph or an `<img>` (Icon.tsx :21-44, :50-54); it has no
  * logic of its own — no event, no state, no output but the eight every visual node has. Its 34 inputs are look and layout
  * (stored, written to the style or the component's props, read by no output; each with its portability class, R10), Mounted,
  * and Scroll Into View. What a spec can say of it is the page: **Mounted** (react-component-node.ts :2302-2321) puts the

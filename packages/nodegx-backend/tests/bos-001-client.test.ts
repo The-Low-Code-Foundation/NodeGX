@@ -444,7 +444,7 @@ describe('BOS-001 — retries and Cloudflare\'s plan limit, on a stub', () => {
   it('a Worker past its plan\'s limit is said in words and not retried', async () => {
     let calls = 0;
     const c = createClient({ url: 'https://app.example', session: memorySession(), fetch: async () => (calls++, answer(503, 'error code: 1027')) });
-    const err = await c.functions.call('x').catch((e) => e);
+    const err = await c.functions.call<never>('x').catch((e: NodegxError) => e);
     expect(err).toBeInstanceOf(NodegxError);
     expect(err.overPlanLimit).toBe(true);
     expect(calls).toBe(1);

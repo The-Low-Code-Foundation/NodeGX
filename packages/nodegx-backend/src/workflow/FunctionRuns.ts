@@ -23,6 +23,8 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { randomBytes } from 'crypto';
 
+import { currentFileOrigin } from '../storage/fileAddress';
+
 export const RUN_HEADER = 'x-nodegx-run';
 
 export interface FunctionRun {
@@ -35,6 +37,12 @@ export interface FunctionRun {
    * into a creator-owned collection, with no access rule of its own, is theirs (`HttpServer.stampCreate`).
    */
   readonly callerUserId?: string;
+  /**
+   * COMMUNITY-FNFILEURL — the address the call that started this run reached the backend on, when a request started
+   * it. The run's own loopback requests arrive on `127.0.0.1`, so a File they read is answered at THIS address
+   * instead: it is the one the function's caller can open (`HttpServer`, beside `withFileOrigin`).
+   */
+  readonly fileOrigin?: string;
 }
 
 export class FunctionRuns {
@@ -47,7 +55,8 @@ export class FunctionRuns {
       id: randomBytes(16).toString('hex'),
       functionName,
       requests: 0,
-      ...(callerUserId ? { callerUserId } : {})
+      ...(callerUserId ? { callerUserId } : {}),
+      ...(currentFileOrigin() ? { fileOrigin: currentFileOrigin() } : {})
     };
     this.live.set(run.id, run);
     try {

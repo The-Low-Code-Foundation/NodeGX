@@ -30,7 +30,7 @@ describe('the mailer, as a unit', () => {
     Object.assign(config.config, { enabled: true, transport: 'brevo', fromAddress: 'a@studio.test', fromName: '' });
     config.setApiKey('k');
     const mailer = new Mailer(config);
-    const sent: Array<{ url: string; body: any }> = [];
+    const sent: Array<{ url: string; body: unknown }> = [];
     let answers: Array<{ status: number; body: string } | Error> = [];
     mailer.setFetchForTesting(async (url, init) => {
       sent.push({ url, body: JSON.parse(init.body) });

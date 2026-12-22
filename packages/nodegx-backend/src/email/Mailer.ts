@@ -26,8 +26,7 @@ import { recordEmailSend } from '../ops/metrics';
  * nodemailer is loaded by the first SMTP send, not by this module: a backend that sends over an HTTP API (a Worker)
  * never loads it. Plain `require` for the reason the rest of the codebase uses it for CJS dependencies.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function nodemailer(): any {
+function nodemailer(): { createTransport(options: Record<string, unknown>): Transport } {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   return require('nodemailer');
 }

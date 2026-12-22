@@ -256,7 +256,15 @@ jobs:
       # red either way. On 14 October one low bug in @nodegx/project-contract, which
       # Nx runs first, hid the other 19 packages, and two of them (export,
       # node-kit-types) had gone red unseen. This is the 2026-08-07 trap above,
-      # for a second time. Every package runs now, and the job still fails.
+      # for a second time.
+      #
+      # `--no-sort` (P137-SKIPPEDDEPS, 2026-12-22): `--no-bail` was only half of it.
+      # Lerna also makes each package's tests wait for its dependencies' tests, and
+      # skips them when one is red. On 4 December one red test in the runtime skipped
+      # nodegx-backend, the viewer and cloud-runtime; on 22 December one in
+      # project-contract skipped the runtime and the exporter as well. The steps above
+      # have built what the suites need, so the order carries nothing. Every package
+      # runs now, and the job still fails.
       - run: npm run test:packages
 
       # WFA-002: the editor's main-process jest suites (`packages/noodl-editor/

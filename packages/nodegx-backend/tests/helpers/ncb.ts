@@ -82,13 +82,40 @@ export interface Target {
   brevo: FakeBrevo;
 }
 
-export interface Reply<T = any> {
+/** The fields the cases read off an answer. Each belongs to the route that answers it; a list's rows are cast where they are read. */
+export interface AnswerBody {
+  objectId: string;
+  sessionToken: string;
+  username: string;
+  email: string;
+  name: string;
+  url: string;
+  secret: string;
+  verdict: string;
+  error: string;
+  code: number;
+  hasApiKey: boolean;
+  configured: boolean;
+  notConfiguredReason: string;
+  run: { status: string };
+  results: unknown[];
+  entries: unknown[];
+  config: {
+    privateByDefault: boolean;
+    newCollections?: string;
+    sessions: { carry: string; idleDays: number; maxDays: number | null };
+    emailCode: { sendsPerAddress: number };
+    collections: Record<string, { appendOnly?: boolean }>;
+  };
+}
+
+export interface Reply<T = AnswerBody> {
   status: number;
   json: T;
   headers: Headers;
 }
 
-export async function call<T = any>(base: string, method: string, p: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
+export async function call<T = AnswerBody>(base: string, method: string, p: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
   const r = await fetch(base + p, {
     method,
     headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers },
@@ -111,7 +138,7 @@ export function client(get: () => Target) {
   return {
     admin: () => ({ authorization: `Bearer ${t().adminToken}` }),
     as: (sessionToken: string) => ({ 'x-parse-session-token': sessionToken }),
-    req: <T = any>(method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => call<T>(t().base, method, p, body, headers)
+    req: <T = AnswerBody>(method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => call<T>(t().base, method, p, body, headers)
   };
 }
 

@@ -5,14 +5,15 @@
  * prayer requests, and keeps events in the grid; New post's four chips, an event's day and time, and what is held on
  * the page before it is sent. `sharePost`'s half is graded on a real backend (`nodegx-backend/tests/two-005-kinds.test.ts`),
  * the pages in a browser by the drive.
+ *
+ * @jest-environment ./tests/lagosTime.js
  */
 import { compiles, Row, run } from './two003Run';
 import * as feed from './two005FeedPages';
 import * as profile from './two005ProfilePages';
 
 // A phone in Lagos (UTC+1, no summer time): an event at half past midnight there is the evening before in UTC, so a
-// script that reads a day in UTC shows the wrong one. Set before any date below is made.
-process.env.TZ = 'Africa/Lagos';
+// script that reads a day in UTC shows the wrong one. `lagosTime.js`, named at the top, sets it.
 
 /** The scripts under test: the shipped ones, or one mutated (the loop at the end). */
 const SHIPPED = {
