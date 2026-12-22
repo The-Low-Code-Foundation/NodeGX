@@ -34,14 +34,13 @@ const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'noodl-types', 'src',
 };
 
 const placeable = new Set(catalog.nodes.filter((n) => n.inNodePicker && !n.isDeprecated).map((n) => n.typeName));
-const deferred = ledger.entries.filter((e) => e.status === 'deferred' && placeable.has(e.typeName));
+// Every deferred row, placeable or not: since EXP-011 §79 (130 of 130) the only ones left are deprecated or hidden nodes, which
+// an older project can still hold and the property panel still badges.
+const deferred = ledger.entries.filter((e) => e.status === 'deferred');
 const translated = ledger.entries.filter((e) => e.status === 'translated' && placeable.has(e.typeName));
 
 describe('the decision, over the real ledger', () => {
   test('the populations are not empty, so the rows below grade something', () => {
-    // 10 from EXP-011 §66 (session 90), which translated the last scheduled row and left only §50
-    // out-of-scope rulings — plus the two P96 reopened (`Parse Feed`, `Parse XML`), so "every one
-    // left is a decision" stopped being true on 2026-09-18. See the population row below.
     expect(deferred.length).toBeGreaterThanOrEqual(1);
     expect(translated.length).toBeGreaterThan(50);
   });
@@ -66,35 +65,18 @@ describe('the decision, over the real ledger', () => {
     expect(exportBadgeFor(typeName)).toBeUndefined();
   });
 
-  test('both kinds have a population again, and the scheduled one is exactly the two rows Richard reopened (P96, 2026-09-18)', () => {
-    // 🔴 This row read "no scheduled row remains" and was TRUE from session 90 until 2026-09-18:
-    // `SubscribeToChanges` was the last `scheduled` node and §66 translated it, leaving only §50
-    // decisions. Richard reopened the category — *"I'll likely convert all nodes to code export,
-    // so you can add them to the list of exportable ones to work on"* — so `Parse Feed` and
-    // `Parse XML` (P96/FED-001, in the picker since the same phase) are commitments, not decisions.
-    //
-    // The row still pins a population rather than asserting a kind exists somewhere: naming the
-    // two keeps EXP-011 AC4's teeth, because a vague backlog row filed as `scheduled` fails here
-    // the day it is added, which is the failure mode that phrase was invented to stop.
-    const scheduled = deferred.filter((e) => exportBadgeFor(e.typeName)?.kind === 'scheduled').map((e) => e.typeName);
-    expect(scheduled.sort()).toEqual(['net.noodl.ParseFeed', 'net.noodl.ParseXML']);
-
-    const outOfScope = deferred.filter((e) => exportBadgeFor(e.typeName)?.kind === 'out-of-scope');
-    expect(outOfScope.length).toBeGreaterThan(0);
-    // A deferred row is one or the other; nothing is left over and nothing is missing a badge.
-    expect(deferred.length).toBe(scheduled.length + outOfScope.length);
+  test('every node you can place exports: no placeable row is deferred, and none is scheduled (EXP-011 §79)', () => {
+    // The row names the population so a new node filed as `scheduled` or left out of scope fails here the day it is added
+    // (EXP-011 AC4), and the badge and the alpha notice's "All N nodes" are looked at again with it.
+    expect(deferred.filter((e) => placeable.has(e.typeName)).map((e) => e.typeName)).toEqual([]);
+    expect(deferred.filter((e) => exportBadgeFor(e.typeName)?.kind !== 'out-of-scope').map((e) => e.typeName)).toEqual([]);
   });
 
-  test('the nodes Richard named (EXP-011 §50) read as scheduled, and Sign In With as out of scope', () => {
-    // `RunTasks` and `On App Error` stood here until sessions 81 and 82 translated them (§53, §54), `Drag` until
-    // session 86 (§63), `Server-Sent Events` until session 88 (§64), `WebSocket` until session 89 (§65) and
-    // `Subscribe To Changes` until session 90 (§66, the last scheduled node): every node Richard named reads as
-    // nothing now, and the control is `Sign In With`, the out-of-scope decision.
-    expect(exportBadgeFor('SubscribeToChanges')).toBeUndefined();
-    expect(exportBadgeFor('net.noodl.WebSocket')).toBeUndefined();
-    expect(exportBadgeFor('RunTasks')).toBeUndefined();
-    expect(exportBadgeFor('On App Error')).toBeUndefined();
-    expect(exportBadgeFor('net.noodl.user.SignInWith')).toMatchObject({ kind: 'out-of-scope' });
+  test('the nodes Richard named (EXP-011 §50) all export now, Sign In With included; a deprecated node is the out-of-scope control', () => {
+    for (const typeName of ['SubscribeToChanges', 'net.noodl.WebSocket', 'RunTasks', 'On App Error', 'net.noodl.user.SignInWith']) {
+      expect(exportBadgeFor(typeName)).toBeUndefined();
+    }
+    expect(exportBadgeFor('net.noodl.user.RequestPasswordReset')).toMatchObject({ kind: 'out-of-scope' });
   });
 
   test('what is not the ledger’s to say reads as nothing: a component instance, a kit node, the stubbed query, an empty name', () => {
@@ -111,7 +93,7 @@ describe('the badge, as drawn', () => {
   // §66 translated the last scheduled row, so the scheduled variant is drawn from a literal badge — the shape exportBadgeOf
   // answers for a `scheduled —` exemption (its phrase test lives in @nodegx/export's own spec).
   const scheduled: ReturnType<typeof exportBadgeFor> = { kind: 'scheduled', label: 'Not exportable yet', reason: 'a tier will translate it' };
-  const outOfScope = exportBadgeFor('net.noodl.user.SignInWith');
+  const outOfScope = exportBadgeFor('net.noodl.user.RequestPasswordReset');
 
   test('one of each status, and the translated control draws nothing', () => {
     const drawnScheduled = render(<ExportBadge badge={scheduled} variant="card" />);

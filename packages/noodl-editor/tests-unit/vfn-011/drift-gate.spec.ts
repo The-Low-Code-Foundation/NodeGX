@@ -358,6 +358,8 @@ const FIXTURES: Fixture[] = [
     expect(o) {
       expect(o.signals).toEqual(['ping']);
       expect(o.refusedSignals).toEqual(['done']);
+      // P107-C149: the refusal fails the run, in the runtime's words, on both sides.
+      expect(o.error).toBe('"done" is one of the node\'s own output signals and cannot be sent from the blocks');
     }
   },
   {

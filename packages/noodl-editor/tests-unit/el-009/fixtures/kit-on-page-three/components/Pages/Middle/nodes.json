@@ -4,7 +4,7 @@
   "version": 1,
   "nodes": [
     { "id": "mid-page", "type": "Page", "x": 0, "y": 0, "parameters": { "title": "Middle", "urlPath": "middle" }, "children": ["mid-text"] },
-    { "id": "mid-text", "type": "Text", "x": 0, "y": 0, "parent": "mid-page", "parameters": { "text": "Page two draws its own text." } }
+    { "id": "mid-text", "type": "Text", "x": 0, "y": 0, "parent": "mid-page", "parameters": { "marginLeft": { "value": 24, "unit": "px" }, "text": "Page two draws its own text." } }
   ],
   "visualRoots": ["mid-page"]
 }

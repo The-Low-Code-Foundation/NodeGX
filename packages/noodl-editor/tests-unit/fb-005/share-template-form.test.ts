@@ -26,8 +26,9 @@
  * no check is worse than one that was never written.
  */
 
+import { execFileSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
-import { join } from 'path';
+import { dirname, join } from 'path';
 
 import { TEMPLATE_CATEGORY_LABELS } from '@noodl-core-ui/preview/launcher/Launcher/components/ProjectCreationWizard/steps/templateFilter';
 
@@ -73,37 +74,55 @@ const bad = (field: keyof TemplateShareDraft, value: string): TemplateShareDraft
  * `0021`, if this machine has the platform repository beside this one.
  *
  * ⚠️ The path is a sibling checkout and not a dependency — the two repositories are deployed
- * separately and neither builds the other. A missing file is reported rather than skipped.
+ * separately and neither builds the other. It sits beside the MAIN checkout, so a worktree looks there
+ * too (N2-FB005SIBLING), or wherever `NODEGX_COMMUNITY_DIR` says.
+ *
+ * On a developer's machine a missing file is a red test. On CI, which only ever has this repository, the
+ * comparisons are skipped and a warning says so.
  */
-const MIGRATION = join(
-  __dirname,
-  '../../../../../nodegx-community/src/db/sql/0021_fb005_template_submissions.sql'
-);
+function communityCheckout(): string {
+  if (process.env.NODEGX_COMMUNITY_DIR) return process.env.NODEGX_COMMUNITY_DIR;
+  const checkout = join(__dirname, '../../../..');
+  try {
+    const args = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
+    const gitDir = execFileSync('git', args, { cwd: checkout, encoding: 'utf8' }).trim();
+    return join(dirname(gitDir), '..', 'nodegx-community');
+  } catch {
+    return join(checkout, '..', 'nodegx-community');
+  }
+}
+const MIGRATION = join(communityCheckout(), 'src/db/sql/0021_fb005_template_submissions.sql');
 
 describe('FB-005 T5 — the shape rules are the platform’s, not remembered ones', () => {
   const available = existsSync(MIGRATION);
   const sql = available ? readFileSync(MIGRATION, 'utf8') : '';
+  const onCiWithoutIt = !available && Boolean(process.env.CI);
+  if (onCiWithoutIt) {
+    // eslint-disable-next-line no-console
+    console.warn('FB-005 T5: the nodegx-community checkout is not here, so the migration comparisons were SKIPPED, not passed.');
+  }
+  const itReadsSql = onCiWithoutIt ? it.skip : it;
 
-  it('the platform migration is on this machine — if not, §1 measured NOTHING', () => {
+  itReadsSql('the platform migration is on this machine — if not, §1 measured NOTHING', () => {
     // 🔴 This assertion exists so the degradation is LOUD. Every test below it reads `sql`, and an
     // empty string makes a `toContain` fail rather than pass — but a reader skimming green output
     // would not know which of the two happened. This one names it.
     expect(available ? MIGRATION : 'the nodegx-community checkout is missing').toBe(MIGRATION);
   });
 
-  it('the slug regex and its bounds are the constraint’s', () => {
+  itReadsSql('the slug regex and its bounds are the constraint’s', () => {
     expect(sql).toContain("proposed_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
     expect(sql).toContain(`length(proposed_slug) between ${SLUG_LENGTH.min} and ${SLUG_LENGTH.max}`);
     // And the local regex really is that one, source-identical.
     expect(SLUG_SHAPE.source).toBe('^[a-z0-9]+(-[a-z0-9]+)*$');
   });
 
-  it('the title and summary bounds are the constraints’', () => {
+  itReadsSql('the title and summary bounds are the constraints’', () => {
     expect(sql).toContain(`length(btrim(title)) between ${TITLE_LENGTH.min} and ${TITLE_LENGTH.max}`);
     expect(sql).toContain(`length(btrim(summary)) between ${SUMMARY_LENGTH.min} and ${SUMMARY_LENGTH.max}`);
   });
 
-  it('the licence vocabulary this dialog offers is the one the constraint accepts, both ways', () => {
+  itReadsSql('the licence vocabulary this dialog offers is the one the constraint accepts, both ways', () => {
     // 🔴 The CARDINALITY assertion as well as the two directions — two `toContain` loops are
     // satisfied by two identical lists AND by two empty ones. T4's spec makes the same point about
     // the categories, and this is the same family of defect one table along.
@@ -131,6 +150,9 @@ describe('FB-005 T5 — the shape rules are the platform’s, not remembered one
     // second list. It is here so that a future edit that inlines a list reddens.
     expect(SHAREABLE_CATEGORIES.map((c) => c.value)).toEqual(Object.keys(TEMPLATE_CATEGORY_LABELS));
     expect(SHAREABLE_CATEGORIES.length).toBeGreaterThan(0);
+  });
+
+  itReadsSql('the categories are the ones the constraint accepts', () => {
     expect(sql).toContain("category in ('starter', 'data-app', 'dashboard', 'site', 'form', 'integration')");
   });
 });

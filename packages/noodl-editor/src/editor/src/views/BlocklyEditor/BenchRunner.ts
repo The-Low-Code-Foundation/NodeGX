@@ -301,21 +301,21 @@ export function runOnBench(request: BenchRunRequest): BenchRunResult {
    * The other door. Reported rather than dropped, and after the loop, so the outputs that *can*
    * land still do — which is the order `_executeLogic` settled on and for the same reason.
    *
-   * ⚠️ **A refused output makes the run a failure; a refused signal does not.** That asymmetry is
-   * the runtime's, not a choice made here, and it was found by the drift gate rather than by
-   * reading: `_executeLogic` calls `_fail` for a reserved output *after* its write loop and
-   * returns, so the error stands — while a reserved `send signal` fails from inside
-   * `_createExecutionContext` **during** the run, and the success path a few lines later then sets
-   * `executionError = null` over it. The node still pulses `Failure`, so the run is reported twice
-   * in two directions. Mirrored rather than corrected: the bench's job is to say what the app will
-   * do, and a bench that quietly improved on it would be the second truth this file exists to
-   * prevent. Filed in NOTES-bench.md.
+   * ⚠️ **Either refusal makes the run a failure, the signal's first.** Until P107-C149 (dde400937) a
+   * refused signal did not: the runtime failed it mid-run and the success path then wiped the error,
+   * and the bench mirrored that. The runtime now remembers the first reserved name sent and fails the
+   * run once the code returns, before it looks at the outputs. The drift gate caught the difference.
    */
   for (const name of Object.keys(outputs)) {
     if (RESERVED_OUTPUTS.indexOf(name) !== -1) {
       refusedOutputs.push(name);
       delete outputs[name];
     }
+  }
+
+  if (error === undefined && refusedSignals.length > 0) {
+    error =
+      '"' + refusedSignals[0] + '" is one of the node\'s own output signals and cannot be sent from the blocks';
   }
 
   if (error === undefined && refusedOutputs.length > 0) {

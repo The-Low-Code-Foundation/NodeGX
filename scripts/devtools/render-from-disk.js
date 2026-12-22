@@ -325,7 +325,11 @@ function buildProjectData() {
     const stack = [...c.nodes];
     while (stack.length) {
       const n = stack.pop();
-      if (n.type === 'Router') routers.push({ name: (n.parameters || {}).name, pages: (n.parameters || {}).pages });
+      // P109-S18-UNNAMEDROUTER, ruled 2026-10-08: a Router with no name is `Main`, as the exporter's index and the runtime
+      // read it. Without this the runtime looks for `Main`, finds nothing, and every page renders as the start page.
+      if (n.type === 'Router') {
+        routers.push({ name: (n.parameters || {}).name || 'Main', pages: (n.parameters || {}).pages });
+      }
       if (n.type === 'Page') {
         const p = n.parameters || {};
         /**

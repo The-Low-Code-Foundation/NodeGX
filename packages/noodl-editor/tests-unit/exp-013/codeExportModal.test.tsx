@@ -26,7 +26,7 @@ import { parseProject } from '../../../nodegx-export/src/parse/parseProject';
 import { emitApp } from '../../../nodegx-export/src/emit/emitApp';
 import { summarizePreflight } from '../../../nodegx-export/src/emit/preflight';
 import { CodeExportModal, confirmLabel } from '../../src/editor/src/views/PopupLayer/CodeExportModal';
-import { alphaNotice } from '../../../nodegx-export/src/ledger';
+import { alphaNotice, exportCoverage } from '../../../nodegx-export/src/ledger';
 import { render, text, walk } from '../support/renderElements';
 
 import type { Catalog } from '../../../nodegx-export/src/catalog';
@@ -74,7 +74,14 @@ describe('the alpha notice (0.2.2) — on every pre-flight, whatever the summary
       const alpha = byTest(tree, 'code-export-alpha');
       expect(alpha).toHaveLength(1);
       expect(text(alpha[0])).toBe(alphaNotice());
-      expect(text(alpha[0])).toMatch(/Code export is in alpha\. \d+ of the \d+ nodes you can place export today \(\d+%\)/);
+      // Two wordings, by the ledger's own count: "All N" once every placeable node exports (EXP-011 §79, 130 of 130).
+      const { exportable, placeable, percent } = exportCoverage();
+      expect(placeable).toBeGreaterThan(50);
+      expect(text(alpha[0])).toContain(
+        exportable >= placeable
+          ? `All ${placeable} nodes you can place export today.`
+          : `${exportable} of the ${placeable} nodes you can place export today (${percent}%)`
+      );
       // Above the verdict and the counts: it is the first thing said after "nothing written yet".
       const all = text(tree);
       expect(all.indexOf('Code export is in alpha')).toBeLessThan(all.indexOf('will not translate') === -1 ? all.length : all.indexOf('will not translate'));
