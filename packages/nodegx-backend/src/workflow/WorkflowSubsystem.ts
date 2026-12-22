@@ -32,6 +32,8 @@ import type { PieceRunner } from './steps/runWorkflow';
 import { buildRunPayload } from './runPayload';
 import type { RunCaller, WorkflowDefinition, WorkflowRunResult } from './types';
 import type { ProposalStore } from '../proposals/ProposalStore';
+import { outcomeOf } from '../proposals/asked';
+import type { RequestOutcome } from '../proposals/asked';
 import { checkSnapshot } from './continuation';
 import type { RunResume } from './continuation';
 import type { RunCheckpoints, StoredCheckpoint } from './RunCheckpointStore';
@@ -88,8 +90,10 @@ export class WorkflowSubsystem {
   /** Set while `fireDue` waits on runs it started: wakes it to look again. */
   private poke: (() => void) | null = null;
   private stopped = false;
+  private readonly getProposals: () => ProposalStore | null;
 
   constructor(deps: WorkflowSubsystemDeps) {
+    this.getProposals = deps.getProposals ?? (() => null);
     this.checkpoints = deps.checkpoints ?? null;
     this.executions = deps.executions;
     this.apiCalls = new ApiCallRegistry(deps.dataDir);
@@ -372,7 +376,7 @@ export class WorkflowSubsystem {
       return null;
     }
     try {
-      return await this.engine.run(snap.definition, {
+      return await this.carryingOut(snap.proposalId, () => this.engine.run(snap.definition, {
         trigger: {
           type: snap.trigger.type,
           ...(snap.trigger.source ? { source: snap.trigger.source } : {}),
@@ -384,7 +388,7 @@ export class WorkflowSubsystem {
         ...(snap.caller ? { caller: snap.caller } : {}),
         ...(snap.test ? { test: true } : {}),
         ...(snap.stopAfter ? { stopAfter: snap.stopAfter } : {})
-      });
+      }));
     } finally {
       this.carrying.delete(cp.executionId);
     }
@@ -424,6 +428,9 @@ export class WorkflowSubsystem {
     this.waiting.delete(executionId);
     await this.checkpoints!.remove(executionId);
     this.executions.markCancelled(executionId, 'Workflow run was cancelled while it waited.', cp.snapshot.waiting?.logStepId);
+    if (cp.snapshot.proposalId) {
+      await this.recordOutcome(cp.snapshot.proposalId, { status: 'failed', said: 'The run was cancelled while it waited.', at: new Date().toISOString() });
+    }
     this.arm();
     return true;
   }
@@ -434,13 +441,41 @@ export class WorkflowSubsystem {
    */
   resume(resume: RunResume, source: string, onStarted?: (executionId: string) => void): Promise<WorkflowRunResult> {
     const snap = resume.snapshot;
-    return this.engine.run(snap.definition, {
+    return this.carryingOut(resume.proposalId, () => this.engine.run(snap.definition, {
       trigger: { type: snap.trigger.type, source, ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {}), ...(onStarted ? { onStarted } : {}) },
       payload: snap.payload,
       resume,
       startedByApp: snap.startedByApp,
       ...(snap.caller ? { caller: snap.caller } : {}),
       ...(snap.test ? { test: true } : {})
-    });
+    }));
+  }
+
+  /**
+   * P144 CHA-003: a run that carries out a decided request, and what came of it written on that request. In whichever
+   * process it ends: a run that pauses, or is restarted, comes back through `carryOn` with the request in its
+   * checkpoint.
+   */
+  private async carryingOut(proposalId: string | undefined, run: () => Promise<WorkflowRunResult>): Promise<WorkflowRunResult> {
+    try {
+      const result = await run();
+      if (proposalId) await this.recordOutcome(proposalId, outcomeOf(result));
+      return result;
+    } catch (e) {
+      if (proposalId) {
+        await this.recordOutcome(proposalId, { status: 'failed', said: e instanceof Error ? e.message : String(e), at: new Date().toISOString() });
+      }
+      throw e;
+    }
+  }
+
+  /** The run has ended either way: a request whose outcome could not be kept says "not recorded", never "done". */
+  private async recordOutcome(proposalId: string, outcome: RequestOutcome): Promise<void> {
+    try {
+      await this.getProposals()?.save(proposalId, { outcome });
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[nodegx-backend] what came of request ${proposalId} could not be kept: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 }

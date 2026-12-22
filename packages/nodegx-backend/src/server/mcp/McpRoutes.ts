@@ -71,13 +71,14 @@ import { logger } from '../../ops/logger';
 import { NotWhileItIs } from '../../persistence/onlyWhile';
 import { AUDIT_MCP_TOOL_CALL } from '../../ops/audit-actions';
 import { sessionForActingKey, type ActingSession } from '../actingSession';
-import { callWorkflow } from '../callWorkflow';
+import { callerOf, callWorkflow } from '../callWorkflow';
 import { inputSpecs } from '../../workflow/callInputs';
 import { actsBeforeAsking, asksAPerson } from '../../workflow/definitionWarnings';
 import type { WorkflowSubsystem } from '../../workflow/WorkflowSubsystem';
 import type { WorkflowDefinition } from '../../workflow/types';
 import type { ProposalStore } from '../../proposals/ProposalStore';
-import { buildToolSurface, type FunctionOnSurface, type McpTool, type SchemaColumn, type WorkflowOnSurface } from './toolSurface';
+import { askedBy, askedView } from '../../proposals/asked';
+import { buildToolSurface, CHECK_REQUEST, type FunctionOnSurface, type McpTool, type SchemaColumn, type WorkflowOnSurface } from './toolSurface';
 
 // CWF-014's contract reader, through the same alias WorkflowRunner uses. The
 // function tool's input schema IS the Request node's declared contract, and
@@ -379,7 +380,9 @@ export class McpRoutes {
         tool: tool.name,
         ...(tool.target.kind === 'collection'
           ? { collection: tool.target.collection, op: tool.target.op }
-          : { function: tool.target.functionName }),
+          : tool.target.kind === 'requests'
+            ? { ...(typeof args.requestId === 'string' ? { proposal: args.requestId } : {}) }
+            : { function: tool.target.functionName }),
         ...(waitsOn ? { proposal: waitsOn } : {}),
         ...(objectId ? { objectId } : {})
       },
@@ -409,6 +412,7 @@ export class McpRoutes {
     args: Record<string, unknown>
   ): Promise<{ text: string; structured?: Record<string, unknown>; objectId?: string; waitsOn?: string }> {
     if (tool.target.kind === 'function') return this.runFunction(ctx, tool.target.functionName, args);
+    if (tool.target.kind === 'requests') return this.checkRequest(ctx, args);
     if (tool.target.kind === 'workflow') return this.runWorkflow(ctx, tool.target.functionName, args);
 
     const { collection, op } = tool.target;
@@ -566,11 +570,12 @@ export class McpRoutes {
     // The gate again on the way in, as a function's is.
     if (!checkFunctionCall(this.deps.security.config, ctx.principal, id, false).allowed) throw new Error(`Permission denied for "${id}".`);
 
-    const { facade, security } = this.deps;
-    const came = await callWorkflow({ facade, security, workflows }, ctx.principal, def, {
+    const { facade, security, proposals } = this.deps;
+    const came = await callWorkflow({ facade, security, workflows, proposals }, ctx.principal, def, {
       body: args,
       source: `POST /mcp (${id})`,
-      requestId: ctx.requestId
+      requestId: ctx.requestId,
+      once: true
     });
     switch (came.kind) {
       case 'done':
@@ -579,7 +584,7 @@ export class McpRoutes {
           structured: { status: 'done', result: came.result }
         };
       case 'waiting-person':
-        return { ...(await this.waitingAnswer(ctx, def, came.proposalId)), waitsOn: came.proposalId };
+        return { ...(await this.waitingAnswer(ctx, def, came.proposalId, !!came.again)), waitsOn: came.proposalId };
       case 'waiting-time':
         return {
           text:
@@ -592,20 +597,41 @@ export class McpRoutes {
     }
   }
 
-  private async waitingAnswer(ctx: RequestContext, def: WorkflowDefinition, id: string): Promise<{ text: string; structured: Record<string, unknown> }> {
+  private async waitingAnswer(ctx: RequestContext, def: WorkflowDefinition, id: string, again: boolean): Promise<{ text: string; structured: Record<string, unknown> }> {
     const request = await this.deps.proposals.get(id);
     const deciders = request?.deciders ?? [];
     const link = `${this.deps.origin(ctx.req)}/_admin#/inbox/${encodeURIComponent(id)}`;
     const acted = actsBeforeAsking(def, (other) => this.deps.getWorkflows()?.registry.get(other)).length > 0;
     return {
       text: [
+        ...(again ? ['The same request was waiting already, so no second one was made.'] : []),
         `Waiting for approval. It has NOT been carried out: ${sentenceOf(request?.title ?? def.name ?? def.id)}`,
         acted ? 'The workflow did some of its steps before it asked; what waits for approval has not been done.' : 'Nothing has been changed yet.',
         `Someone with the role ${deciders.map((r) => `"${r}"`).join(' or ')} approves, changes or rejects it here: ${link}`,
-        'You cannot approve it from this chat. Tell the person it is waiting, and give them the link.'
+        `You cannot approve it from this chat. Tell the person it is waiting, and give them the link. To see what was decided, call ${CHECK_REQUEST} with requestId "${id}".`
       ].join('\n'),
-      structured: { status: 'waiting-for-approval', carriedOut: false, requestId: id, title: request?.title ?? '', decidedBy: deciders, link }
+      structured: { status: 'waiting-for-approval', carriedOut: false, requestId: id, title: request?.title ?? '', decidedBy: deciders, link, ...(again ? { alreadyAsked: true } : {}) }
     };
+  }
+
+  /**
+   * P144 CHA-003: what this person asked for, by anything they ask through. Somebody else's request reads the same as
+   * one that is not there. Being in the role that decides changes nothing here: that is read, and done, in the app.
+   */
+  private async checkRequest(ctx: RequestContext, args: Record<string, unknown>): Promise<{ text: string; structured: Record<string, unknown> }> {
+    const me = callerOf(ctx.principal).userId;
+    if (args.requestId === undefined || args.requestId === null || args.requestId === '') {
+      const requests = (await this.deps.proposals.askedFor(me, 10)).map(askedView);
+      return {
+        text: requests.length ? requests.map((r) => `${r.requestId}: ${sentenceOf(r.title)} ${r.said}`).join('\n') : 'This person has asked for nothing that needs approval.',
+        structured: { requests }
+      };
+    }
+    const p = typeof args.requestId === 'string' ? await this.deps.proposals.get(args.requestId) : null;
+    if (!p || !askedBy(me, p)) throw new Error(`There is no request "${String(args.requestId)}" that this person asked for.`);
+    const view = askedView(p);
+    const result = view.outcome?.status === 'done' ? `\nResult: ${JSON.stringify(view.outcome.result)}` : '';
+    return { text: `${sentenceOf(view.title)} ${view.said}${result}`, structured: { ...view } };
   }
 
   /** An ephemeral `_Session` for the user a bound key acts as, or null: the one resolution both doors use. */

@@ -14,6 +14,8 @@
 
 import type { IStorageFacade } from '@noodl/backend-contract';
 import type { RunSnapshot } from '../workflow/continuation';
+import type { AskedThrough } from '../workflow/types';
+import type { RequestOutcome } from './asked';
 
 export const PROPOSAL_CLASS = '_Proposal';
 
@@ -39,6 +41,15 @@ export interface ProposalDecision {
   decidedAt: string;
 }
 
+/** P144 CHA-003: who asked for it, when somebody did (a schedule's proposal has nobody). */
+export interface ProposalAsker {
+  userId?: string;
+  /** Their username when they asked. */
+  name?: string;
+  /** What they asked through: absent = the app's own pages. */
+  through?: AskedThrough;
+}
+
 /** A proposal as every surface sees it (the dashboard, the kit, the MCP). No snapshot. */
 export interface Proposal {
   id: string;
@@ -62,6 +73,9 @@ export interface Proposal {
   /** A person's test run from an editor proposed it (PR6). */
   test?: boolean;
   decision?: ProposalDecision;
+  askedBy?: ProposalAsker;
+  /** P144 CHA-003: what came of the decided run, once something has. */
+  outcome?: RequestOutcome;
   /** The run the decision started, once it has. */
   resumedExecutionId?: string;
   /** Why the decided run could not be started, when it could not. */
@@ -79,6 +93,8 @@ export interface NewProposal {
   stepId: string;
   executionId: string;
   test?: boolean;
+  askedBy?: ProposalAsker;
+  askKey?: string;
   snapshot: RunSnapshot;
 }
 
@@ -106,6 +122,11 @@ export function ensureProposalTable(facade: IStorageFacade): void {
       { name: 'resumeError', type: 'String' }
     ]
   });
+  // P144 CHA-003: added to a table an earlier version made, as the other system tables' later columns are.
+  sm.addColumn(PROPOSAL_CLASS, { name: 'askedBy', type: 'Object' });
+  sm.addColumn(PROPOSAL_CLASS, { name: 'askedById', type: 'String' }); // `askedBy.userId` again, to query by
+  sm.addColumn(PROPOSAL_CLASS, { name: 'askKey', type: 'String' });
+  sm.addColumn(PROPOSAL_CLASS, { name: 'outcome', type: 'Object' });
 }
 
 function str(v: unknown): string | undefined {
@@ -146,6 +167,8 @@ export function toPublic(row: Record<string, unknown>): Proposal {
   const status = row.status === 'approved' || row.status === 'rejected' ? row.status : 'waiting';
   const decision = obj(row.decision) as ProposalDecision | undefined;
   const editable = strings(row.editable);
+  const askedBy = obj(row.askedBy) as ProposalAsker | undefined;
+  const outcome = obj(row.outcome) as unknown as RequestOutcome | undefined;
   return {
     id: String(row.objectId),
     status,
@@ -161,6 +184,8 @@ export function toPublic(row: Record<string, unknown>): Proposal {
     createdAt: iso(row.createdAt),
     ...(row.test === true ? { test: true } : {}),
     ...(decision ? { decision } : {}),
+    ...(askedBy ? { askedBy } : {}),
+    ...(outcome ? { outcome } : {}),
     ...(str(row.resumedExecutionId) ? { resumedExecutionId: str(row.resumedExecutionId) } : {}),
     ...(str(row.resumeError) ? { resumeError: str(row.resumeError) } : {})
   };
@@ -185,6 +210,9 @@ export class ProposalStore {
       stepId: p.stepId,
       executionId: p.executionId,
       ...(p.test ? { test: true } : {}),
+      ...(p.askedBy ? { askedBy: p.askedBy } : {}),
+      ...(p.askedBy?.userId ? { askedById: p.askedBy.userId } : {}),
+      ...(p.askKey ? { askKey: p.askKey } : {}),
       snapshot: p.snapshot
     });
     return toPublic(row);
@@ -212,6 +240,19 @@ export class ProposalStore {
       limit: Math.min(Math.max(opts.limit ?? 200, 1), 1000),
       ...(opts.skip && opts.skip > 0 ? { skip: Math.floor(opts.skip) } : {})
     });
+    return results.map(toPublic);
+  }
+
+  /** P144 CHA-003: the request the same ask already made and nobody has decided yet, or null. */
+  async waitingFor(askKey: string): Promise<Proposal | null> {
+    const { results } = await this.facade.rawQuery(PROPOSAL_CLASS, { where: { askKey, status: 'waiting' }, sort: ['createdAt'], limit: 1 });
+    return results.length ? toPublic(results[0]) : null;
+  }
+
+  /** P144 CHA-003: what this person has asked for, newest first. */
+  async askedFor(userId: string, limit: number): Promise<Proposal[]> {
+    if (!userId) return [];
+    const { results } = await this.facade.rawQuery(PROPOSAL_CLASS, { where: { askedById: userId }, sort: ['-createdAt', 'objectId'], limit });
     return results.map(toPublic);
   }
 

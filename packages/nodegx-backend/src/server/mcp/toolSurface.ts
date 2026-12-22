@@ -68,7 +68,9 @@ export type ToolTarget =
   | { kind: 'collection'; collection: string; op: 'find' | 'get' | 'create' | 'update' }
   | { kind: 'function'; functionName: string }
   /** P144 CHA-002: a workflow marked callable, ruled by `functions.<id>` as a function is. */
-  | { kind: 'workflow'; functionName: string };
+  | { kind: 'workflow'; functionName: string }
+  /** P144 CHA-003: `check_request`. */
+  | { kind: 'requests' };
 
 export interface McpTool {
   name: string;
@@ -320,6 +322,12 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
     tools.push(tool);
   };
 
+  // First, so a function of the same name cannot stand in for it. For somebody (a key bound to nobody asked for
+  // nothing) who may run things here: a key that may only read tables does not learn what its person asked for.
+  if (workflows.some((w) => w.asks) && principal.kind === 'apiKey' && principal.actsAs && principal.scopes.some((s) => s.startsWith('functions:'))) {
+    add(checkRequestTool());
+  }
+
   for (const collection of [...collections].sort()) {
     const may = (op: 'find' | 'get' | 'create' | 'update'): boolean =>
       checkClp(config, principal, collection, op).allowed;
@@ -429,8 +437,30 @@ function notListed(skipped: string[]): string[] {
     : [`Not listed, because the name could not be used as a tool name or collided with another: ${skipped.join(', ')}.`];
 }
 
+/**
+ * P144 CHA-003 — what became of something the person asked for. "Request", not "proposal": that word has another
+ * meaning in the NodeGX tools (ruling PR8). It reads what this person asked for and nobody else's, and decides nothing.
+ */
+export const CHECK_REQUEST = 'check_request';
+
+function checkRequestTool(): McpTool {
+  return {
+    name: CHECK_REQUEST,
+    description:
+      'See what became of something you asked for that waits for a person: whether it was approved or rejected, their note, and ' +
+      'the result. Give the requestId from the answer you got, or nothing for the latest ones. It cannot approve anything.',
+    inputSchema: {
+      type: 'object',
+      properties: { requestId: { type: 'string', description: 'The request to read. Omit for this person\'s ten latest.' } },
+      additionalProperties: false
+    },
+    target: { kind: 'requests' }
+  };
+}
+
 /** Does this tool change anything? A function or a workflow may, for all the backend knows, so it counts as one. */
 export function changesThings(tool: McpTool): boolean {
+  if (tool.target.kind === 'requests') return false;
   return tool.target.kind !== 'collection' || tool.target.op === 'create' || tool.target.op === 'update';
 }
 

@@ -25,6 +25,16 @@ export function sayRestarts(restarts: unknown): string | undefined {
   return n === 1 ? 'resumed after a restart' : `resumed after ${n} restarts`;
 }
 
+/** Why a run stopped, in the words of the step that stopped it: the person's own (a validate step's) when it has them. */
+export function failureWords(run: {
+  workflowId: string;
+  status: string;
+  error?: string;
+  failedStep?: { message: string; forPerson?: string[] };
+}): string {
+  return run.failedStep?.forPerson?.[0] || run.failedStep?.message || run.error || `The workflow "${run.workflowId}" did not finish (${run.status}).`;
+}
+
 /** A run's state from its record's metadata (or the engine's result, which carries the same fields). */
 export function runSaid(md: Record<string, unknown> | undefined | null): string | undefined {
   if (!md) return undefined;

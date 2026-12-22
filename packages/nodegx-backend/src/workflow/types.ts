@@ -201,6 +201,12 @@ export interface WorkflowInput {
   steps: WorkflowStep[];
 }
 
+/** An app somebody signed in from a chat (it names itself: never proof of what it is), or a key an owner made. */
+export interface AskedThrough {
+  kind: 'assistant' | 'key';
+  name: string;
+}
+
 /**
  * P138 BOS-002: who a run started by a call is for. Set in process only, by `POST /functions/<id>`, never from a header
  * or a body: a caller cannot name themselves.
@@ -212,6 +218,12 @@ export interface RunCaller {
   email?: string;
   /** The session the record steps send: the caller's own, or one minted for a key bound to a person. */
   sessionToken?: string;
+  /** P144 CHA-003: their username as it was when they asked, for the people who decide what they asked for. */
+  name?: string;
+  /** P144 CHA-003: what they asked through, when it was not the app itself. */
+  via?: AskedThrough;
+  /** P144 CHA-003: what makes this the same ask as another, so a chat app that sends one twice makes one request. */
+  askKey?: string;
   /** `functions.<id>.runAs: "system"`: the record steps act as the app, past the tables' rules. */
   asApp: boolean;
 }

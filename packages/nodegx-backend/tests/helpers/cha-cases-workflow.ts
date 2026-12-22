@@ -118,7 +118,7 @@ export function workflowCases(where: string, get: () => Target, shop: () => Shop
 
     it('lists it for an owner’s key too, by the key’s own scopes, with no opening needed', async () => {
       const scoped = await key(get, { scopes: ['functions:add-up'], actsAsUserId: shop().asker.objectId });
-      expect(await scoped.names()).toEqual(['add-up']);
+      expect(await scoped.names()).toEqual(['add-up', 'check_request']);
       expect((await scoped.call('add-up', {})).structured?.status).toBe('done');
     });
 

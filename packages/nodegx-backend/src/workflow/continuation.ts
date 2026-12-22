@@ -70,6 +70,8 @@ export interface RunSnapshot {
    * session token: a proposal row is not a credential store.
    */
   caller?: Omit<RunCaller, 'sessionToken'>;
+  /** P144 CHA-003: the request whose approval this run carries out, so what comes of it is written on that request. */
+  proposalId?: string;
   test?: boolean;
   /** P142: steps recorded skipped so far (a continued run's record counts on from here). */
   stepsSkipped?: number;
@@ -110,6 +112,12 @@ export interface RunContinue {
  */
 export function jsonSafe<T>(value: T): T {
   return JSON.parse(JSON.stringify(value === undefined ? null : value)) as T;
+}
+
+/** A caller as a snapshot keeps them: everything but the sign-in. */
+export function keptCaller(caller: RunCaller): Omit<RunCaller, 'sessionToken'> {
+  const { sessionToken: _never, ...kept } = caller;
+  return kept;
 }
 
 /** Throws a sentence when a stored snapshot cannot be resumed by this backend. */

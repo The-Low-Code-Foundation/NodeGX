@@ -52,7 +52,7 @@ import type {
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
 import { validateInputs } from './callInputs';
-import { jsonSafe, RUN_SNAPSHOT_VERSION } from './continuation';
+import { jsonSafe, RUN_SNAPSHOT_VERSION, keptCaller } from './continuation';
 import type { RunContinue, RunResume, RunSnapshot } from './continuation';
 import type { RunCheckpoints } from './RunCheckpointStore';
 import { runSaid } from './runSaid';
@@ -639,6 +639,9 @@ export class WorkflowEngine {
     // fresh session is ruling PR9 (phase-139 README).
     const caller: RunCaller | undefined = opts.resume ? opts.resume.snapshot.caller : opts.caller;
 
+    // P144 CHA-003: the request this run carries out, kept through its own checkpoints (it may pause, or be restarted).
+    const finishing = opts.resume?.proposalId ?? cont?.checkpoint.proposalId;
+
     // P139 PIL-001: the run's continuation, as a `propose` step stores it. Taken at the moment the step runs, so it
     // holds every outcome before that step and not the step itself (whose outcome will be the decision).
     let suspended: { proposalId: string; stepId: string } | undefined;
@@ -666,7 +669,8 @@ export class WorkflowEngine {
           ...(opts.trigger.triggerId ? { triggerId: opts.trigger.triggerId } : {})
         },
         startedByApp,
-        ...(caller ? { caller: { userId: caller.userId, roles: [...caller.roles], ...(caller.email ? { email: caller.email } : {}), asApp: caller.asApp } } : {}),
+        ...(caller ? { caller: keptCaller(caller) } : {}),
+        ...(finishing ? { proposalId: finishing } : {}),
         ...(opts.test ? { test: true } : {})
       });
 

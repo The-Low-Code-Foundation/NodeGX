@@ -6,6 +6,7 @@
  *   - a key bound to a person (`actsAs`) is that person, with that person's roles;
  *   - a full admin sees and decides every proposal (the operator must be able to unblock a queue);
  *   - a read-only admin sees every proposal and decides none (the dispatcher already refuses its POSTs);
+ *   - whoever asked for it reads what became of it and decides nothing (ruling 15; `asked.ts` says how much they read);
  *   - anyone else: 401 when nobody is signed in, 403 otherwise. An unbound key decides nothing: a person does.
  *
  * The decision is written to the row BEFORE the run is resumed, inside a per-proposal queue, so a second decision
@@ -19,6 +20,7 @@ import type { Principal } from '../security/model';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
 import type { WorkflowRunResult } from '../workflow/types';
 import { checkSnapshot } from '../workflow/continuation';
+import { askedBy, askedProposal } from './asked';
 import { toPublic } from './ProposalStore';
 import type { Proposal, ProposalDecider, ProposalDecision, ProposalStatus, ProposalStore } from './ProposalStore';
 
@@ -136,10 +138,11 @@ export class ProposalService {
     }
   }
 
-  async get(principal: Principal, id: string): Promise<Proposal> {
+  async get(principal: Principal, id: string): Promise<Proposal | ReturnType<typeof askedProposal>> {
     const person = this.person(principal);
     const p = await this.store.get(id);
     if (!p) throw new ProposalError(404, `There is no proposal "${id}".`);
+    if (!this.visible(person, p) && askedBy(person.decider.userId, p)) return askedProposal(p);
     if (!this.visible(person, p)) throw new ProposalError(403, `Only ${deciderWords(p)} may see this proposal.`);
     return p;
   }

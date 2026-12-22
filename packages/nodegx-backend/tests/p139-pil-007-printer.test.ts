@@ -15,7 +15,7 @@
  *     app, with the EDITED values; the owner rejects, and nothing is done; through the route the dashboard's inbox
  *     calls and through the kit's `makeProposals` (the MCP leg is in noodl-mcp, the workerd leg a script);
  *   - a stranger, an anonymous caller, a key bound to nobody, and a second decision are refused;
- *   - the outcome is in the app's own `DecisionLog`, which the agent can read (it cannot read `_Proposal`).
+ *   - the outcome is in the app's own `DecisionLog`, which the agent can read (of `_Proposal` it reads only what became of its own).
  *
  * The probes marked GAP measure what the hand-built pattern had and `propose` lacks; the phase README §8 sizes them.
  */
@@ -140,9 +140,11 @@ describe('P139 PIL-007: Money Printer’s decision flow on the propose step', ()
     expect([write.status, write.json.error]).toEqual([403, 'Permission denied for this operation on "Venture".']);
     expect((await req('POST', '/classes/Spend', { venture: 'kite-shop', amount: 1, what: 'x' }, agent())).status).toBeGreaterThanOrEqual(400);
     expect((await req('POST', `/proposals/${ids.stop}/decide`, { decision: 'approve' }, agent())).status).toBe(403);
-    // GAP G6 (measured): the proposer cannot read its own proposal's outcome through /proposals...
-    expect((await req('GET', `/proposals/${ids.stop}`, undefined, agent())).status).toBe(403);
-    // ...it reads the app's own DecisionLog, which the workflow writes (see the decisions below).
+    // P144 CHA-003 closed GAP G6 (ruling 15): whoever asked reads the state, without the values and reason written for
+    // the deciders. Until then this was a 403.
+    const own = await req<{ proposal: Proposal }>('GET', `/proposals/${ids.stop}`, undefined, agent());
+    expect([own.status, own.json.proposal.status, own.json.proposal.values, own.json.proposal.reason]).toEqual([200, 'waiting', {}, undefined]);
+    // It reads the app's own DecisionLog too, which the workflow writes (see the decisions below).
     expect((await req('GET', '/classes/DecisionLog', undefined, agent())).status).toBe(200);
     expect((await venture('kite-shop')).status).toBe('live');
   });

@@ -521,6 +521,7 @@ export class HttpServer {
   private readonly adminWorkflows: AdminWorkflowRoutes;
   /** P139: the proposals a `propose` step wrote, for the people who decide them. */
   private readonly proposals: ProposalRoutes;
+  private readonly proposalStore: ProposalStore;
   private readonly adminBackups: AdminBackupRoutes;
   /** P116 ONT-007 — `POST /admin/world/migrate`. */
   private readonly adminWorld: AdminWorldRoutes;
@@ -670,7 +671,8 @@ export class HttpServer {
       () => deps.executions,
       () => deps.security.config
     );
-    const proposalService = new ProposalService(new ProposalStore(deps.facade), () => deps.workflows);
+    this.proposalStore = new ProposalStore(deps.facade);
+    const proposalService = new ProposalService(this.proposalStore, () => deps.workflows);
     this.proposals = new ProposalRoutes(() => proposalService);
     this.adminBackups = new AdminBackupRoutes({
       backups: deps.backups,
@@ -705,7 +707,7 @@ export class HttpServer {
       audit: deps.audit,
       getRunner: deps.getRunner,
       getWorkflows: () => deps.workflows,
-      proposals: new ProposalStore(deps.facade),
+      proposals: this.proposalStore,
       origin: (req) => this.connector.origin(req),
       // The query-argument reader the `/classes` routes use, passed in rather
       // than re-derived: `where`/`order`/`limit`/`skip` mean one thing on this
@@ -735,6 +737,7 @@ export class HttpServer {
     const open: OpenNow = { 'mcp:read': [], 'mcp:write': [], 'mcp:functions': [] };
     const changes = new Map<string, string[]>();
     for (const { target } of this.mcp.surfaceFor(principal).tools) {
+      if (target.kind === 'requests') continue;
       if (target.kind !== 'collection') open['mcp:functions'].push(target.functionName);
       else if (target.op === 'create' || target.op === 'update') {
         changes.set(target.collection, [...(changes.get(target.collection) ?? []), target.op === 'create' ? 'add' : 'change']);
@@ -3000,7 +3003,7 @@ export class HttpServer {
     if (!workflows) return { statusCode: 503, body: JSON.stringify({ error: 'Workflows are still starting up' }) };
     const sent = ctx.req.headers['x-parse-session-token'];
     return callAnswer(
-      await callWorkflow({ facade: this.facade, security: this.security, workflows }, ctx.principal, def, {
+      await callWorkflow({ facade: this.facade, security: this.security, workflows, proposals: this.proposalStore }, ctx.principal, def, {
         body,
         source: `POST /functions/${def.id}`,
         requestId: ctx.requestId,

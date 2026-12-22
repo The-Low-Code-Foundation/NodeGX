@@ -82,6 +82,10 @@ export class ProposeStepExecutor implements StepExecutor {
       stepId: ctx.step.id,
       executionId: ctx.run.executionId,
       ...(ctx.run.test ? { test: true } : {}),
+      ...(ctx.caller && (ctx.caller.userId || ctx.caller.via)
+        ? { askedBy: { ...(ctx.caller.userId ? { userId: ctx.caller.userId } : {}), ...(ctx.caller.name ? { name: ctx.caller.name } : {}), ...(ctx.caller.via ? { through: ctx.caller.via } : {}) } }
+        : {}),
+      ...(ctx.caller?.askKey ? { askKey: ctx.caller.askKey } : {}),
       snapshot: ctx.run.snapshot()
     });
 

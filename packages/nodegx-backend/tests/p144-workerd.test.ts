@@ -4,6 +4,7 @@
  *   PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" NODEGX_CHA_WORKERD=1 npx jest tests/p144-workerd.test.ts
  */
 import { openCases } from './helpers/cha-cases-open';
+import { requestCases } from './helpers/cha-cases-request';
 import { workflowCases } from './helpers/cha-cases-workflow';
 import { openShop, type Shop } from './helpers/cha-refund';
 import { NCB_POLICY } from './helpers/ncb';
@@ -35,5 +36,6 @@ jest.setTimeout(300_000);
       shop = await openShop(() => worker.target);
     });
     workflowCases('workerd', () => worker.target, () => shop);
+    requestCases('workerd', () => worker.target, () => shop);
   });
 });

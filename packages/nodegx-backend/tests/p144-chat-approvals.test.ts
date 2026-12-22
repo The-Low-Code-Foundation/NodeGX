@@ -7,9 +7,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { ProposalStore } from '../src/proposals/ProposalStore';
 import { BackendService } from '../src/service';
 import { connect, person, setup } from './helpers/cha';
 import { openCases } from './helpers/cha-cases-open';
+import { requestCases } from './helpers/cha-cases-request';
 import { workflowCases } from './helpers/cha-cases-workflow';
 import { openShop, type Shop } from './helpers/cha-refund';
 import { NCB_POLICY, nodeTarget, type Target } from './helpers/ncb';
@@ -32,6 +34,24 @@ describe('the shop', () => {
     shop = await openShop(() => node.target);
   });
   workflowCases('Node', () => node.target, () => shop);
+  requestCases('Node', () => node.target, () => shop);
+
+  it('CHA-003: two copies of one request that overlap still make one (the store made slow, so they do overlap)', async () => {
+    const claude = await connect(() => node.target, shop.asker);
+    const real = ProposalStore.prototype.waitingFor;
+    const spy = jest.spyOn(ProposalStore.prototype, 'waitingFor').mockImplementation(async function (this: ProposalStore, askKey: string) {
+      const found = await real.call(this, askKey);
+      await new Promise((r) => setTimeout(r, 300));
+      return found;
+    });
+    try {
+      const both = await Promise.all([0, 1].map(() => claude.call('request-refund', { order: 'O-1', amount: 9 })));
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(both[0].structured?.requestId).toBe(both[1].structured?.requestId);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 /** A graph function that answers whoever calls it. */

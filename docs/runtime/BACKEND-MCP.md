@@ -151,7 +151,33 @@ A call answers one of these, in `structuredContent.status` and in words:
 
 A workflow that refuses answers with an error, in the workflow's own words.
 
-Over HTTP the same three are `200 { result }`,
+### Finding out what was decided
+
+Where a workflow asks for approval, the tool **`check_request`** is listed beside
+it, for a caller that stands for a person: someone signed in from a chat app, or
+a key with `actsAsUserId` and a `functions:` scope. Give it the `requestId`, or
+nothing for that person's ten latest. It answers:
+
+- `state`: `waiting`, `approved` or `rejected`
+- `note`: what the person who decided wrote, and `changed` when they changed a value
+- `outcome`: what came of an approved request: `done` with the `result`, `failed`
+  with why in `said`, `waiting-until`, or `waiting-for-approval` when it asked again
+
+It shows only what that same person asked for, whichever app they asked through.
+Anybody else's request reads as one that does not exist. It decides nothing, and
+it leaves out the reason and the values, which the workflow wrote for the people
+who decide.
+
+The same call sent twice while the first is waiting makes one request: the second
+answer names the first, with `alreadyAsked: true`. This covers calls at `/mcp`
+that stand for a person. A workflow that is on a long wait *before* it asks has
+made no request yet, so a second call then starts a second run.
+
+Over HTTP, `GET /proposals/<id>` gives whoever asked the same limited view.
+
+### The same calls over HTTP
+
+Over HTTP the three answers are `200 { result }`,
 `202 { result: null, waiting: { proposalId, executionId } }` and
 `202 { result: null, waiting: { until, executionId } }`.
 

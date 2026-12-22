@@ -12,12 +12,17 @@
  * @module nodegx-backend/server/callWorkflow
  */
 
+import { createHash } from 'crypto';
+
 import type { IStorageFacade } from '@noodl/backend-contract';
 import type { Principal } from '../security/model';
 import type { SecurityState } from '../security/state';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
-import type { RunCaller, WorkflowDefinition } from '../workflow/types';
+import type { AskedThrough, RunCaller, WorkflowDefinition } from '../workflow/types';
+import type { ProposalStore } from '../proposals/ProposalStore';
 import { checkInputs } from '../workflow/callInputs';
+import { asksAPerson } from '../workflow/definitionWarnings';
+import { failureWords } from '../workflow/runSaid';
 import { sessionForActingKey } from './actingSession';
 
 export type CallOutcome =
@@ -25,8 +30,8 @@ export type CallOutcome =
   | { kind: 'done'; result: unknown; executionId: string }
   /** It did not start (`fields`: what the call got wrong), or it stopped, in the failing step's own words. */
   | { kind: 'refused'; said: string; messages?: string[]; fields?: unknown[]; timedOut?: boolean; executionId?: string }
-  /** It asked a person (a `propose` step). What it would do has not been done. */
-  | { kind: 'waiting-person'; proposalId: string; executionId: string }
+  /** It asked a person (a `propose` step). What it would do has not been done. `again`: the same ask was waiting already. */
+  | { kind: 'waiting-person'; proposalId: string; executionId: string; again?: true }
   /** It is waiting for a time (a long `wait`), and carries on by itself. Nobody is asked anything. */
   | { kind: 'waiting-time'; until: string; executionId: string };
 
@@ -34,6 +39,7 @@ export interface CallWorkflowDeps {
   facade: IStorageFacade;
   security: SecurityState;
   workflows: WorkflowSubsystem;
+  proposals: ProposalStore;
 }
 
 export interface WorkflowCall {
@@ -43,6 +49,23 @@ export interface WorkflowCall {
   requestId?: string;
   /** The session the caller sent, when they are signed in themselves. */
   sessionToken?: string;
+  /**
+   * P144 CHA-003: an ask that is already waiting for a person is answered with that request, not asked twice. For a
+   * chat app, which may repeat a call it thinks it lost; a page of the app says what it means.
+   */
+  once?: boolean;
+}
+
+/** What makes two asks the same: the workflow, the person, and what they filled in (its keys in any order). */
+function askKeyOf(workflowId: string, userId: string, body: unknown): string {
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
+  return createHash('sha256').update(JSON.stringify([workflowId, userId, sorted(body)])).digest('hex');
+}
+
+function askedThrough(p: Principal): AskedThrough | undefined {
+  if (p.kind !== 'apiKey') return undefined;
+  return p.connection ? { kind: 'assistant', name: p.connection.clientName } : { kind: 'key', name: p.name };
 }
 
 /** Who a call is for. A key that acts as nobody is nobody, and so is an admin credential with no account. */
@@ -58,26 +81,44 @@ export async function callWorkflow(deps: CallWorkflowDeps, principal: Principal,
   if (!checked.ok) return { kind: 'refused', said: checked.error, fields: checked.fields };
 
   const { userId, roles } = callerOf(principal);
+  if (!call.once || !userId || !asksAPerson(def)) return run(deps, principal, def, call, checked.body);
+  const askKey = askKeyOf(def.id, userId, checked.body);
+  // One at a time per ask, so two copies that arrive together cannot both find nothing waiting.
+  return deps.proposals.serial(`ask ${askKey}`, async () => {
+    const first = await deps.proposals.waitingFor(askKey);
+    if (first) return { kind: 'waiting-person', proposalId: first.id, executionId: first.executionId, again: true };
+    return run(deps, principal, def, call, checked.body, askKey);
+  });
+}
+
+async function run(deps: CallWorkflowDeps, principal: Principal, def: WorkflowDefinition, call: WorkflowCall, body: unknown, askKey?: string): Promise<CallOutcome> {
+  const { userId, roles } = callerOf(principal);
   const acting = await sessionForActingKey(deps.facade, principal);
   try {
     let email: string | undefined;
+    let name: string | undefined;
     if (userId) {
       try {
         const row = (await deps.facade.rawFetch('_User', userId)) as Record<string, unknown> | null;
         if (row && typeof row.email === 'string') email = row.email;
+        if (row && typeof row.username === 'string') name = row.username;
       } catch {
         // The run goes ahead without an email; a step that needs it says so.
       }
     }
     const sessionToken = acting?.token || (principal.kind === 'user' ? call.sessionToken : undefined);
+    const via = askedThrough(principal);
     const caller: RunCaller = {
       userId,
       roles,
       ...(email ? { email } : {}),
       ...(sessionToken ? { sessionToken } : {}),
+      ...(name ? { name } : {}),
+      ...(via ? { via } : {}),
+      ...(askKey ? { askKey } : {}),
       asApp: principal.kind === 'admin' || deps.security.config.functions[def.id]?.runAs === 'system'
     };
-    const run = await deps.workflows.runCalled(def, { body: checked.body, caller, source: call.source, requestId: call.requestId });
+    const run = await deps.workflows.runCalled(def, { body, caller, source: call.source, requestId: call.requestId });
     const { executionId } = run;
     if (run.status === 'success') return { kind: 'done', result: run.output === undefined ? null : run.output, executionId };
     if (run.status === 'waiting' && run.waitingOn) return { kind: 'waiting-person', proposalId: run.waitingOn.proposalId, executionId };
@@ -88,7 +129,7 @@ export async function callWorkflow(deps: CallWorkflowDeps, principal: Principal,
     const forPerson = run.failedStep?.forPerson;
     return {
       kind: 'refused',
-      said: forPerson?.[0] || run.failedStep?.message || run.error || `The workflow "${def.id}" did not finish (${run.status}).`,
+      said: failureWords(run),
       ...(forPerson ? { messages: forPerson } : {}),
       ...(run.timedOut ? { timedOut: true } : {}),
       executionId
