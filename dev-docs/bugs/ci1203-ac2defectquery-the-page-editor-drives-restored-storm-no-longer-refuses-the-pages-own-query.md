@@ -1,7 +1,9 @@
 ---
 id: CI1203-AC2DEFECTQUERY
 title: "The page editor drive's restored write storm (D31 MUTANT) no longer refuses the page's own section query, so the spec that pairs the shipped arm's 0 with it is red"
-status: open
+status: fixed
+commit: see `git log --grep CI1203-AC2DEFECTQUERY` (cline-dev, 2026-12-22)
+regression: "the file itself, 28 of 28 on 2026-12-22; the new arm reads `DbCollection2 (/Pages/PageEditor) [query-records/query-failed]: 1`"
 severity: low
 area: tests / site builder page editor (SBR-007 AC2) — `packages/nodegx-backend/tests/ac2-page-editor-drag-drive.test.ts` "and the page’s own section query is never refused — the consequence a person reported"
 found: overnight backend reds (P116-S13-AC2STALL re-measured), 2026-12-03
@@ -29,3 +31,8 @@ Fix options, for whoever picks this up (not done, because each changes what the 
 which the page's query is refused again, and pair with that; (b) pair the shipped `queryFailed:0` with a different
 known-firing reading of the same counter (for example a query the drive makes fail on purpose), and say in the spec that
 the storm no longer reaches the page's query. Not (c) dropping the defect half: that makes the shipped 0 unfalsifiable.
+
+**Fixed 2026-12-22 by option (b).** A new arm is the shipped page editor with its section query pointed at a collection
+nobody may read, so the backend refuses it (`Permission denied`) and `queryFailed` counts 1. The shipped 0 is paired with
+that. The storm arm still proves that the writes come back. Why the storm no longer reaches the page's query is still not
+measured.

@@ -333,6 +333,28 @@ function dropWire(dir: string, componentPath: string, fromProperty: string, toPr
   fs.writeFileSync(file, JSON.stringify(doc, null, 2));
 }
 
+/** A collection nobody may read, added to this backend only, for the arm whose section query must be refused. */
+const REFUSED_COLLECTION = 'Vault';
+
+/** Point the page editor's one section query at `REFUSED_COLLECTION`, so the backend refuses it. */
+function refuseTheSectionQuery(dir: string): void {
+  const file = path.join(dir, 'components', 'Pages/PageEditor', 'nodes.json');
+  const doc = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  let changed = 0;
+  const walk = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    const node = value as { type?: string; parameters?: Record<string, unknown> };
+    if (node.type === 'DbCollection2' && node.parameters?.collectionName === 'Section') {
+      node.parameters.collectionName = REFUSED_COLLECTION;
+      changed++;
+    }
+    for (const child of Object.values(value)) walk(child);
+  };
+  walk(doc);
+  expect(`section queries pointed at a refusal:${changed}`).toBe('section queries pointed at a refusal:1');
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2));
+}
+
 /**
  * Put D31 back on a project copy: every `runOnChange-in-*` the section's write-back nodes state
  * `false`, flipped to `true` — which is exactly what the absence of the fix reads as
@@ -506,6 +528,8 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
   let watchShipped: Watch = NO_WATCH;
   /** The defect put back on `merge` — what says the three parameters are load-bearing. */
   let watchDefect: Watch = NO_WATCH;
+  /** The shipped page editor with its section query refused by the backend: the known-firing arm for `queryFailed`. */
+  let watchRefused: Watch = NO_WATCH;
   /** …and the same defect with the editor's refetch wire also removed: still storms. */
   let watchDefectNoRefetch: Watch = NO_WATCH;
 
@@ -637,7 +661,15 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
     dataDir = makeSiteDataDir(
       bundle,
       { SITE_SETUP_TOKEN: SETUP_TOKEN, CONTACT_RECIPIENT_EMAIL: CONTACT_TO },
-      SITE_SECURITY,
+      {
+        ...SITE_SECURITY,
+        collections: {
+          ...SITE_SECURITY.collections,
+          [REFUSED_COLLECTION]: {
+            permissions: { find: 'nobody', get: 'nobody', create: 'nobody', update: 'nobody', delete: 'nobody' }
+          }
+        }
+      },
       'ac2pe'
     );
     service = new BackendService({ dataDir, port: 0, backendId: 'ac2pe', backendName: 'AC2 page editor drag' });
@@ -857,6 +889,19 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
         // eslint-disable-next-line no-console
         console.log('        stored after Move up:', JSON.stringify(storedAfterMoveUp));
       }
+    });
+
+    // ── The refused arm: the shipped screen, its section query refused ───────
+    //
+    // CI1203-AC2DEFECTQUERY: the restored storm no longer reaches the page's query, so it cannot show that
+    // `queryFailed` counts. This arm can: one query, refused by the backend's own rules, and nothing else changed.
+    const queryRefused = copyProject(projectDir, 'query-refused');
+    mutantDirs.push(queryRefused);
+    refuseTheSectionQuery(queryRefused);
+    await withRenderedPage({ projectDir: queryRefused, backendPort }, async (page0) => {
+      const page = page0 as RenderedPage;
+      await signInBrowser(page);
+      watchRefused = await watchForWrites(page, watchPage, 'section query refused');
     });
 
     // ── ARM 2: the defect put back — the write-back nodes' keys, counted ─────
@@ -1196,14 +1241,15 @@ describe('SBR-007 AC2 — dragging a section on the REAL page editor, against an
      * empty on two of s31's four runs and populated on the others. The refusal was present every
      * time, and it is the thing that is true rather than the thing that was true twice.
      *
-     * 🔴 **The direction reversed at s32 and the pairing is what stops it being a constant.** The
-     * shipped arm must now read `0` and the DEFECT arm must read above it — a spec that only said
-     * `shipped == 0` would pass just as well if the console capture had broken.
+     * 🔴 **The pairing is what stops it being a constant.** A spec that only said `shipped == 0` would pass
+     * just as well if the console capture had broken. Until 2026-12-22 the pair was the restored storm; since
+     * 2026-12-03 that storm's page never re-runs its query, so nothing of the page's is there to refuse
+     * (CI1203-AC2DEFECTQUERY). The pair is now the same screen with its section query refused by the backend.
      */
     // eslint-disable-next-line no-console
     console.log('        cards left on screen at the end of the shipped arm:', watchShipped.cardsAtEnd);
-    expect(`queryFailed:${watchShipped.queryFailed} defectQueryFailed:${watchDefect.queryFailed > 0}`).toBe(
-      'queryFailed:0 defectQueryFailed:true'
+    expect(`queryFailed:${watchShipped.queryFailed} refusedQueryFailed:${watchRefused.queryFailed > 0}`).toBe(
+      'queryFailed:0 refusedQueryFailed:true'
     );
   });
 
