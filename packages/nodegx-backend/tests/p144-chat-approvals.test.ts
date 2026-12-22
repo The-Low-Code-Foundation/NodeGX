@@ -9,7 +9,7 @@ import * as path from 'path';
 
 import { ProposalStore } from '../src/proposals/ProposalStore';
 import { BackendService } from '../src/service';
-import { connect, person, setup } from './helpers/cha';
+import { connect, person, roomForSetUp, setup } from './helpers/cha';
 import { decideCases } from './helpers/cha-cases-decide';
 import { finishCases } from './helpers/cha-cases-finish';
 import { openCases } from './helpers/cha-cases-open';
@@ -24,6 +24,7 @@ jest.setTimeout(120_000);
 let node: Awaited<ReturnType<typeof nodeTarget>>;
 beforeAll(async () => {
   node = await nodeTarget('p144');
+  await roomForSetUp(() => node.target);
 });
 afterAll(async () => {
   await node.stop();

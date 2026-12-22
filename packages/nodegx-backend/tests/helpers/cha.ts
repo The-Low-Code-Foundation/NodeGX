@@ -53,6 +53,20 @@ function client(get: () => Target) {
   return { ...c, req: <T = ChaBody>(method: string, p: string, body?: unknown, headers?: Record<string, string>) => c.req<T>(method, p, body, headers) };
 }
 
+/**
+ * Room for a whole file's set-up (REL1222-CHATESTADMINLIMIT). One backend serves every case of a file, and the cases
+ * set their apps up through about 145 admin requests. A backend allows 300 admin requests a minute with a burst of 100
+ * (`src/ops/model.ts`), so a machine that runs the file in six seconds has room for about 130, and the groups that run
+ * last were refused in their set-up with a 429. These cases are about approvals, so this one backend is told its admin
+ * requests are not limited (`burst: 0`, the limiter's own word for that). Every other budget stays as the product sets
+ * it, and the setting is kept with the backend's data, so it holds after `restart()`.
+ */
+export async function roomForSetUp(get: () => Target): Promise<void> {
+  const c = client(get);
+  const r = await c.req('PUT', '/admin/ops', { rateLimit: { policies: { admin: { ratePerMinute: 0, burst: 0 } } } }, c.admin());
+  if (r.status !== 200) throw new Error(`room for set-up: ${r.status} ${JSON.stringify(r.json)}`);
+}
+
 export interface Person {
   objectId: string;
   sessionToken: string;

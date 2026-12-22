@@ -3,6 +3,7 @@
  *
  *   PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" NODEGX_CHA_WORKERD=1 npx jest tests/p144-workerd.test.ts
  */
+import { roomForSetUp } from './helpers/cha';
 import { decideCases } from './helpers/cha-cases-decide';
 import { finishCases } from './helpers/cha-cases-finish';
 import { openCases } from './helpers/cha-cases-open';
@@ -21,6 +22,7 @@ jest.setTimeout(300_000);
   beforeAll(async () => {
     await worker.build();
     await worker.start();
+    await roomForSetUp(() => worker.target);
   });
   afterAll(async () => {
     await worker.destroy();

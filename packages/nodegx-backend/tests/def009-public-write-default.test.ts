@@ -190,30 +190,37 @@ describe('DEF-009 AC4 — the public-write rate-limit default', () => {
   let adminToken: string;
 
   /**
-   * Fire `count` calls at a function AS FAST AS THE TRANSPORT ALLOWS and report
-   * every status. Sequential rather than concurrent: the token bucket refills
-   * at `ratePerMinute / 60_000` per millisecond, so a run that takes seconds
-   * would hand back allowance mid-measurement and turn a threshold into a
-   * range. Loopback keeps a call under a millisecond, and the arm that matters
-   * asserts a THRESHOLD (the 30th passes, the 31st does not), which is only
-   * meaningful if refill is negligible over the run.
+   * Fire `count` calls at a function, one after another, and report every status.
+   *
+   * The clock the limiter reads stands still while a burst is sent (REL1222-DEF009BURSTFLAKE). A bucket of 60 a minute
+   * hands one token back every second. This helper used to rely on loopback being fast, and on a busy machine the
+   * first thirty calls took longer than a second, so the thirty-first found a token and was answered 200. The arms
+   * that matter grade a THRESHOLD (the 30th passes, the 31st does not), and that is only a fact about the bucket's size
+   * if nothing refills while it is read. The limiter runs in this process and reads `Date.now()`
+   * (`RateLimiter.checkPolicy`), so holding that one function still is enough; the calls themselves take whatever
+   * time the machine gives them. Refill is graded where it belongs, in `ops-rate-limit.test.ts`.
    */
   async function burst(name: string, count: number): Promise<number[]> {
     const statuses: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const res = await fetch(`${base}/functions/${name}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: '{}'
-      });
-      statuses.push(res.status);
-      if (res.status === 429) {
-        // Read the body once so the refusal's own numbers can be asserted.
-        const text = await res.text();
-        refusalBodies.set(name, text);
-      } else {
-        await res.text();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      for (let i = 0; i < count; i++) {
+        const res = await fetch(`${base}/functions/${name}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}'
+        });
+        statuses.push(res.status);
+        if (res.status === 429) {
+          // Read the body once so the refusal's own numbers can be asserted.
+          const text = await res.text();
+          refusalBodies.set(name, text);
+        } else {
+          await res.text();
+        }
       }
+    } finally {
+      clock.mockRestore();
     }
     return statuses;
   }
