@@ -1783,7 +1783,13 @@ export class HttpServer {
         // P143 NCB-003: a sign-in carried in a cookie arrives as a marker in the session header; from here on the header
         // holds the cookie's token, so every reader of it is unchanged (`auth/sessionCookie.ts`).
         liftSessionCookie(req);
-        withRequestScope(scope, () => withFileOrigin(requestOrigin(req), () => this.handle(req, res, trace))).catch((err) => {
+        // COMMUNITY-FNFILEURL: a function's own loopback request arrives on 127.0.0.1, which only the laptop that built
+        // the app can open. Its Files are answered where the call that started the run came in. The run's id is 128
+        // random bits and lives only as long as the run; naming one changes nothing but this address.
+        const runId = req.headers[RUN_HEADER];
+        const startedAt = this.getRunner()?.functionRuns.get(Array.isArray(runId) ? runId[0] : runId)?.fileOrigin;
+        const fileOrigin = startedAt || requestOrigin(req);
+        withRequestScope(scope, () => withFileOrigin(fileOrigin, () => this.handle(req, res, trace))).catch((err) => {
           trace.error = err instanceof Error ? err.message : String(err);
           trace.caught = err;
           if (err instanceof RuleRefusal) this.noteRefusal(trace, err);
