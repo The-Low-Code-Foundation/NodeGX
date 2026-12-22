@@ -32,7 +32,9 @@ afterAll(() => {
 });
 
 function node(args: string[]): { status: number | null; out: string } {
-  const r = spawnSync(process.execPath, args, { cwd: project, encoding: 'utf8', timeout: 60_000 });
+  // Plain text whatever runs the suite: CI's runner sets FORCE_COLOR, and Node then colours what console.log prints.
+  const { FORCE_COLOR: _colour, ...env } = process.env;
+  const r = spawnSync(process.execPath, args, { cwd: project, encoding: 'utf8', timeout: 60_000, env: { ...env, NO_COLOR: '1' } });
   return { status: r.status, out: (r.stdout + r.stderr).trim() };
 }
 
