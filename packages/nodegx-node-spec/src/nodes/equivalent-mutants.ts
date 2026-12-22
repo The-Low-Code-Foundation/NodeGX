@@ -479,7 +479,12 @@ const DECLARED: Readonly<Record<string, EquivalentMutant[]>> = {
     // that failed with the Error already shown). `fetchScheduled` is true exactly while a `fetch` or `read` job is queued (the
     // press, `setModelID` and the frame end set or clear the two together), so on a frame end with no such job it is already false.
     { reducer: 'afterInputs', kind: 'swap-branch', branch: '"set":[],"emit":[]', swappedWith: '"set":["fetchScheduled","jobs"],"emit":[]', why: 'the sibling writes `fetchScheduled: false, jobs: []` on a frame end whose job list is already empty, so whose Fetch key is already clear' },
-    { reducer: 'afterInputs', kind: 'swap-branch', branch: '"set":["jobs"],"emit":[]', swappedWith: '"set":["fetchScheduled","jobs"],"emit":[]', why: 'the sibling also writes `fetchScheduled: false` on a frame end whose only job was a From-repeater bind, so whose Fetch key is already clear' }
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '"set":["jobs"],"emit":[]', swappedWith: '"set":["fetchScheduled","jobs"],"emit":[]', why: 'the sibling also writes `fetchScheduled: false` on a frame end whose only job was a From-repeater bind, so whose Fetch key is already clear' },
+    // P137-DAYSEED — the third such sibling: a refused read that left Error as it was, and a From-repeater bind that unbound the record.
+    // Its patch is `bound: undefined, fetchScheduled: false, jobs: []`. A frame end whose jobs were only binds ends unbound (outside a
+    // Repeater a bind resolves nothing) with the Fetch key clear, so both writes land on what is there; its Error send repeats the one sent
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '{"set":["jobs"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["bound","fetchScheduled","jobs"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: 'the sibling writes `bound: undefined, fetchScheduled: false` on a frame end whose only jobs were From-repeater binds, which ends unbound with the Fetch key already clear' },
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '{"set":["bound","jobs"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["bound","fetchScheduled","jobs"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: 'the sibling writes `bound: undefined, fetchScheduled: false` on a frame end whose only jobs were From-repeater binds, which ends unbound with the Fetch key already clear' }
   ],
   Model2: [
     {

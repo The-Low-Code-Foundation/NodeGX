@@ -2988,5 +2988,67 @@
       }
     },
     "because": "P107-C158 — a connection already open is left alone, and the turn from off to on is spent by the rebuild that saw it; a later rebuild finds a closed connection and Auto Connect merely on"
+  },
+  {
+    "name": "A heartbeat reply nobody asked for: hidden from On Message, and Latency keeps the last ping's",
+    "params": {
+      "url": "ws://srv/a",
+      "heartbeatInterval": 20
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 7
+      },
+      "settle",
+      {
+        "advance": 5
+      },
+      "settle",
+      {
+        "set": "message",
+        "value": "hi"
+      },
+      {
+        "signal": "send"
+      },
+      "settle"
+    ],
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                },
+                {
+                  "at": 32,
+                  "message": "pong"
+                }
+              ],
+              "replies": [
+                {
+                  "to": "ping",
+                  "with": "pong",
+                  "after": 7
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "because": "P137-DAYSEEDWS (2026-12-22, seed 20809): conn :715-737 — a reply with no ping pending changes nothing; its swap with the reply that measures a ping survived. The Latency here (7) is no other scenario's, so a connection put back from another play shows"
   }
 ]

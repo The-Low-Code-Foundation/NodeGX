@@ -2385,5 +2385,167 @@
         ]
       }
     }
+  },
+  {
+    "name": "v5 — a read on bind refused with the Error already shown, then From repeater in the same frame: the record is unbound, Error keeps its sentence, and a later Fetch is served",
+    "because": "P137-DAYSEED (2026-12-22, seed 20809): the frame end that moves `bound`, the Fetch key and the job list and says nothing (dbmodelnode2.ts :419-425 the refusal, :292-296 the bind) was reached by some days' generated sequences only, and its drop-set and swap mutants survived. The object on Id tells whether the record is still bound (a bound one fires Changed), the Fetch whether the key was let go",
+    "params": {
+      "backendId": "ghost",
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "zz"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": "yy"
+      },
+      {
+        "set": "idSource",
+        "value": "foreach"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "yy",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "set": "backendId",
+        "value": "_active_"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "yy",
+                "title": "fresh"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "v5 — a read on bind refused with the Error already shown: the record stays bound, so a key written to it is heard (Changed)",
+    "because": "P137-DAYSEED (2026-12-22, seed 20809): the control of the scenario above — the same silent frame end without From repeater must not unbind (its swap with the unbinding branch survived)",
+    "params": {
+      "backendId": "ghost",
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "zz"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": "yy"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "yy",
+          "title": "local"
+        }
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "yy"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "v5 — a first read on bind refused, with From repeater in the same frame: the record is unbound and Error says why",
+    "because": "P137-DAYSEED (2026-12-22, seed 20809): the sibling of the silent frame end, the one that also sets Error, was reached by generated sequences only too; pinned so its mutants do not depend on the day",
+    "params": {
+      "backendId": "phantom",
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "yy"
+      },
+      {
+        "set": "idSource",
+        "value": "foreach"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "yy",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "set": "backendId",
+        "value": "_active_"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "yy",
+                "title": "fresh"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
   }
 ]

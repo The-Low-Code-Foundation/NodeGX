@@ -502,5 +502,24 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "a throw in a run a signal input started, after the code sent a signal and wrote to Inputs: the signal has fired, Error is the message, that run answered failure, and the next run reads what was written",
+    "because": "N11-SEED20799 (seeds 20799 and 20809): :233-241, :503-511 — the signal-input run that sends and then throws was reached by generated sequences only, and its drop-set survived on some days",
+    "params": {
+      "workspace": "{\"blocks\":{\"languageVersion\":0,\"blocks\":[{\"type\":\"noodl_when_signal\",\"fields\":{\"NAME\":\"go\"}},{\"type\":\"noodl_send_signal\",\"fields\":{\"NAME\":\"ping\"}},{\"type\":\"noodl_get_input\",\"fields\":{\"NAME\":\"n\"}}]}}",
+      "generatedCode": "__s(\"s1\");\nsendSignalOnOutput(\"ping\");\n__s(\"s2\");\nInputs[\"n\"] = __p(\"v1\", (Inputs[\"n\"] || 0) + 1);\n__s(\"s3\");\nthrow new Error(\"boom \" + __p(\"v2\", Inputs[\"n\"]));\n"
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "go"
+      },
+      "settle",
+      {
+        "signal": "go"
+      },
+      "settle"
+    ]
   }
 ]
