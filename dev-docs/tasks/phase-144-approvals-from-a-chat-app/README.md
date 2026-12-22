@@ -5,8 +5,8 @@
 > key may approve requests only if the owner ticked "may approve" when making it.
 
 **Lane 9 (the backend). Prefix: `CHA`.** Branch `claude/chat-approvals-d851ab`, off cline-dev at `9d8322cd5`. The plan, with
-its claims corrected against the code, is [PLAN.md](PLAN.md). **State:** built on the
-branch. Not merged, published or deployed.
+its claims corrected against the code, is [PLAN.md](PLAN.md). **State:** built, and
+merged into `cline-dev` on 22 Dec 2026 (Richard: "Merge it"). Not published or deployed.
 
 | Step | What it is | State | Commit |
 |---|---|---|---|
@@ -129,7 +129,8 @@ code from before this phase (`9d8322cd5`) does here, where that was checked:
 |---|---|---|
 | `brg-005-conformance-postgres` | PostgreSQL on this Mac was too slow: it runs out of its five minutes | the same, 21 of 21 |
 | `def009-public-write-default` | passes or fails by speed: it needs 40 calls inside a second | the same |
-| `isl045-instanceroot-drive`, `p135-odt003-prebuilt-worker` | not traced. They run built files that Git does not keep, which were copied into this worktree | the same |
+| `isl045-instanceroot-drive` | not traced. It runs built files that Git does not keep, which were copied into this worktree | the same |
+| `p135-odt003-prebuilt-worker` | two of its three tests need the built preview engine. The file changed on `cline-dev` the same day, and was not run again with that engine | failed here too |
 | `ac2-page-editor-drag-drive` | a known red, ruled 13 Dec (ruling 3) | known |
 | `p140-staff-backoffice-phone`, some of the time | its three tests pass; deleting Chrome's temporary folder afterwards can fail | not run on the old code; the file is unchanged |
 
