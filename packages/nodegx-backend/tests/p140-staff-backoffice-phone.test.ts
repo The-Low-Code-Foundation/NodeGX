@@ -179,10 +179,16 @@ describe('P140 SBO-004: the back office at 390 px', () => {
     } catch {
       /* gone */
     }
-    if (chrome) chrome.kill();
+    // Chrome goes on writing its profile until it has exited, so a delete straight after the kill can meet a new file
+    // (ENOTEMPTY on CI, 2026-12-22, with every case green).
+    if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
+      const gone = new Promise((resolve) => chrome?.once('exit', resolve));
+      chrome.kill();
+      await Promise.race([gone, sleep(5000)]);
+    }
     await service?.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
-    if (profile) fs.rmSync(profile, { recursive: true, force: true });
+    if (profile) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   it('Marie: the orders as cards, nothing wider than the phone, and no operator page in her menu', async () => {

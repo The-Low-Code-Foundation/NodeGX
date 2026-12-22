@@ -1784,6 +1784,11 @@ async function withRenderedPage(options, fn) {
       // screen and Chrome waits for the answer, so the render hangs until its 240 s kill. A throwaway profile
       // needs no real keychain.
       '--use-mock-keychain',
+      // P137-NOPOINTER: a machine with no mouse (a CI runner, a server) reports `(pointer: none)`, and a page that asks
+      // then draws its no-mouse form: the Date Picker keeps the browser's own control and its calendar never exists.
+      // This harness clicks as a mouse, at a desktop width, so it says it has one everywhere, as a Mac already does.
+      // `Emulation.setTouchEmulationEnabled` still turns a page into a touch screen after this.
+      '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2',
       // Caller-supplied flags, for drives that need a capability this browser
       // does not have by default — a synthetic microphone and camera
       // (`--use-fake-device-for-media-stream`) being the case that added this.

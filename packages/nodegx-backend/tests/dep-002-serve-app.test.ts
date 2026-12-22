@@ -40,6 +40,8 @@ function appFolder(): string {
 
 interface Answer {
   status: number;
+  /** The `Retry-After` seconds a 429 came with, else 0. */
+  retryAfter: number;
   type: string;
   body: string;
 }
@@ -52,16 +54,30 @@ function ask(port: number, method: string, rawPath: string, headers: Record<stri
       const done = () => {
         clearTimeout(cap);
         res.destroy();
-        resolve({ status: res.statusCode || 0, type: String(res.headers['content-type'] || ''), body });
+        resolve({ status: res.statusCode || 0, retryAfter: Number(res.headers['retry-after']) || 0, type: String(res.headers['content-type'] || ''), body });
       };
       const cap = setTimeout(done, 1000);
       res.on('data', (d) => (body += d));
       res.on('end', done);
     });
     req.setTimeout(5000, () => req.destroy(new Error('no answer')));
-    req.on('error', (error) => resolve({ status: 0, type: '', body: String(error.message) }));
+    req.on('error', (error) => resolve({ status: 0, retryAfter: 0, type: '', body: String(error.message) }));
     req.end();
   });
+}
+
+/**
+ * `ask`, but a 429 is waited out and asked again (CI1203-DEP002ADMIN429). The walk below asks two backends for every
+ * route in one go and can empty a caller's bucket, on a DIFFERENT route in each, so a 429 says how fast the walk went
+ * and not what the route answers. A route that still answers 429 after five waits is compared as a 429.
+ */
+async function askPastTheLimiter(port: number, method: string, rawPath: string): Promise<Answer> {
+  let answer = await ask(port, method, rawPath);
+  for (let i = 0; i < 5 && answer.status === 429; i++) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(answer.retryAfter || 1, 5) * 1000));
+    answer = await ask(port, method, rawPath);
+  }
+  return answer;
 }
 
 /** A concrete path for a route pattern: each `:param` becomes a plausible value. */
@@ -102,13 +118,13 @@ describe('DEP-002 --serve-app', () => {
     const servedTheApp: string[] = [];
     for (const route of table) {
       const p = concrete(route.pattern);
-      const a = await ask(withApp.listen.port, route.method, p);
-      const b = await ask(without.listen.port, route.method, p);
+      const a = await askPastTheLimiter(withApp.listen.port, route.method, p);
+      const b = await askPastTheLimiter(without.listen.port, route.method, p);
       if (a.status !== b.status) differs.push(`${route.method} ${p}: ${a.status} with the app, ${b.status} without`);
       if (a.body.includes(APP_MARKER)) servedTheApp.push(`${route.method} ${p}`);
     }
     expect({ differs, servedTheApp }).toEqual({ differs: [], servedTheApp: [] });
-  });
+  }, 120_000);
 
   it('a path under a route family that matches no route keeps its JSON 404', async () => {
     for (const p of ['/classes/A/b/c/d/e', '/admin/no/such/thing/here', '/functions/a/b/c', '/files']) {
