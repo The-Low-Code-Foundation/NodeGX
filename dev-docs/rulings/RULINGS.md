@@ -5,6 +5,23 @@ Where Richard's rulings are kept, newest first. Each set has its answers file be
 
 A ruling here is settled. Something not here, or marked "open" in a phase README, is not.
 
+## 22 December 2026: approvals from a chat app (2 rulings)
+
+Asked in chat, about the two decisions in the plan that is now
+[phase 144](../tasks/phase-144-approvals-from-a-chat-app/PLAN.md):
+
+> **Asked:** "Do you accept both recommended answers in the plan?"
+>
+> **Richard:** "Yes, both"
+
+| the decision | the recommended answer he accepted, word for word from the plan | done |
+|---|---|---|
+| 1. What may a signed-in assistant change before the owner has set anything? | "**A. Nothing (recommended).** It can read what its person can read. The owner opens each table, function or workflow that it may use to change things." | phase 144, step 1 |
+| 2. May an API key approve requests? | "**A. Only if the owner ticked "may approve" when they made the key (recommended).**" | phase 144, step 5 |
+
+The options he did not take are in the plan. This build also carries rulings 13 (`inbox-who`), 15 (`proposer-reads`) and
+24 (`decider-name`) of 13 December.
+
 ## 13 December 2026: the weekend sheet (48 rulings)
 
 Answers: [`2026-12-13-weekend.answers.md`](2026-12-13-weekend.answers.md), from the sheet "Weekend catch-up: what you
