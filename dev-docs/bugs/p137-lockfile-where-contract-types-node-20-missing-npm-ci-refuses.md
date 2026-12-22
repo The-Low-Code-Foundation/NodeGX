@@ -21,5 +21,14 @@ unchanged.
 **Checked** with `npm ci --dry-run --ignore-scripts` over the tracked `package.json` files in a temporary copy: the old
 lock exits 1 with CI's exact error, the repaired one exits 0.
 
+**What it was hiding.** With the install working (run 51029998815), four jobs were red on things that had landed while
+CI could not run them, each fixed in the follow-up commit:
+- Docs site: the Icon node's page was not regenerated after its spec's line citations moved.
+- Library check: Three Kit is published now, and `origin-baseline.json` still listed it as unpublished.
+- Lint (`tsfixme`): five new `any`s from P143 (`Mailer.ts`, `tests/helpers/ncb.ts` three times, `ncb-001`). Typed.
+- Typecheck (backend tests): five specs import `nodegx-client/src`, an ES module package, which `Node16` refuses from
+  a CommonJS spec (TS1479). `tsconfig.tests.json` is `NodeNext` now; that config only typechecks. Three untyped
+  `catch` results in two of those specs are typed.
+
 **Not done:** nothing stops the next new package doing this a third time. The CI install catches it, but only after the
 push, and it hides every other result while it is red.

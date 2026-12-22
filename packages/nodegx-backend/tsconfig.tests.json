@@ -28,8 +28,12 @@
     // points ts-jest at `<rootDir>/tsconfig.json`, so changing `module` there
     // changes how 157 specs are transformed at runtime. This file is read by
     // `--noEmit` and nothing else, so the blast radius is the gate itself.
-    "module": "Node16",
-    "moduleResolution": "node16",
+    //
+    // `NodeNext`, not `Node16` (P137-LOCKFILE, 2026-12-22): the same resolution, but it lets a CommonJS file import an ES
+    // module, as Node 22 does. Five specs import `nodegx-client/src`, whose package is `"type": "module"`; under
+    // `Node16` each was TS1479, about a require() that jest never makes.
+    "module": "NodeNext",
+    "moduleResolution": "nodenext",
 
     // The specs pull noodl-editor source in transitively (`judge.ts` ->
     // `starterAssetList`, `site-drive.ts` -> `siteTheme`), and that source is

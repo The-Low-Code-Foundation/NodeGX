@@ -217,7 +217,7 @@ describe('BOS-002 — a workflow a signed-in person can call', () => {
     const { c: ada } = await player('ada2');
     const mine = await ada.records('Score').create({ player: 'ada2-row', points: 50 });
     const { c: bob } = await player('bob');
-    const err = await bob.functions.call('set-score', { row: mine.id, points: 0 }).catch((e) => e);
+    const err = await bob.functions.call<never>('set-score', { row: mine.id, points: 0 }).catch((e: NodegxError) => e);
     expect(err).toBeInstanceOf(NodegxError);
     expect(err.status).toBe(400);
     expect(err.message).toMatch(/acted as the person who called the workflow/);
@@ -255,7 +255,7 @@ describe('BOS-002 — a workflow a signed-in person can call', () => {
 
   it('AC6: a workflow not marked callable is no door (404); a graph function still answers its own name', async () => {
     const { c } = await player('dee');
-    const err = await c.functions.call('nightly').catch((e) => e);
+    const err = await c.functions.call<never>('nightly').catch((e: NodegxError) => e);
     expect(err).toBeInstanceOf(NodegxError);
     expect(err.status).toBe(404);
     await expect(c.functions.call('echo-locked')).resolves.toEqual({});
