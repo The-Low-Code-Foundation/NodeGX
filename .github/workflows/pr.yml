@@ -272,7 +272,11 @@ jobs:
       # noodl-editor's `test` script starts a dev server, so they ran only on
       # developer machines. They are the gate on execution history, which is
       # exactly the code a run inspector depends on.
+      #
+      # `!cancelled()` (2026-12-22): a red package used to skip this step, and six editor files stayed red unseen
+      # behind the backend's failures. It runs whatever the step above says, and the job still fails.
       - run: npm run test:main
+        if: ${{ !cancelled() }}
 
       # RUN-004's last open criterion: the packaged app runs the backend service
       # under Electron's bundled Node (ELECTRON_RUN_AS_NODE), not the system
@@ -280,6 +284,7 @@ jobs:
       # and proves a record survives a full restart — so an Electron upgrade
       # that dropped `node:sqlite` could never reach users as silent data loss.
       - run: npm run check:persistence
+        if: ${{ !cancelled() }}
 
   build:
     name: Build (viewer + editor bundles)
