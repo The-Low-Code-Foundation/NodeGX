@@ -634,10 +634,10 @@ export class WorkflowEngine {
     // P138 × P139 (merged 2026-12-11): a called run that suspends on a `propose` step resumes as the same caller. Without
     // this the resumed run has no caller, and a record step falls back to the workflow's `ignorePrivacyRules` (true by
     // default): a person's call would finish as the app, past every rule. The snapshot keeps who called, never their
-    // session token (a proposal row is not a credential store), so a resumed record step that needs the person's
-    // session acts as nobody and is refused by the rules: it fails closed. Whether the decision should mint the caller a
-    // fresh session is ruling PR9 (phase-139 README).
-    const caller: RunCaller | undefined = opts.resume ? opts.resume.snapshot.caller : opts.caller;
+    // session token (a proposal row is not a credential store). P144 CHA-004: whoever carries a run on looks the caller
+    // up again and passes them, with a short sign-in, as `opts.caller`; without that a resumed record step acts as
+    // nobody and is refused by the rules.
+    const caller: RunCaller | undefined = opts.caller ?? opts.resume?.snapshot.caller;
 
     // P144 CHA-003: the request this run carries out, kept through its own checkpoints (it may pause, or be restarted).
     const finishing = opts.resume?.proposalId ?? cont?.checkpoint.proposalId;

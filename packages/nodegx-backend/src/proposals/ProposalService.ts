@@ -238,21 +238,22 @@ export class ProposalService {
     const remember = (executionId: string): Promise<void> => this.store.save(id, { resumedExecutionId: executionId }).catch(() => undefined);
 
     if (input.wait === false) {
-      const started = await new Promise<string | null>((resolve) => {
-        wf.resume(resume, source, (executionId) => resolve(executionId))
-          .then((r) => resolve(r.executionId || null))
-          .catch(() => resolve(null));
+      const started = await new Promise<{ executionId: string } | { why: string }>((resolve) => {
+        wf.resume(resume, source, (executionId) => resolve({ executionId }))
+          .then((r) => resolve(r.executionId ? { executionId: r.executionId } : { why: 'The decided run did not start.' }))
+          .catch((e) => resolve({ why: e instanceof Error ? e.message : String(e) }));
       });
-      if (!started) return fail('The decided run did not start.');
-      await remember(started);
-      return { proposal: { ...proposal, resumedExecutionId: started }, run: { executionId: started, started: true } };
+      if ('why' in started) return fail(started.why);
+      const { executionId } = started;
+      await remember(executionId);
+      return { proposal: { ...proposal, resumedExecutionId: executionId }, run: { executionId, started: true } };
     }
 
     let result: WorkflowRunResult;
     try {
       result = await wf.resume(resume, source);
     } catch (e) {
-      return fail(`The decided run did not start: ${e instanceof Error ? e.message : String(e)}`);
+      return fail(e instanceof Error ? e.message : String(e));
     }
     if (result.executionId) await remember(result.executionId);
     return { proposal: { ...proposal, ...(result.executionId ? { resumedExecutionId: result.executionId } : {}) }, run: result };

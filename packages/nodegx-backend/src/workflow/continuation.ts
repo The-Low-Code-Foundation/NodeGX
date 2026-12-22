@@ -31,7 +31,7 @@
  */
 
 import type { RunTriggerContext } from './WorkflowRunner';
-import type { StepOutcomeStatus, WorkflowDefinition, RunCaller } from './types';
+import type { KeptCaller, StepOutcomeStatus, WorkflowDefinition, RunCaller } from './types';
 
 /** Bumped when the snapshot's shape changes; a resume refuses a version it does not know, loudly. */
 export const RUN_SNAPSHOT_VERSION = 1;
@@ -69,7 +69,7 @@ export interface RunSnapshot {
    * P138 BOS-002: the person who called the run, so the resumed run acts as them (`WorkflowEngine`). Never their
    * session token: a proposal row is not a credential store.
    */
-  caller?: Omit<RunCaller, 'sessionToken'>;
+  caller?: KeptCaller;
   /** P144 CHA-003: the request whose approval this run carries out, so what comes of it is written on that request. */
   proposalId?: string;
   test?: boolean;
@@ -115,8 +115,8 @@ export function jsonSafe<T>(value: T): T {
 }
 
 /** A caller as a snapshot keeps them: everything but the sign-in. */
-export function keptCaller(caller: RunCaller): Omit<RunCaller, 'sessionToken'> {
-  const { sessionToken: _never, ...kept } = caller;
+export function keptCaller(caller: RunCaller): KeptCaller {
+  const { sessionToken: _never, signIn: _nor, ...kept } = caller;
   return kept;
 }
 

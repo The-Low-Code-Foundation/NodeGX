@@ -23,7 +23,7 @@ import type { ProposalStore } from '../proposals/ProposalStore';
 import { checkInputs } from '../workflow/callInputs';
 import { asksAPerson } from '../workflow/definitionWarnings';
 import { failureWords } from '../workflow/runSaid';
-import { sessionForActingKey } from './actingSession';
+import { runSignIn } from './callerSignIn';
 
 export type CallOutcome =
   /** It ran to its end: the value of its `return`, else its last step's output. */
@@ -93,7 +93,9 @@ export async function callWorkflow(deps: CallWorkflowDeps, principal: Principal,
 
 async function run(deps: CallWorkflowDeps, principal: Principal, def: WorkflowDefinition, call: WorkflowCall, body: unknown, askKey?: string): Promise<CallOutcome> {
   const { userId, roles } = callerOf(principal);
-  const acting = await sessionForActingKey(deps.facade, principal);
+  // An assistant or a key that stands for a person has no session: the run is given one when a step needs it, and
+  // another if it outlasts the minute (CHA-004). An assistant's is the person only (`actingSession.ts`).
+  const acting = principal.kind === 'apiKey' && userId ? runSignIn(deps.facade, userId, { asPerson: !!principal.connection }) : undefined;
   try {
     let email: string | undefined;
     let name: string | undefined;
@@ -106,13 +108,13 @@ async function run(deps: CallWorkflowDeps, principal: Principal, def: WorkflowDe
         // The run goes ahead without an email; a step that needs it says so.
       }
     }
-    const sessionToken = acting?.token || (principal.kind === 'user' ? call.sessionToken : undefined);
     const via = askedThrough(principal);
     const caller: RunCaller = {
       userId,
       roles,
       ...(email ? { email } : {}),
-      ...(sessionToken ? { sessionToken } : {}),
+      ...(acting ? { signIn: acting.signIn } : {}),
+      ...(principal.kind === 'user' && call.sessionToken ? { sessionToken: call.sessionToken } : {}),
       ...(name ? { name } : {}),
       ...(via ? { via } : {}),
       ...(askKey ? { askKey } : {}),
@@ -135,7 +137,7 @@ async function run(deps: CallWorkflowDeps, principal: Principal, def: WorkflowDe
       executionId
     };
   } finally {
-    if (acting) await acting.release();
+    if (acting) await acting.end();
   }
 }
 

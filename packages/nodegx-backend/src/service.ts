@@ -59,6 +59,7 @@ import { currentRequestScope } from './persistence/appendOnly';
 import { SystemUsers, SystemUserRequest, SystemUserResult } from './users/SystemUsers';
 import { SystemRoles, SystemRoleRequest, SystemRoleResult } from './roles/SystemRoles';
 import { APPROVER_ROLE, ensureProposalTable, ProposalStore } from './proposals/ProposalStore';
+import { runCallers } from './server/callerSignIn';
 import { carryLegacyCheckpoints } from './workflow/RunCheckpointStore';
 import { RoleStore } from './roles/RoleStore';
 import { TriggerSubsystem } from './triggers/TriggerSubsystem';
@@ -514,6 +515,8 @@ export class BackendService {
       backendName: this.options.backendName,
       // P139 PIL-001: a `propose` step's proposals are records (`_Proposal`), so they outlive the process.
       getProposals: () => (this.facade ? new ProposalStore(this.facade) : null),
+      // P144 CHA-004: a run that carries on does so as the person it was for, as they are now.
+      ...(this.facade && this.security ? { callers: runCallers({ facade: this.facade, security: this.security }) } : {}),
       // P142 DUR-001: a run outlives the process that started it. Its checkpoints sit beside the run history
       // (`run_checkpoints` in executions.sqlite / the Durable Object), never in the app's database (ruled 2026-12-12).
       ...(this.executions.runCheckpoints() ? { checkpoints: this.executions.runCheckpoints()! } : {})

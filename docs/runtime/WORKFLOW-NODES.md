@@ -1577,6 +1577,16 @@ carries on from here; its record names the run it finishes (`resumedFrom`).
   is in the audit trail (`proposal.decide`) like the decision.
 - **Not inside a reusable piece.** The run that started a piece waits for it in
   memory, so a `propose` step in a piece fails, saying to put it in the caller.
+- **A called workflow finishes as the person who called it, as they are when the
+  decision is made.** Their account and their roles are read again, and the run is
+  given a short sign-in of its own; none is stored with the proposal. If the
+  account was closed, or they may no longer call the workflow, nothing runs and
+  the proposal says why (`resumeError`). If a table's rules refuse them now, the
+  run stops at that step and the proposal's `outcome` says so. A run that pauses
+  on a long wait, or is carried on after a restart, is checked the same way.
+- What came of the decided run is kept on the proposal: `outcome.status` is
+  `done` (with `result`), `failed` (with `said`), `waiting-until` or
+  `waiting-for-approval`.
 
 ---
 

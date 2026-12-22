@@ -25,6 +25,7 @@ import type { StepExecContext, StepExecutor, StepExecResult } from '../StepExecu
 import { StepExecutionError, stepResult } from '../StepExecutor';
 import type { WorkflowRunner } from '../WorkflowRunner';
 import { isPlainObject, resolveValueDeep } from './values';
+import { sessionOf } from '../types';
 
 /** The operators a *Find records* condition may use: the condition language's names, each one the data routes run. */
 export const FIND_OPS = [
@@ -236,6 +237,7 @@ async function call(
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const svc = services(ctx.step.id);
   const asApp = ignoresPrivacyRules(ctx);
+  const session = asApp ? undefined : await sessionOf(ctx.caller);
   const send = async (runId?: string) => {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (svc.appId) headers['x-parse-application-id'] = svc.appId;
@@ -243,9 +245,9 @@ async function call(
       headers['x-parse-master-key'] = svc.masterKey;
       // HLT-023: the run header is honoured only beside the app's key, so a visitor's request is charged as one.
       if (runId) headers['x-nodegx-run'] = runId;
-    } else if (ctx.caller?.sessionToken) {
+    } else if (session) {
       // P138 BOS-002: as the person who called the run, so the tables' rules and a row's owner apply to them.
-      headers['x-parse-session-token'] = ctx.caller.sessionToken;
+      headers['x-parse-session-token'] = session;
     }
     // P115 HST-010: the backend's own transport when the host handed one (a Worker: in-process), else the global one.
     const res = await ((svc.fetch ?? globalThis.fetch) as unknown as Fetch)(svc.endpoint + path, {

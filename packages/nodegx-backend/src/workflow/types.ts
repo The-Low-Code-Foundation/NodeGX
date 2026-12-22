@@ -216,8 +216,14 @@ export interface RunCaller {
   userId: string;
   roles: string[];
   email?: string;
-  /** The session the record steps send: the caller's own, or one minted for a key bound to a person. */
+  /** The caller's own session, when they sent one: what the record and function steps act with. */
   sessionToken?: string;
+  /**
+   * P144 CHA-004: a session for the steps of a run that has none of the caller's (an assistant's, a bound key's, or a
+   * run that carries on after a decision or a wait), made when a step needs it (`server/callerSignIn.ts`). In process
+   * only: a stored run keeps neither.
+   */
+  signIn?: () => Promise<string>;
   /** P144 CHA-003: their username as it was when they asked, for the people who decide what they asked for. */
   name?: string;
   /** P144 CHA-003: what they asked through, when it was not the app itself. */
@@ -226,6 +232,20 @@ export interface RunCaller {
   askKey?: string;
   /** `functions.<id>.runAs: "system"`: the record steps act as the app, past the tables' rules. */
   asApp: boolean;
+}
+
+/** What a stored run keeps of its caller: who they are, never how they were signed in. */
+export type KeptCaller = Omit<RunCaller, 'sessionToken' | 'signIn'>;
+
+/** P144 CHA-004: looks a stored run's caller up again before it carries on. Throws, in a sentence, when it may not. */
+export interface RunCallers {
+  again(kept: KeptCaller, workflowId: string): Promise<{ caller: RunCaller; end: () => Promise<void> }>;
+}
+
+/** The session a step acts with as the caller, or undefined when it has nobody's. */
+export async function sessionOf(caller: RunCaller | undefined): Promise<string | undefined> {
+  if (!caller) return undefined;
+  return caller.signIn ? caller.signIn() : caller.sessionToken;
 }
 
 /** Engine-level outcome of a single run. */

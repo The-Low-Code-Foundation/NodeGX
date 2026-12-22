@@ -30,12 +30,12 @@ import type { ApiCallDefinition, ApiCallInput } from './apiCalls';
 import { WorkflowRegistry } from './WorkflowRegistry';
 import type { PieceRunner } from './steps/runWorkflow';
 import { buildRunPayload } from './runPayload';
-import type { RunCaller, WorkflowDefinition, WorkflowRunResult } from './types';
+import type { RunCaller, RunCallers, WorkflowDefinition, WorkflowRunResult } from './types';
 import type { ProposalStore } from '../proposals/ProposalStore';
 import { outcomeOf } from '../proposals/asked';
 import type { RequestOutcome } from '../proposals/asked';
 import { checkSnapshot } from './continuation';
-import type { RunResume } from './continuation';
+import type { RunResume, RunSnapshot } from './continuation';
 import type { RunCheckpoints, StoredCheckpoint } from './RunCheckpointStore';
 
 /** P142: how often the host is woken while a checkpointed run is running, to carry on one its process lost. */
@@ -63,6 +63,8 @@ export interface WorkflowSubsystemDeps {
   executor?: StepExecutor;
   /** P139 PIL-001: where `propose` steps keep their proposals (the record store; absent = the step fails, saying so). */
   getProposals?: () => ProposalStore | null;
+  /** P144 CHA-004: looks a run's caller up again when it carries on. Absent (some tests): it carries on as nobody. */
+  callers?: RunCallers;
   /** P142 DUR-001: where runs keep their checkpoints (the record store). Absent: runs are in memory, as in v1. */
   checkpoints?: RunCheckpoints;
 }
@@ -70,6 +72,18 @@ export interface WorkflowSubsystemDeps {
 export interface RunByIdResult {
   found: boolean;
   result?: WorkflowRunResult;
+}
+
+interface CarriedCaller {
+  caller?: RunCaller;
+  payload: Record<string, unknown>;
+  /** End the sign-in the run was given. */
+  end(): Promise<void>;
+}
+
+/** What a step may pick of its caller (`caller.id`, `caller.roles`, `caller.email`). */
+function callerForSteps(caller: RunCaller): Record<string, unknown> {
+  return { id: caller.userId || null, roles: caller.roles, email: caller.email ?? null };
 }
 
 export class WorkflowSubsystem {
@@ -91,9 +105,11 @@ export class WorkflowSubsystem {
   private poke: (() => void) | null = null;
   private stopped = false;
   private readonly getProposals: () => ProposalStore | null;
+  private readonly callers: RunCallers | null;
 
   constructor(deps: WorkflowSubsystemDeps) {
     this.getProposals = deps.getProposals ?? (() => null);
+    this.callers = deps.callers ?? null;
     this.checkpoints = deps.checkpoints ?? null;
     this.executions = deps.executions;
     this.apiCalls = new ApiCallRegistry(deps.dataDir);
@@ -202,7 +218,7 @@ export class WorkflowSubsystem {
     call: { body: unknown; caller: RunCaller; source: string; requestId?: string }
   ): Promise<WorkflowRunResult> {
     const payload = buildRunPayload({ type: 'webhook', body: call.body });
-    payload.caller = { id: call.caller.userId || null, roles: call.caller.roles, email: call.caller.email ?? null };
+    payload.caller = callerForSteps(call.caller);
     return this.engine.run(def, {
       trigger: { type: 'webhook', source: call.source, requestId: call.requestId, ...(call.caller.userId ? { callerUserId: call.caller.userId } : {}) },
       payload,
@@ -375,6 +391,20 @@ export class WorkflowSubsystem {
       this.carrying.delete(cp.executionId);
       return null;
     }
+    let as: CarriedCaller;
+    try {
+      as = await this.callerAgain(snap);
+    } catch (e) {
+      // P144 CHA-004: whoever it was for may no longer do it. It stops here, and its record and request say why.
+      const said = e instanceof Error ? e.message : String(e);
+      this.executions.markInterrupted(cp.executionId, said);
+      await this.checkpoints?.remove(cp.executionId);
+      this.waiting.delete(cp.executionId);
+      if (snap.proposalId) await this.recordOutcome(snap.proposalId, { status: 'failed', said, at: new Date().toISOString() });
+      this.carrying.delete(cp.executionId);
+      this.arm();
+      return null;
+    }
     try {
       return await this.carryingOut(snap.proposalId, () => this.engine.run(snap.definition, {
         trigger: {
@@ -382,16 +412,27 @@ export class WorkflowSubsystem {
           ...(snap.trigger.source ? { source: snap.trigger.source } : {}),
           ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {})
         },
-        payload: snap.payload,
+        payload: as.payload,
         continueRun: { checkpoint: snap, cause },
         startedByApp: snap.startedByApp,
-        ...(snap.caller ? { caller: snap.caller } : {}),
+        ...(as.caller ? { caller: as.caller } : {}),
         ...(snap.test ? { test: true } : {}),
         ...(snap.stopAfter ? { stopAfter: snap.stopAfter } : {})
       }));
     } finally {
+      await as.end();
       this.carrying.delete(cp.executionId);
     }
+  }
+
+  /**
+   * P144 CHA-004: who a stored run carries on as: its caller as they are now, with a sign-in of its own, and the
+   * payload saying the same of them. Throws when they may no longer do it. A run nobody called has no caller.
+   */
+  private async callerAgain(snap: RunSnapshot): Promise<CarriedCaller> {
+    if (!snap.caller || !this.callers) return { payload: snap.payload, ...(snap.caller ? { caller: snap.caller } : {}), end: async () => undefined };
+    const { caller, end } = await this.callers.again(snap.caller, snap.definition.id);
+    return { caller, end, payload: { ...snap.payload, caller: callerForSteps(caller) } };
   }
 
   /** P142: the runs waiting on a long wait, soonest first (the dashboard and the tests read it). */
@@ -441,14 +482,21 @@ export class WorkflowSubsystem {
    */
   resume(resume: RunResume, source: string, onStarted?: (executionId: string) => void): Promise<WorkflowRunResult> {
     const snap = resume.snapshot;
-    return this.carryingOut(resume.proposalId, () => this.engine.run(snap.definition, {
-      trigger: { type: snap.trigger.type, source, ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {}), ...(onStarted ? { onStarted } : {}) },
-      payload: snap.payload,
-      resume,
-      startedByApp: snap.startedByApp,
-      ...(snap.caller ? { caller: snap.caller } : {}),
-      ...(snap.test ? { test: true } : {})
-    }));
+    return this.carryingOut(resume.proposalId, async () => {
+      const as = await this.callerAgain(snap);
+      try {
+        return await this.engine.run(snap.definition, {
+          trigger: { type: snap.trigger.type, source, ...(snap.trigger.triggerId ? { triggerId: snap.trigger.triggerId } : {}), ...(onStarted ? { onStarted } : {}) },
+          payload: as.payload,
+          resume,
+          startedByApp: snap.startedByApp,
+          ...(as.caller ? { caller: as.caller } : {}),
+          ...(snap.test ? { test: true } : {})
+        });
+      } finally {
+        await as.end();
+      }
+    });
   }
 
   /**

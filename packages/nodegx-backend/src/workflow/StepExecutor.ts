@@ -23,6 +23,7 @@ import { invokeWithRetryPolicy, retryPolicyActive } from './steps/retryPolicy';
 import type { WorkflowRunner } from './WorkflowRunner';
 import type { WorkflowDefinition, WorkflowStep, RunCaller } from './types';
 import type { RunSnapshot } from './continuation';
+import { sessionOf } from './types';
 
 /** Everything a step executor is handed for one step. */
 export interface StepExecContext {
@@ -272,10 +273,10 @@ export async function invokeCloudFunction(
   }
 
   // P138 BOS-002: a function step in a called run sees the caller signed in, as their own call to it would.
-  const asCaller = caller && !caller.asApp && caller.sessionToken;
+  const session = caller?.asApp ? undefined : await sessionOf(caller);
   const response = await runner.invokeFunction(name, {
     body: JSON.stringify(input),
-    headers: asCaller ? { 'x-parse-session-token': caller.sessionToken } : {},
+    headers: session ? { 'x-parse-session-token': session } : {},
     ...(startedByApp || caller?.asApp ? { startedByApp: true } : {})
   });
 
