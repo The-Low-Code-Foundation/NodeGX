@@ -39,6 +39,10 @@ export function finishCases(where: string, get: () => Target, shop: () => Shop, 
       later = await askAs('eve', 'L-1', 'refund-later');
       laterGone = await askAs('fay', 'L-2', 'refund-later');
       for (const one of [later, laterGone]) expect((await decide(one.requestId, { decision: 'approve' })).json.run.status).toBe('waiting');
+      // One asker's account is closed while the run waits. Here and not in the case that reads it: on a slow machine the
+      // minute is over by then. The run is seen to be waiting still, or that case would grade nothing.
+      await app.must('PUT', `/admin/users/${laterGone.who.objectId}`, { disabled: true });
+      expect((await app.must('GET', `/proposals/${laterGone.requestId}`)).proposal.outcome.status).toBe('waiting-until');
       const r = await later.claude.call('check_request', { requestId: later.requestId });
       expect(r.structured?.outcome.status).toBe('waiting-until');
       expect(await shop().refunds('L-1')).toEqual([]);
@@ -132,7 +136,6 @@ export function finishCases(where: string, get: () => Target, shop: () => Shop, 
     });
 
     it('a run that pauses again carries on with a new sign-in, and stops if the asker lost the right meanwhile', async () => {
-      await app.must('PUT', `/admin/users/${laterGone.who.objectId}`, { disabled: true });
       const outcome = async (id: string) => (await app.must('GET', `/proposals/${id}`)).proposal.outcome;
       for (let i = 0; i < 100 && ((await outcome(later.requestId)).status === 'waiting-until' || (await outcome(laterGone.requestId)).status === 'waiting-until'); i++) {
         await new Promise((r) => setTimeout(r, 1000));

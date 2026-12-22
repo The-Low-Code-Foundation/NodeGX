@@ -114,6 +114,24 @@ you gave those parameters types and marked some required (the *Parameter Types*
 group on the node), the client sees that — which is the difference between a
 model guessing at your function and calling it correctly first time.
 
+### What each tool says about itself
+
+A chat app decides from these when to ask its person before a call. They describe
+a tool. They do not decide what it may do: the backend does that on every call.
+
+| tool | only reads | may destroy | reaches outside the app |
+|---|---|---|---|
+| `_find`, `_get`, `check_request` | yes | no | no |
+| `_create` | no | no | no |
+| `_update` | no | yes, it overwrites | no |
+| a workflow that asks a person before it does anything | no | no | no |
+| any other workflow, and every function | no | it may | it may |
+
+A tool also has a title, says what a list contains, and declares the shape of its
+answer (except a function's, which its author decides). A name is 64 characters
+at most: a longer one is cut and given a short mark that stays the same, and the
+tool's description has the full name.
+
 ### Workflows are tools too
 
 A backend workflow marked `callable` is listed beside the functions, by the same

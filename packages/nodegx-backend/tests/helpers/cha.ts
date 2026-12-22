@@ -45,6 +45,7 @@ export interface Tool {
   name: string;
   description: string;
   inputSchema: { properties?: Record<string, any>; required?: string[] };
+  outputSchema?: { type: string; properties?: Record<string, any>; required?: string[] };
   annotations?: Record<string, unknown>;
   title?: string;
 }

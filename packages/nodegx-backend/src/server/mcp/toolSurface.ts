@@ -74,9 +74,13 @@ export type ToolTarget =
 
 export interface McpTool {
   name: string;
+  /** P144 CHA-006: what a person reads where the chat app shows the tool. */
+  title: string;
   description: string;
   inputSchema: JsonSchemaObject;
   target: ToolTarget;
+  /** P144 CHA-002, for a workflow: see {@link WorkflowOnSurface.asks}. */
+  asks?: 'first' | 'part';
 }
 
 /** One column as the schema manager reports it. Only these two fields are read here. */
@@ -96,6 +100,8 @@ export interface FunctionOnSurface {
    * every function written before that task — see {@link functionInputSchema}.
    */
   params: { name: string; type: string; required: boolean; default?: unknown }[];
+  /** What a person calls it, when it has a name of its own beside the one it is called by. */
+  title?: string;
   /** P109 ISL-042 (R10): what the author wrote on the cloud component, when the bundle carries it. */
   description?: string;
 }
@@ -129,7 +135,64 @@ export interface ToolSurface {
 }
 
 /** MCP tool names: letters, digits, underscore, hyphen. */
-const TOOL_NAME_OK = /^[A-Za-z0-9_-]{1,120}$/;
+const TOOL_NAME_OK = /^[A-Za-z0-9_-]+$/;
+
+/** P144 CHA-006: "MCP tool names must not exceed 64 characters" (Anthropic's directory policy 5.C, read 2026-12-22). */
+export const TOOL_NAME_MAX = 64;
+
+/**
+ * A name that fits. A longer one is cut and given a mark worked out from the whole of it, so it is the same on every
+ * request and two that begin alike stay two; what it does (`_find`) is kept. Its description has the full name.
+ */
+export function toolName(base: string, suffix = ''): string {
+  if (base.length + suffix.length <= TOOL_NAME_MAX) return base + suffix;
+  let mark = 0x811c9dc5; // FNV-1a: the surface is pure, and the same on Node and on a Worker.
+  for (let i = 0; i < base.length; i++) mark = Math.imul(mark ^ base.charCodeAt(i), 0x01000193) >>> 0;
+  return `${base.slice(0, TOOL_NAME_MAX - suffix.length - 9)}_${mark.toString(16).padStart(8, '0')}${suffix}`;
+}
+
+/**
+ * P144 CHA-006 — what a chat app is told about a tool before it is called, every hint said outright: ChatGPT asks for
+ * all three as true or false and treats a tool without them as one that writes; Claude asks for a title and the hint
+ * that applies. They only shape what the chat app asks its person. What a caller may do is decided here, as ever.
+ *
+ * - Reading a table, and `check_request`, change nothing.
+ * - Adding a row destroys nothing. Changing one overwrites what was there.
+ * - A workflow that asks a person before it does anything only writes the request down.
+ * - Any other workflow, and every function, may do anything for all the backend knows, and says the most it could do.
+ */
+export function annotationsOf(tool: McpTool): { title: string; readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean } {
+  const { target } = tool;
+  const anything = target.kind === 'function' || (target.kind === 'workflow' && tool.asks !== 'first');
+  return {
+    title: tool.title,
+    readOnlyHint: !changesThings(tool),
+    destructiveHint: anything || (target.kind === 'collection' && target.op === 'update'),
+    openWorldHint: anything
+  };
+}
+
+/** What `structuredContent` always holds, where the backend knows: a function answers what its author wrote. */
+export function outputSchemaOf(tool: McpTool): JsonSchemaObject | undefined {
+  const { target } = tool;
+  if (target.kind === 'function') return undefined;
+  if (target.kind === 'requests') return { type: 'object', properties: {}, additionalProperties: true };
+  if (target.kind === 'workflow') {
+    return {
+      type: 'object',
+      properties: { status: { type: 'string', enum: ['done', 'waiting-for-approval', 'waiting-until'], description: 'Only "done" means it has been carried out.' } },
+      required: ['status'],
+      additionalProperties: true
+    };
+  }
+  if (target.op === 'find') {
+    return { type: 'object', properties: { results: { type: 'array', items: { type: 'object' } } }, required: ['results'], additionalProperties: true };
+  }
+  return { type: 'object', properties: { objectId: { type: 'string' } }, required: ['objectId'], additionalProperties: true };
+}
+
+/** A list says what is in it, or a chat app may refuse the tool. Nothing here records that, so it says "anything". */
+const LIST = { type: 'array', items: {} };
 
 /**
  * A declared parameter type → JSON Schema.
@@ -151,7 +214,7 @@ function paramSchema(type: string): Record<string, unknown> {
     case 'object':
       return { type: 'object' };
     case 'array':
-      return { type: 'array' };
+      return { ...LIST };
     case 'date':
       return { type: 'string', format: 'date-time' };
     default:
@@ -171,7 +234,7 @@ function columnSchema(column: SchemaColumn): Record<string, unknown> {
     case 'Date':
       return { type: 'string', format: 'date-time' };
     case 'Array':
-      return { type: 'array' };
+      return { ...LIST };
     case 'Object':
       return { type: 'object' };
     case 'Pointer':
@@ -240,7 +303,8 @@ function collectionTools(collection: string, columns: SchemaColumn[], may: (op: 
 
   if (may('find')) {
     tools.push({
-      name: `${collection}_find`,
+      name: toolName(collection, '_find'),
+      title: `Find in ${collection}`,
       description: `Find rows in the "${collection}" collection of this NodeGX backend.${fieldList}`,
       inputSchema: {
         type: 'object',
@@ -261,7 +325,8 @@ function collectionTools(collection: string, columns: SchemaColumn[], may: (op: 
   }
   if (may('get')) {
     tools.push({
-      name: `${collection}_get`,
+      name: toolName(collection, '_get'),
+      title: `Read one from ${collection}`,
       description: `Read one row of "${collection}" by its objectId.`,
       inputSchema: {
         type: 'object',
@@ -274,7 +339,8 @@ function collectionTools(collection: string, columns: SchemaColumn[], may: (op: 
   }
   if (may('create')) {
     tools.push({
-      name: `${collection}_create`,
+      name: toolName(collection, '_create'),
+      title: `Add to ${collection}`,
       description: `Add a row to "${collection}".${fieldList}`,
       inputSchema: { type: 'object', properties: writableSchema(columns), additionalProperties: true },
       target: { kind: 'collection', collection, op: 'create' }
@@ -282,7 +348,8 @@ function collectionTools(collection: string, columns: SchemaColumn[], may: (op: 
   }
   if (may('update')) {
     tools.push({
-      name: `${collection}_update`,
+      name: toolName(collection, '_update'),
+      title: `Change one in ${collection}`,
       description: `Change fields on one row of "${collection}". Only the fields you send are written.`,
       inputSchema: {
         type: 'object',
@@ -350,7 +417,8 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
     add({
       // DEF-045: a folder'd function's name carries a slash, which a tool name
       // may not hold.
-      name: fn.name.replace(/\//g, '__'),
+      name: toolName(fn.name.replace(/\//g, '__')),
+      title: fn.title || fn.name,
       description: describeFunction(fn),
       inputSchema: functionInputSchema(fn),
       target: { kind: 'function', functionName: fn.name }
@@ -362,10 +430,12 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
   for (const wf of [...workflows].sort((a, b) => a.name.localeCompare(b.name))) {
     if (!checkFunctionCall(config, principal, wf.name, false).allowed) continue;
     add({
-      name: wf.name,
+      name: toolName(wf.name),
+      title: wf.title || wf.name,
       description: describeWorkflow(wf),
       inputSchema: functionInputSchema(wf),
-      target: { kind: 'workflow', functionName: wf.name }
+      target: { kind: 'workflow', functionName: wf.name },
+      ...(wf.asks ? { asks: wf.asks } : {})
     });
   }
 
@@ -446,6 +516,7 @@ export const CHECK_REQUEST = 'check_request';
 function checkRequestTool(): McpTool {
   return {
     name: CHECK_REQUEST,
+    title: 'See what was decided',
     description:
       'See what became of something you asked for that waits for a person: whether it was approved or rejected, their note, and ' +
       'the result. Give the requestId from the answer you got, or nothing for the latest ones. It cannot approve anything.',

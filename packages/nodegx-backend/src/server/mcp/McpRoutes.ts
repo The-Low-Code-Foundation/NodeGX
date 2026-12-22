@@ -78,7 +78,7 @@ import type { WorkflowSubsystem } from '../../workflow/WorkflowSubsystem';
 import type { WorkflowDefinition } from '../../workflow/types';
 import type { ProposalStore } from '../../proposals/ProposalStore';
 import { askedBy, askedView } from '../../proposals/asked';
-import { buildToolSurface, CHECK_REQUEST, type FunctionOnSurface, type McpTool, type SchemaColumn, type WorkflowOnSurface } from './toolSurface';
+import { annotationsOf, buildToolSurface, CHECK_REQUEST, outputSchemaOf, type FunctionOnSurface, type McpTool, type SchemaColumn, type WorkflowOnSurface } from './toolSurface';
 
 // CWF-014's contract reader, through the same alias WorkflowRunner uses. The
 // function tool's input schema IS the Request node's declared contract, and
@@ -307,6 +307,7 @@ export class McpRoutes {
       .filter((def) => def.callable === true && !this.deps.getRunner()?.hasFunction(def.id))
       .map((def) => ({
         name: def.id,
+        title: def.name,
         params: inputSpecs(def),
         description: def.description || def.name,
         ...(asksAPerson(def) ? { asks: actsBeforeAsking(def, (id) => registry.get(id)).length ? ('part' as const) : ('first' as const) } : {})
@@ -658,7 +659,15 @@ function error(id: string | number | null, code: number, message: string): JsonR
 
 /** A tool as the wire carries it — `target` is ours and stays here. */
 function publicShape(tool: McpTool): Record<string, unknown> {
-  return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
+  const outputSchema = outputSchemaOf(tool);
+  return {
+    name: tool.name,
+    title: tool.title,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    ...(outputSchema ? { outputSchema } : {}),
+    annotations: annotationsOf(tool)
+  };
 }
 
 /**

@@ -14,6 +14,7 @@ import { decideCases } from './helpers/cha-cases-decide';
 import { finishCases } from './helpers/cha-cases-finish';
 import { openCases } from './helpers/cha-cases-open';
 import { requestCases } from './helpers/cha-cases-request';
+import { ruleCases } from './helpers/cha-cases-rules';
 import { workflowCases } from './helpers/cha-cases-workflow';
 import { openShop, type Shop } from './helpers/cha-refund';
 import { NCB_POLICY, nodeTarget, type Target } from './helpers/ncb';
@@ -38,6 +39,7 @@ describe('the shop', () => {
   workflowCases('Node', () => node.target, () => shop);
   requestCases('Node', () => node.target, () => shop);
   decideCases('Node', () => node.target, () => shop);
+  ruleCases('Node', () => node.target, () => shop);
   finishCases('Node', () => node.target, () => shop, () => node.restart());
 
   it('CHA-003: two copies of one request that overlap still make one (the store made slow, so they do overlap)', async () => {
