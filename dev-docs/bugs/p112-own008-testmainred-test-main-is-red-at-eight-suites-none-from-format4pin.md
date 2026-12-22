@@ -1,7 +1,8 @@
 ---
 id: P112-OWN008-TESTMAINRED
 title: "`npm run test:main` is red at 8 suites (19 tests of 9,575) on 2026-10-18; none read the FORMAT4PIN change, and each needs its own row when it is taken"
-status: open
+status: fixed
+commit: ee67d46d3
 severity: medium
 area: "editor / `tests-unit` gates (`test:main`, a PR CI gate nothing watches locally)"
 found: P112 OWN-008 s4, 2026-10-18 (the sweep the FORMAT4PIN handoff asked for before claiming it)
@@ -47,3 +48,16 @@ say whose it was.
 `hls009RecentProjectsCardinality` and `hlt-013/libraryDocs` from the first table are green now.
 
 2026-12-11 (n2-kit-mcp-bugs worktree, backend-first b5241e958 + n2): `hlt-021/viewerPort` red again in a full `test:main` ("a call after the bind sees the bind": expected 60123, received 0), green alone twice and green in a 7-file run at the base. Still intermittent; still not replayed in order.
+
+## 2026-12-22 — the last four suites, and two that are red only on CI: ee67d46d3
+
+| suite | cause | action |
+|---|---|---|
+| `el-009/kit-renders-on-page-three` | the render harness never learned that an unnamed Router is Main | CI1222-RENDERUNNAMED, fixed; the fixture's texts got a margin for the newer edge check |
+| `vfn-011/drift-gate` | the bench never got P107-C149 | CI1222-BENCHSIGNAL, fixed |
+| `exp-013/exportBadge`, `exp-013/codeExportModal` | 130 of 130 export | no ruling needed: EXP-011 §79 had already given the notice its "All N nodes" wording; the tests follow it |
+| `nsp-021/hierarchy` (CI only) | `templates/nightbook` is generated and not in git | that arm runs where the folder exists |
+| `fb-005/share-template-form` (CI only) | the platform repository is not on a runner | N2-FB005SIBLING |
+
+Each file is green here on its own; the full `test:main` was not run again on this Mac. `hlt-021/viewerPort` was seen red
+now and then and is not explained; if it comes back it needs its own row.

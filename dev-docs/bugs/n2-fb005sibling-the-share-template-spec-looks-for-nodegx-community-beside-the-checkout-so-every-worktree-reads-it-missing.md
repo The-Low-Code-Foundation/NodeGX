@@ -1,7 +1,8 @@
 ---
 id: N2-FB005SIBLING
 title: FB-005 T5 looks for nodegx-community beside the checkout, so in every worktree it reads "missing" and 5 cases go red
-status: open
+status: fixed
+commit: ee67d46d3
 phase: P80
 severity: low
 area: packages/noodl-editor / tests-unit/fb-005/share-template-form.test.ts (`MIGRATION`, five levels up from the spec)
@@ -18,3 +19,6 @@ Reversible fix: resolve the sibling from the main working tree (`git rev-parse -
 parent) or an env var (`NODEGX_COMMUNITY_DIR`), falling back to today's path. Or `make-worktree.sh` could link
 `OpenNoodl-worktrees/nodegx-community` to the real one once (outside the repo, so only on this machine). Not done
 here: neither is a kit bug.
+
+Fixed 2026-12-22 at ee67d46d3: the spec looks beside the main checkout (`git rev-parse --git-common-dir`), or where `NODEGX_COMMUNITY_DIR` says.
+On CI, which never has that repository, the five comparisons are skipped with a warning; elsewhere a missing checkout is still red.
