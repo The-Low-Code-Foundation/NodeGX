@@ -158,7 +158,7 @@ No browser code. 4–6 sessions, judged on a real app before S2 opens. [P137 REA
 `claude/chat-approvals-d851ab` (not merged):** the owner asks Claude or ChatGPT for something, the app writes the request
 down and stops, and the owner approves on the app's own page, outside the chat. A signed-in assistant may change nothing
 until the owner opens each table, function or workflow; an API key approves only if the owner ticked "may approve" when
-making it (*"Yes, both"*). Six steps; `@nodegx/backend` 0.1.8 holds the chat sign-in and **must not be published without
+making it (*"Yes, both"*). All six steps are built and tested on Node and a local Worker; `@nodegx/backend` 0.1.8 holds the chat sign-in and **must not be published without
 step 1**. The live test with claude.ai and ChatGPT comes after and waits on Richard.
 [P144 README](tasks/phase-144-approvals-from-a-chat-app/README.md).
 
