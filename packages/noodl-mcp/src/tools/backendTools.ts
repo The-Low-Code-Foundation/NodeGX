@@ -1830,6 +1830,12 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         'Plain code may call it: POST /functions/<id> (@nodegx/client functions.call), as the signed-in caller under ' +
           "functions.<id> in nodegx.security.json; answers its return. Server logic plain code calls: prefer it to a graph function"
       ),
+    // P144 CHA-002
+    description: z.string().optional().describe('What it does, in a sentence: what an assistant reads before it calls it'),
+    inputs: z
+      .array(z.object({ name: z.string(), type: z.string().optional(), required: z.boolean().optional(), default: z.unknown().optional() }))
+      .optional()
+      .describe('What a caller fills, checked before the first step. type: string, number, boolean, object, array, date'),
     steps: z.array(workflowStep).describe('The step DAG (must be acyclic; every edge target must exist)')
   };
 

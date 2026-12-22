@@ -102,6 +102,8 @@ export function projectWorkflow(w: WorkflowDefinition | ProjectWorkflow): Projec
     stepTimeoutMs: m.stepTimeoutMs,
     ignorePrivacyRules: m.ignorePrivacyRules,
     callable: m.callable,
+    description: m.description,
+    inputs: m.inputs,
     steps: m.steps
   }) as ProjectWorkflow;
 }

@@ -155,6 +155,8 @@ export class WorkflowRegistry {
       stepTimeoutMs: input.stepTimeoutMs,
       ignorePrivacyRules: input.ignorePrivacyRules,
       callable: input.callable,
+      description: input.description,
+      inputs: input.inputs,
       steps: input.steps || [],
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now

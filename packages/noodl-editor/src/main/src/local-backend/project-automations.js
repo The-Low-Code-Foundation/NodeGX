@@ -41,6 +41,8 @@ function projectWorkflow(w) {
     stepTimeoutMs: w.stepTimeoutMs,
     ignorePrivacyRules: w.ignorePrivacyRules,
     callable: w.callable, // P138 BOS-002
+    description: w.description, // P144 CHA-002
+    inputs: w.inputs,
     steps: w.steps
   });
 }

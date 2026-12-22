@@ -66,7 +66,9 @@ export interface JsonSchemaObject {
 /** What a tool DOES, resolved once so dispatch is a lookup and never a re-parse of the name. */
 export type ToolTarget =
   | { kind: 'collection'; collection: string; op: 'find' | 'get' | 'create' | 'update' }
-  | { kind: 'function'; functionName: string };
+  | { kind: 'function'; functionName: string }
+  /** P144 CHA-002: a workflow marked callable, ruled by `functions.<id>` as a function is. */
+  | { kind: 'workflow'; functionName: string };
 
 export interface McpTool {
   name: string;
@@ -96,6 +98,12 @@ export interface FunctionOnSurface {
   description?: string;
 }
 
+/** P144 CHA-002: a callable workflow, described as a function is, and what its caller should know about approval. */
+export interface WorkflowOnSurface extends Omit<FunctionOnSurface, 'allowNoAuth'> {
+  /** `first`: a person approves before it does anything. `part`: a person approves some of it. Absent: nobody is asked. */
+  asks?: 'first' | 'part';
+}
+
 export interface SurfaceInputs {
   config: SecurityConfig;
   principal: Principal;
@@ -104,6 +112,7 @@ export interface SurfaceInputs {
   /** Columns per collection, for the generated schemas. Absent = no column detail. */
   columnsOf: (collection: string) => SchemaColumn[];
   functions: FunctionOnSurface[];
+  workflows?: WorkflowOnSurface[];
 }
 
 export interface ToolSurface {
@@ -203,7 +212,7 @@ function writableSchema(columns: SchemaColumn[]): Record<string, unknown> {
  * commonest case. `additionalProperties: true` is the truthful description of
  * "this function reads its body and has not said what it expects".
  */
-export function functionInputSchema(fn: FunctionOnSurface): JsonSchemaObject {
+export function functionInputSchema(fn: Pick<FunctionOnSurface, 'params'>): JsonSchemaObject {
   if (fn.params.length === 0) {
     return { type: 'object', properties: {}, additionalProperties: true };
   }
@@ -297,7 +306,7 @@ function collectionTools(collection: string, columns: SchemaColumn[], may: (op: 
  * have to start one to do it.
  */
 export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
-  const { config, principal, collections, columnsOf, functions } = inputs;
+  const { config, principal, collections, columnsOf, functions, workflows = [] } = inputs;
   const tools: McpTool[] = [];
   const taken = new Set<string>();
   const skipped: string[] = [];
@@ -340,6 +349,18 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
     });
   }
 
+  // The same call rule as a function's. A workflow has no "Allow Unauthenticated" of its own, so it needs somebody
+  // signed in unless its rule says otherwise, exactly as over HTTP.
+  for (const wf of [...workflows].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!checkFunctionCall(config, principal, wf.name, false).allowed) continue;
+    add({
+      name: wf.name,
+      description: describeWorkflow(wf),
+      inputSchema: functionInputSchema(wf),
+      target: { kind: 'workflow', functionName: wf.name }
+    });
+  }
+
   return { tools, instructions: isAssistant(principal) ? instructionsForAssistant(tools, skipped) : instructionsFor(tools, skipped) };
 }
 
@@ -355,10 +376,28 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
  * description" is the one answer guaranteed to be useless.
  */
 function describeFunction(fn: FunctionOnSurface): string {
+  return `${fn.description ? sentence(fn.description) : `Run the cloud function "${fn.name}" on this NodeGX backend.`}${takes(fn)}`;
+}
+
+function sentence(words: string): string {
+  return /[.!?]$/.test(words) ? words : words + '.';
+}
+
+function takes(fn: Pick<FunctionOnSurface, 'params'>): string {
   const named = fn.params.filter((p) => p.name).map((p) => (p.required && p.default === undefined ? `${p.name} (required)` : p.name));
-  const takes = named.length > 0 ? ` Takes: ${named.join(', ')}.` : '';
-  if (fn.description) return `${/[.!?]$/.test(fn.description) ? fn.description : fn.description + '.'}${takes}`;
-  return `Run the cloud function "${fn.name}" on this NodeGX backend.${takes}`;
+  return named.length > 0 ? ` Takes: ${named.join(', ')}.` : '';
+}
+
+/** What it does, and whether calling it does it: an assistant that thinks it has, tells the person it has. */
+function describeWorkflow(wf: WorkflowOnSurface): string {
+  const what = wf.description ? sentence(wf.description) : `Run the workflow "${wf.name}" on this NodeGX backend.`;
+  const asks =
+    wf.asks === 'first'
+      ? ' This writes a request down for a person to approve in the app. Calling it does not carry it out.'
+      : wf.asks === 'part'
+        ? ' Some of what it does waits for a person to approve it in the app; the answer says when it is waiting.'
+        : '';
+  return `${what}${asks}${takes(wf)}`;
 }
 
 function instructionsFor(tools: McpTool[], skipped: string[]): string {
@@ -390,9 +429,9 @@ function notListed(skipped: string[]): string[] {
     : [`Not listed, because the name could not be used as a tool name or collided with another: ${skipped.join(', ')}.`];
 }
 
-/** Does this tool change anything? A function may, for all the backend knows, so it counts as one that does. */
+/** Does this tool change anything? A function or a workflow may, for all the backend knows, so it counts as one. */
 export function changesThings(tool: McpTool): boolean {
-  return tool.target.kind === 'function' || tool.target.op === 'create' || tool.target.op === 'update';
+  return tool.target.kind !== 'collection' || tool.target.op === 'create' || tool.target.op === 'update';
 }
 
 /**

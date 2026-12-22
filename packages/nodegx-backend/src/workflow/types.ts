@@ -168,9 +168,22 @@ export interface WorkflowDefinition {
    * run's `return`, as `{ result }`. A graph function with the same name is refused at write time, both ways.
    */
   callable?: boolean;
+  /** P144 CHA-002: what it does, in a sentence. What an assistant reads before it calls it. */
+  description?: string;
+  /** P144 CHA-002: what a caller fills, checked before the first step. Absent = the body goes in unchecked. */
+  inputs?: WorkflowInputSpec[];
   steps: WorkflowStep[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** One thing a caller fills, declared as a cloud function's Request node declares it (`workflow/callInputs.ts`). */
+export interface WorkflowInputSpec {
+  name: string;
+  /** string, number, boolean, object, array, date, or `*` (anything, the default). */
+  type?: string;
+  required?: boolean;
+  default?: unknown;
 }
 
 /** Input accepted by the registry's upsert — timestamps are registry-owned. */
@@ -183,6 +196,8 @@ export interface WorkflowInput {
   stepTimeoutMs?: number;
   ignorePrivacyRules?: boolean;
   callable?: boolean;
+  description?: string;
+  inputs?: WorkflowInputSpec[];
   steps: WorkflowStep[];
 }
 

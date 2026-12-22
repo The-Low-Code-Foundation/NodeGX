@@ -51,6 +51,7 @@ import type {
   RunCaller
 } from './types';
 import type { RunTriggerContext } from './WorkflowRunner';
+import { validateInputs } from './callInputs';
 import { jsonSafe, RUN_SNAPSHOT_VERSION } from './continuation';
 import type { RunContinue, RunResume, RunSnapshot } from './continuation';
 import type { RunCheckpoints } from './RunCheckpointStore';
@@ -209,6 +210,8 @@ export function validateWorkflowDefinition(def: WorkflowDefinition): string[] {
         `set "runAs": "system" on functions.${def.id} in nodegx.security.json; or leave ignorePrivacyRules out`
     );
   }
+  if (def.description !== undefined && typeof def.description !== 'string') errors.push('description must be a sentence');
+  errors.push(...validateInputs(def.inputs));
   if (def.ignorePrivacyRules !== undefined && typeof def.ignorePrivacyRules !== 'boolean') {
     errors.push('ignorePrivacyRules must be true or false');
   }

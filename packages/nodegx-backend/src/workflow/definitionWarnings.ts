@@ -149,6 +149,25 @@ export function assistantActionWarnings(
   getWorkflow: (id: string) => Pick<WorkflowDefinition, 'entry' | 'steps'> | null | undefined
 ): string[] {
   if (!def || !def.callable || !Array.isArray(def.steps) || rules?.functions?.[def.id]?.assistants !== true) return [];
+  const found = actsBeforeAsking(def, getWorkflow);
+  if (found.length === 0) return [];
+  return [
+    `"${def.id}" is open to assistants, and it acts before any person has approved: step ${found.join('; step ')}. An ` +
+      'assistant that calls it makes that happen at once. To ask a person first, put a Propose step before it; to close ' +
+      `it to assistants, set functions.${def.id}.assistants to false.`
+  ];
+}
+
+/** Does it ask a person anywhere of its own? (A piece cannot: `propose` refuses inside one.) */
+export function asksAPerson(def: Pick<WorkflowDefinition, 'steps'>): boolean {
+  return def.steps.some((s) => s.kind === 'propose');
+}
+
+/** The steps that may change something before a person has been asked, each as `"<step>" <what it does>`. */
+export function actsBeforeAsking(
+  def: Pick<WorkflowDefinition, 'id' | 'entry' | 'steps'>,
+  getWorkflow: (id: string) => Pick<WorkflowDefinition, 'entry' | 'steps'> | null | undefined
+): string[] {
   const found: string[] = [];
   const read = new Set<string>([def.id]);
   const walk = (steps: WorkflowStep[], entry: string, via: string | null) => {
@@ -173,10 +192,5 @@ export function assistantActionWarnings(
     }
   };
   walk(def.steps as WorkflowStep[], def.entry, null);
-  if (found.length === 0) return [];
-  return [
-    `"${def.id}" is open to assistants, and it acts before any person has approved: step ${found.join('; step ')}. An ` +
-      'assistant that calls it makes that happen at once. To ask a person first, put a Propose step before it; to close ' +
-      `it to assistants, set functions.${def.id}.assistants to false.`
-  ];
+  return found;
 }

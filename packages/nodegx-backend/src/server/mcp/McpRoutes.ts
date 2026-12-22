@@ -57,6 +57,8 @@
  * @module nodegx-backend/server/mcp/McpRoutes
  */
 
+import type * as http from 'http';
+
 import type { IStorageFacade, StorageQueryOptions } from '@noodl/backend-contract';
 import type { RequestContext } from '../HttpServer';
 import type { SecurityState } from '../../security/state';
@@ -69,7 +71,13 @@ import { logger } from '../../ops/logger';
 import { NotWhileItIs } from '../../persistence/onlyWhile';
 import { AUDIT_MCP_TOOL_CALL } from '../../ops/audit-actions';
 import { sessionForActingKey, type ActingSession } from '../actingSession';
-import { buildToolSurface, type FunctionOnSurface, type McpTool, type SchemaColumn } from './toolSurface';
+import { callWorkflow } from '../callWorkflow';
+import { inputSpecs } from '../../workflow/callInputs';
+import { actsBeforeAsking, asksAPerson } from '../../workflow/definitionWarnings';
+import type { WorkflowSubsystem } from '../../workflow/WorkflowSubsystem';
+import type { WorkflowDefinition } from '../../workflow/types';
+import type { ProposalStore } from '../../proposals/ProposalStore';
+import { buildToolSurface, type FunctionOnSurface, type McpTool, type SchemaColumn, type WorkflowOnSurface } from './toolSurface';
 
 // CWF-014's contract reader, through the same alias WorkflowRunner uses. The
 // function tool's input schema IS the Request node's declared contract, and
@@ -123,6 +131,11 @@ export interface McpRoutesDeps {
   security: SecurityState;
   audit: AuditLog;
   getRunner: () => WorkflowRunner | null;
+  getWorkflows: () => WorkflowSubsystem | null;
+  /** The requests waiting for a person, to say who decides one and where. */
+  proposals: ProposalStore;
+  /** The backend's public address, as its sign-in pages use it. */
+  origin: (req: http.IncomingMessage) => string;
   /** `toQueryOptions` from parse-wire — see the `find` branch of `run()`. */
   toQueryOptions: (src: Record<string, unknown>) => StorageQueryOptions;
   serverName: string;
@@ -278,8 +291,25 @@ export class McpRoutes {
         const schema = sm ? sm.getTableSchema(collection) : null;
         return ((schema && schema.columns) || []) as SchemaColumn[];
       },
-      functions
+      functions,
+      workflows: this.callableWorkflows()
     });
+  }
+
+  /** P144 CHA-002: the workflows marked callable. A graph function with the same name wins, as it does over HTTP. */
+  private callableWorkflows(): WorkflowOnSurface[] {
+    const workflows = this.deps.getWorkflows();
+    if (!workflows) return [];
+    const { registry } = workflows;
+    return registry
+      .list()
+      .filter((def) => def.callable === true && !this.deps.getRunner()?.hasFunction(def.id))
+      .map((def) => ({
+        name: def.id,
+        params: inputSpecs(def),
+        description: def.description || def.name,
+        ...(asksAPerson(def) ? { asks: actsBeforeAsking(def, (id) => registry.get(id)).length ? ('part' as const) : ('first' as const) } : {})
+      }));
   }
 
   // ==========================================================================
@@ -317,10 +347,12 @@ export class McpRoutes {
     // have been. Reading it off the result records it only on success, which
     // this suite caught on its first run.
     let objectId: string | undefined = typeof args.objectId === 'string' && args.objectId ? args.objectId : undefined;
+    let waitsOn: string | undefined;
     let result: Record<string, unknown>;
     try {
       const ran = await this.run(ctx, tool, args);
       objectId = ran.objectId ?? objectId;
+      waitsOn = ran.waitsOn;
       result = { content: [{ type: 'text', text: ran.text }], structuredContent: ran.structured };
     } catch (e) {
       outcome = 'failure';
@@ -348,6 +380,7 @@ export class McpRoutes {
         ...(tool.target.kind === 'collection'
           ? { collection: tool.target.collection, op: tool.target.op }
           : { function: tool.target.functionName }),
+        ...(waitsOn ? { proposal: waitsOn } : {}),
         ...(objectId ? { objectId } : {})
       },
       detail: {
@@ -374,8 +407,9 @@ export class McpRoutes {
     ctx: RequestContext,
     tool: McpTool,
     args: Record<string, unknown>
-  ): Promise<{ text: string; structured?: Record<string, unknown>; objectId?: string }> {
+  ): Promise<{ text: string; structured?: Record<string, unknown>; objectId?: string; waitsOn?: string }> {
     if (tool.target.kind === 'function') return this.runFunction(ctx, tool.target.functionName, args);
+    if (tool.target.kind === 'workflow') return this.runWorkflow(ctx, tool.target.functionName, args);
 
     const { collection, op } = tool.target;
     // The gate again, on the way IN. The surface already refused this
@@ -515,6 +549,65 @@ export class McpRoutes {
     }
   }
 
+  /**
+   * P144 CHA-002: call a workflow marked callable, by the function `POST /functions/<id>` uses. The answer says which
+   * of three things came of it, because a person who asked for a refund is told what the assistant is told: it is
+   * done, it was refused (in the workflow's own words, thrown so the model reads a failure), or it is waiting, for a
+   * person or for a time.
+   */
+  private async runWorkflow(
+    ctx: RequestContext,
+    id: string,
+    args: Record<string, unknown>
+  ): Promise<{ text: string; structured?: Record<string, unknown>; waitsOn?: string }> {
+    const workflows = this.deps.getWorkflows();
+    const def = workflows?.callable(id);
+    if (!workflows || !def) throw new Error(`There is no workflow "${id}" to call any more.`);
+    // The gate again on the way in, as a function's is.
+    if (!checkFunctionCall(this.deps.security.config, ctx.principal, id, false).allowed) throw new Error(`Permission denied for "${id}".`);
+
+    const { facade, security } = this.deps;
+    const came = await callWorkflow({ facade, security, workflows }, ctx.principal, def, {
+      body: args,
+      source: `POST /mcp (${id})`,
+      requestId: ctx.requestId
+    });
+    switch (came.kind) {
+      case 'done':
+        return {
+          text: came.result === null ? 'Done.' : typeof came.result === 'string' ? came.result : JSON.stringify(came.result, null, 2),
+          structured: { status: 'done', result: came.result }
+        };
+      case 'waiting-person':
+        return { ...(await this.waitingAnswer(ctx, def, came.proposalId)), waitsOn: came.proposalId };
+      case 'waiting-time':
+        return {
+          text:
+            `Not finished: the workflow is waiting until ${came.until}, and carries on by itself then. Nobody has to approve ` +
+            'anything, and there is no need to call it again. Say it is still under way, not that it is done.',
+          structured: { status: 'waiting-until', until: came.until }
+        };
+      default:
+        throw new Error(came.messages && came.messages.length > 1 ? came.messages.join(' ') : came.said);
+    }
+  }
+
+  private async waitingAnswer(ctx: RequestContext, def: WorkflowDefinition, id: string): Promise<{ text: string; structured: Record<string, unknown> }> {
+    const request = await this.deps.proposals.get(id);
+    const deciders = request?.deciders ?? [];
+    const link = `${this.deps.origin(ctx.req)}/_admin#/inbox/${encodeURIComponent(id)}`;
+    const acted = actsBeforeAsking(def, (other) => this.deps.getWorkflows()?.registry.get(other)).length > 0;
+    return {
+      text: [
+        `Waiting for approval. It has NOT been carried out: ${sentenceOf(request?.title ?? def.name ?? def.id)}`,
+        acted ? 'The workflow did some of its steps before it asked; what waits for approval has not been done.' : 'Nothing has been changed yet.',
+        `Someone with the role ${deciders.map((r) => `"${r}"`).join(' or ')} approves, changes or rejects it here: ${link}`,
+        'You cannot approve it from this chat. Tell the person it is waiting, and give them the link.'
+      ].join('\n'),
+      structured: { status: 'waiting-for-approval', carriedOut: false, requestId: id, title: request?.title ?? '', decidedBy: deciders, link }
+    };
+  }
+
   /** An ephemeral `_Session` for the user a bound key acts as, or null: the one resolution both doors use. */
   private sessionForGraph(principal: Principal): Promise<ActingSession | null> {
     return sessionForActingKey(this.deps.facade, principal);
@@ -569,6 +662,10 @@ function plain(value: unknown): Record<string, unknown> {
     out[key] = field;
   }
   return out;
+}
+
+function sentenceOf(words: string): string {
+  return /[.!?]$/.test(words) ? words : `${words}.`;
 }
 
 function clampLimit(value: unknown): number {

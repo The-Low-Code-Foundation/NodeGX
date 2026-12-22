@@ -10,6 +10,8 @@ import * as path from 'path';
 import { BackendService } from '../src/service';
 import { connect, person, setup } from './helpers/cha';
 import { openCases } from './helpers/cha-cases-open';
+import { workflowCases } from './helpers/cha-cases-workflow';
+import { openShop, type Shop } from './helpers/cha-refund';
 import { NCB_POLICY, nodeTarget, type Target } from './helpers/ncb';
 
 jest.setTimeout(120_000);
@@ -23,6 +25,14 @@ afterAll(async () => {
 });
 
 openCases('Node', () => node.target);
+
+describe('the shop', () => {
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop(() => node.target);
+  });
+  workflowCases('Node', () => node.target, () => shop);
+});
 
 /** A graph function that answers whoever calls it. */
 const PING = {

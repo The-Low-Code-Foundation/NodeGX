@@ -67,8 +67,8 @@ back; lose it and you issue another.
 | `classes:write` | `_create` and `_update` tools |
 | `classes:delete` | nothing here: this endpoint has no delete tool. Over HTTP it lets a key delete rows |
 | `classes:*` | read and write above, and delete over HTTP |
-| `functions:<name>` | one cloud function |
-| `functions:*` | every cloud function |
+| `functions:<name>` | one cloud function, or one callable workflow |
+| `functions:*` | every cloud function and callable workflow |
 
 ### `actsAsUserId` — the important one
 
@@ -113,6 +113,47 @@ whose arguments are the parameters the function's **Request** node declares. If
 you gave those parameters types and marked some required (the *Parameter Types*
 group on the node), the client sees that — which is the difference between a
 model guessing at your function and calling it correctly first time.
+
+### Workflows are tools too
+
+A backend workflow marked `callable` is listed beside the functions, by the same
+rule: a key needs `functions:<id>` or `functions:*`, and a person signed in from
+a chat app needs the owner to have
+[opened it](./BACKEND-MCP-SIGN-IN.md#opening-a-table-a-function-or-a-workflow-to-assistants).
+Two things on the workflow say what the client sees:
+
+```json
+{
+  "id": "request-refund",
+  "callable": true,
+  "description": "Refund an order to the customer",
+  "inputs": [
+    { "name": "order", "type": "string", "required": true },
+    { "name": "amount", "type": "number", "required": true }
+  ],
+  "entry": "ask",
+  "steps": [ … ]
+}
+```
+
+`inputs` takes the same types as a function's Request node (`string`, `number`,
+`boolean`, `object`, `array`, `date`, or `*` for anything) and is checked before
+the first step runs, for `POST /functions/<id>` as well. A workflow without
+`inputs` takes its body as it comes.
+
+A call answers one of these, in `structuredContent.status` and in words:
+
+| status | what happened |
+|---|---|
+| `done` | it ran to its end; `result` is what its *Return* step gave |
+| `waiting-for-approval` | it reached a *Propose* step and stopped. `carriedOut` is `false`. The answer gives `requestId`, the roles that decide (`decidedBy`) and a `link` to the request in the backend manager |
+| `waiting-until` | it is on a long wait until `until`, and carries on by itself. Nobody has to approve anything |
+
+A workflow that refuses answers with an error, in the workflow's own words.
+
+Over HTTP the same three are `200 { result }`,
+`202 { result: null, waiting: { proposalId, executionId } }` and
+`202 { result: null, waiting: { until, executionId } }`.
 
 ---
 

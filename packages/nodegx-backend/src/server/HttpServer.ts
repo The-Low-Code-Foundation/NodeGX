@@ -129,6 +129,7 @@ import { ConnectorStore } from '../connector/ConnectorStore';
 import { DEFAULT_REFRESH_DAYS, keyScopesFor, type ConnectorScope } from '../connector/model';
 import type { OpenNow } from '../connector/consentPage';
 import { sessionForActingKey } from './actingSession';
+import { callAnswer, callWorkflow } from './callWorkflow';
 import { metrics, recordRateLimited, recordRequest, registerProcessGauges } from '../ops/metrics';
 import { HttpError, parseURL, readJSONBody, readRawBody, sendError, sendJSON } from './http-util';
 import type { AnalyticsSubsystem } from '../analytics/AnalyticsSubsystem';
@@ -703,6 +704,9 @@ export class HttpServer {
       security: deps.security,
       audit: deps.audit,
       getRunner: deps.getRunner,
+      getWorkflows: () => deps.workflows,
+      proposals: new ProposalStore(deps.facade),
+      origin: (req) => this.connector.origin(req),
       // The query-argument reader the `/classes` routes use, passed in rather
       // than re-derived: `where`/`order`/`limit`/`skip` mean one thing on this
       // backend, and the MCP `_find` tool takes exactly those four words.
@@ -731,7 +735,7 @@ export class HttpServer {
     const open: OpenNow = { 'mcp:read': [], 'mcp:write': [], 'mcp:functions': [] };
     const changes = new Map<string, string[]>();
     for (const { target } of this.mcp.surfaceFor(principal).tools) {
-      if (target.kind === 'function') open['mcp:functions'].push(target.functionName);
+      if (target.kind !== 'collection') open['mcp:functions'].push(target.functionName);
       else if (target.op === 'create' || target.op === 'update') {
         changes.set(target.collection, [...(changes.get(target.collection) ?? []), target.op === 'create' ? 'add' : 'change']);
       } else if (!open['mcp:read'].includes(target.collection)) open['mcp:read'].push(target.collection);
@@ -2990,68 +2994,19 @@ export class HttpServer {
     await this.runFunctionIdempotently(ctx, name, request.body, policy, invoke);
   }
 
-  /**
-   * P138 BOS-002 — a workflow marked `callable`, run for the person who called it.
-   *
-   * The gate has already applied `functions.<id>`'s rule and rate limit (the dispatcher's `function` access kind is
-   * name-keyed, so a workflow meets exactly what a graph function of that name would). Who the run is for comes from
-   * the principal, never from the request: the caller's session (or one minted for a key bound to a person, as the
-   * graph path does), their roles and email. Its record steps act as them, unless the rule says `runAs: "system"`;
-   * the admin credential acts as the app.
-   *
-   * The answer is `{ result }`, the run's `return` (else its last step's output), as a graph function answers. A run
-   * that fails answers the failing step's own words: 400 for a refused or failed step, 504 when it timed out.
-   */
+  /** A callable workflow answers `POST /functions/<id>`: run by the function `/mcp` uses too (`callWorkflow.ts`). */
   private async runCallableWorkflow(ctx: RequestContext, def: WorkflowDefinition, body: unknown): Promise<RunnerResponseLike> {
     const workflows = this.getWorkflows();
     if (!workflows) return { statusCode: 503, body: JSON.stringify({ error: 'Workflows are still starting up' }) };
-    const p = ctx.principal;
-    const acting = await sessionForActingKey(this.facade, p);
-    try {
-      const userId = p.kind === 'user' ? p.userId : p.kind === 'apiKey' ? (p.actsAs?.userId ?? '') : p.kind === 'admin' ? (p.userId ?? '') : '';
-      const roles = p.kind === 'user' ? p.roles : p.kind === 'apiKey' ? (p.actsAs?.roles ?? []) : p.kind === 'admin' ? (p.roles ?? []) : [];
-      const header = ctx.req.headers['x-parse-session-token'];
-      const ownToken = p.kind === 'user' ? (Array.isArray(header) ? header[0] : header) : undefined;
-      let email: string | undefined;
-      if (userId) {
-        try {
-          const row = (await this.facade.rawFetch('_User', userId)) as Record<string, unknown> | null;
-          if (row && typeof row.email === 'string') email = row.email;
-        } catch {
-          // The run goes ahead without an email; a step that needs it says so.
-        }
-      }
-      const asApp = p.kind === 'admin' || this.security.config.functions[def.id]?.runAs === 'system';
-      const result = await workflows.runCalled(def, {
+    const sent = ctx.req.headers['x-parse-session-token'];
+    return callAnswer(
+      await callWorkflow({ facade: this.facade, security: this.security, workflows }, ctx.principal, def, {
         body,
-        caller: { userId, roles, ...(email ? { email } : {}), ...(acting?.token || ownToken ? { sessionToken: acting?.token || ownToken } : {}), asApp },
         source: `POST /functions/${def.id}`,
-        requestId: ctx.requestId
-      });
-      if (result.status === 'success') {
-        return { statusCode: 200, body: JSON.stringify({ result: result.output === undefined ? null : result.output }) };
-      }
-      // P138 × P139 (merged 2026-12-11): the workflow asked a person (a `propose` step) and ended waiting. Not a
-      // failure: 202, the proposal it waits on, and no result yet. The decision finishes the run as this caller.
-      if (result.status === 'waiting' && result.waitingOn) {
-        return {
-          statusCode: 202,
-          body: JSON.stringify({ result: null, waiting: { proposalId: result.waitingOn.proposalId, executionId: result.executionId } })
-        };
-      }
-      // OVN1211-VALIDATEPREFIX (n1-kit-stranger, 2026-12-11): a member who left the date out read `Step "check"
-      // rejected the data: Choose a date.; … (the rule could not be evaluated: …)`. When the failed step has words
-      // for the person (a validate step's own rule messages), the answer is those: the first as `error`, all of them
-      // as `messages`. The run record keeps the whole account (`executionId`).
-      const forPerson = result.failedStep?.forPerson;
-      const said = forPerson?.[0] || result.failedStep?.message || result.error || `The workflow "${def.id}" did not finish (${result.status}).`;
-      return {
-        statusCode: result.timedOut ? 504 : 400,
-        body: JSON.stringify({ error: said, ...(forPerson ? { messages: forPerson } : {}), executionId: result.executionId })
-      };
-    } finally {
-      if (acting) await acting.release();
-    }
+        requestId: ctx.requestId,
+        sessionToken: Array.isArray(sent) ? sent[0] : sent
+      })
+    );
   }
 
   /**
