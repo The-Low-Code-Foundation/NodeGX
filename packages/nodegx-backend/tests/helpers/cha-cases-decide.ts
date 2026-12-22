@@ -52,7 +52,7 @@ export function decideCases(where: string, get: () => Target, shop: () => Shop):
       const bot = await key(get, { scopes: ['classes:read'], actsAsUserId: owner.objectId, mayApprove: true });
       const decided = await decideWith(id, bearer(bot));
       expect(decided.status).toBe(200);
-      expect(decided.json.proposal.decision.decidedBy).toEqual({ kind: 'user', userId: owner.objectId, name: owner.username, through: { kind: 'key', name: 'laptop' } });
+      expect(decided.json.proposal.decision?.decidedBy).toEqual({ kind: 'user', userId: owner.objectId, name: owner.username, through: { kind: 'key', name: 'laptop' } });
       // It approves what its person may approve, and no more: someone outside `money` gains nothing by the tick.
       const other = await ask('D-3');
       const weak = await key(get, { scopes: ['classes:read'], actsAsUserId: shop().asker.objectId, mayApprove: true });
@@ -65,7 +65,7 @@ export function decideCases(where: string, get: () => Target, shop: () => Shop):
       expect((await made({ mayApprove: true })).json.error).toContain('needs a person to approve as');
       expect((await made({ actsAsUserId: owner.objectId, mayApprove: 'yes' })).status).toBe(400);
 
-      const listed = async (id: string) => (await app.must('GET', '/admin/keys')).keys.find((k: any) => k.objectId === id).mayApprove;
+      const listed = async (id: string) => (await app.must('GET', '/admin/keys')).keys.find((k) => k.objectId === id)?.mayApprove;
       const plain = await key(get, { scopes: ['classes:read'], actsAsUserId: owner.objectId });
       const raised = await app.req('PUT', `/admin/keys/${plain.id}`, { mayApprove: true }, app.admin());
       expect(raised.status).toBe(400);
@@ -109,7 +109,7 @@ export function decideCases(where: string, get: () => Target, shop: () => Shop):
       // The page and no other, and nobody in another role.
       expect((await app.req('GET', '/admin/keys', undefined, app.as(flo.sessionToken))).status).toBeGreaterThanOrEqual(401);
       expect((await login(mo)).status).toBe(401);
-      expect((await app.req('GET', '/proposals', undefined, app.as(flo.sessionToken))).json.proposals.map((p: any) => p.id)).toEqual([id]);
+      expect((await app.req('GET', '/proposals', undefined, app.as(flo.sessionToken))).json.proposals.map((p) => p.id)).toEqual([id]);
 
       expect((await decideWith(id, app.as(flo.sessionToken))).status).toBe(200);
       expect((await login(flo)).status).toBe(401);
@@ -120,7 +120,7 @@ export function decideCases(where: string, get: () => Target, shop: () => Shop):
       const id = await ask('D-5');
       expect((await decideWith(id, app.as(max.sessionToken), 'reject')).status).toBe(200);
       await app.must('PUT', `/admin/users/${max.objectId}`, { username: `${max.username}-renamed` });
-      const by = (await app.must('GET', `/proposals/${id}`)).proposal.decision.decidedBy;
+      const by = (await app.must('GET', `/proposals/${id}`)).proposal.decision?.decidedBy;
       expect(by).toEqual({ kind: 'user', userId: max.objectId, name: max.username });
     });
   });

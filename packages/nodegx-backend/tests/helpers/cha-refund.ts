@@ -45,7 +45,7 @@ export const REQUEST_REFUND = {
 export interface Shop {
   asker: Person;
   boss: Person;
-  refunds(order: string): Promise<Record<string, any>[]>;
+  refunds(order: string): Promise<Record<string, unknown>[]>;
 }
 
 /** Tables, rules, the workflow open to assistants, and two people. `prefix` keeps suites on one backend apart. */

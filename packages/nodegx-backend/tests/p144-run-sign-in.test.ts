@@ -4,8 +4,10 @@
  */
 import { runSignIn } from '../src/server/callerSignIn';
 
+type Facade = Parameters<typeof runSignIn>[0];
+
 function sessions() {
-  const rows = new Map<string, Record<string, any>>();
+  const rows = new Map<string, Record<string, unknown>>();
   let n = 0;
   const facade = {
     rawCreate: async (_c: string, row: Record<string, unknown>) => {
@@ -15,7 +17,7 @@ function sessions() {
     },
     rawDelete: async (_c: string, id: string) => void rows.delete(id)
   };
-  return { rows, facade: facade as any, made: () => n };
+  return { rows, facade: facade as unknown as Facade, made: () => n };
 }
 
 describe('CHA-004 a run’s sign-in', () => {
@@ -48,7 +50,7 @@ describe('CHA-004 a run’s sign-in', () => {
   it('one that could not be made is tried again at the next step', async () => {
     const { facade } = sessions();
     let fails = 1;
-    const run = runSignIn({ ...facade, rawCreate: async (...a: any[]) => { if (fails-- > 0) throw new Error('busy'); return facade.rawCreate(...a); } } as any, 'u1', { asPerson: false });
+    const run = runSignIn({ ...facade, rawCreate: async (...a: Parameters<Facade['rawCreate']>) => { if (fails-- > 0) throw new Error('busy'); return facade.rawCreate(...a); } } as Facade, 'u1', { asPerson: false });
     await expect(run.signIn()).rejects.toThrow('busy');
     expect(await run.signIn()).toMatch(/^r:/);
   });

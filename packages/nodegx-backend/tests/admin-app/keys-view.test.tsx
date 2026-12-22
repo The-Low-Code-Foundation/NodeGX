@@ -116,7 +116,7 @@ describe('SecretCard (BMG-007 §3.4)', () => {
 describe('"It may approve requests" (P144 CHA-005)', () => {
   const USERS = [{ objectId: 'u1', username: 'bo' }];
   async function drawer(keys: Record<string, unknown>[], opened: string) {
-    const sent: { method: string; body: any }[] = [];
+    const sent: { method: string; body: Record<string, unknown> }[] = [];
     const real = globalThis.fetch;
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
       if (init?.body) sent.push({ method: String(init.method), body: JSON.parse(String(init.body)) });

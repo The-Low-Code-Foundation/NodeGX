@@ -42,9 +42,9 @@ export function finishCases(where: string, get: () => Target, shop: () => Shop, 
       // One asker's account is closed while the run waits. Here and not in the case that reads it: on a slow machine the
       // minute is over by then. The run is seen to be waiting still, or that case would grade nothing.
       await app.must('PUT', `/admin/users/${laterGone.who.objectId}`, { disabled: true });
-      expect((await app.must('GET', `/proposals/${laterGone.requestId}`)).proposal.outcome.status).toBe('waiting-until');
+      expect((await app.must('GET', `/proposals/${laterGone.requestId}`)).proposal.outcome?.status).toBe('waiting-until');
       const r = await later.claude.call('check_request', { requestId: later.requestId });
-      expect(r.structured?.outcome.status).toBe('waiting-until');
+      expect(r.structured?.outcome?.status).toBe('waiting-until');
       expect(await shop().refunds('L-1')).toEqual([]);
     });
 
@@ -75,7 +75,7 @@ export function finishCases(where: string, get: () => Target, shop: () => Shop, 
       expect(told.structured?.outcome).toMatchObject({ status: 'failed' });
       expect(told.text).toContain('Approved, but it was not finished: Step "pay" could not make a Refund record');
       expect(told.text).toContain('acted as the person who called the workflow');
-      expect((await app.must('GET', `/proposals/${requestId}`)).proposal.outcome.said).toContain('Permission denied');
+      expect((await app.must('GET', `/proposals/${requestId}`)).proposal.outcome?.said).toContain('Permission denied');
     });
 
     it('the asker may no longer call the workflow: nothing starts, and the request says why', async () => {
@@ -137,12 +137,12 @@ export function finishCases(where: string, get: () => Target, shop: () => Shop, 
 
     it('a run that pauses again carries on with a new sign-in, and stops if the asker lost the right meanwhile', async () => {
       const outcome = async (id: string) => (await app.must('GET', `/proposals/${id}`)).proposal.outcome;
-      for (let i = 0; i < 100 && ((await outcome(later.requestId)).status === 'waiting-until' || (await outcome(laterGone.requestId)).status === 'waiting-until'); i++) {
+      for (let i = 0; i < 100 && ((await outcome(later.requestId))?.status === 'waiting-until' || (await outcome(laterGone.requestId))?.status === 'waiting-until'); i++) {
         await new Promise((r) => setTimeout(r, 1000));
       }
       expect(await outcome(later.requestId)).toMatchObject({ status: 'done', result: { refunded: 40 } });
       expect((await shop().refunds('L-1')).map((r) => r.amount)).toEqual([40]);
-      expect((await outcome(laterGone.requestId)).said).toContain('that account has since been closed');
+      expect((await outcome(laterGone.requestId))?.said).toContain('that account has since been closed');
       expect(await shop().refunds('L-2')).toEqual([]);
     });
   });

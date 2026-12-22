@@ -5,9 +5,53 @@
  */
 import * as crypto from 'crypto';
 
-import { client, signUp, type Reply, type Target } from './ncb';
+import type { Proposal } from '../../src/proposals/ProposalStore';
+
+import { client as ncbClient, signUp, type AnswerBody, type Reply, type Target } from './ncb';
 
 const REDIRECT = 'http://127.0.0.1:33418/callback';
+
+/** A row, or an app's own values: named by the app, so read as what they are compared with. */
+type Fields = Record<string, unknown>;
+
+/** A request as the approval page is sent it. */
+type SentProposal = Proposal;
+
+/** What a tool hands back beside its text: the app's own fields, and the ones a request is answered with. */
+export interface Structured extends Fields {
+  requestId: string;
+  status: string;
+  until?: string;
+  outcome?: Proposal['outcome'];
+  requests: Structured[];
+}
+
+/** A schema's fields, as a tool lists them. */
+type SchemaFields = Record<string, { type?: string; description?: string; items?: unknown; enum?: string[] }>;
+
+/** What these cases read off an answer, beside the shared fields. A request, a run's output and a result are the app's own. */
+export interface ChaBody extends Omit<AnswerBody, 'run'> {
+  run: { status: string; output?: unknown };
+  proposal: SentProposal;
+  proposals: SentProposal[];
+  waiting: { proposalId: string; until?: string };
+  result: Fields;
+  access: string;
+  office: unknown;
+  client_id: string;
+}
+
+/** A JSON-RPC answer: one of the two. */
+interface RpcBody {
+  result?: { tools: Tool[]; instructions: string; content?: { text?: string }[]; isError?: boolean; structuredContent?: Structured };
+  error?: { message: string };
+}
+
+/** The shared caller, reading {@link ChaBody}. */
+function client(get: () => Target) {
+  const c = ncbClient(get);
+  return { ...c, req: <T = ChaBody>(method: string, p: string, body?: unknown, headers?: Record<string, string>) => c.req<T>(method, p, body, headers) };
+}
 
 export interface Person {
   objectId: string;
@@ -44,8 +88,8 @@ export async function leaveRole(get: () => Target, userId: string, role: string)
 export interface Tool {
   name: string;
   description: string;
-  inputSchema: { properties?: Record<string, any>; required?: string[] };
-  outputSchema?: { type: string; properties?: Record<string, any>; required?: string[] };
+  inputSchema: { properties?: SchemaFields; required?: string[] };
+  outputSchema?: { type: string; properties?: SchemaFields; required?: string[] };
   annotations?: Record<string, unknown>;
   title?: string;
 }
@@ -55,13 +99,13 @@ export interface CallResult {
   refused?: string;
   isError: boolean;
   text: string;
-  structured?: Record<string, any>;
+  structured?: Structured;
 }
 
 /** Someone's connection, or a key: the two things that may stand at `/mcp`. */
 export interface McpCaller {
   token: string;
-  rpc(method: string, params?: unknown): Promise<Reply>;
+  rpc(method: string, params?: unknown): Promise<Reply<RpcBody>>;
   tools(): Promise<Tool[]>;
   names(): Promise<string[]>;
   instructions(): Promise<string>;
@@ -71,24 +115,24 @@ export interface McpCaller {
 export function mcpAs(get: () => Target, token: string): McpCaller {
   const c = client(get);
   const rpc = (method: string, params: unknown = {}) =>
-    c.req('POST', '/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream' });
+    c.req<RpcBody>('POST', '/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream' });
   const ok = async (method: string, params?: unknown) => {
     const r = await rpc(method, params);
     if (r.status !== 200) throw new Error(`${method}: ${r.status} ${JSON.stringify(r.json)}`);
     return r.json;
   };
-  const tools = async () => (await ok('tools/list')).result.tools as Tool[];
+  const tools = async () => (await ok('tools/list')).result!.tools;
   return {
     token,
     rpc,
     tools,
     names: async () => (await tools()).map((t) => t.name).sort(),
-    instructions: async () => (await ok('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).result.instructions,
+    instructions: async () => (await ok('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).result!.instructions,
     async call(name, args = {}) {
       const out = await ok('tools/call', { name, arguments: args });
       if (out.error) return { refused: String(out.error.message), isError: true, text: String(out.error.message) };
-      const text = String(out.result.content?.[0]?.text ?? '');
-      return { isError: out.result.isError === true, text, structured: out.result.structuredContent };
+      const text = String(out.result!.content?.[0]?.text ?? '');
+      return { isError: out.result!.isError === true, text, structured: out.result!.structuredContent };
     }
   };
 }
@@ -155,10 +199,17 @@ export async function key(get: () => Target, body: { scopes: string[]; actsAsUse
   return { ...mcpAs(get, r.json.secret), id: r.json.objectId };
 }
 
+/** What the admin calls answer with, where a case reads it. */
+interface AdminBody extends ChaBody {
+  keys: { objectId: string; mayApprove?: boolean }[];
+  allowed: boolean;
+  warnings?: string[];
+}
+
 /** The admin calls the cases make to set an app up. Each throws unless it worked. */
 export function setup(get: () => Target) {
   const c = client(get);
-  const must = async <T = any>(method: string, p: string, body?: unknown): Promise<T> => {
+  const must = async <T = AdminBody>(method: string, p: string, body?: unknown): Promise<T> => {
     const r = await c.req<T>(method, p, body, c.admin());
     if (r.status >= 300) throw new Error(`${method} ${p}: ${r.status} ${JSON.stringify(r.json)}`);
     return r.json;
@@ -169,7 +220,7 @@ export function setup(get: () => Target) {
     table: (name: string, columns: { name: string; type: string }[]) => must('POST', '/admin/schema', { action: 'createTable', table: name, columns }),
     collection: (name: string, rules: Record<string, unknown>) => must('PUT', `/admin/permissions/collections/${name}`, rules),
     fn: (name: string, rules: Record<string, unknown>) => must('PUT', `/admin/permissions/functions/${name}`, rules),
-    workflow: (def: Record<string, unknown>) => must<{ workflow: Record<string, any>; warnings?: string[] }>('POST', '/admin/workflow-defs', def),
-    rows: async (name: string): Promise<Record<string, any>[]> => (await must<{ results: Record<string, any>[] }>('GET', `/api/${name}?limit=500`)).results
+    workflow: (def: Record<string, unknown>) => must<{ workflow: { id: string; name: string }; warnings?: string[] }>('POST', '/admin/workflow-defs', def),
+    rows: async (name: string): Promise<Fields[]> => (await must<{ results: Fields[] }>('GET', `/api/${name}?limit=500`)).results
   };
 }

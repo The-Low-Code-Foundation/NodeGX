@@ -2,7 +2,7 @@
  * P144 CHA-003 — finding out what was decided: a request remembers who asked and through what, the asker reads what
  * came of it (and only the asker, ruling 15), and the same ask sent twice is one request.
  */
-import { connect, key, person, setup, type McpCaller } from './cha';
+import { connect, key, person, setup, type McpCaller, type Structured } from './cha';
 import type { Shop } from './cha-refund';
 import type { Target } from './ncb';
 
@@ -28,7 +28,7 @@ export function requestCases(where: string, get: () => Target, shop: () => Shop)
   describe(`CHA-003 what was decided (${where})`, () => {
     const app = setup(get);
     let claude: McpCaller;
-    const ask = async (caller: McpCaller, day: string): Promise<Record<string, any>> => {
+    const ask = async (caller: McpCaller, day: string): Promise<Structured> => {
       const r = await caller.call('day-off', { day });
       if (r.isError) throw new Error(r.text);
       return r.structured!;
@@ -90,7 +90,7 @@ export function requestCases(where: string, get: () => Target, shop: () => Shop)
       expect(b.requestId).toBe(a.requestId);
       expect([a.alreadyAsked, b.alreadyAsked].filter(Boolean)).toEqual([true]);
       expect((await ask(claude, 'friday')).requestId).toBe(a.requestId);
-      const waiting = async () => (await app.must('GET', '/proposals')).proposals.filter((p: any) => p.values.day === 'friday');
+      const waiting = async () => (await app.must('GET', '/proposals')).proposals.filter((p) => p.values.day === 'friday');
       expect((await waiting()).length).toBe(1);
       // Another day is another request, and so is the same day asked by someone else.
       expect((await ask(claude, 'saturday')).requestId).not.toBe(a.requestId);
@@ -117,7 +117,7 @@ export function requestCases(where: string, get: () => Target, shop: () => Shop)
       expect((await dee.call('check_request', { requestId: 'nope' })).text).toBe('There is no request "nope" that this person asked for.');
       // (control) Its asker, through another app of theirs, can.
       const mine = await (await connect(get, shop().asker, 'ChatGPT')).call('check_request');
-      expect(mine.structured?.requests.map((q: any) => q.requestId)).toContain(requestId);
+      expect(mine.structured?.requests.map((q) => q.requestId)).toContain(requestId);
     });
 
     it('the asker may read it over HTTP without what was written for the deciders, and never decide it', async () => {

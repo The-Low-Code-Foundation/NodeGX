@@ -67,7 +67,7 @@ export function workflowCases(where: string, get: () => Target, shop: () => Shop
       const http = await app.req('POST', '/functions/request-refund', { amount: 5 }, app.as(shop().asker.sessionToken));
       expect(http.status).toBe(400);
       expect(http.json).toMatchObject({ code: 'function/bad-request', fields: [{ name: 'order', code: 'missing' }] });
-      expect((await app.must('GET', '/proposals?status=all')).proposals.filter((p: any) => p.values.order === 'A-0')).toEqual([]);
+      expect((await app.must('GET', '/proposals?status=all')).proposals.filter((p) => p.values.order === 'A-0')).toEqual([]);
     });
 
     it('asks for a refund: it has not happened, and the answer says so, who decides and where', async () => {
@@ -94,7 +94,7 @@ export function workflowCases(where: string, get: () => Target, shop: () => Shop
       const r = await claude.call('later');
       expect(r.isError).toBe(false);
       expect(r.structured?.status).toBe('waiting-until');
-      expect(Date.parse(r.structured?.until)).toBeGreaterThan(Date.now() + 60 * 60_000);
+      expect(Date.parse(String(r.structured?.until))).toBeGreaterThan(Date.now() + 60 * 60_000);
       expect(r.text).toContain('Nobody has to approve');
       const http = await app.req('POST', '/functions/later', {}, app.as(shop().asker.sessionToken));
       expect(http.status).toBe(202);
