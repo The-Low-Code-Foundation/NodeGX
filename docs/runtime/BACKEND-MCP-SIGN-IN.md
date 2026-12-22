@@ -38,6 +38,7 @@ and [Sign-in](./BACKEND-AUTH.md) for the ways people sign in to your app.
    - **Add and change** your records
    - **Run** your backend's functions
 
+   Under each one the page says what is open in this app right now, by name.
    Untick anything you don't want, then press **Allow**.
 5. Claude returns and lists the tools. The connector works on the phone too,
    with no second sign-in.
@@ -46,8 +47,12 @@ and [Sign-in](./BACKEND-AUTH.md) for the ways people sign in to your app.
 
 It acts as **you**, never more:
 
-- It sees only the rows your permissions let you see, and changes only the rows
-  they let you change.
+- It sees only the rows your permissions let you see.
+- **It changes nothing until the app's owner opens it.** On a new app, Claude can
+  read what you can read, and that is all, even when the owner is the one who
+  connected it. See the next section.
+- Where something is open, it changes only the rows your permissions let you
+  change.
 - It does only what you ticked. If you allowed only *Read*, it gets no tools
   that change anything.
 - It reaches `/mcp` and nothing else. The same token can't open
@@ -59,6 +64,39 @@ It acts as **you**, never more:
 Claude gets a token that lasts an hour and renews itself. You can stay
 connected for as long as your Sign-in settings keep a person signed in
 (30 days idle by default). After that, Claude asks you to sign in again.
+
+## Opening a table, a function or a workflow to assistants
+
+The owner opens things one at a time:
+
+- **In the backend manager:** Permissions, then the collection. *Chat assistants*
+  has two switches, *May add records* and *May change records*. On the Functions
+  tab, each function and each callable workflow has *Chat assistants may call it*.
+- **From an agent:** `set_collection_permissions` and `set_function_permissions`
+  take `assistants`.
+- **In the project's rules file,** `nodegx.security.json`:
+
+  ```json
+  {
+    "collections": { "Note": { "assistants": true }, "Order": { "assistants": ["create"] } },
+    "functions": { "request-refund": { "assistants": true } }
+  }
+  ```
+
+`true` on a collection opens adding and changing. A list opens only what it
+names. Without the setting, it is closed. Opening something never lets an
+assistant do more there than its person may, and an assistant can never delete.
+Closing takes effect on the assistant's next call. Resetting a collection or a
+function to its defaults closes it.
+
+An open table is changed at once: nobody is asked first. Where someone should
+approve a change, leave the table closed and open a workflow that asks for the
+approval. Saving a workflow that is open to assistants and that changes a record,
+sends an email or calls another service before anyone has approved shows a
+warning.
+
+This setting is only for people who sign in from a chat app. An API key works by
+its scopes, as before.
 
 ## Seeing and ending connections
 
@@ -108,3 +146,6 @@ The backend follows the MCP authorization spec (2025-11-25):
 - **Claude connected but lists no tools.** Your account may not read anything
   yet. Check the collection's permissions for signed-in people, or tick *Read*
   when you connect again.
+- **Claude can read but says it can't change anything.** Nothing is open to
+  assistants yet, or not the thing you asked for. See *Opening a table, a
+  function or a workflow to assistants*.

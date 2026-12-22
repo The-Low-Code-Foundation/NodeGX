@@ -62,8 +62,9 @@ export function KeysView({ params }: ViewProps) {
     api<{ results?: User[] }>('GET', '/api/_User?limit=200')
       .then((d) => setUsers(d.results || []))
       .catch(() => setUsers([]));
-    api<{ functions?: FunctionRow[] }>('GET', '/admin/permissions/functions')
-      .then((d) => setFunctions((d.functions || []).map((f) => f.name)))
+    // P144: a callable workflow is called through the same scope, and is listed beside the functions.
+    api<{ functions?: FunctionRow[]; workflows?: FunctionRow[] }>('GET', '/admin/permissions/functions')
+      .then((d) => setFunctions([...(d.functions || []), ...(d.workflows || [])].map((f) => f.name)))
       .catch(() => setFunctions([]));
   }, []);
 

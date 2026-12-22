@@ -53,7 +53,7 @@
  */
 
 import type { Principal, SecurityConfig } from '../../security/model';
-import { checkClp, checkFunctionCall } from '../../security/model';
+import { checkClp, checkFunctionCall, isAssistant } from '../../security/model';
 
 /** A JSON Schema object, as a tool's `inputSchema`. */
 export interface JsonSchemaObject {
@@ -340,7 +340,7 @@ export function buildToolSurface(inputs: SurfaceInputs): ToolSurface {
     });
   }
 
-  return { tools, instructions: instructionsFor(tools, skipped) };
+  return { tools, instructions: isAssistant(principal) ? instructionsForAssistant(tools, skipped) : instructionsFor(tools, skipped) };
 }
 
 /**
@@ -381,10 +381,34 @@ function instructionsFor(tools: McpTool[], skipped: string[]): string {
         'collection\'s own delete rule applies.'
     );
   }
-  if (skipped.length > 0) {
-    lines.push(
-      `Not listed, because the name could not be used as a tool name or collided with another: ${skipped.join(', ')}.`
-    );
-  }
-  return lines.join('\n\n');
+  return [...lines, ...notListed(skipped)].join('\n\n');
+}
+
+function notListed(skipped: string[]): string[] {
+  return skipped.length === 0
+    ? []
+    : [`Not listed, because the name could not be used as a tool name or collided with another: ${skipped.join(', ')}.`];
+}
+
+/** Does this tool change anything? A function may, for all the backend knows, so it counts as one that does. */
+export function changesThings(tool: McpTool): boolean {
+  return tool.target.kind === 'function' || tool.target.op === 'create' || tool.target.op === 'update';
+}
+
+/**
+ * P144 CHA-001: the same, said to an assistant a person signed in. It has no key and no scopes to ask for; what it
+ * may change is what the app's owner opened, and it should say so to the person rather than guess.
+ */
+function instructionsForAssistant(tools: McpTool[], skipped: string[]): string {
+  const changing = tools.filter(changesThings).map((t) => t.name);
+  const lines = [
+    'You are signed in to this NodeGX app as the person who connected you. You see what they may see, and nothing else.',
+    changing.length === 0
+      ? 'You can change nothing here yet: the app\'s owner has not opened anything to assistants. If the person asks for a ' +
+        'change, say so. The owner opens a table, a function or a workflow on the Permissions page of the app\'s back office.'
+      : `The app's owner has opened these to assistants, and they can change things: ${changing.join(', ')}. Anything else, ` +
+        'say you cannot do it here: the owner opens a table, a function or a workflow on the Permissions page of the back office.',
+    'The list is worked out again on every request. Nothing can be deleted through this connection.'
+  ];
+  return [...lines, ...notListed(skipped)].join('\n\n');
 }

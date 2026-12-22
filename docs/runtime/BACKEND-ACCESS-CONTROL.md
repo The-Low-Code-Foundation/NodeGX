@@ -66,6 +66,13 @@ the mark off again: only restoring a backup does, or editing `security.json` whi
 the backend is stopped. Use it for anything that is a record of what happened:
 decisions, approvals, ledgers.
 
+**Chat assistants.** Someone who signs in to your app from Claude or another chat
+app connects an assistant that acts as them. It reads what they can read, and
+changes nothing until you open the collection to it: `"assistants": true` (or
+`["create"]`, `["update"]`) on a collection, `"assistants": true` on a function or
+a callable workflow. See
+[Connecting by signing in](./BACKEND-MCP-SIGN-IN.md).
+
 The system collections (`_User`, `_Session`, `_Role`, `_ApiKey`) are **not**
 world-readable and cannot be opened up — a mistake that has burned every BaaS.
 Users read themselves via `/users/me`; build a profile collection for anything

@@ -40,7 +40,7 @@ import { HttpError, readRawBody, sendJSON } from '../server/http-util';
 import { requestOrigin } from '../server/static-app';
 import type { RequestContext } from '../server/HttpServer';
 import { ClientMetadataError, ClientMetadataFetcher } from './clientMetadata';
-import { consentPage, signInPage, stopPage, type PageRequest } from './consentPage';
+import { consentPage, signInPage, stopPage, type OpenNow, type PageRequest } from './consentPage';
 import { ConnectorStore, GrantError, type ConnectionRow } from './ConnectorStore';
 import {
   SCOPES,
@@ -71,6 +71,8 @@ export interface ConnectorRoutesDeps {
   clientAddress: (req: http.IncomingMessage) => string;
   backendName: string;
   metadata?: ClientMetadataFetcher;
+  /** P144 CHA-001: what a connection of this person's, allowed these scopes, would be offered now. */
+  openNow: (userId: string, scopes: ConnectorScope[]) => Promise<OpenNow>;
 }
 
 interface Client {
@@ -241,7 +243,8 @@ export class ConnectorRoutes {
       return this.sendPage(ctx, 200, signInPage(page, options, nonce), nonce, params.redirect_uri);
     }
     const token = formToken(signedIn.sessionToken, client.clientId, params.redirect_uri, params.code_challenge);
-    this.sendPage(ctx, 200, consentPage(page, signedIn.who, scopes, token, nonce), nonce, params.redirect_uri);
+    const openNow = await this.deps.openNow(signedIn.userId, scopes);
+    this.sendPage(ctx, 200, consentPage(page, signedIn.who, scopes, token, nonce, openNow), nonce, params.redirect_uri);
   }
 
   async authorizeDecision(ctx: RequestContext): Promise<void> {

@@ -34,13 +34,32 @@ export async function sessionForActingKey(
   principal: Principal
 ): Promise<ActingSession | null> {
   if (principal.kind !== 'apiKey' || !principal.actsAs) return null;
+  // P144 CHA-001: an assistant is let in "as them as a user" (P141 R1), so its session says so. A key an owner bound
+  // to a person keeps the session it always had.
+  return mintActingSession(facade, principal.actsAs.userId, { asPerson: !!principal.connection });
+}
+
+/** How long an acting session lasts if nothing ends it sooner. */
+export const ACTING_SESSION_MS = 60_000;
+
+/**
+ * `asPerson`: the session is the person and nothing more. Without it, a session of someone who may open the backend
+ * manager resolves to the app's admin (BMG-014), which passes every table rule: right for them at their own keyboard,
+ * and far more than an assistant signed in as them, or a run finished on their behalf, was given.
+ */
+export async function mintActingSession(
+  facade: Pick<IStorageFacade, 'rawCreate' | 'rawDelete'>,
+  userId: string,
+  options: { asPerson: boolean }
+): Promise<ActingSession> {
   const token = 'r:' + require('crypto').randomBytes(24).toString('hex');
   const created = (await facade.rawCreate('_Session', {
     sessionToken: token,
-    userId: principal.actsAs.userId,
+    userId,
     // One minute is longer than any function a door will wait for and short enough that a row orphaned by a hard
     // crash is not a live credential. `sessionExpiryMs` reads an ISO string (server/users.ts).
-    expiresAt: new Date(Date.now() + 60_000).toISOString()
+    expiresAt: new Date(Date.now() + ACTING_SESSION_MS).toISOString(),
+    ...(options.asPerson ? { asPerson: true } : {})
   })) as Record<string, unknown>;
   const objectId = String(created.objectId);
   return {

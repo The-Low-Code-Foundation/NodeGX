@@ -79,6 +79,33 @@ export function ruleWords(rule: RuleValue | undefined, fallback?: RuleValue): st
 export interface CollectionEntry {
   permissions?: Partial<Record<string, RuleValue>>;
   creatorOwns?: boolean;
+  /** P144 CHA-001: what a signed-in assistant may change here. Absent = nothing. */
+  assistants?: AssistantOpening;
+}
+
+export type AssistantOpening = boolean | Array<'create' | 'update'>;
+
+/** The two boxes the page draws for {@link AssistantOpening}. */
+export interface AssistantBoxes {
+  create: boolean;
+  update: boolean;
+}
+
+export function assistantBoxes(value: AssistantOpening | undefined): AssistantBoxes {
+  return { create: value === true || (Array.isArray(value) && value.includes('create')), update: value === true || (Array.isArray(value) && value.includes('update')) };
+}
+
+/** What the boxes store: both is `true`, one is a list of it, neither is no key at all (closed). */
+export function assistantValue(boxes: AssistantBoxes): AssistantOpening | undefined {
+  if (boxes.create && boxes.update) return true;
+  return boxes.create ? ['create'] : boxes.update ? ['update'] : undefined;
+}
+
+/** *assistants may add and change*, or '' when closed. */
+export function assistantWords(value: AssistantOpening | undefined): string {
+  const b = assistantBoxes(value);
+  const does = [b.create ? 'add' : '', b.update ? 'change' : ''].filter(Boolean);
+  return does.length ? 'assistants may ' + does.join(' and ') : '';
 }
 
 export type Matrix<Op extends string = ClpOp> = Record<Op, RuleSelection>;
@@ -222,12 +249,14 @@ export function visibleCollections(names: string[]): string[] {
 
 /** The words the collection list shows beside a name. */
 export function entrySummary(entry: CollectionEntry | undefined, defaults: Partial<Record<string, RuleValue>>): string {
-  if (!entry || (!entry.permissions && entry.creatorOwns === undefined)) return 'The defaults';
+  const assistants = assistantWords(entry && entry.assistants);
+  if (!entry || (!entry.permissions && entry.creatorOwns === undefined)) return ['The defaults', assistants].filter(Boolean).join(' · ');
   const rules = entry.permissions || {};
   const parts = OP_ROWS.filter((r) => rules[r.op] !== undefined).map((r) => r.verb + ': ' + ruleWords(rules[r.op]));
   if (entry.creatorOwns !== undefined) parts.push(entry.creatorOwns ? 'records belong to their creator' : 'records are shared');
   const inherited = OP_ROWS.filter((r) => rules[r.op] === undefined).length;
   if (inherited && inherited < OP_ROWS.length) parts.push(inherited + ' from the defaults');
+  if (assistants) parts.push(assistants);
   return parts.join(' · ') || 'The defaults';
 }
 
@@ -258,6 +287,8 @@ export interface RateLimit {
 /** One row of `GET /admin/permissions/functions`. */
 export interface FunctionRow {
   name: string;
+  /** P144: a callable workflow is ruled by the same entry. Absent on an older backend: a function. */
+  kind?: 'function' | 'workflow';
   deployed: boolean;
   workflow: string | null;
   call: RuleValue;
@@ -270,6 +301,8 @@ export interface FunctionRow {
   rateLimitSource: 'declared' | 'public-write-default' | 'none';
   timeoutMs: number | null;
   idempotency: FunctionIdempotency | null;
+  /** P144 CHA-001: may a signed-in assistant call it? */
+  assistants?: boolean;
   graphRefusesAnonymous: boolean;
 }
 
@@ -280,6 +313,7 @@ export interface FunctionEntry {
   rateLimit?: RateLimit;
   timeoutMs?: number;
   idempotency?: FunctionIdempotency;
+  assistants?: boolean;
 }
 
 export type IdempotencyChoice = 'off' | 'key' | 'key-body' | 'required' | 'required-body';
@@ -325,6 +359,7 @@ export interface FunctionDraft {
   /** Seconds as typed; '' = the service default. */
   timeoutSeconds: string;
   idempotency: IdempotencyChoice;
+  assistants: boolean;
 }
 
 export function draftFrom(row: FunctionRow): FunctionDraft {
@@ -335,7 +370,8 @@ export function draftFrom(row: FunctionRow): FunctionDraft {
     perMinute: row.rateLimit ? row.rateLimit.ratePerMinute : 60,
     burst: row.rateLimit ? row.rateLimit.burst : 30,
     timeoutSeconds: row.timeoutMs === null ? '' : String(row.timeoutMs / 1000),
-    idempotency: idempotencyChoice(row.idempotency)
+    idempotency: idempotencyChoice(row.idempotency),
+    assistants: row.assistants === true
   };
 }
 
@@ -361,6 +397,7 @@ export function entryFromDraft(d: FunctionDraft): FunctionEntry | undefined {
   if (d.timeoutSeconds.trim() !== '') entry.timeoutMs = Math.round(Number(d.timeoutSeconds) * 1000);
   const idem = idempotencyValue(d.idempotency);
   if (idem) entry.idempotency = idem;
+  if (d.assistants) entry.assistants = true;
   return Object.keys(entry).length ? entry : undefined;
 }
 
@@ -376,11 +413,20 @@ export function functionChips(row: FunctionRow, publicWriteDefault: RateLimit | 
   if (!row.deployed) {
     chips.push({ kind: 'warn', label: 'not deployed', why: 'A rule guards the name ' + row.name + ', but no deployed function answers to it. It grants nothing until one does.' });
   }
-  if (row.source === 'graph') {
+  if (row.source === 'graph' && row.kind === 'workflow') {
+    chips.push({ kind: '', label: 'no rule yet', why: 'No rule of its own, so any signed-in person may call it.' });
+  } else if (row.source === 'graph') {
     chips.push({
       kind: '',
       label: 'from the graph',
       why: 'No rule of its own: the graph’s Allow Unauthenticated port decides (' + (row.allowNoAuth ? 'ticked, so everyone' : 'unticked, so signed in') + ').'
+    });
+  }
+  if (row.assistants) {
+    chips.push({
+      kind: 'accent',
+      label: 'open to assistants',
+      why: 'A chat assistant a person signed in, such as Claude, may call it as that person, if they may call it themselves.'
     });
   }
   if (row.graphRefusesAnonymous) {

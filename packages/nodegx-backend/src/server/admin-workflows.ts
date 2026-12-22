@@ -23,7 +23,7 @@ import type { RequestContext } from './HttpServer';
 import type { ExecutionHistory } from '../execution/ExecutionStore';
 import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
 import type { RunTriggerContext } from '../workflow/WorkflowRunner';
-import { callableWriteWarnings, type CallerRules, definitionWarnings } from '../workflow/definitionWarnings';
+import { assistantActionWarnings, callableWriteWarnings, type CallerRules, definitionWarnings } from '../workflow/definitionWarnings';
 import { WorkflowConfigError } from '../workflow/WorkflowRegistry';
 import { ApiCallConfigError } from '../workflow/ApiCallRegistry';
 import type { ApiCallDefinition, ApiCallInput } from '../workflow/apiCalls';
@@ -171,7 +171,8 @@ export class AdminWorkflowRoutes {
     const registry = this.subsystem().registry;
     return [
       ...definitionWarnings(def, (wid) => !!registry.get(wid)),
-      ...callableWriteWarnings(def, this.getRules(), (wid) => registry.get(wid) ?? null)
+      ...callableWriteWarnings(def, this.getRules(), (wid) => registry.get(wid) ?? null),
+      ...assistantActionWarnings(def, this.getRules(), (wid) => registry.get(wid) ?? null)
     ];
   }
 

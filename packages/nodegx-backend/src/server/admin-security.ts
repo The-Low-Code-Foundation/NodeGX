@@ -29,6 +29,9 @@ import { requiresAuth } from '../config';
 import type { IStorageFacade } from '@noodl/backend-contract';
 import type { WorkflowRunner } from '../workflow/WorkflowRunner';
 import { DEFAULT_FUNCTION_TIMEOUT_MS } from '../workflow/WorkflowRunner';
+import type { WorkflowSubsystem } from '../workflow/WorkflowSubsystem';
+import { assistantActionWarnings } from '../workflow/definitionWarnings';
+import { keyScopesFor, SCOPES } from '../connector/model';
 import type { SecurityState } from '../security/state';
 import type { RequestContext } from './HttpServer';
 import type { RateLimitPolicy } from '../ops/model';
@@ -47,7 +50,8 @@ import {
   validateSecurityConfig,
   validateScopes,
   ruleAllows,
-  appendOnlyLifted
+  appendOnlyLifted,
+  assistantsMayCall
 } from '../security/model';
 import { HttpError, readJSONBody, sendJSON } from './http-util';
 import { ROLE_DESCRIPTION_MAX, ROLE_NAME_RULE, RoleStore, isValidRoleName } from '../roles/RoleStore';
@@ -97,6 +101,12 @@ export function configEtag(config: SecurityConfig): string {
  * it keeps them (see `putCollection`).
  */
 const UNDRAWN_KEYS = ['onlyWhile', 'fields', 'appendOnly'] as const;
+/**
+ * P144 CHA-001: what a body that does not mention it leaves as it was. `assistants` is one more than the undrawn keys:
+ * an older page or tool that sends only the WHO must not change what assistants may do. "Back to the defaults" does
+ * close it, because closed is its default.
+ */
+const KEPT_KEYS = [...UNDRAWN_KEYS, 'assistants'] as const;
 
 export class AdminSecurityRoutes {
   private readonly security: SecurityState;
@@ -112,6 +122,8 @@ export class AdminSecurityRoutes {
    * while sqlite is unavailable offers a promise the backend cannot keep.
    */
   private readonly getIdempotencyInfo: () => { available: boolean; ttlHours: number };
+  /** P144: a callable workflow is ruled by `functions.<id>` too, so it is listed with the functions. */
+  private readonly getWorkflows: () => WorkflowSubsystem | null;
 
   constructor(
     security: SecurityState,
@@ -119,7 +131,8 @@ export class AdminSecurityRoutes {
     options: BackendServiceOptions,
     getRunner: () => WorkflowRunner | null,
     getFunctionClassPolicy: () => RateLimitPolicy,
-    getIdempotencyInfo: () => { available: boolean; ttlHours: number }
+    getIdempotencyInfo: () => { available: boolean; ttlHours: number },
+    getWorkflows: () => WorkflowSubsystem | null = () => null
   ) {
     this.security = security;
     this.facade = facade;
@@ -127,6 +140,17 @@ export class AdminSecurityRoutes {
     this.getRunner = getRunner;
     this.getFunctionClassPolicy = getFunctionClassPolicy;
     this.getIdempotencyInfo = getIdempotencyInfo;
+    this.getWorkflows = getWorkflows;
+  }
+
+  /**
+   * P144 CHA-001: the workflows a rules write has just opened to assistants that act before a person is asked, said
+   * in the answer. Saving such a workflow says the same (`admin-workflows.ts`), whichever came first.
+   */
+  private assistantWarnings(names: string[]): string[] {
+    const registry = this.getWorkflows()?.registry;
+    if (!registry) return [];
+    return names.flatMap((name) => assistantActionWarnings(registry.get(name), this.security.config, (id) => registry.get(id) ?? null));
   }
 
   // ==========================================================================
@@ -181,10 +205,14 @@ export class AdminSecurityRoutes {
       throw new HttpError(400, 'devOpen cannot be enabled while the service is bound beyond localhost.');
     }
     ctx.audit({ sections: Object.keys(candidate), devOpen: candidate.devOpen });
+    const opened = Object.keys(candidate.functions).filter(
+      (name) => assistantsMayCall(candidate, name) && !assistantsMayCall(this.security.config, name)
+    );
     Object.assign(this.security.config, candidate);
     this.security.save();
     const etag = configEtag(this.security.config);
-    sendJSON(ctx.res, 200, { success: true, config: this.security.config, etag }, { ETag: etag });
+    const warnings = this.assistantWarnings(opened);
+    sendJSON(ctx.res, 200, { success: true, config: this.security.config, etag, ...(warnings.length ? { warnings } : {}) }, { ETag: etag });
   }
 
   /**
@@ -202,20 +230,20 @@ export class AdminSecurityRoutes {
     const name = ctx.params.name;
     const body = await readJSONBody(ctx.req);
 
-    const KNOWN = ['permissions', 'creatorOwns', ...UNDRAWN_KEYS];
+    const KNOWN = ['permissions', 'creatorOwns', ...KEPT_KEYS];
     const unknown = Object.keys(body).filter((k) => !KNOWN.includes(k));
     if (unknown.length > 0) {
       throw new HttpError(
         400,
         `Unknown field(s) ${unknown.map((k) => `"${k}"`).join(', ')} for collection "${name}". ` +
-          `Expected { "permissions": { find, get, create, update, delete, count }, "creatorOwns": boolean, "onlyWhile": { update?, delete? }, "fields": { <field>: { read } } }. ` +
+          `Expected { "permissions": { find, get, create, update, delete, count }, "creatorOwns": boolean, "onlyWhile": { update?, delete? }, "fields": { <field>: { read } }, "assistants": true | false | ["create", "update"] }. ` +
           `Per-operation rules go INSIDE "permissions".`
       );
     }
-    if (body.permissions === undefined && body.creatorOwns === undefined && UNDRAWN_KEYS.every((k) => body[k] === undefined)) {
+    if (body.permissions === undefined && body.creatorOwns === undefined && KEPT_KEYS.every((k) => body[k] === undefined)) {
       throw new HttpError(
         400,
-        `Nothing to set for collection "${name}". Send "permissions", "creatorOwns", "onlyWhile" and/or "fields"; ` +
+        `Nothing to set for collection "${name}". Send "permissions", "creatorOwns", "onlyWhile", "fields" and/or "assistants"; ` +
           `to remove this collection's rules use DELETE.`
       );
     }
@@ -233,7 +261,7 @@ export class AdminSecurityRoutes {
       if (prior?.permissions) entry.permissions = prior.permissions;
       if (prior?.creatorOwns !== undefined) entry.creatorOwns = prior.creatorOwns;
     }
-    for (const key of UNDRAWN_KEYS) {
+    for (const key of KEPT_KEYS) {
       if (body[key] !== undefined && body[key] !== null) entry[key] = body[key];
       else if (body[key] === undefined && prior?.[key]) entry[key] = prior[key];
     }
@@ -309,7 +337,12 @@ export class AdminSecurityRoutes {
     const writesRecordsOf = new Map(deployed.map((f) => [f.name, f.writesRecords]));
     const names = [...new Set([...deployed.map((f) => f.name), ...Object.keys(this.security.config.functions)])].sort();
 
-    const functions = names.map((name) => {
+    // P144 CHA-001: the callable workflows, ruled by the same `functions.<id>` entry and in the same shape. A list of
+    // their own, because a caller reading `functions` for what a trigger or a step may run would find names that are not.
+    const callable = (this.getWorkflows()?.registry.list() ?? []).filter((w) => w.callable && !workflowOf.has(w.id)).map((w) => w.id);
+    const callableIds = new Set(callable);
+
+    const row = (name: string) => {
       const entry = this.security.config.functions[name];
       const allowNoAuth = this.allowsNoAuth(name);
       const resolved = effectiveFunctionRule(this.security.config, name, allowNoAuth);
@@ -325,7 +358,8 @@ export class AdminSecurityRoutes {
       const anonymousAllowed = ruleAllows(resolved.rule, { kind: 'anonymous' });
       return {
         name,
-        deployed: workflowOf.has(name),
+        kind: callableIds.has(name) ? 'workflow' : 'function',
+        deployed: workflowOf.has(name) || callableIds.has(name),
         workflow: workflowOf.get(name) || null,
         /** The rule that decides, whether or not anyone wrote it down. */
         call: resolved.rule,
@@ -354,12 +388,16 @@ export class AdminSecurityRoutes {
          * all, which is what every function does until someone says otherwise.
          */
         idempotency: (entry && entry.idempotency) || null,
-        graphRefusesAnonymous: anonymousAllowed && !allowNoAuth
+        /** P144 CHA-001: open to a signed-in assistant? Closed until someone opens it. */
+        assistants: assistantsMayCall(this.security.config, name),
+        // A callable workflow has no Request node, so nothing inside it refuses a signed-out caller a second time.
+        graphRefusesAnonymous: !callableIds.has(name) && anonymousAllowed && !allowNoAuth
       };
-    });
+    };
 
     sendJSON(ctx.res, 200, {
-      functions,
+      functions: names.filter((name) => !callableIds.has(name)).map(row),
+      workflows: callable.sort().map(row),
       enforced: !this.security.devOpenActive,
       /** The shared budget a per-function limit tightens, for the panel's copy. */
       classRateLimit: this.getFunctionClassPolicy(),
@@ -391,7 +429,7 @@ export class AdminSecurityRoutes {
     const name = ctx.params.name;
     const body = await readJSONBody(ctx.req);
 
-    const KNOWN = ['call', 'runAs', 'rateLimit', 'timeoutMs', 'idempotency'];
+    const KNOWN = ['call', 'runAs', 'rateLimit', 'timeoutMs', 'idempotency', 'assistants'];
     const unknown = Object.keys(body).filter((k) => !KNOWN.includes(k));
     if (unknown.length > 0) {
       throw new HttpError(
@@ -399,7 +437,7 @@ export class AdminSecurityRoutes {
         `Unknown field(s) ${unknown.map((k) => `"${k}"`).join(', ')} for function "${name}". ` +
           `Expected { "call": "public" | "authenticated" | "nobody" | "role:<name>" | [those], ` +
           `"runAs": "system", "rateLimit": { "ratePerMinute", "burst" }, "timeoutMs": <ms, 0 = no limit>, ` +
-          `"idempotency": { "enabled", "requireKey"?, "hashBody"? } }.`
+          `"idempotency": { "enabled", "requireKey"?, "hashBody"? }, "assistants": true | false }.`
       );
     }
     if (
@@ -407,12 +445,13 @@ export class AdminSecurityRoutes {
       body.runAs === undefined &&
       body.rateLimit === undefined &&
       body.timeoutMs === undefined &&
-      body.idempotency === undefined
+      body.idempotency === undefined &&
+      body.assistants === undefined
     ) {
       throw new HttpError(
         400,
-        `Nothing to set for function "${name}". Send "call", "runAs", "rateLimit", "timeoutMs" and/or ` +
-          `"idempotency"; ` +
+        `Nothing to set for function "${name}". Send "call", "runAs", "rateLimit", "timeoutMs", ` +
+          `"idempotency" and/or "assistants"; ` +
           `to fall back to the graph's own Allow Unauthenticated declaration use DELETE.`
       );
     }
@@ -439,7 +478,15 @@ export class AdminSecurityRoutes {
     this.security.config.functions[name] = entry as SecurityConfig['functions'][string];
     this.security.save();
     const resolved = effectiveFunctionRule(this.security.config, name, this.allowsNoAuth(name));
-    sendJSON(ctx.res, 200, { success: true, function: name, rules: entry, effective: resolved.rule, source: resolved.source });
+    const warnings = this.assistantWarnings([name]);
+    sendJSON(ctx.res, 200, {
+      success: true,
+      function: name,
+      rules: entry,
+      effective: resolved.rule,
+      source: resolved.source,
+      ...(warnings.length ? { warnings } : {})
+    });
   }
 
   /** `DELETE /admin/permissions/functions/:name` — back to the graph's own declaration. */
@@ -534,6 +581,19 @@ export class AdminSecurityRoutes {
         // Roles may be supplied explicitly (hypotheticals) or resolved live.
         const roles = Array.isArray(p.roles) ? p.roles.map(String) : await this.security.rolesForUser(userId);
         return { kind: 'user', userId, roles };
+      }
+      // P144 CHA-001: someone's assistant, signed in as them with everything allowed: what would it be let do?
+      case 'assistant': {
+        const userId = String(p.userId || '');
+        if (!userId) throw new HttpError(400, 'principal.userId is required for kind "assistant"');
+        const roles = Array.isArray(p.roles) ? p.roles.map(String) : await this.security.rolesForUser(userId);
+        return {
+          kind: 'apiKey',
+          name: 'assistant',
+          scopes: keyScopesFor([...SCOPES]),
+          actsAs: { userId, roles },
+          connection: { id: '', clientId: '', clientName: '', resource: '' }
+        };
       }
       case 'anonymous':
       case undefined:

@@ -12,10 +12,14 @@ import { validateRuleValue, ruleAllows, Principal } from '../../src/security/mod
 import { parseRule, selectionToRule, withNobody, withRole, withSignedIn, withAnyone } from '../../src/admin/app/ruleVocabulary';
 import {
   CLP_OPS,
+  AssistantOpening,
   ClpOp,
+  FunctionRow,
   OP_ROWS,
   TEMPLATES,
   TemplateId,
+  assistantBoxes,
+  assistantValue,
   audienceWords,
   cellState,
   draftFrom,
@@ -103,6 +107,30 @@ describe('BMG-006 the matrix stores what was ticked (AC1, AC2)', () => {
     expect(audienceWords(parseRule(undefined), parseRule('authenticated'))).toBe('Default (Signed in)');
     expect(entrySummary({ permissions: { create: 'role:editors' }, creatorOwns: true }, {})).toBe('create: editors · records belong to their creator · 4 from the defaults');
     expect(entrySummary(undefined, {})).toBe('The defaults');
+  });
+});
+
+describe('P144 CHA-001 what a chat assistant may do, as the pages keep it', () => {
+  it('two boxes and back: both, one, neither; neither is no key at all', () => {
+    for (const v of [true, ['create'], ['update'], undefined] as const) {
+      expect(assistantValue(assistantBoxes(v as AssistantOpening | undefined))).toEqual(v);
+    }
+    expect(assistantValue(assistantBoxes(false))).toBeUndefined();
+    expect(assistantValue(assistantBoxes(['create', 'update']))).toBe(true);
+  });
+
+  it('the list says when a collection is open, on the defaults too', () => {
+    expect(entrySummary({ assistants: true }, {})).toBe('The defaults · assistants may add and change');
+    expect(entrySummary({ assistants: ['create'] }, {})).toBe('The defaults · assistants may add');
+  });
+
+  it('saving a function’s limit keeps it open, and switching it off takes the key away', () => {
+    const row = { name: 'pay', call: 'authenticated', runAs: null, rateLimit: null, timeoutMs: null, idempotency: null, assistants: true } as unknown as FunctionRow;
+    const draft = draftFrom(row);
+    expect(entryFromDraft({ ...draft, timeoutSeconds: '5' }).assistants).toBe(true);
+    expect(entryFromDraft({ ...draft, timeoutSeconds: '5', assistants: false })).not.toHaveProperty('assistants');
+    // With nothing left to say, the whole entry goes.
+    expect(entryFromDraft({ ...draft, assistants: false })).toBeUndefined();
   });
 });
 
@@ -280,6 +308,11 @@ describe('BMG-006 Try as, and what is never drawn (AC5 words, AC6, AC7)', () => 
     expect(box('find', 'signedIn').disabled).toBe(true);
     expect(box('find', 'signedIn').checked).toBe(true);
     expect(calls.filter((c) => c.startsWith('PUT') || c.startsWith('DELETE'))).toEqual([]);
+    // P144 CHA-001: closed as it stands; one switch, saved with the rest of the card.
+    expect(q<HTMLInputElement>(root, '#assist-create').checked).toBe(false);
+    change(q<HTMLInputElement>(root, '#assist-create'), true);
+    expect(q<HTMLInputElement>(root, '#assist-create').checked).toBe(true);
+    expect(q<HTMLInputElement>(root, '#assist-update').checked).toBe(false);
     unmount(root);
     globalThis.fetch = realFetch;
   });

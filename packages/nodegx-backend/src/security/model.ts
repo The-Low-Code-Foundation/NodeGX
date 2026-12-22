@@ -413,6 +413,45 @@ export interface CollectionRules {
    * only way back. Enforced in `AdapterFacade` (one choke point for every data door) and `byob-admin` (the schema).
    */
   appendOnly?: boolean;
+  /**
+   * P144 CHA-001 (ruled 2026-12-22: *"Nothing"* until the owner opens it) — may a signed-in assistant change this
+   * collection? `true` opens adding and changing, a list opens only what it names, absent or `false` is closed. See
+   * {@link assistantsMay}.
+   */
+  assistants?: AssistantOpening;
+}
+
+/** What an assistant may be let do to a collection. Never `delete`: `/mcp` has no delete, and this does not add one. */
+export const ASSISTANT_OPS = ['create', 'update'] as const;
+export type AssistantOp = (typeof ASSISTANT_OPS)[number];
+export type AssistantOpening = boolean | AssistantOp[];
+
+/**
+ * P144 CHA-001 — has the owner opened this collection's `op` to signed-in assistants? Reading needs no opening: an
+ * assistant reads what its person can read. Everything else is closed until it is opened by name, `delete` always.
+ *
+ * It ANDs with the person's own rules and with what they allowed when they signed in, so opening a table never lets
+ * an assistant do more there than its person may. Asked only for a principal with a `connection` (a person signed in
+ * from a chat app); a key an owner made is not asked, as before.
+ */
+export function assistantsMay(config: SecurityConfig, collection: string, op: ClpOp): boolean {
+  if (op === 'find' || op === 'get') return true;
+  const open = config.collections[collection]?.assistants;
+  if (open === true) return (ASSISTANT_OPS as readonly string[]).includes(op);
+  return Array.isArray(open) && (ASSISTANT_OPS as readonly string[]).includes(op) && (open as string[]).includes(op);
+}
+
+/**
+ * P144 CHA-001 — has the owner opened this function (or callable workflow) to signed-in assistants? Every one is
+ * closed until then, one that only reads included: the backend cannot tell which those are.
+ */
+export function assistantsMayCall(config: SecurityConfig, functionName: string): boolean {
+  return config.functions[functionName]?.assistants === true;
+}
+
+/** Is this caller a person signed in from a chat app (P141), rather than a key an owner made? */
+export function isAssistant(principal: Principal): boolean {
+  return principal.kind === 'apiKey' && !!principal.connection;
 }
 
 /** P143 NCB-002 — is this collection add-only? */
@@ -756,6 +795,8 @@ export interface FunctionRules {
    * Absent = off, which is what every function does today.
    */
   idempotency?: FunctionIdempotency;
+  /** P144 CHA-001: may a signed-in assistant call it? Absent = no. See {@link assistantsMayCall}. */
+  assistants?: boolean;
 }
 
 /**
@@ -853,6 +894,15 @@ export function defaultSecurityConfig(): SecurityConfig {
   };
 }
 
+/** P144 CHA-001: true, false, or a list of what is open. Anything else is refused, never read as "closed". */
+function validateAssistantOpening(value: unknown): string | null {
+  if (typeof value === 'boolean') return null;
+  if (!Array.isArray(value) || value.length === 0) return 'must be true, false, or a list of "create" and "update"';
+  if (value.includes('delete')) return 'an assistant never deletes; the list may name "create" and "update"';
+  const bad = value.find((v) => !(ASSISTANT_OPS as readonly unknown[]).includes(v));
+  return bad === undefined ? null : `${JSON.stringify(bad)} cannot be opened; the list may name "create" and "update"`;
+}
+
 /**
  * Strict validation: unknown keys anywhere are errors, not warnings — a typo'd
  * security rule that silently no-ops is a breach with a delay timer. Returns
@@ -919,7 +969,7 @@ export function validateSecurityConfig(raw: unknown): string[] {
       }
       const e = entry as Record<string, unknown>;
       for (const key of Object.keys(e)) {
-        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields' && key !== 'appendOnly') {
+        if (key !== 'permissions' && key !== 'creatorOwns' && key !== 'onlyWhile' && key !== 'fields' && key !== 'appendOnly' && key !== 'assistants') {
           errors.push(`unknown key "${key}" in collections.${name}`);
         }
       }
@@ -949,6 +999,10 @@ export function validateSecurityConfig(raw: unknown): string[] {
       if (e.appendOnly !== undefined && typeof e.appendOnly !== 'boolean') {
         errors.push(`collections.${name}.appendOnly must be a boolean`);
       }
+      if (e.assistants !== undefined) {
+        const err = validateAssistantOpening(e.assistants);
+        if (err) errors.push(`collections.${name}.assistants: ${err}`);
+      }
     }
   }
 
@@ -969,7 +1023,8 @@ export function validateSecurityConfig(raw: unknown): string[] {
           key !== 'runAs' &&
           key !== 'rateLimit' &&
           key !== 'timeoutMs' &&
-          key !== 'idempotency'
+          key !== 'idempotency' &&
+          key !== 'assistants'
         ) {
           errors.push(`unknown key "${key}" in functions.${name}`);
         }
@@ -991,6 +1046,9 @@ export function validateSecurityConfig(raw: unknown): string[] {
       if (e.idempotency !== undefined) {
         const err = validateFunctionIdempotency(e.idempotency);
         if (err) errors.push(`functions.${name}.idempotency: ${err}`);
+      }
+      if (e.assistants !== undefined && typeof e.assistants !== 'boolean') {
+        errors.push(`functions.${name}.assistants must be true or false`);
       }
       if (e.runAs !== undefined && e.runAs !== 'system') {
         errors.push(
@@ -1255,6 +1313,11 @@ export function checkClp(config: SecurityConfig, principal: Principal, collectio
     if (!keyAllowsData(principal.scopes, op, collection)) {
       return { allowed: false, rule, reason: `API key "${principal.name}" has no scope covering ${op} on "${collection}"` };
     }
+    // P144 CHA-001: a signed-in assistant changes nothing the owner has not opened. Here, in the one decider, so it
+    // holds in the tool list and again when a tool is called. It only ever refuses: the checks below still run.
+    if (principal.connection && !assistantsMay(config, collection, op)) {
+      return { allowed: false, rule, reason: `"${collection}" is not open to assistants for ${op}` };
+    }
     // FED-005 — a BOUND key is also held to the collection's own rule, as the
     // user it acts as. See {@link ActingUser}: the two conditions are ANDed, so
     // binding a key can only ever take access away. An unbound key takes the
@@ -1467,6 +1530,10 @@ export function checkFunctionCall(
         reason: `API key "${principal.name}" has no scope covering "${functionName}"`,
         source: 'credential'
       };
+    }
+    // P144 CHA-001: the same, for a function or a callable workflow.
+    if (principal.connection && !assistantsMayCall(config, functionName)) {
+      return { allowed: false, rule: resolved.rule, reason: `"${functionName}" is not open to assistants`, source: 'credential' };
     }
     // FED-005 — the mirror of the CLP narrowing above, and the ONLY path on
     // which a function's `call` rule is consulted for a key. An unbound key is

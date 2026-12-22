@@ -39,6 +39,9 @@ const CONFIG = {
     creatorOwns: true
   },
   collections: {
+    // P144 CHA-001 (ruled 2026-12-22): an assistant changes nothing until the owner opens it. This suite is about the
+    // sign-in, so Task is opened here; what is closed without it is `p144-chat-approvals.test.ts`.
+    Task: { assistants: true },
     // Nobody but the admin credential reads this: an admin PERSON's token must not either.
     Secret: { permissions: { find: 'nobody', get: 'nobody', create: 'nobody', update: 'nobody', delete: 'nobody' } }
   },

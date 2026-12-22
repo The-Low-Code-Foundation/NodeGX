@@ -53,8 +53,8 @@ export const SCOPE_GRANTS: Record<ConnectorScope, string> = {
 /** The consent page's sentence for each scope: plain words, what the app could then do as you. */
 export const SCOPE_WORDS: Record<ConnectorScope, string> = {
   'mcp:read': 'Read the records you can read',
-  'mcp:write': 'Add and change records, as you',
-  'mcp:functions': "Run this app's functions, as you"
+  'mcp:write': 'Add and change records, as you, only where the app\'s owner has opened it to assistants',
+  'mcp:functions': "Run this app's functions and workflows, as you, only those its owner has opened to assistants"
 };
 
 export function isScope(value: string): value is ConnectorScope {

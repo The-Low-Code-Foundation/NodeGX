@@ -62,7 +62,7 @@ import type { RequestContext } from '../HttpServer';
 import type { SecurityState } from '../../security/state';
 import type { WorkflowRunner } from '../../workflow/WorkflowRunner';
 import type { AuditLog } from '../../ops/audit';
-import { callerUserIdOf, dropCallerOwner, type Principal } from '../../security/model';
+import { callerUserIdOf, checkFunctionCall, dropCallerOwner, isAssistant, type Principal } from '../../security/model';
 import { HttpError, readJSONBody, sendJSON } from '../http-util';
 import { assertSeriesWrite, seriesAnswer } from '../series-door';
 import { logger } from '../../ops/logger';
@@ -211,7 +211,7 @@ export class McpRoutes {
         case 'ping':
           return { jsonrpc: '2.0', id, result: {} };
         case 'tools/list':
-          return { jsonrpc: '2.0', id, result: { tools: (await this.surface(ctx)).tools.map(publicShape) } };
+          return { jsonrpc: '2.0', id, result: { tools: this.surfaceFor(ctx.principal).tools.map(publicShape) } };
         case 'tools/call':
           return { jsonrpc: '2.0', id, result: await this.callTool(ctx, message.params) };
         default:
@@ -236,7 +236,7 @@ export class McpRoutes {
     const asked = (params as { protocolVersion?: unknown } | null)?.protocolVersion;
     const protocolVersion =
       typeof asked === 'string' && SUPPORTED_PROTOCOL_VERSIONS.includes(asked) ? asked : FALLBACK_PROTOCOL_VERSION;
-    const surface = await this.surface(ctx);
+    const surface = this.surfaceFor(ctx.principal);
     return {
       protocolVersion,
       capabilities: { tools: {} },
@@ -258,7 +258,7 @@ export class McpRoutes {
    * is a cache that eventually hands somebody a tool they have just lost. The
    * cost is a handful of pure `checkClp` calls over the table list.
    */
-  private async surface(ctx: RequestContext): Promise<{ tools: McpTool[]; instructions: string }> {
+  surfaceFor(principal: Principal): { tools: McpTool[]; instructions: string } {
     const sm = this.deps.facade.schemaManager;
     const collections: string[] = sm ? sm.listTables() : [];
     const runner = this.deps.getRunner();
@@ -272,7 +272,7 @@ export class McpRoutes {
       : [];
     return buildToolSurface({
       config: this.deps.security.config,
-      principal: ctx.principal,
+      principal,
       collections,
       columnsOf: (collection) => {
         const schema = sm ? sm.getTableSchema(collection) : null;
@@ -293,7 +293,7 @@ export class McpRoutes {
       throw new McpRequestError(INVALID_PARAMS, 'tools/call needs a "name".');
     }
 
-    const surface = await this.surface(ctx);
+    const surface = this.surfaceFor(ctx.principal);
     const tool = surface.tools.find((t) => t.name === name);
     if (!tool) {
       // 🔴 AC4. A tool this key may not use is INDISTINGUISHABLE from one that
@@ -302,7 +302,9 @@ export class McpRoutes {
       // that saw the tool in somebody else's docs will simply retry.
       throw new McpRequestError(
         INVALID_PARAMS,
-        `No tool named "${name}" on this backend for your API key. Call tools/list — it is computed from your key's scopes and changes when they do.`
+        isAssistant(ctx.principal)
+          ? `No tool named "${name}" is open to you on this app. Call tools/list again: the app's owner opens and closes what an assistant may change, and it takes effect at once.`
+          : `No tool named "${name}" on this backend for your API key. Call tools/list — it is computed from your key's scopes and changes when they do.`
       );
     }
 
@@ -381,6 +383,10 @@ export class McpRoutes {
     // changed between building the list and running the call — which is exactly
     // when it must.
     ctx.checkData(collection, op);
+    // P144 CHA-001: `checkData` steps aside on a dev-open backend, and what an assistant may change must not.
+    if (!this.deps.security.checkClp(ctx.principal, collection, op).allowed) {
+      throw new Error(`Permission denied for this operation on "${collection}".`);
+    }
 
     switch (op) {
       case 'find': {
@@ -472,6 +478,10 @@ export class McpRoutes {
   ): Promise<{ text: string; structured?: Record<string, unknown> }> {
     const runner = this.deps.getRunner();
     if (!runner) throw new Error('This backend is still starting up. Try again in a moment.');
+    // The gate again on the way in, as a collection tool's is.
+    if (!checkFunctionCall(this.deps.security.config, ctx.principal, functionName, runner.functionAllowsNoAuth(functionName)).allowed) {
+      throw new Error(`Permission denied for "${functionName}".`);
+    }
 
     const session = await this.sessionForGraph(ctx.principal);
     try {

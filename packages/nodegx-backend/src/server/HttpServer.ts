@@ -126,7 +126,8 @@ import { SERVICE_VERSION, applyAdminSecurityHeaders, applyCors, serverHeader } f
 import { McpRoutes } from './mcp/McpRoutes';
 import { ConnectorRoutes } from '../connector/ConnectorRoutes';
 import { ConnectorStore } from '../connector/ConnectorStore';
-import { DEFAULT_REFRESH_DAYS } from '../connector/model';
+import { DEFAULT_REFRESH_DAYS, keyScopesFor, type ConnectorScope } from '../connector/model';
+import type { OpenNow } from '../connector/consentPage';
 import { sessionForActingKey } from './actingSession';
 import { metrics, recordRateLimited, recordRequest, registerProcessGauges } from '../ops/metrics';
 import { HttpError, parseURL, readJSONBody, readRawBody, sendError, sendJSON } from './http-util';
@@ -612,7 +613,8 @@ export class HttpServer {
       limiter: this.rateLimiter,
       clientAddress: (req) => clientIp(req, this.ops.config.rateLimit.trustedProxies),
       backendName: deps.options.backendName,
-      metadata: deps.options.connectorClientMetadata
+      metadata: deps.options.connectorClientMetadata,
+      openNow: (userId, scopes) => this.openToAssistant(userId, scopes)
     });
     this.adminAuth = new AdminAuthRoutes({
       auth: deps.auth,
@@ -652,7 +654,8 @@ export class HttpServer {
       () => ({
         available: deps.idempotency.enabled,
         ttlHours: deps.ops.config.executions.idempotencyTtlHours
-      })
+      }),
+      () => deps.workflows
     );
     // Its own SecretsStore over the same dataDir, the way TriggerSubsystem and
     // FileSubsystem each hold one: the store is a whole-file read-modify-write
@@ -711,6 +714,30 @@ export class HttpServer {
       serverVersion: SERVICE_VERSION
     });
     this.routes = this.buildRoutes();
+  }
+
+  /**
+   * P144 CHA-001 — what the consent page says is open, in names. Asked of the very surface a connection will be
+   * offered, with the person's own roles, so the page cannot promise more or less than `/mcp` gives.
+   */
+  private async openToAssistant(userId: string, scopes: ConnectorScope[]): Promise<OpenNow> {
+    const principal: Principal = {
+      kind: 'apiKey',
+      name: 'connector:consent',
+      scopes: keyScopesFor(scopes),
+      actsAs: { userId, roles: await this.security.rolesForUser(userId) },
+      connection: { id: '', clientId: '', clientName: '', resource: '' }
+    };
+    const open: OpenNow = { 'mcp:read': [], 'mcp:write': [], 'mcp:functions': [] };
+    const changes = new Map<string, string[]>();
+    for (const { target } of this.mcp.surfaceFor(principal).tools) {
+      if (target.kind === 'function') open['mcp:functions'].push(target.functionName);
+      else if (target.op === 'create' || target.op === 'update') {
+        changes.set(target.collection, [...(changes.get(target.collection) ?? []), target.op === 'create' ? 'add' : 'change']);
+      } else if (!open['mcp:read'].includes(target.collection)) open['mcp:read'].push(target.collection);
+    }
+    open['mcp:write'] = [...changes].map(([collection, does]) => `${collection} (${does.join(' and ')})`);
+    return open;
   }
 
   /**

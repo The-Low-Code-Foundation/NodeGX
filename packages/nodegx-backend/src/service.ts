@@ -1218,6 +1218,8 @@ export class BackendService {
     // ISL-040: true on a sign-in session, whose end each use moves on. Absent on
     // a session minted with a fixed end (an impersonation, the MCP door's minute).
     sm.addColumn('_Session', { name: 'renews', type: 'Boolean' });
+    // P144 CHA-001: true on a session that stands for the person only, never for their backend-manager access.
+    sm.addColumn('_Session', { name: 'asPerson', type: 'Boolean' });
     // BMG-004 (R3): an account that may not sign in. The same idempotent ALTER
     // as the line above, for the same reason — and without it a
     // `where: { disabled: true }` on an older data dir is a SQL error rather

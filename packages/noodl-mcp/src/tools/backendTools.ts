@@ -455,8 +455,8 @@ export function registerBackendReadTools(server: McpServer, binding?: ProjectBin
         backendId: z.string().optional(),
         principal: z
           .object({
-            kind: z.enum(['anonymous', 'user', 'apiKey', 'admin']).describe('Principal kind'),
-            userId: z.string().optional().describe('Required for kind "user"'),
+            kind: z.enum(['anonymous', 'user', 'apiKey', 'admin', 'assistant']).describe('"assistant": a chat app a person signed in, acting as them'),
+            userId: z.string().optional().describe('Required for "user" and "assistant"'),
             roles: z.array(z.string()).optional().describe('Override resolved roles (hypothetical)'),
             scopes: z.array(z.string()).optional().describe('For kind "apiKey"'),
             name: z.string().optional()
@@ -809,14 +809,20 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         backendId: z.string().optional(),
         collection: z.string().describe('The collection (class) to configure — not a system (_-prefixed) collection'),
         permissions: clpShape.optional(),
-        creatorOwns: z.boolean().optional().describe('Stamp owner + a private template ACL on create')
+        creatorOwns: z.boolean().optional().describe('Stamp owner + a private template ACL on create'),
+        // P144 CHA-001
+        assistants: z
+          .union([z.boolean(), z.array(z.enum(['create', 'update'])).min(1)])
+          .optional()
+          .describe('What a chat assistant a person signed in may change here, at once, within their own rules. Closed until set; only when the owner asks')
       }
     },
-    guarded(async ({ backendId, collection, permissions, creatorOwns }) => {
+    guarded(async ({ backendId, collection, permissions, creatorOwns, assistants }) => {
       const client = await requireBackend(backendId);
       const body: Record<string, unknown> = {};
       if (permissions !== undefined) body.permissions = permissions;
       if (creatorOwns !== undefined) body.creatorOwns = creatorOwns;
+      if (assistants !== undefined) body.assistants = assistants;
       const route = `/admin/permissions/collections/${encodeURIComponent(collection)}`;
       const before = await collectionRule(client, collection);
       // P127 BKO-001: the rule is kept in the project's nodegx.security.json too, or it never leaves this machine.
@@ -830,7 +836,8 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           patchRules(dir, collection, (config.collections as Record<string, Record<string, unknown>>)?.[collection] ?? null, config);
         },
         undo: async () => {
-          if (before) await client.request('PUT', route, before);
+          // The route keeps a key the body leaves out, so what this call added is taken away by name.
+          if (before) await client.request('PUT', route, assistants !== undefined ? { assistants: null, ...before } : before);
           else await client.request('DELETE', route);
         }
       });
@@ -845,7 +852,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
     {
       title: 'Set a cloud function rule',
       description:
-        "Set who may call a cloud function, its rate limit, its time limit or runs-as, on the running backend and " +
+        "Set who may call a cloud function or callable workflow, its rate limit, its time limit or runs-as, on the running backend and " +
         "in the project's nodegx.security.json together. A null field goes back to the default; reset removes the rule.",
       inputSchema: {
         backendId: z.string().optional(),
@@ -858,10 +865,12 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
           .describe('Per caller; 0/0 = no limit'),
         timeoutMs: z.number().min(0).nullable().optional().describe('0 = no limit'),
         runAs: z.literal('system').nullable().optional(),
+        // P144 CHA-001
+        assistants: z.boolean().nullable().optional().describe('May a chat assistant a person signed in call it, as them? Closed until true; only when the owner asks'),
         reset: z.boolean().optional()
       }
     },
-    guarded(async ({ backendId, function: asked, call, rateLimit, timeoutMs, runAs, reset }) => {
+    guarded(async ({ backendId, function: asked, call, rateLimit, timeoutMs, runAs, assistants, reset }) => {
       const client = await requireBackend(backendId);
       const { target, note, warning } = await resolveFunctionTarget(client, { kind: 'function', name: asked }, 'rule');
       const name = target.name;
@@ -870,6 +879,7 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
       if (rateLimit !== undefined) body.rateLimit = rateLimit;
       if (timeoutMs !== undefined) body.timeoutMs = timeoutMs;
       if (runAs !== undefined) body.runAs = runAs;
+      if (assistants !== undefined) body.assistants = assistants;
       if (reset && Object.keys(body).length > 0) {
         throw new ToolError('invalid-argument', 'Send reset alone, or the fields to set: reset removes the whole rule.');
       }
@@ -883,7 +893,9 @@ export function registerBackendWriteTools(server: McpServer, binding?: ProjectBi
         write: async () => (await client.request(reset ? 'DELETE' : 'PUT', route, reset ? undefined : body)).json,
         mirror: async (dir) => patchRules(dir, name, await ruleOf(), await permissionsConfig(client), 'functions'),
         undo: async () => {
-          if (before && Object.keys(before).length > 0) await client.request('PUT', route, before);
+          // As above: a field this call added is cleared, not left behind.
+          const added = Object.fromEntries(Object.keys(body).map((k) => [k, null]));
+          if (before && Object.keys(before).length > 0) await client.request('PUT', route, { ...added, ...before });
           else await client.request('DELETE', route);
         }
       });

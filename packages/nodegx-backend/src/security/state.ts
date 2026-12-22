@@ -595,7 +595,8 @@ export class SecurityState {
       // this backend asks. Decided here, in the one place a session becomes a
       // principal, so no gate has to know the column exists. The disabled check
       // above runs first — a disabled admin is refused like any disabled account.
-      const access = adminAccessOf(user);
+      // P144 CHA-001: except a session minted to stand for the person only (`asPerson`, `actingSession.ts`).
+      const access = session.asPerson === true ? null : adminAccessOf(user);
       if (access === 'full') return { kind: 'admin', userId, roles };
       if (access === 'readonly') return { kind: 'admin', readonly: true, userId, roles };
       return { kind: 'user', userId, roles };

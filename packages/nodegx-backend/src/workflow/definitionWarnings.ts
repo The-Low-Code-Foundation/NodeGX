@@ -67,7 +67,7 @@ export function definitionWarnings(def: Pick<WorkflowDefinition, 'entry' | 'step
 export interface CallerRules {
   defaults?: { permissions?: Partial<Record<string, unknown>> };
   collections?: Record<string, { permissions?: Partial<Record<string, unknown>> } | undefined>;
-  functions?: Record<string, { runAs?: string } | undefined>;
+  functions?: Record<string, { runAs?: string; assistants?: boolean } | undefined>;
 }
 
 /**
@@ -110,4 +110,73 @@ export function callableWriteWarnings(
   };
   walk(def.steps as WorkflowStep[], null);
   return warnings;
+}
+
+/** What a step does that cannot be taken back, in the words a warning uses; null for a step that only reads or decides. */
+function actsBy(step: WorkflowStep): string | null {
+  switch (step.kind) {
+    case 'create-record':
+      return 'makes a record';
+    case 'update-record':
+      return 'changes a record';
+    case 'delete-record':
+      return 'deletes a record';
+    case 'send-email':
+      return 'sends an email';
+    case 'http-request':
+      return 'calls another service';
+    case 'call-function':
+      return 'runs a cloud function, which may do any of these';
+    case 'for-each':
+      // One that runs a workflow per item is read through that workflow, below.
+      return pieceOf(step) ? null : 'runs a cloud function for each item, which may do any of these';
+    case 'run-workflow':
+      return pieceOf(step) ? null : 'runs a workflow chosen while it runs, which may do any of these';
+    default:
+      return null;
+  }
+}
+
+/**
+ * P144 CHA-001 — a workflow open to assistants that acts before a person has been asked. Not refused (the owner may
+ * mean it: "log my hours" needs no approval), but said, because "open to assistants" reads as if somebody still
+ * decides. Walked from the first step along every edge it can take, stopping at an approval step: what follows one is
+ * somebody's decision. Its error edge is followed, because that runs when nobody was asked.
+ */
+export function assistantActionWarnings(
+  def: (Pick<WorkflowDefinition, 'id' | 'entry' | 'steps'> & { callable?: boolean }) | null | undefined,
+  rules: CallerRules | null | undefined,
+  getWorkflow: (id: string) => Pick<WorkflowDefinition, 'entry' | 'steps'> | null | undefined
+): string[] {
+  if (!def || !def.callable || !Array.isArray(def.steps) || rules?.functions?.[def.id]?.assistants !== true) return [];
+  const found: string[] = [];
+  const read = new Set<string>([def.id]);
+  const walk = (steps: WorkflowStep[], entry: string, via: string | null) => {
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    const queue = [entry];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const step = byId.get(queue.shift() as string);
+      if (!step || seen.has(step.id)) continue;
+      seen.add(step.id);
+      const does = actsBy(step);
+      if (does) found.push(`"${step.id}"${via ? ` (in the workflow "${via}" it runs)` : ''} ${does}`);
+      const piece = pieceOf(step);
+      if (piece && !read.has(piece)) {
+        read.add(piece);
+        const inner = getWorkflow(piece);
+        if (inner && Array.isArray(inner.steps)) walk(inner.steps as WorkflowStep[], inner.entry, piece);
+      }
+      queue.push(...(step.onError ?? []));
+      if (step.kind === 'propose') continue;
+      queue.push(...(step.next ?? []), ...Object.values(step.routes ?? {}).flat());
+    }
+  };
+  walk(def.steps as WorkflowStep[], def.entry, null);
+  if (found.length === 0) return [];
+  return [
+    `"${def.id}" is open to assistants, and it acts before any person has approved: step ${found.join('; step ')}. An ` +
+      'assistant that calls it makes that happen at once. To ask a person first, put a Propose step before it; to close ' +
+      `it to assistants, set functions.${def.id}.assistants to false.`
+  ];
 }

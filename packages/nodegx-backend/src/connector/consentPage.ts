@@ -132,12 +132,27 @@ var pf=document.getElementById('password-form');
 if(pf)pf.addEventListener('submit',function(e){e.preventDefault();say('');post('/login',{username:document.getElementById('username').value,password:document.getElementById('password').value}).then(function(j){return keep(j.sessionToken);}).catch(function(e){say(e.message);});});
 })();`;
 
+/** P144 CHA-001: what this app has open right now, for the person on the page, under each scope. */
+export type OpenNow = Record<ConnectorScope, string[]>;
+
+/** The most names one line lists before it says how many more there are. */
+const NAMES_SHOWN = 12;
+
+function openNowLine(scope: ConnectorScope, names: string[]): string {
+  if (names.length === 0) {
+    return scope === 'mcp:read' ? 'Now: no table you can read.' : 'Now: nothing. The owner can open something later, without asking you again.';
+  }
+  const more = names.length - NAMES_SHOWN;
+  return `Now: ${names.slice(0, NAMES_SHOWN).join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
+}
+
 export function consentPage(
   req: PageRequest,
   who: string,
   asked: ConnectorScope[],
   formToken: string,
-  nonce: string
+  nonce: string,
+  openNow: OpenNow
 ): string {
   const hidden = Object.entries(req.params)
     .filter(([k]) => k !== 'scope')
@@ -146,7 +161,8 @@ export function consentPage(
   const boxes = SCOPES.filter((s) => asked.includes(s))
     .map(
       (s) =>
-        `<label class="scope"><input type="checkbox" name="grant" value="${s}" checked><span>${escapeHtml(SCOPE_WORDS[s])}</span></label>`
+        `<label class="scope"><input type="checkbox" name="grant" value="${s}" checked><span>${escapeHtml(SCOPE_WORDS[s])}` +
+        `<br><span class="muted" data-open-now="${s}">${escapeHtml(openNowLine(s, openNow[s]))}</span></span></label>`
     )
     .join('');
   const body =

@@ -7,7 +7,7 @@
  *
  *   #/permissions              the defaults, sign-up, files, the collection list
  *   #/permissions/<collection> that collection's matrix
- *   #/permissions/functions    every function: who can call, runs as, limit, time, duplicates
+ *   #/permissions/functions    every function and callable workflow: who can call, runs as, limit, time, duplicates, assistants
  *
  * 🔴 AC7: no text input on these pages accepts a rule. A rule is only ever a
  * box that was ticked, turned into the stored shape by `ruleVocabulary`.
@@ -21,6 +21,7 @@ import { EmptyState, Picker } from '../composers';
 import { PointerItem, searchRecords } from '../fields';
 import { navigate } from '../router';
 import {
+  AssistantBoxes,
   CLP_OPS,
   CheckAnswer,
   ClpOp,
@@ -41,6 +42,8 @@ import {
   TEMPLATES,
   TemplateId,
   allInherit,
+  assistantBoxes,
+  assistantValue,
   audienceWords,
   cellState,
   draftFrom,
@@ -124,8 +127,8 @@ async function loadAll(): Promise<Loaded> {
 }
 
 /** The whole-config write, refused by the server when the config moved under the page (AC4). */
-function saveWhole(config: Config, etag: string): Promise<{ config: Config; etag: string }> {
-  return api<{ config: Config; etag: string }>('PUT', '/admin/permissions', config, etag ? { 'If-Match': etag } : undefined);
+function saveWhole(config: Config, etag: string): Promise<{ config: Config; etag: string; warnings?: string[] }> {
+  return api<{ config: Config; etag: string; warnings?: string[] }>('PUT', '/admin/permissions', config, etag ? { 'If-Match': etag } : undefined);
 }
 
 function useLoaded(): [Loaded | null, () => void, (next: Loaded) => void] {
@@ -720,6 +723,7 @@ function CollectionPage({ name }: { name: string }) {
   const [roles, setRoles] = useState<string[]>([]);
   const [useDefaults, setUseDefaults] = useState(true);
   const [owns, setOwns] = useState(false);
+  const [assist, setAssist] = useState<AssistantBoxes>({ create: false, update: false });
   const [templateRole, setTemplateRole] = useState('');
   const [busy, setBusy] = useState(false);
   const ops = CLP_OPS as unknown as ClpOp[];
@@ -732,6 +736,7 @@ function CollectionPage({ name }: { name: string }) {
     setRoles(rolesNamed(matrixRules(m, ops)));
     setUseDefaults(!own);
     setOwns(entry && entry.creatorOwns !== undefined ? !!entry.creatorOwns : !!(l.config.defaults && l.config.defaults.creatorOwns));
+    setAssist(assistantBoxes(entry && entry.assistants));
   }
   useEffect(() => {
     if (loaded) fromLoaded(loaded);
@@ -758,7 +763,10 @@ function CollectionPage({ name }: { name: string }) {
     entry && (entry.permissions || entry.creatorOwns !== undefined)
       ? { permissions: rulesFrom(matrixFrom(entry.permissions, ops), ops), creatorOwns: entry.creatorOwns !== undefined ? !!entry.creatorOwns : !!(c.defaults && c.defaults.creatorOwns) }
       : {};
-  const dirty = JSON.stringify(stored) !== JSON.stringify(before);
+  const assistants = assistantValue(assist);
+  const dirty =
+    JSON.stringify(stored) !== JSON.stringify(before) ||
+    JSON.stringify(assistants) !== JSON.stringify(assistantValue(assistantBoxes(entry && entry.assistants)));
   const nothingSet = !useDefaults && allInherit(matrix, ops);
 
   function applyTemplate(id: TemplateId) {
@@ -777,9 +785,13 @@ function CollectionPage({ name }: { name: string }) {
         toast(message, 'ok');
         setLoaded({ ...loaded!, config: r.config || {}, etag: r.etag || '' });
       });
+    const route = '/admin/permissions/collections/' + encode(name);
+    // Back to the defaults closes it to assistants too, so what the boxes say is written after.
     const write = useDefaults
-      ? api('DELETE', '/admin/permissions/collections/' + encode(name)).then(() => done(name + ' now uses the defaults.'))
-      : api('PUT', '/admin/permissions/collections/' + encode(name), { permissions: rulesFrom(matrix!, ops), creatorOwns: owns }).then(() =>
+      ? api('DELETE', route)
+          .then(() => (assistants === undefined ? undefined : api('PUT', route, { assistants })))
+          .then(() => done(name + ' now uses the defaults.'))
+      : api('PUT', route, { permissions: rulesFrom(matrix!, ops), creatorOwns: owns, assistants: assistants === undefined ? null : assistants }).then(() =>
           done('Permissions saved for ' + name + '.')
         );
     write.catch(fail).then(() => setBusy(false));
@@ -859,6 +871,23 @@ function CollectionPage({ name }: { name: string }) {
           </>
         )}
         <Gap h={8} />
+        <div id="collection-assistants">
+          <Field label="Chat assistants">
+            <span class="field-line">
+              <Switch id="assist-create" checked={assist.create} disabled={readonly} onChange={(create) => setAssist({ ...assist, create })}>
+                May add records
+              </Switch>
+              <Switch id="assist-update" checked={assist.update} disabled={readonly} onChange={(update) => setAssist({ ...assist, update })}>
+                May change records
+              </Switch>
+            </span>
+          </Field>
+          <div class="switch-why">
+            For an assistant a person signed in, such as Claude. It sees what that person sees. It can add or change records here only when this is on, only
+            where the rules above let that person, and at once: nobody is asked first. It can never delete.
+          </div>
+        </div>
+        <Gap h={8} />
         <Row>
           <WriteBtn kind="primary" disabled={!dirty || busy} onClick={save}>
             {busy ? 'Saving…' : 'Save'}
@@ -878,6 +907,8 @@ function CollectionPage({ name }: { name: string }) {
 
 interface FunctionsAnswer {
   functions: FunctionRow[];
+  /** P144: the callable workflows, ruled by the same entries. */
+  workflows?: FunctionRow[];
   enforced: boolean;
   classRateLimit: RateLimit | null;
   defaultTimeoutMs: number;
@@ -889,6 +920,7 @@ function FunctionsPage() {
   const { readonly } = useSession();
   const [loaded, reload, setLoaded] = useLoaded();
   const [fns, setFns] = useState<FunctionsAnswer | null>(null);
+  const [warned, setWarned] = useState<string[]>([]);
   const [stale, setStale] = useState<string | null>(null);
 
   function loadFns() {
@@ -906,6 +938,7 @@ function FunctionsPage() {
       .then((r) => {
         toast(name + ' saved.', 'ok');
         setStale(null);
+        setWarned(r.warnings || []);
         setLoaded({ ...loaded!, config: r.config, etag: r.etag });
       })
       .catch((e) => {
@@ -914,7 +947,8 @@ function FunctionsPage() {
       });
   }
 
-  const names = fns.functions.map((f) => f.name);
+  const rows = fns.functions.concat(fns.workflows || []);
+  const names = rows.map((f) => f.name);
   return (
     <Page title="Functions" subtitle="Who can call each function, what it runs as, its budget, its time limit, and what a repeated delivery does.">
       <a href="#/permissions">← Permissions</a>
@@ -939,8 +973,13 @@ function FunctionsPage() {
           : ' Duplicate deliveries cannot be replayed on this backend: its store is not available.'}
       </Hint>
       <Gap />
-      {fns.functions.length ? (
-        fns.functions.map((row) => (
+      {warned.map((w) => (
+        <Notice key={w} kind="warn">
+          {w}
+        </Notice>
+      ))}
+      {rows.length ? (
+        rows.map((row) => (
           <FunctionCard
             key={row.name + ':' + JSON.stringify(row)}
             row={row}
@@ -979,7 +1018,7 @@ function FunctionCard({
   const chips = functionChips(row, publicWriteDefault);
   const problem = draftProblem(draft);
   const dirty = JSON.stringify(entryFromDraft(draft) || null) !== JSON.stringify(entryFromDraft(draftFrom(row)) || null);
-  const graphWord = 'From the graph (' + (row.allowNoAuth ? 'everyone' : 'signed in') + ')';
+  const graphWord = row.kind === 'workflow' ? 'By default (signed in)' : 'From the graph (' + (row.allowNoAuth ? 'everyone' : 'signed in') + ')';
 
   function save() {
     if (problem) {
@@ -1006,7 +1045,7 @@ function FunctionCard({
     <Card class="fn-card" id={'fn-' + row.name}>
       <Row>
         <Hi>{row.name}</Hi>
-        {row.workflow ? <span class="hint">{row.workflow}</span> : null}
+        {row.kind === 'workflow' ? <span class="hint">workflow</span> : row.workflow ? <span class="hint">{row.workflow}</span> : null}
         {chips.map((chip) => (
           <Chip key={chip.label} kind={chip.kind} title={chip.why}>
             {chip.label}
@@ -1088,6 +1127,10 @@ function FunctionCard({
           </select>
         </Field>
       </div>
+      <Switch id={'fn-assistants-' + row.name} checked={draft.assistants} disabled={readonly} onChange={(assistants) => setDraft({ ...draft, assistants })}>
+        Chat assistants may call it
+      </Switch>
+      <div class="switch-why">For an assistant a person signed in, such as Claude. It calls it as that person, and only if the rule above lets them.</div>
       {problem ? <Notice kind="bad">{problem}</Notice> : null}
       <Row>
         <WriteBtn tiny kind="primary" disabled={!dirty || busy || !!problem} onClick={save}>
@@ -1096,7 +1139,7 @@ function FunctionCard({
         <Btn tiny disabled={!dirty} onClick={() => setDraft(draftFrom(row))}>
           Undo
         </Btn>
-        {row.source === 'configured' || row.runAs || row.rateLimit || row.timeoutMs !== null || row.idempotency ? (
+        {row.source === 'configured' || row.runAs || row.rateLimit || row.timeoutMs !== null || row.idempotency || row.assistants ? (
           <WriteBtn tiny disabled={busy} onClick={forget}>
             Forget its rules
           </WriteBtn>
