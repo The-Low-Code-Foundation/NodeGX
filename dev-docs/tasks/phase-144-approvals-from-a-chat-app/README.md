@@ -128,13 +128,14 @@ code from before this phase (`9d8322cd5`) does here, where that was checked:
 | file | why | before this phase |
 |---|---|---|
 | `brg-005-conformance-postgres` | PostgreSQL on this Mac was too slow: it runs out of its five minutes | the same, 21 of 21 |
-| `ont-005-mutants` | the same, for its PostgreSQL half. Its SQLite half passes | not run on the old code |
 | `def009-public-write-default` | passes or fails by speed: it needs 40 calls inside a second | the same |
 | `isl045-instanceroot-drive`, `p135-odt003-prebuilt-worker` | not traced. They run built files that Git does not keep, which were copied into this worktree | the same |
 | `ac2-page-editor-drag-drive` | a known red, ruled 13 Dec (ruling 3) | known |
 | `p140-staff-backoffice-phone`, some of the time | its three tests pass; deleting Chrome's temporary folder afterwards can fail | not run on the old code; the file is unchanged |
 
-So nothing here was tested on PostgreSQL: only on SQLite, and on the Worker's own storage.
+`ont-005-mutants` ran out of time beside other work, and passes on its own, PostgreSQL included (23 of 23).
+
+The approval cases themselves were not run on PostgreSQL: only on SQLite, and on the Worker's own storage.
 
 ## 6. Left
 
