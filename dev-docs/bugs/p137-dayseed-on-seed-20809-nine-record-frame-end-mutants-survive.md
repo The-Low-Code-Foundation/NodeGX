@@ -23,3 +23,9 @@ nothing. No hand scenario reached it, and that day's sequences reached it withou
   repeater binds, handed that branch's patch. It writes `bound: undefined, fetchScheduled: false` where both already hold.
   Checked over 11,750 generated plays on the interpreter: the two frame ends were reached 1,719 times and never told
   apart, and the Fetch key was never set without a fetch or read queued.
+
+**2026-12-22, the rest of the Record:** the same could still happen on another day. 162 more mutants were killed by
+generated sequences only: ten branches no hand scenario reached (one of them 4 times in 48,000 sequences), and six mutants
+in branches one did reach. Eleven more hand scenarios cover them: what an answer pulses for each wiring of the two fields'
+Changed, From repeater beside a pressed Fetch, a second refused Fetch, and four single holes. Interpreter only: the hand
+scenarios alone now kill all 694 mutants not listed equivalent, and 50,200 fresh sequences reached no branch they miss.

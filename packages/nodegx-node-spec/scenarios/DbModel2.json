@@ -2547,5 +2547,640 @@
       },
       "registry": {}
     }
+  },
+  {
+    "name": "answers that change title and n, only n Changed wired: the read on bind pulses Changed, n Changed, Changed, Fetched, and a Fetch the same and then Done",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :136-145, :451-452 — an answer moving an unwired field and then a wired one was reached by generated sequences only, so its mutants were killed on some days and could survive on others. The read on bind and the pressed Fetch are two branches (no outcome, Done): both are here",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "prop-n",
+      "changed-n"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "one",
+                "n": 11
+              }
+            },
+            "times": 1
+          },
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "two",
+                "n": 12
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "answers that change title and n, both Changed wired: each field's Changed comes before its Changed, on the read on bind and on a Fetch",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :136-145, :451-452 — an answer moving two wired fields was reached by generated sequences only, so its mutants were killed on some days and could survive on others. The read on bind and the pressed Fetch are two branches (no outcome, Done): both are here",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "prop-n",
+      "changed-title",
+      "changed-n"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "one",
+                "n": 11
+              }
+            },
+            "times": 1
+          },
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "two",
+                "n": 12
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "answers that change title alone, its Changed wired: title Changed, Changed, Fetched, on the read on bind and on a Fetch",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :136-145, :451-452 — an answer moving one wired field was reached by generated sequences only, so its mutants were killed on some days and could survive on others. The read on bind and the pressed Fetch are two branches (no outcome, Done): both are here",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "one"
+              }
+            },
+            "times": 1
+          },
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "two"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "answers that change n alone, its Changed wired: n Changed, Changed, Fetched, on the read on bind and on a Fetch",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :136-145, :451-452 — an answer moving only n, wired was reached by generated sequences only, so its mutants were killed on some days and could survive on others. The read on bind and the pressed Fetch are two branches (no outcome, Done): both are here",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-n",
+      "changed-n"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "n": 11
+              }
+            },
+            "times": 1
+          },
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "n": 12
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "answers that change nothing on the bound record: the read on bind pulses Fetched alone and the record stays bound (a key written to it is heard), and a Fetch pulses Fetched and Done",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :136-145, :451-452 — a read on bind that moves no field was reached by generated sequences only, so its mutants were killed on some days and could survive on others. The read on bind and the pressed Fetch are two branches (no outcome, Done): both are here",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1"
+              }
+            },
+            "times": 1
+          },
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {}
+    }
+  },
+  {
+    "name": "ticked again after an Id was stored unticked: an object on Id naming the record still bound, its title Changed wired, pulses title Changed, Changed, Fetched, and a Fetch after it asks for that record",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :250-275 — the re-bind to the same record with a WIRED field moving was reached by generated sequences only (about 1 in 12,000)",
+    "params": {},
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "set": "runOnChange-modelId",
+        "value": false
+      },
+      {
+        "set": "modelId",
+        "value": "k2"
+      },
+      "settle",
+      {
+        "set": "runOnChange-modelId",
+        "value": true
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "From repeater and a Fetch in one frame, while bound: the record is unbound at once, the read goes out for the stored Id, and its late answer binds it again and settles the press",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :292-296, :402-430 — the frame end that unbinds AND takes a press to the backend was reached by generated sequences only. The object written while the answer is out tells whether the record is still bound (a bound one fires Changed)",
+    "params": {
+      "collectionName": "Lesson"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "set": "idSource",
+        "value": "foreach"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "advance": 10
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local again"
+        }
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "fresh"
+              }
+            },
+            "after": 10
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "From repeater and a first refused Fetch in one frame, while bound: the record is unbound, Error says why, Failure, and a Fetch to a real Backend after it is served",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :292-296, :419-425 — the frame end that unbinds AND refuses a press with a new Error was reached by generated sequences only. The Backend's name is no other scenario's, so an Error put back from another play shows",
+    "params": {
+      "collectionName": "Lesson",
+      "backendId": "wraith"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "set": "idSource",
+        "value": "foreach"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "set": "backendId",
+        "value": "_active_"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1",
+                "title": "fresh"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a second Fetch refused with the Error already shown: Failure again, Error keeps its sentence, the record stays bound (its Changed is heard), and the refused press asks nothing later",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :419-425 — three mutants of this frame end (drop-set, and its swaps with the new Error and with the unbinding one) were killed by generated sequences only. The held Id written once the Backend is real tells whether a press was left in the batch",
+    "params": {
+      "collectionName": "Lesson",
+      "backendId": "spectre"
+    },
+    "wiredOutputs": [
+      "prop-title",
+      "changed-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle",
+      {
+        "signal": "fetch"
+      },
+      "settle",
+      {
+        "set": "modelId",
+        "value": {
+          "id": "k1",
+          "title": "local"
+        }
+      },
+      "settle",
+      {
+        "set": "backendId",
+        "value": "_active_"
+      },
+      {
+        "set": "modelId",
+        "value": "k2"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k2",
+                "title": "fresh"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "v5 — no Class: the read on bind says Fetched once and is done with; a Class and a held Id written after it bind at once and ask nothing",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts readOnBind — the drop-set of the frame end that only pulses Fetched was killed by generated sequences only: a read left in the list would pulse again, or ask once there is a Class",
+    "params": {},
+    "wiredOutputs": [
+      "prop-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "modelId",
+        "value": "k9"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "collectionName",
+        "value": "Lesson"
+      },
+      {
+        "set": "modelId",
+        "value": "k2"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k2"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a property INPUT written after the Class moves neither the Class nor the Backend: the Fetch after it asks that Class on the active backend",
+    "because": "P137-DAYSEED (2026-12-22): dbmodelnode2.ts :514-531 — the write that is held and read by nothing, swapped with the Class's or the Backend's, was killed by generated sequences only. The Class is no other scenario's, so one put back from another play shows",
+    "params": {},
+    "wiredOutputs": [
+      "prop-title"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "collectionName",
+        "value": "Ledger"
+      },
+      {
+        "set": "modelId",
+        "value": "k1"
+      },
+      "settle",
+      {
+        "set": "prop-title",
+        "value": "typed"
+      },
+      {
+        "signal": "fetch"
+      },
+      "settle"
+    ],
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "answer": {
+              "ok": {
+                "objectId": "k1"
+              }
+            }
+          }
+        ]
+      },
+      "registry": {
+        "models": {
+          "k1": {
+            "title": "old",
+            "n": 1
+          },
+          "k2": {
+            "title": "other",
+            "n": 2
+          }
+        }
+      }
+    }
   }
 ]
