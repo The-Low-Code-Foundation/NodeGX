@@ -22,3 +22,7 @@ Fix, either side (small): the spec fires a signal the code declares even when th
 bump with its changes entry and a golden rewrite), or the runtime's output proxy fires only registered outputs. Which one
 is the runtime owner's call; the spec is the cheaper change because no app can reach the case. A hand scenario pinning
 the chosen behaviour then stops the day seed deciding the run's colour.
+
+**2026-12-22:** the hand scenario that names this case was in the spec, and `conformance.test.ts` accepts it, but
+`script-contract.test.ts`'s control did not, so `test:packages` was red in the last full CI run (4 December, run 47353832599).
+The control now expects exactly this one scenario. The disagreement itself is still open.

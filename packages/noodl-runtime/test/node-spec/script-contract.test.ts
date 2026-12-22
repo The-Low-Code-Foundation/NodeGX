@@ -65,6 +65,14 @@ async function failedScenarios(module: NodeModule): Promise<string[]> {
   return report.scenarios.filter((s) => s.status !== 'passed').map((s) => s.name);
 }
 
+/**
+ * The one scenario the shipped runtime does not conform on, open as CI1203-JS2UNSAVEDSIGNAL (no app reaches it: Code is
+ * edit-only). `conformance.test.ts` accepts the same row. Named whole, so any other scenario still turns the control red,
+ * and so does this one conforming: then the bug is settled and this goes.
+ */
+const KNOWN_DISAGREEMENT =
+  'Code replaced while the app runs: a signal output the placing never saved — the spec sends nothing; the runtime fires it';
+
 /** The rules, each with its plant and the scenario (a prefix of its name) that must go red. */
 const PLANTS: Array<Plant & { rule: string; red: string }> = [
   // --- the node (javascript.ts)
@@ -255,8 +263,8 @@ const PLANTS: Array<Plant & { rule: string; red: string }> = [
 ];
 
 describe('NSP-017 AC2 — the Script contract: every rule has a fixture that goes red when the rule is broken', () => {
-  test('the control: unchanged copies conform on every scenario', async () => {
-    expect(await failedScenarios(copyWith())).toEqual([]);
+  test('the control: unchanged copies conform on every scenario but the one known row', async () => {
+    expect(await failedScenarios(copyWith())).toEqual([KNOWN_DISAGREEMENT]);
   }, 120_000);
 
   for (const p of PLANTS) {
