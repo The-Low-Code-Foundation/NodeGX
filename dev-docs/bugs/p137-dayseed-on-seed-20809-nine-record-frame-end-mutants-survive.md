@@ -1,9 +1,10 @@
 ---
 id: P137-DAYSEED
 title: "On seed 20809 (2026-12-22's), nine mutants of the Record's frame end survive, so the runtime's conformance run is red that day"
-status: open
+status: fixed
 severity: low
 kit: node-spec
+commit: 383bbe277
 regression: packages/nodegx-node-spec/scenarios/DbModel2.json "v5 — a read on bind refused with the Error already shown, then From repeater in the same frame: the record is unbound, Error keeps its sentence, and a later Fetch is served"
 area: "`packages/nodegx-node-spec/src/nodes/record.ts` `afterInputs` (DbModel2), graded by `packages/noodl-runtime/test/node-spec/conformance.test.ts` on the UTC day's seed"
 found: P137, 2026-12-22, CI run 51053485801 (the first full test run after the lock file and skipped-packages fixes)

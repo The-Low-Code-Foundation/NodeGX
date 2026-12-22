@@ -1,9 +1,10 @@
 ---
 id: P137-DAYSEEDWS
 title: "On seed 20809 (2026-12-22's), a WebSocket `world.socket` swap-branch mutant survives, so the runtime's conformance run is red that day"
-status: open
+status: fixed
 severity: low
 kit: node-spec
+commit: 383bbe277
 regression: packages/nodegx-node-spec/scenarios/net.noodl.WebSocket.json "A heartbeat reply nobody asked for: hidden from On Message, and Latency keeps the last ping's"
 area: "`packages/nodegx-node-spec/src/nodes/websocket.ts` `world.socket`, graded by `packages/noodl-runtime/test/node-spec/conformance.test.ts` on the UTC day's seed"
 found: P137, 2026-12-22, CI run 51053485801

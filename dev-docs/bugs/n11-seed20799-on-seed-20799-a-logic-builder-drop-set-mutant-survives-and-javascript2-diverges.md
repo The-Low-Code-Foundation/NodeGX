@@ -1,9 +1,10 @@
 ---
 id: N11-SEED20799
 title: "On seed 20799 (2026-12-12's), a Logic Builder `drop-set` mutant survives and Javascript2 diverges, so the runtime's conformance run is red that day"
-status: open
+status: fixed
 severity: low
 kit: node-spec
+commit: 383bbe277
 regression: packages/nodegx-node-spec/scenarios/Logic Builder.json "a throw in a run a signal input started, after the code sent a signal and wrote to Inputs: the signal has fired, Error is the message, that run answered failure, and the next run reads what was written"
 area: "`packages/noodl-runtime/test/node-spec/conformance.test.ts` (NSP-004 / NSP-011, every registered spec, 200 sequences on the UTC day's seed, every mutant); the Logic Builder and Javascript2 specs"
 found: overnight n11 (2026-12-12), gating n10-stranger-top3 merged with overnight-1211
