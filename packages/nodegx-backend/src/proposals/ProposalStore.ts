@@ -28,6 +28,10 @@ export interface ProposalDecider {
   /** `user`, `admin` (a person with admin access, or the credential when `userId` is absent). */
   kind: 'user' | 'admin';
   userId?: string;
+  /** P144 CHA-005 (ruling 24): their username when they decided. */
+  name?: string;
+  /** P144 CHA-005: the key they decided with, when it was one made with "may approve". */
+  through?: AskedThrough;
 }
 
 export interface ProposalDecision {
@@ -254,6 +258,27 @@ export class ProposalStore {
     if (!userId) return [];
     const { results } = await this.facade.rawQuery(PROPOSAL_CLASS, { where: { askedById: userId }, sort: ['-createdAt', 'objectId'], limit });
     return results.map(toPublic);
+  }
+
+  /** P144 CHA-005 (ruling 13): every role some waiting request names, so its members can open the page it waits on. */
+  async rolesWaiting(): Promise<Set<string>> {
+    const roles = new Set<string>();
+    const page = 500;
+    for (let skip = 0; ; skip += page) {
+      const { results } = await this.facade.rawQuery(PROPOSAL_CLASS, { where: { status: 'waiting' }, select: ['deciders'], sort: ['objectId'], limit: page, skip });
+      for (const row of results) for (const role of strings(row.deciders) ?? []) roles.add(role);
+      if (results.length < page) return roles;
+    }
+  }
+
+  /** A person's username now, or undefined. Kept with a decision, so it reads the same after a rename (ruling 24). */
+  async nameOf(userId: string): Promise<string | undefined> {
+    try {
+      const user = (await this.facade.rawFetch('_User', userId)) as Record<string, unknown> | null;
+      return user && typeof user.username === 'string' ? user.username : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async save(id: string, fields: Record<string, unknown>): Promise<void> {

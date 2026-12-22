@@ -6,7 +6,8 @@ import * as path from 'path';
 
 import { mount, unmount, change, click, settle, q, qa, text } from './dom';
 
-import { ScopePicker, SecretCard } from '../../src/admin/app/views/keys';
+import { KeysView, ScopePicker, SecretCard } from '../../src/admin/app/views/keys';
+import { session } from '../../src/admin/app/api';
 import type { ScopeChoice } from '../../src/admin/app/scopes';
 import { NOTHING } from '../../src/admin/app/scopes';
 
@@ -109,5 +110,37 @@ describe('SecretCard (BMG-007 §3.4)', () => {
     expect(root.textContent).toContain('curl -H "X-NodeGX-Api-Key: ngxk_test-secret-value"');
     expect(root.textContent).toContain('/api/Pet');
     unmount(root);
+  });
+});
+
+describe('"It may approve requests" (P144 CHA-005)', () => {
+  const USERS = [{ objectId: 'u1', username: 'bo' }];
+  async function drawer(keys: Record<string, unknown>[], opened: string) {
+    const sent: { method: string; body: any }[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.body) sent.push({ method: String(init.method), body: JSON.parse(String(init.body)) });
+      const body = init?.body ? { secret: 'ngxk_x', objectId: 'k' } : url.includes('keys') ? { keys } : url.includes('_User') || url.includes('users') ? { results: USERS, users: USERS } : {};
+      return { status: 200, json: async () => body } as Response;
+    }) as typeof fetch;
+    session.set({ credential: { kind: 'token', value: 't' }, readonly: false });
+    const root = mount(<KeysView params={[opened]} />);
+    await settle(60);
+    return { root, sent, done: () => (unmount(root), (globalThis.fetch = real)) };
+  }
+  const tick = (root: HTMLElement) => boxes(root).find((b) => labelOf(b).startsWith('It may approve requests'));
+
+  it('a key that has it can lose it; a key that does not is not offered it', async () => {
+    const bound = { objectId: 'k1', name: 'bot', scopes: ['classes:read'], actsAsUserId: 'u1' };
+    const has = await drawer([{ ...bound, mayApprove: true }], 'k1');
+    expect(text(has.root)).toContain('may approve');
+    change(tick(has.root)!, false);
+    click(qa<HTMLButtonElement>(has.root, 'button').find((b) => text(b).trim() === 'Save')!);
+    await settle(20);
+    expect(has.sent).toEqual([{ method: 'PUT', body: { scopes: ['classes:read'], actsAsUserId: 'u1', mayApprove: false } }]);
+    has.done();
+    const hasNot = await drawer([{ ...bound, mayApprove: false }], 'k1');
+    expect(tick(hasNot.root)).toBeUndefined();
+    hasNot.done();
   });
 });

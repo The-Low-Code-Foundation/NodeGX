@@ -1572,7 +1572,10 @@ carries on from here; its record names the run it finishes (`resumedFrom`).
 
 - **The definition it started with.** A decision finishes the version that
   proposed, even if the workflow was edited since.
-- **Who decides.** A person in one of `deciders`, or a full admin. A read-only
+- **Who decides.** A person in one of `deciders`, or a full admin. An API key
+  decides only when it acts as such a person and was made with *It may approve
+  requests* ticked. Whoever asked may read how it stands, and nothing more. The
+  decision keeps the decider's name as it was then. A read-only
   admin sees proposals and decides none; anyone else is refused, and the refusal
   is in the audit trail (`proposal.decide`) like the decision.
 - **Not inside a reusable piece.** The run that started a piece waits for it in

@@ -153,7 +153,7 @@ export interface AdminDashboardDeps {
    * P140: the back office. A person with no backend access whose roles see a back-office page signs in here too,
    * as staff, and `whoami` tells the page what they see.
    */
-  office: Pick<AdminOfficeRoutes, 'accessFor' | 'whoamiFor'>;
+  office: Pick<AdminOfficeRoutes, 'accessNow' | 'whoamiFor'>;
   /**
    * BMG-014: count a refused password against the caller's credential budget
    * — the SAME budget a wrong token spends (`AuthAttemptLimiter`), so the
@@ -283,7 +283,7 @@ export class AdminDashboardRoutes {
        * P140: what the back office shows this caller: its pages and collections, with the fields each may see and
        * change. `null` for an admin, who sees everything.
        */
-      office: this.deps.office.whoamiFor(ctx.principal) as OfficeWhoami | null,
+      office: (await this.deps.office.whoamiFor(ctx.principal)) as OfficeWhoami | null,
       adminAccount: await this.fullAdminExists(),
       backend: {
         id: this.deps.options.backendId,
@@ -359,7 +359,7 @@ export class AdminDashboardRoutes {
     let access: AdminAccess | 'staff' | null = adminAccessOf(user);
     if (!access) {
       const roles = await this.deps.rolesForUser(userId);
-      if (!reachesAnything(this.deps.office.accessFor({ kind: 'user', userId, roles }))) return refuse();
+      if (!reachesAnything(await this.deps.office.accessNow({ kind: 'user', userId, roles }))) return refuse();
       access = 'staff';
     }
 

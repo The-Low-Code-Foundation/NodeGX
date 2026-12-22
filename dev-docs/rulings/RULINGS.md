@@ -61,9 +61,9 @@ built on 13 Dec unless it says so.
 | 7 | `canvas-look` | `@nodegx/canvas-look` 0.1.1 goes out with the cut | with 0.2.19 |
 | 10 | `online-credential` | The tools may read an online app with its admin credential, and change it only when `NODEGX_ONLINE_WRITES` names it | built |
 | 12 | `resume-unbound` | After a restart the tools open the folder's project by themselves when it holds exactly one | task (OVN1211-RESUMEUNBOUND, high) |
-| 13 | `inbox-who` | "Waiting for you" opens to anyone in a role some waiting proposal names as a decider | task |
+| 13 | `inbox-who` | "Waiting for you" opens to anyone in a role some waiting proposal names as a decider | built 22 Dec (P144 CHA-005), while such a proposal waits |
 | 14 | `decide-in-app` | Deciding in a page is for plain code (as built); no node for NodeGX pages yet | built; revisit when a pages app asks |
-| 15 | `proposer-reads` | Whoever started the run may read (never decide) its proposal | task |
+| 15 | `proposer-reads` | Whoever started the run may read (never decide) its proposal | built 22 Dec (P144 CHA-003): how it stands, without the values or the reason |
 | 16 | `inbox-first` | "Waiting for you" first in the menu, and the opening page whenever something waits | task |
 | 17 | `interrupted-step` | A step interrupted by a restart runs again only if it changes nothing outside the run; otherwise the run fails it with "interrupted by a restart; it may or may not have happened" | built (phase 142 DUR-002: the step list is in its README) |
 | 18 | `stuck-ip` | Drop the caller's address from the log line of the two analytics routes | task (small) |
@@ -72,7 +72,7 @@ built on 13 Dec unless it says so.
 | 21 | `field-rule` | No new kind of rule: teach freezing every other field, and the small-workflow way | skill paragraph is a task; no backend change (closes W3SC-FIELDLEVELRULE) |
 | 22 | `local-mailbox` | A local outbox: the last messages on a back-office page, refused on a deployed backend | task (W3SC-NOLOCALMAILBOX) |
 | 23 | `tables-at-start` | A backend started from a project folder makes the declared tables, into an empty backend only | task (W3RW-TABLESNOTSEEDED) |
-| 24 | `decider-name` | A decision keeps the decider's username as it was then | task (W3RW-DECIDERBYID) |
+| 24 | `decider-name` | A decision keeps the decider's username as it was then | built 22 Dec (P144 CHA-005) (W3RW-DECIDERBYID) |
 | 25 | `rw-name` | The new template becomes `review-window`; the older becomes `review-window-by-status` | task (a folder move) |
 | 26 | `contrib-ship` | Money Printer runs on the template first; then it ships as an example offered for a backend-only start | waits on Money Printer's own session |
 | 28 | `test-deploy-guard` | Under a test runner, deploy uploads nothing unless the test sets a flag saying it means to | task |

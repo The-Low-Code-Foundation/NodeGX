@@ -24,6 +24,7 @@ interface ApiKey {
   createdAt?: unknown;
   lastUsedAt?: unknown;
   actsAsUserId?: string | null;
+  mayApprove?: boolean;
 }
 
 interface User {
@@ -126,7 +127,9 @@ export function KeysView({ params }: ViewProps) {
                   </Chip>
                 ))}
               </td>
-              <td>{k.actsAsUserId ? (byId[k.actsAsUserId] ? userLabel(byId[k.actsAsUserId]) : 'a user that is gone') : <span class="hint">backend</span>}</td>
+              <td>{k.actsAsUserId ? (byId[k.actsAsUserId] ? userLabel(byId[k.actsAsUserId]) : 'a user that is gone') : <span class="hint">backend</span>}
+                {k.mayApprove ? <> <Chip kind="warn">may approve</Chip></> : null}
+              </td>
               <td title={when(k.lastUsedAt)}>{ago(k.lastUsedAt)}</td>
               <td>{when(k.createdAt)}</td>
               <td>{k.revoked ? <Chip kind="bad">revoked</Chip> : <Chip kind="ok">active</Chip>}</td>
@@ -181,6 +184,7 @@ function KeyDrawer({ existing, users, functions, onClose, onChanged }: DrawerPro
     existing && existing.actsAsUserId ? users.find((u) => u.objectId === existing.actsAsUserId) || { objectId: existing.actsAsUserId } : null
   );
   const [asUser, setAsUser] = useState(!!(existing && existing.actsAsUserId));
+  const [mayApprove, setMayApprove] = useState(!!(existing && existing.mayApprove));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
@@ -201,8 +205,8 @@ function KeyDrawer({ existing, users, functions, onClose, onChanged }: DrawerPro
     setBusy(true);
     const actsAsUserId = asUser && actsAs ? actsAs.objectId : null;
     const request = existing
-      ? api('PUT', '/admin/keys/' + encode(existing.objectId), { scopes, actsAsUserId })
-      : api<{ secret: string }>('POST', '/admin/keys', { name: name.trim(), scopes, actsAsUserId });
+      ? api('PUT', '/admin/keys/' + encode(existing.objectId), { scopes, actsAsUserId, ...(existing.mayApprove && !mayApprove ? { mayApprove: false } : {}) })
+      : api<{ secret: string }>('POST', '/admin/keys', { name: name.trim(), scopes, actsAsUserId, ...(asUser && mayApprove ? { mayApprove: true } : {}) });
     request
       .then((result) => {
         setBusy(false);
@@ -298,6 +302,18 @@ function KeyDrawer({ existing, users, functions, onClose, onChanged }: DrawerPro
                   emptyText={users.length ? 'No user by that name.' : 'This backend has no users yet.'}
                 />
                 <Hint>Records the user cannot see, the key cannot see.</Hint>
+                {!existing || existing.mayApprove ? (
+                  <>
+                    <label class="check">
+                      <input type="checkbox" checked={mayApprove} onChange={(e) => setMayApprove((e.currentTarget as HTMLInputElement).checked)} /> It may approve requests as this user
+                    </label>
+                    <Hint>
+                      {existing
+                        ? 'You can take this away here. Giving it to a key that does not have it means making a new key.'
+                        : 'Leave this off for a key an AI assistant uses: with it, the assistant can approve what it asked for itself.'}
+                    </Hint>
+                  </>
+                ) : null}
               </div>
             ) : (
               <Hint>It sees every record its permissions cover.</Hint>

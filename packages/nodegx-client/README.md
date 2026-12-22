@@ -108,19 +108,22 @@ and `proposal.resumeError` says why.
 
 `list` takes `status` (`'waiting'` by default, or `'approved'`, `'rejected'`, `'all'`), `limit` and `skip`. `all()`
 reads every page. `get(id)` reads one, and once it is decided, `decision` says who decided, when, and with which values.
+`askedBy` says who asked, and through which app or key. `outcome` says what came of it.
 
 The backend decides who sees and decides what:
 
 | who | what they get |
 |---|---|
 | someone in one of the step's `deciders` roles (`approver` unless the step names others) | their proposals, and may decide them |
-| someone signed in with none of those roles | an empty list; 403 for `get` and for a decision |
+| whoever asked for it, when they don't decide it | `get` answers how it stands (`status`, `decision`, `outcome`), with no values or reason; 403 for a decision |
+| anyone else signed in | an empty list; 403 for `get` and for a decision |
 | nobody signed in | 401 |
 | a value the step did not list in `editable`, or one the proposal does not have | 400, and it still waits |
 | a proposal already decided (someone else got there first) | 409: read the list again |
 
-`limit` and `skip` count the proposals this person may see. A script on a server decides with a key bound to a person
-(a key made in the back office with a person it acts as). A key with no person decides nothing.
+`limit` and `skip` count the proposals this person may see. A script on a server decides with a key
+that acts as a person and was made with *It may approve requests* ticked. Any other key decides nothing. Leave it
+unticked on a key an AI assistant uses: with it, the assistant could approve what it asked for itself.
 
 ## The rules stay in the backend
 

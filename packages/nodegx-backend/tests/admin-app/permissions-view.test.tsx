@@ -127,7 +127,7 @@ describe('P144 CHA-001 what a chat assistant may do, as the pages keep it', () =
   it('saving a function’s limit keeps it open, and switching it off takes the key away', () => {
     const row = { name: 'pay', call: 'authenticated', runAs: null, rateLimit: null, timeoutMs: null, idempotency: null, assistants: true } as unknown as FunctionRow;
     const draft = draftFrom(row);
-    expect(entryFromDraft({ ...draft, timeoutSeconds: '5' }).assistants).toBe(true);
+    expect(entryFromDraft({ ...draft, timeoutSeconds: '5' })?.assistants).toBe(true);
     expect(entryFromDraft({ ...draft, timeoutSeconds: '5', assistants: false })).not.toHaveProperty('assistants');
     // With nothing left to say, the whole entry goes.
     expect(entryFromDraft({ ...draft, assistants: false })).toBeUndefined();

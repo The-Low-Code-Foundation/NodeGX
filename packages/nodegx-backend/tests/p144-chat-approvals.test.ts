@@ -10,6 +10,7 @@ import * as path from 'path';
 import { ProposalStore } from '../src/proposals/ProposalStore';
 import { BackendService } from '../src/service';
 import { connect, person, setup } from './helpers/cha';
+import { decideCases } from './helpers/cha-cases-decide';
 import { finishCases } from './helpers/cha-cases-finish';
 import { openCases } from './helpers/cha-cases-open';
 import { requestCases } from './helpers/cha-cases-request';
@@ -36,6 +37,7 @@ describe('the shop', () => {
   });
   workflowCases('Node', () => node.target, () => shop);
   requestCases('Node', () => node.target, () => shop);
+  decideCases('Node', () => node.target, () => shop);
   finishCases('Node', () => node.target, () => shop, () => node.restart());
 
   it('CHA-003: two copies of one request that overlap still make one (the store made slow, so they do overlap)', async () => {

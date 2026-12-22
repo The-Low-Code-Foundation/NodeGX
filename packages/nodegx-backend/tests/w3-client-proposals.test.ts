@@ -210,9 +210,10 @@ describe('OVN1212-PROPOSEPAGELESS — @nodegx/client proposals against a locked 
     expect((await cafe.proposals.get(id)).status).toBe('waiting');
   });
 
-  it('a script with a key bound to a person decides as that person; an unbound key decides nothing', async () => {
+  it('a script with a key bound to a person, made with "may approve", decides as that person; an unbound key decides nothing', async () => {
     const id = await propose('price', 'bun', 1.5);
-    const bound = await admin('POST', '/admin/keys', { name: 'w3-cafe-bot', scopes: ['classes:read'], actsAsUserId: ids.cafe });
+    const bound = await admin('POST', '/admin/keys', { name: 'w3-cafe-bot', scopes: ['classes:read'], actsAsUserId: ids.cafe, mayApprove: true });
+    const unticked = await admin('POST', '/admin/keys', { name: 'w3-cafe-reader', scopes: ['classes:read'], actsAsUserId: ids.cafe });
     const loose = await admin('POST', '/admin/keys', { name: 'w3-loose-bot', scopes: ['classes:read'] });
     expect(typeof bound.json.secret).toBe('string');
 
@@ -221,10 +222,15 @@ describe('OVN1212-PROPOSEPAGELESS — @nodegx/client proposals against a locked 
     expect(refused.status).toBe(403);
     expect(refused.message).toContain('a person does');
 
+    // P144 CHA-005 (Richard, 2026-12-22): a key decides only when "may approve" was ticked as it was made.
+    const reader = createClient({ url: base, key: unticked.json.secret, session: memorySession() });
+    expect((await reader.proposals.list()).map((p) => p.id)).toContain(id);
+    expect(await refusal(reader.proposals.approve(id))).toMatchObject({ status: 403 });
+
     const script = createClient({ url: base, key: bound.json.secret, session: memorySession() });
     expect((await script.proposals.list()).map((p) => p.id)).toContain(id);
     const decided = await script.proposals.approve(id);
-    expect(decided.proposal.decision?.decidedBy).toEqual({ kind: 'user', userId: ids.cafe });
+    expect(decided.proposal.decision?.decidedBy).toMatchObject({ kind: 'user', userId: ids.cafe, through: { kind: 'key', name: 'w3-cafe-bot' } });
   });
 
   it('paging counts what the caller may see: 205 of another role’s proposals do not hide or shorten a decider’s pages', async () => {

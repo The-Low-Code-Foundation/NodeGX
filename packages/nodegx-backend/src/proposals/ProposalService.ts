@@ -3,7 +3,8 @@
  *
  * Who (rulings PR2, PR3):
  *   - a signed-in person whose roles include one of the proposal's `deciders` sees and decides it;
- *   - a key bound to a person (`actsAs`) is that person, with that person's roles;
+ *   - a key bound to a person (`actsAs`) sees what that person sees, and decides as them only when the owner ticked
+ *     "may approve" when making it (Richard, 2026-12-22): otherwise an assistant holding the key could ask and approve;
  *   - a full admin sees and decides every proposal (the operator must be able to unblock a queue);
  *   - a read-only admin sees every proposal and decides none (the dispatcher already refuses its POSTs);
  *   - whoever asked for it reads what became of it and decides nothing (ruling 15; `asked.ts` says how much they read);
@@ -156,8 +157,15 @@ export class ProposalService {
     if (word !== 'edit' && input.values !== undefined) {
       throw new ProposalError(400, `To change values, decide "edit"; "${word}" takes no values.`);
     }
+    if (principal.kind === 'apiKey' && !principal.mayApprove) {
+      throw new ProposalError(
+        403,
+        `The key "${principal.name}" may not approve or reject anything. Sign in as yourself to decide, or make a key with "may approve" ticked.`
+      );
+    }
     if (input.note !== undefined && typeof input.note !== 'string') throw new ProposalError(400, '"note" must be a sentence.');
 
+    const name = person.decider.userId ? await this.store.nameOf(person.decider.userId) : undefined;
     const decided = await this.store.serial(id, async () => {
       const row = await this.store.getRow(id);
       if (!row) throw new ProposalError(404, `There is no proposal "${id}".`);
@@ -196,7 +204,11 @@ export class ProposalService {
         edited,
         ...(values ? { values } : {}),
         ...(typeof input.note === 'string' && input.note.trim() ? { note: input.note.trim() } : {}),
-        decidedBy: person.decider,
+        decidedBy: {
+          ...person.decider,
+          ...(name ? { name } : {}),
+          ...(principal.kind === 'apiKey' ? { through: { kind: 'key' as const, name: principal.name } } : {})
+        },
         decidedAt: new Date().toISOString()
       };
       await this.store.save(id, { status: decision.decision, decision });

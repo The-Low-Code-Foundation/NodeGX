@@ -638,7 +638,7 @@ export class HttpServer {
       listIdentities: (ctx, userId) => this.oauth.listIdentities(ctx, userId)
     });
     this.adminViews = new AdminViewRoutes(new ViewsStore(deps.options.dataDir));
-    this.office = new AdminOfficeRoutes(deps.facade, deps.options.dataDir);
+    this.office = new AdminOfficeRoutes(deps.facade, deps.options.dataDir, () => this.proposalStore.rolesWaiting());
     this.files = new FileRoutes(deps.options.dataDir, deps.files, () => deps.security.devOpenActive);
     this.fileSubsystem = deps.files;
     this.executions = deps.executions;
@@ -2395,7 +2395,7 @@ export class HttpServer {
     }
 
     // Steps 2–3: dev-open fast-path, then the route gate.
-    const gated = this.checkAccess(route.access, principal, params, body, query);
+    const gated = await this.checkAccess(route.access, principal, params, body, query);
     // P141: a connector token is audience-bound. One issued for another address of this backend (a `baseUrl` set
     // since, another host name) is refused like an unknown one, and the client signs in again.
     if (principal.kind === 'apiKey' && principal.connection && principal.connection.resource !== this.connector.resource(req)) {
@@ -2446,13 +2446,13 @@ export class HttpServer {
     return null;
   }
 
-  private checkAccess(
+  private async checkAccess(
     access: RouteAccess,
     principal: Principal,
     params: Record<string, string>,
     body: Record<string, unknown> | null,
     query: Record<string, string> = {}
-  ): { collection: string; narrow?: Record<string, unknown> } | undefined {
+  ): Promise<{ collection: string; narrow?: Record<string, unknown> } | undefined> {
     if (access.kind === 'public') return;
 
     // Step 2a: the admin gate, which dev-open does NOT relax (FH-024).
@@ -2531,7 +2531,7 @@ export class HttpServer {
       if (principal.kind === 'admin') return;
       if (principal.kind !== 'user') throw new HttpError(401, 'Unauthorized.');
       const page = 'page' in access ? access.page : COLLECTION_PAGE_PREFIX + params[access.collectionParam];
-      if (!maySeePage(this.office.accessFor(principal), page)) {
+      if (!maySeePage(this.office.accessFor(principal), page) && !maySeePage(await this.office.accessNow(principal), page)) {
         throw new HttpError(
           403,
           page === '*'

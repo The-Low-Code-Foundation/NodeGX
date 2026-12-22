@@ -6,7 +6,7 @@
 import { click, mount, q, qa, settle, text, typeInto, unmount } from './dom';
 
 import { InboxView } from '../../src/admin/app/views/inbox';
-import { changedValues, decisionWords, editableNames, readBack, valueWords, whoDecides } from '../../src/admin/app/inbox';
+import { askedWords, changedValues, decisionWords, editableNames, outcomeWords, readBack, valueWords, whoDecides } from '../../src/admin/app/inbox';
 import type { InboxProposal } from '../../src/admin/app/inbox';
 import { NAV } from '../../src/admin/app/nav';
 import { findView } from '../../src/admin/app/views';
@@ -46,8 +46,8 @@ describe('the inbox words (PIL-004)', () => {
   });
 
   it('says who it waits for, and who decided', () => {
-    expect(whoDecides(P)).toBe('Waiting for approver');
-    expect(whoDecides({ ...P, deciders: ['approver', 'owner'] })).toBe('Waiting for approver or owner');
+    expect(whoDecides(P)).toBe('Waiting for someone in the role “approver”');
+    expect(whoDecides({ ...P, deciders: ['approver', 'owner'] })).toBe('Waiting for someone in the role “approver” or “owner”');
     const decided: InboxProposal = {
       ...P,
       status: 'approved',
@@ -59,6 +59,20 @@ describe('the inbox words (PIL-004)', () => {
     );
   });
 
+  it('names who asked and who decided as they were called then, and says what came of it (P144 CHA-005)', () => {
+    expect(askedWords(P)).toBe('');
+    expect(askedWords({ ...P, askedBy: { userId: 'u9', name: 'ada' } })).toBe('Asked for by ada');
+    expect(askedWords({ ...P, askedBy: { name: 'ada', through: { kind: 'key', name: 'laptop' } } })).toBe('Asked for by ada, through the key “laptop”');
+    const by = (decidedBy: Record<string, unknown>) =>
+      ({ ...P, status: 'approved', decision: { decision: 'approved', edited: false, decidedBy, decidedAt: '2026-12-11T11:00:00.000Z' } }) as InboxProposal;
+    expect(decisionWords(by({ kind: 'user', userId: 'u1', name: 'bo' }), () => 'bo-renamed')).toBe('Approved by bo');
+    expect(decisionWords(by({ kind: 'user', userId: 'u1', name: 'bo', through: { kind: 'key', name: 'bot' } }), () => null)).toBe('Approved by bo, through the key “bot”');
+    const say = (extra: Partial<InboxProposal>) => outcomeWords({ ...P, status: 'approved', ...extra }, (i) => i);
+    expect(say({ outcome: { status: 'done' } })).toBe('');
+    expect(say({ outcome: { status: 'failed', said: 'Permission denied' } })).toBe('It was not finished: Permission denied');
+    expect(say({ resumeError: 'The account was closed.', outcome: { status: 'failed', said: 'The account was closed.' } })).toBe('It was not carried out: The account was closed.');
+  });
+
   it('is in the nav, declares the approver role as who it is for, and is served where workflows are', () => {
     const entry = NAV.flatMap((g) => g.entries).find((e) => e.id === 'inbox');
     expect(entry).toMatchObject({ label: 'Waiting for you', feature: 'workflows', page: 'inbox' });
@@ -67,14 +81,18 @@ describe('the inbox words (PIL-004)', () => {
 });
 
 describe('the inbox page (PIL-004, AC6)', () => {
-  async function page(proposals: InboxProposal[]) {
+  async function page(proposals: InboxProposal[], params: string[] = []) {
     const calls: string[] = [];
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
       calls.push((init && init.method) + ' ' + url + (init && init.body ? ' ' + init.body : ''));
       const body: unknown = url.startsWith('/proposals?')
         ? { proposals }
-        : url.endsWith('/decide')
+        : url.startsWith('/proposals/') && !url.endsWith('/decide')
+          ? proposals.length && url.endsWith('/' + proposals[0].id)
+            ? { proposal: proposals[0] }
+            : undefined
+          : url.endsWith('/decide')
           ? { proposal: { ...proposals[0], status: 'approved' }, run: { status: 'success' } }
           : undefined;
       return { status: body ? 200 : 404, json: async () => body || { error: 'no such route' } } as Response;
@@ -83,7 +101,7 @@ describe('the inbox page (PIL-004, AC6)', () => {
     const root = mount(
       <>
         <ModalHost />
-        <InboxView params={[]} />
+        <InboxView params={params} />
       </>
     );
     for (let i = 0; i < 20 && !root.querySelector('.card, .empty-state'); i++) await settle(20);
@@ -97,7 +115,7 @@ describe('the inbox page (PIL-004, AC6)', () => {
     expect(text(card)).toContain('Email the reminder');
     expect(text(card)).toContain('The appointment is tomorrow');
     expect(text(card)).toContain('patel@example.com');
-    expect(text(card)).toContain('Waiting for approver');
+    expect(text(card)).toContain('Waiting for someone in the role “approver”');
     click(qa<HTMLButtonElement>(card, 'button').find((b) => text(b).trim() === 'Approve')!);
     await settle(20);
     expect(calls).toContain('POST /proposals/p1/decide {"decision":"approve"}');
@@ -130,6 +148,30 @@ describe('the inbox page (PIL-004, AC6)', () => {
     click(qa<HTMLButtonElement>(modal, 'button').find((b) => text(b).trim() === 'Reject')!);
     await settle(20);
     expect(calls).toContain('POST /proposals/p1/decide {"decision":"reject","note":"Wrong address"}');
+    done();
+  });
+
+  // P144 CHA-005
+  it('the link from a chat opens that one request, and says who asked through what', async () => {
+    const { root, calls, done } = await page([{ ...P, askedBy: { userId: 'u9', name: 'ada', through: { kind: 'assistant', name: 'Claude' } } }], ['p1']);
+    expect(calls).toEqual(['GET /proposals/p1']);
+    expect(qa(root, '[data-proposal]').length).toBe(1);
+    expect(text(root)).toContain('Asked for by ada, through an app calling itself “Claude”');
+    expect(q<HTMLAnchorElement>(root, 'a[href="#/inbox"]').textContent).toBe('See everything that is waiting');
+    expect(qa(root, 'button').some((b) => text(b).trim() === 'Approve')).toBe(true);
+    done();
+  });
+
+  it('a link to a request that is not there says so', async () => {
+    const { root, done } = await page([], ['gone']);
+    expect(text(q(root, '.empty-state'))).toContain('no such route');
+    done();
+  });
+
+  it('whoever asked and does not decide sees how it stands, and no button', async () => {
+    const { root, done } = await page([{ ...P, values: {}, reason: undefined, executionId: undefined as unknown as string, asked: true }], ['p1']);
+    expect(text(q(root, '[data-proposal="p1"]'))).toContain('You asked for this. Waiting for someone in the role “approver” to decide.');
+    expect(qa(root, 'button').some((b) => /Approve|Edit|Reject/.test(text(b)))).toBe(false);
     done();
   });
 

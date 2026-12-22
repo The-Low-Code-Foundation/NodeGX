@@ -1259,7 +1259,8 @@ export class BackendService {
         // String rather than a Pointer: `aclFor` and `rolesForUser` both want
         // the bare id, and a Pointer column would have every reader unwrap a
         // `{__type: 'Pointer'}` envelope for a field no query ever joins on.
-        { name: 'actsAsUserId', type: 'String' }
+        { name: 'actsAsUserId', type: 'String' },
+        { name: 'mayApprove', type: 'Boolean' }
       ]
     });
     // Same shape as `_Session.expiresAt` above, and for the same reason:
@@ -1269,6 +1270,8 @@ export class BackendService {
     // back unbound — which fails OPEN, into the exact "the key sees everybody's
     // rows" behaviour the binding exists to stop.
     sm.addColumn('_ApiKey', { name: 'actsAsUserId', type: 'String' });
+    // P144 CHA-005: a key made before this has no value here, which reads as "may not approve" (decided 2026-12-22).
+    sm.addColumn('_ApiKey', { name: 'mayApprove', type: 'Boolean' });
     // P141: the connector's rows (MCP clients signing a person in): registrations, codes, connections, token pairs.
     // System collections like `_ApiKey`, so they are off /classes by construction and live in the record store.
     ensureConnectorTables(sm);

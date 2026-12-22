@@ -344,6 +344,26 @@ export interface Realtime {
   close(): void;
 }
 
+/** What somebody asked or decided through: an app they signed in from a chat (it names itself), or an API key. */
+export interface ProposalThrough {
+  kind: 'assistant' | 'key';
+  name: string;
+}
+
+/** What came of the workflow after the decision. */
+export interface ProposalOutcome {
+  status: 'done' | 'failed' | 'waiting-until' | 'waiting-for-approval';
+  /** For `done`: what the workflow answered. */
+  result?: unknown;
+  /** For `failed`: why, in a sentence. */
+  said?: string;
+  /** For `waiting-until`: an ISO string. */
+  until?: string;
+  /** For `waiting-for-approval`: the proposal it wrote next. */
+  requestId?: string;
+  at: string;
+}
+
 /** Who decided a proposal: a signed-in person (`user`), or someone with admin access (`admin`). */
 export interface ProposalDecision {
   decision: 'approved' | 'rejected';
@@ -352,7 +372,8 @@ export interface ProposalDecision {
   /** The values the rest of the workflow was given: the proposed ones with the person's edits. Absent on a rejection. */
   values?: Record<string, unknown>;
   note?: string;
-  decidedBy: { kind: 'user' | 'admin'; userId?: string };
+  /** `name`: their username when they decided. `through`: the key they decided with, when it was one. */
+  decidedBy: { kind: 'user' | 'admin'; userId?: string; name?: string; through?: ProposalThrough };
   /** An ISO string. */
   decidedAt: string;
 }
@@ -380,6 +401,12 @@ export interface Proposal {
   test?: boolean;
   /** Present once decided. */
   decision?: ProposalDecision;
+  /** Who asked for it, when somebody did. */
+  askedBy?: { userId?: string; name?: string; through?: ProposalThrough };
+  /** Present once the rest of the workflow has ended, or paused. */
+  outcome?: ProposalOutcome;
+  /** True when the reader asked for it and does not decide it: `values` is then empty and there is no `reason`. */
+  asked?: boolean;
   /** Why the rest of the workflow could not start after the decision, when it could not. */
   resumeError?: string;
   [field: string]: unknown;
@@ -414,7 +441,7 @@ export interface Proposals {
   list(query?: ProposalQuery): Promise<Proposal[]>;
   /** Every one of them, page by page (`pageSize`, default 200, at most 1000). */
   all(query?: Pick<ProposalQuery, 'status'>, pageSize?: number): Promise<Proposal[]>;
-  /** One proposal. 403 when this person's roles may not see it, 404 when there is none. */
+  /** One proposal. Whoever asked for it gets a short form (`asked: true`). 403 for anyone else who does not decide it, 404 when there is none. */
   get(id: string): Promise<Proposal>;
   /** Approve it as proposed: the rest of the workflow runs with the proposed values. */
   approve(id: string, options?: DecideOptions): Promise<Decided>;

@@ -257,30 +257,36 @@ describe('P139 PIL-007: Money Printer’s decision flow on the propose step', ()
   });
 
   it('a key bound to the owner decides as the owner: the door a chat bot (Money Printer’s Telegram) would use', async () => {
-    const key = await req<{ secret: string }>('POST', '/admin/keys', { name: 'pil007-owner-bot', scopes: ['classes:read'], actsAsUserId: made.people.owner.id });
+    const key = await req<{ secret: string }>('POST', '/admin/keys', { name: 'pil007-owner-bot', scopes: ['classes:read'], actsAsUserId: made.people.owner.id, mayApprove: true });
     expect(key.status).toBe(201);
+    // P144 CHA-005 (Richard, 2026-12-22): the same key without the tick reads the owner's inbox and decides nothing.
+    const plain = await req<{ secret: string }>('POST', '/admin/keys', { name: 'pil007-owner-plain', scopes: ['classes:read'], actsAsUserId: made.people.owner.id });
+    expect((await req('POST', `/proposals/${ids.last}/decide`, { decision: 'approve' }, { authorization: `Bearer ${plain.json.secret}` })).status).toBe(403);
     const bot = { authorization: `Bearer ${key.json.secret}` };
     const listed = await req<{ proposals: Proposal[] }>('GET', '/proposals', undefined, bot);
     expect(listed.status).toBe(200);
     expect(listed.json.proposals.map((p) => p.id)).toEqual([ids.last]);
     const decided = await req<DecideResult>('POST', `/proposals/${ids.last}/decide`, { decision: 'approve' }, bot);
     expect(decided.status).toBe(200);
-    expect(decided.json.proposal.decision?.decidedBy).toEqual({ kind: 'user', userId: made.people.owner.id });
+    expect(decided.json.proposal.decision?.decidedBy).toEqual({
+      kind: 'user',
+      userId: made.people.owner.id,
+      name: made.people.owner.username,
+      through: { kind: 'key', name: 'pil007-owner-bot' }
+    });
     expect((decided.json.run as WorkflowRunResult).output).toEqual({ outcome: 'done', did: 'stopped', venture: 'kite-shop' });
     expect((await venture('kite-shop')).status).toBe('stopped');
   });
 
-  it('GAP G4 (measured): a person in "owner" (not "approver") decides by route and kit, but the back office lets them in nowhere', async () => {
+  it('a person in "owner" (not "approver") gets the inbox page while something waits for "owner" (P144 CHA-005 closed GAP G4)', async () => {
     const office = (p: { username: string; password: string }) =>
       req<{ access?: string; sessionToken?: string; error?: string }>('POST', '/_admin/login', { email: `${p.username}@example.test`, password: p.password }, {});
     const owner = made.people.owner;
-    // Today: the back office admits staff by the pages their roles open, and "Waiting for you" opens to "approver"
-    // only, whatever the waiting proposals' `deciders` name. So the owner, who decides every proposal here, is refused.
+    // Nothing waits: "owner" opens no page (until ruling 13 was built, this was the answer at any time).
     const refused = await office(owner);
     expect(refused.status).toBe(401);
     expect(refused.json.error).toContain('no access to the backend manager');
-    // (control) The same person, put in "approver" too, gets in as staff and sees the inbox: the refusal was the role.
-    expect((await req('POST', '/admin/roles/approver/users', { userId: owner.id })).status).toBe(200);
+    await propose('stop');
     const admitted = await office(owner);
     expect([admitted.status, admitted.json.access]).toEqual([200, 'staff']);
     const who = await req<{ office: { pages: Array<{ id: string }> } }>('GET', '/_admin/whoami', undefined, { 'x-parse-session-token': admitted.json.sessionToken! });

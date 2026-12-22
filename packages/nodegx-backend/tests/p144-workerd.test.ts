@@ -3,6 +3,7 @@
  *
  *   PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" NODEGX_CHA_WORKERD=1 npx jest tests/p144-workerd.test.ts
  */
+import { decideCases } from './helpers/cha-cases-decide';
 import { finishCases } from './helpers/cha-cases-finish';
 import { openCases } from './helpers/cha-cases-open';
 import { requestCases } from './helpers/cha-cases-request';
@@ -38,6 +39,7 @@ jest.setTimeout(300_000);
     });
     workflowCases('workerd', () => worker.target, () => shop);
     requestCases('workerd', () => worker.target, () => shop);
+    decideCases('workerd', () => worker.target, () => shop);
     finishCases('workerd', () => worker.target, () => shop, () => worker.restart());
   });
 });

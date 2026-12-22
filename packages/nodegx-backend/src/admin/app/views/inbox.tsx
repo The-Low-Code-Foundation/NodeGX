@@ -12,28 +12,45 @@ import { api } from '../api';
 import { EmptyState } from '../composers';
 import { when } from '../format';
 import { href } from '../router';
-import { changedValues, decisionWords, editableNames, InboxProposal, valueWords, whoDecides } from '../inbox';
+import { askedWords, changedValues, decisionWords, editableNames, InboxProposal, outcomeWords, valueWords, whoDecides } from '../inbox';
 import { Btn, Chip, Dialog, Field, Gap, Hint, Page, Row, Sub, WriteBtn, fail, openModal, toast } from '../ui';
 import type { ViewProps } from './index';
 
 type Shown = 'waiting' | 'all';
 
-export function InboxView(_props: ViewProps) {
+export function InboxView({ params }: ViewProps) {
+  // P144 CHA-005: `#/inbox/<id>`, the link an assistant hands over, opens that one request.
+  const one = params[0];
   const [shown, setShown] = useState<Shown>('waiting');
   const [proposals, setProposals] = useState<InboxProposal[] | null>(null);
 
+  const [problem, setProblem] = useState<string | null>(null);
+
   function load() {
+    setProblem(null);
+    if (one) {
+      api<{ proposal: InboxProposal }>('GET', '/proposals/' + encodeURIComponent(one))
+        .then((d) => setProposals([d.proposal]))
+        .catch((e) => {
+          setProposals([]);
+          setProblem((e as Error).message);
+        });
+      return;
+    }
     api<{ proposals: InboxProposal[] }>('GET', '/proposals?status=' + shown)
       .then((d) => setProposals(d.proposals || []))
       .catch(fail);
   }
-  useEffect(load, [shown]);
+  useEffect(() => {
+    setProposals(null);
+    load();
+  }, [shown, one]);
 
   function decide(p: InboxProposal, body: Record<string, unknown>, said: string, close?: () => void) {
     api<{ proposal: InboxProposal; run: { status?: string; error?: string } | null }>('POST', '/proposals/' + encodeURIComponent(p.id) + '/decide', body)
       .then((r) => {
         if (close) close();
-        if (r.proposal.resumeError) toast(said + ', but the rest of the workflow did not start: ' + r.proposal.resumeError, 'bad');
+        if (r.proposal.resumeError) toast(said + ', but it was not carried out: ' + r.proposal.resumeError, 'bad');
         else if (r.run && r.run.status === 'error') toast(said + '. The rest of the workflow ran and failed: ' + (r.run.error || ''), 'bad');
         else toast(said + '.', 'ok');
         load();
@@ -56,17 +73,25 @@ export function InboxView(_props: ViewProps) {
       title="Waiting for you"
       subtitle="What the app proposes to do. Nothing happens until a person approves it here; approve it as it is, change a value first, or reject it."
     >
-      <Row>
-        <Btn kind={shown === 'waiting' ? 'primary' : undefined} onClick={() => setShown('waiting')}>
-          {'Waiting' + (proposals && shown === 'waiting' ? ' (' + waiting.length + ')' : '')}
-        </Btn>
-        <Btn kind={shown === 'all' ? 'primary' : undefined} onClick={() => setShown('all')}>
-          Decided too
-        </Btn>
-      </Row>
+      {one ? (
+        <Row>
+          <a href={href('inbox')}>See everything that is waiting</a>
+        </Row>
+      ) : (
+        <Row>
+          <Btn kind={shown === 'waiting' ? 'primary' : undefined} onClick={() => setShown('waiting')}>
+            {'Waiting' + (proposals && shown === 'waiting' ? ' (' + waiting.length + ')' : '')}
+          </Btn>
+          <Btn kind={shown === 'all' ? 'primary' : undefined} onClick={() => setShown('all')}>
+            Decided too
+          </Btn>
+        </Row>
+      )}
       <Gap />
       {proposals === null ? (
         <Hint>Loading…</Hint>
+      ) : problem ? (
+        <EmptyState icon="?">{problem}</EmptyState>
       ) : proposals.length === 0 ? (
         <EmptyState icon="✓">
           {shown === 'waiting'
@@ -81,6 +106,7 @@ export function InboxView(_props: ViewProps) {
               {p.status === 'waiting' ? <Chip kind="warn">waiting</Chip> : <Chip kind={p.status === 'approved' ? 'ok' : 'bad'}>{p.status}</Chip>}
               {p.test ? <Chip title="A test run from an editor proposed this">test</Chip> : null}
             </Row>
+            {askedWords(p) ? <Sub>{askedWords(p)}</Sub> : null}
             {p.reason ? <Sub>{p.reason}</Sub> : null}
             <table class="kv">
               <tbody>
@@ -94,8 +120,13 @@ export function InboxView(_props: ViewProps) {
             </table>
             <Row>
               <Hint>
-                {p.workflowName + ' · ' + when(p.createdAt) + ' · '}
-                <a href={href('runs', p.executionId)}>the run that proposed</a>
+                {p.workflowName + ' · ' + when(p.createdAt)}
+                {p.executionId ? (
+                  <>
+                    {' · '}
+                    <a href={href('runs', p.executionId)}>the run that proposed</a>
+                  </>
+                ) : null}
                 {p.resumedExecutionId ? (
                   <>
                     {' · '}
@@ -104,7 +135,9 @@ export function InboxView(_props: ViewProps) {
                 ) : null}
               </Hint>
             </Row>
-            {p.status === 'waiting' ? (
+            {p.status === 'waiting' && p.asked ? (
+              <Sub>{'You asked for this. ' + whoDecides(p) + ' to decide.'}</Sub>
+            ) : p.status === 'waiting' ? (
               <Row>
                 <WriteBtn kind="primary" onClick={() => decide(p, { decision: 'approve' }, 'Approved')}>
                   Approve
@@ -118,7 +151,7 @@ export function InboxView(_props: ViewProps) {
             ) : (
               <Sub>
                 {decisionWords(p, () => null) + (p.decision ? ', ' + when(p.decision.decidedAt) : '') + (p.decision?.note ? ': “' + p.decision.note + '”' : '')}
-                {p.resumeError ? ' The rest of the workflow did not start: ' + p.resumeError : ''}
+                {outcomeWords(p, when) ? '. ' + outcomeWords(p, when) : ''}
               </Sub>
             )}
           </div>

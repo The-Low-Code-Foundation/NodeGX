@@ -229,6 +229,12 @@ This is the list worth knowing before you paste a key anywhere.
   backups, no secrets, no config. None of it is on this endpoint at all.
 - **Use the master key.** `/mcp` refuses the admin credential on purpose and
   tells you to make a scoped key. An MCP client gets a scoped key or nothing.
+- **Approve or reject a request,** unless *It may approve requests* was ticked
+  when the key was made (`mayApprove: true`, with `actsAsUserId`). Editing a key
+  can take that away and never give it, and moving the key to another person takes
+  it away. Leave it off for any key an AI assistant uses: with it, the assistant
+  could approve what it asked for itself. Someone signed in from a chat app can
+  never approve from there.
 - **Exceed the user it acts as.** A bound key cannot read a row that user
   cannot read, cannot write one they cannot write, and cannot call a function
   whose rule their roles do not satisfy.

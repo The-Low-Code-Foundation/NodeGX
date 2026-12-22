@@ -744,10 +744,15 @@ export class AdminSecurityRoutes {
     // Name, scopes and the binding are the audit-worthy part; the secret is
     // returned to the caller once and never recorded (the redaction rule would
     // drop it anyway).
-    ctx.audit({ key: name, scopes: body.scopes, actsAsUserId });
-    const { objectId, secret } = await this.security.createApiKey(name, body.scopes as string[], actsAsUserId);
+    if (body.mayApprove !== undefined && typeof body.mayApprove !== 'boolean') throw new HttpError(400, 'mayApprove must be true or false');
+    const mayApprove = body.mayApprove === true;
+    if (mayApprove && !actsAsUserId) {
+      throw new HttpError(400, 'A key that may approve needs a person to approve as: send actsAsUserId with mayApprove.');
+    }
+    ctx.audit({ key: name, scopes: body.scopes, actsAsUserId, mayApprove });
+    const { objectId, secret } = await this.security.createApiKey(name, body.scopes as string[], actsAsUserId, mayApprove);
     // The one and only time the secret is returned.
-    sendJSON(ctx.res, 201, { objectId, name, scopes: body.scopes, actsAsUserId, secret });
+    sendJSON(ctx.res, 201, { objectId, name, scopes: body.scopes, actsAsUserId, mayApprove, secret });
   }
 
   /**
@@ -759,7 +764,7 @@ export class AdminSecurityRoutes {
    */
   async updateKey(ctx: RequestContext): Promise<void> {
     const body = await readJSONBody(ctx.req);
-    const patch: { scopes?: string[]; actsAsUserId?: string | null } = {};
+    const patch: { scopes?: string[]; actsAsUserId?: string | null; mayApprove?: false } = {};
     if (body.scopes !== undefined) {
       const scopeError = validateScopes(body.scopes);
       if (scopeError) throw new HttpError(400, scopeError);
@@ -777,8 +782,14 @@ export class AdminSecurityRoutes {
       }
       patch.actsAsUserId = actsAsUserId;
     }
-    if (patch.scopes === undefined && patch.actsAsUserId === undefined) {
-      throw new HttpError(400, 'Nothing to change: send scopes, actsAsUserId, or both');
+    if (body.mayApprove !== undefined) {
+      if (body.mayApprove !== false) {
+        throw new HttpError(400, 'A key is allowed to approve only when it is made. Make a new key with mayApprove, and revoke this one.');
+      }
+      patch.mayApprove = false;
+    }
+    if (patch.scopes === undefined && patch.actsAsUserId === undefined && patch.mayApprove === undefined) {
+      throw new HttpError(400, 'Nothing to change: send scopes, actsAsUserId, or mayApprove: false');
     }
     ctx.audit({ keyId: ctx.params.id, ...patch });
     const result = await this.security.updateApiKey(ctx.params.id, patch);

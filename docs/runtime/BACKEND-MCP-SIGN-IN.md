@@ -98,6 +98,39 @@ warning.
 This setting is only for people who sign in from a chat app. An API key works by
 its scopes, as before.
 
+## Asking first, and approving in the app
+
+A workflow with a *Propose* step can take a request from a chat and wait. For
+example, a `request-refund` workflow asks, and only refunds after a person says
+yes. To set one up:
+
+1. Mark the workflow **callable**, give it a `description` and `inputs`, and put a
+   *Propose* step before anything that changes or sends something. `deciders` on
+   that step names the roles that may approve.
+2. Open the workflow to assistants, as above.
+
+Then, in a chat:
+
+1. Someone asks Claude for a refund. Claude calls the workflow and is told that
+   the request is waiting, that nothing has been carried out, who may approve it,
+   and the link to it.
+2. A person in one of those roles opens the link and signs in to **Waiting for
+   you** in the backend manager. The page shows what is asked, the values, who
+   asked, and through which app. An app chooses its own name, so the page says
+   "an app calling itself…". They approve it, change a value first, or reject it.
+3. The workflow finishes as the person who asked, with the rights they have at that
+   moment. If their account was closed or they lost the right, it stops and the
+   request says why.
+4. Asked again, Claude can read what was decided, the note and the result, with
+   `check_request`. It sees only what its own person asked for.
+
+*Waiting for you* opens to someone in a role that a waiting request names, for as
+long as one is waiting. Someone who should be able to open it at any time needs
+the `approver` role, or the page granted to their role on the Roles page.
+
+**Nothing in the chat can approve.** The connection can't, and an API key can't
+unless its owner ticked *It may approve requests* when making it.
+
 ## Seeing and ending connections
 
 - **The backend manager:** the dashboard's *API keys* page has a **Connected

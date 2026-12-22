@@ -240,6 +240,11 @@ export interface SecurityDeps {
   enforceRules?: boolean;
 }
 
+/** A stored Boolean: SQLite answers 1 for true on some reads. */
+function isTrue(v: unknown): boolean {
+  return v === true || v === 1;
+}
+
 export class SecurityState {
   readonly config: SecurityConfig;
   readonly adminToken: string;
@@ -570,7 +575,7 @@ export class SecurityState {
       // the user it acts as carry role lists built by the same call.
       const actsAs = await this.actingUserFor(row.actsAsUserId, row.name);
       return actsAs
-        ? { kind: 'apiKey', name: row.name, scopes: row.scopes, actsAs }
+        ? { kind: 'apiKey', name: row.name, scopes: row.scopes, actsAs, ...(row.mayApprove ? { mayApprove: true as const } : {}) }
         : { kind: 'apiKey', name: row.name, scopes: row.scopes };
     }
 
@@ -770,7 +775,7 @@ export class SecurityState {
 
   private async lookupApiKey(
     secret: string
-  ): Promise<{ objectId: string; name: string; scopes: string[]; actsAsUserId: string | null } | null> {
+  ): Promise<{ objectId: string; name: string; scopes: string[]; actsAsUserId: string | null; mayApprove: boolean } | null> {
     try {
       const { results } = await this.deps.facade.rawQuery('_ApiKey', {
         where: { keyHash: sha256(secret) },
@@ -782,7 +787,8 @@ export class SecurityState {
         objectId: row.objectId as string,
         name: row.name as string,
         scopes: parseScopes(row.scopes),
-        actsAsUserId: typeof row.actsAsUserId === 'string' && row.actsAsUserId.length > 0 ? row.actsAsUserId : null
+        actsAsUserId: typeof row.actsAsUserId === 'string' && row.actsAsUserId.length > 0 ? row.actsAsUserId : null,
+        mayApprove: isTrue(row.mayApprove)
       };
     } catch {
       return null;
@@ -857,7 +863,8 @@ export class SecurityState {
   async createApiKey(
     name: string,
     scopes: string[],
-    actsAsUserId?: string | null
+    actsAsUserId?: string | null,
+    mayApprove = false
   ): Promise<{ objectId: string; secret: string }> {
     const secret = 'ngxk_' + crypto.randomBytes(32).toString('base64url');
     // 🔴 `scopes` is declared `Array` (service.ts:888), so the ADAPTER serializes
@@ -871,7 +878,8 @@ export class SecurityState {
       keyHash: sha256(secret),
       scopes,
       revoked: false,
-      ...(actsAsUserId ? { actsAsUserId } : {})
+      ...(actsAsUserId ? { actsAsUserId } : {}),
+      ...(mayApprove ? { mayApprove: true } : {})
     });
     return { objectId: created.objectId as string, secret };
   }
@@ -886,6 +894,8 @@ export class SecurityState {
       lastUsedAt: string | null;
       /** FED-005 — the `_User` this key acts as, or null for an unbound key. */
       actsAsUserId: string | null;
+      /** P144 CHA-005: may it decide requests as that user? */
+      mayApprove: boolean;
     }[]
   > {
     // PRD-001 §3.3: the key registry, not a request page. An admin who could
@@ -898,7 +908,8 @@ export class SecurityState {
       revoked: Boolean(r.revoked),
       createdAt: r.createdAt as string,
       lastUsedAt: (r.lastUsedAt as string) || null,
-      actsAsUserId: typeof r.actsAsUserId === 'string' && r.actsAsUserId.length > 0 ? r.actsAsUserId : null
+      actsAsUserId: typeof r.actsAsUserId === 'string' && r.actsAsUserId.length > 0 ? r.actsAsUserId : null,
+      mayApprove: isTrue(r.mayApprove)
     }));
   }
 
@@ -910,10 +921,13 @@ export class SecurityState {
    * would be a second key wearing the first one's audit trail. `actsAsUserId:
    * null` clears the binding; the caller (the admin route) has already checked
    * that a non-null id names a user, for the same reason `createKey` does.
+   *
+   * P144 CHA-005: "may approve" is given when a key is made and never afterwards, so an edit can only take it away. It
+   * was given for one person's requests, so a key that is moved to someone else loses it too.
    */
   async updateApiKey(
     objectId: string,
-    patch: { scopes?: string[]; actsAsUserId?: string | null }
+    patch: { scopes?: string[]; actsAsUserId?: string | null; mayApprove?: false }
   ): Promise<'ok' | 'missing' | 'revoked'> {
     let row: Record<string, unknown>;
     try {
@@ -925,6 +939,8 @@ export class SecurityState {
     const data: Record<string, unknown> = {};
     if (patch.scopes !== undefined) data.scopes = patch.scopes;
     if (patch.actsAsUserId !== undefined) data.actsAsUserId = patch.actsAsUserId;
+    const moved = patch.actsAsUserId !== undefined && (patch.actsAsUserId || null) !== (row.actsAsUserId || null);
+    if (patch.mayApprove === false || (moved && isTrue(row.mayApprove))) data.mayApprove = false;
     if (Object.keys(data).length) await this.deps.facade.rawSave('_ApiKey', objectId, data);
     return 'ok';
   }

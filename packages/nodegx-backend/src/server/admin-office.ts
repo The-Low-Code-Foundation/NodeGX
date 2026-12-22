@@ -42,6 +42,7 @@ import {
   officeAccessFor
 } from '../admin/office/model';
 import { officePages } from '../admin/office/pages';
+import { INBOX_PAGE } from '../proposals/inboxPage';
 import { BackofficeStore } from '../admin/office/store';
 import { RoleStore, ROLE_NAME_RULE, isValidRoleName } from '../roles/RoleStore';
 import { dropCallerOwner, type Principal } from '../security/model';
@@ -86,7 +87,12 @@ export class AdminOfficeRoutes {
   readonly store: BackofficeStore;
   private readonly roles: RoleStore;
 
-  constructor(private readonly facade: IStorageFacade, dataDir: string) {
+  constructor(
+    private readonly facade: IStorageFacade,
+    dataDir: string,
+    /** The roles the requests waiting now name as deciders. */
+    private readonly rolesWaiting: () => Promise<Set<string>> = async () => new Set()
+  ) {
     this.store = new BackofficeStore(dataDir);
     this.roles = new RoleStore(facade);
   }
@@ -97,9 +103,21 @@ export class AdminOfficeRoutes {
     return officeAccessFor(this.store.read(), principal);
   }
 
-  /** `whoami`'s `office` field. */
-  whoamiFor(principal: Principal): OfficeWhoami | null {
+  /**
+   * The same, with what is true only now: P144 CHA-005 (ruling 13), "Waiting for you" is also the page of anyone in a
+   * role that a waiting request names. Asked when a person signs in and when the page asks what they see.
+   */
+  async accessNow(principal: Principal): Promise<OfficeAccess | null> {
     const access = this.accessFor(principal);
+    if (access === null || principal.kind !== 'user' || !principal.roles.length || access.pages.includes(INBOX_PAGE.id)) return access;
+    const waiting = await this.rolesWaiting();
+    if (!principal.roles.some((r) => waiting.has(r))) return access;
+    return { ...access, pages: officePages().map((p) => p.id).filter((id) => id === INBOX_PAGE.id || access.pages.includes(id)) };
+  }
+
+  /** `whoami`'s `office` field. */
+  async whoamiFor(principal: Principal): Promise<OfficeWhoami | null> {
+    const access = await this.accessNow(principal);
     if (access === null) return null;
     const label = new Map(officePages().map((p) => [p.id, p.label]));
     return { pages: access.pages.map((id) => ({ id, label: label.get(id) || id })), collections: access.collections };

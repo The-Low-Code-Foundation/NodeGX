@@ -8,12 +8,18 @@
  * never meant to make by pressing Edit.
  */
 
+export interface InboxThrough {
+  kind: 'assistant' | 'key';
+  name: string;
+}
+
 export interface InboxDecision {
   decision: 'approved' | 'rejected';
   edited: boolean;
   values?: Record<string, unknown>;
   note?: string;
-  decidedBy: { kind: string; userId?: string };
+  /** `name`: their username when they decided. */
+  decidedBy: { kind: string; userId?: string; name?: string; through?: InboxThrough };
   decidedAt: string;
 }
 
@@ -32,6 +38,12 @@ export interface InboxProposal {
   createdAt: string;
   test?: boolean;
   decision?: InboxDecision;
+  /** Who asked for it, when a person did. */
+  askedBy?: { userId?: string; name?: string; through?: InboxThrough };
+  /** What came of it once decided. */
+  outcome?: { status: 'done' | 'failed' | 'waiting-until' | 'waiting-for-approval'; said?: string; until?: string; requestId?: string };
+  /** The reader asked for this and does not decide it: they see how it stands, without its values. */
+  asked?: boolean;
   resumedExecutionId?: string;
   resumeError?: string;
 }
@@ -85,17 +97,49 @@ export function changedValues(p: InboxProposal, texts: Record<string, string>): 
   return out;
 }
 
-/** "Waiting for approver" / "Waiting for approver or owner". */
+/** "Waiting for someone in the role “approver” or “owner”". */
 export function whoDecides(p: InboxProposal): string {
   if (!p.deciders.length) return 'Waiting for an admin';
-  return 'Waiting for ' + p.deciders.join(' or ');
+  return 'Waiting for someone in the role ' + p.deciders.map((r) => `“${r}”`).join(' or ');
+}
+
+/**
+ * "Asked for by ada, through an app calling itself “Claude”". An app says its own name when it connects, and nothing
+ * checks it, so the page says whose word it is. A key's name was given by whoever made the key.
+ */
+export function askedWords(p: InboxProposal): string {
+  const a = p.askedBy;
+  if (!a) return '';
+  const who = a.name || a.userId || 'nobody in particular';
+  if (!a.through) return `Asked for by ${who}`;
+  return `Asked for by ${who}, through ${throughWords(a.through)}`;
+}
+
+function throughWords(t: InboxThrough): string {
+  return t.kind === 'assistant' ? `an app calling itself “${t.name}”` : `the key “${t.name}”`;
+}
+
+/** What came of a decided request, when it is not simply done. */
+export function outcomeWords(p: InboxProposal, instant: (iso: string) => string): string {
+  if (p.resumeError) return 'It was not carried out: ' + p.resumeError;
+  switch (p.outcome?.status) {
+    case 'failed':
+      return 'It was not finished: ' + (p.outcome.said || 'the run failed.');
+    case 'waiting-until':
+      return `The rest is waiting until ${instant(p.outcome.until || '')}, and carries on by itself.`;
+    case 'waiting-for-approval':
+      return 'It has asked for another approval since.';
+    default:
+      return '';
+  }
 }
 
 /** The sentence under a decided proposal. */
 export function decisionWords(p: InboxProposal, name: (userId: string) => string | null): string {
   const d = p.decision;
   if (!d) return '';
-  const who = d.decidedBy.userId ? name(d.decidedBy.userId) || d.decidedBy.userId : 'the admin credential';
+  const by = d.decidedBy;
+  const who = (by.userId ? by.name || name(by.userId) || by.userId : 'the admin credential') + (by.through ? `, through ${throughWords(by.through)}` : '');
   const what = d.decision === 'rejected' ? 'Rejected' : d.edited ? 'Edited and approved' : 'Approved';
   return `${what} by ${who}`;
 }

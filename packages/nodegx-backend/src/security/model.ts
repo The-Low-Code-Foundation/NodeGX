@@ -46,7 +46,18 @@ export type Principal =
    * Named server-to-server credential; power comes only from its scopes —
    * unless it also carries `actsAs`, which can only ever take power away.
    */
-  | { kind: 'apiKey'; name: string; scopes: string[]; actsAs?: ActingUser; connection?: ConnectorConnection }
+  | {
+      kind: 'apiKey';
+      name: string;
+      scopes: string[];
+      actsAs?: ActingUser;
+      connection?: ConnectorConnection;
+      /**
+       * P144 CHA-005 (Richard, 2026-12-22): the owner ticked "may approve" when they made this key, so it may decide
+       * the requests its person may decide. Never on a chat app's connection.
+       */
+      mayApprove?: true;
+    }
   /** Session-token caller. `roles` are resolved names (no 'role:' prefix). */
   | { kind: 'user'; userId: string; roles: string[] }
   | { kind: 'anonymous' };
