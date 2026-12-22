@@ -232,22 +232,6 @@ describeOrSkip('P127 BKO-001 — the agent’s backend writes reach the project�
     expect(readJson(rules).functions?.['Send Reminder']).toBeUndefined();
   });
 
-  // P144 CHA-001: opening something to assistants is a rule like any other, so it leaves this machine with the project.
-  it('opens a collection and a function to chat assistants, on the backend and in the file, and closes them', async () => {
-    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: ['create'] })).isError).toBe(false);
-    expect(readJson(rules).collections.Books.assistants).toEqual(['create']);
-    expect((await call(session, 'set_function_permissions', { function: 'Send Reminder', assistants: true })).isError).toBe(false);
-    expect(readJson(rules).functions['Send Reminder']).toEqual({ assistants: true });
-    // Another field of the same rule does not close it.
-    expect((await call(session, 'set_collection_permissions', { collection: 'Books', creatorOwns: true })).isError).toBe(false);
-    expect(readJson(rules).collections.Books.assistants).toEqual(['create']);
-    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: false })).isError).toBe(false);
-    expect(readJson(rules).collections.Books.assistants).toBe(false);
-    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: ['delete'] })).isError).toBe(true);
-    expect((await call(session, 'set_function_permissions', { function: 'Send Reminder', reset: true })).isError).toBe(false);
-    expect((await call(session, 'reset_collection_permissions', { collection: 'Books' })).isError).toBe(false);
-  });
-
   it('🔴 both or neither: a function’s rule the file cannot take is taken off the backend again', async () => {
     const client = new BackendClient(listBackends().find((b) => b.id === ID)!);
     const before = fs.readFileSync(rules, 'utf-8');
@@ -441,5 +425,53 @@ describeOrSkip('P127 BKO-001 — the agent’s backend writes reach the project�
       expect(made.isError).toBe(false);
       expect((await changed()).automations).toEqual(expect.arrayContaining([`${who()} was turned on`]));
     });
+  });
+});
+
+// Its own backend: the group above uses up most of what one backend allows an admin in a burst.
+describeOrSkip('P144 CHA-001 — what assistants may change is kept in the project too', () => {
+  let backend: Awaited<ReturnType<typeof startBackend>>;
+  let session: TestSession;
+  let projectDir: string;
+  let rules: string;
+  const prevBackendsDir = process.env.NODEGX_BACKENDS_DIR;
+
+  beforeAll(async () => {
+    backend = await startBackend();
+    process.env.NODEGX_BACKENDS_DIR = backend.backendsDir;
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'p144-proj-'));
+    fs.cpSync(FIXTURE, projectDir, { recursive: true });
+    bindProject(projectDir, ID, backend.port);
+    rules = path.join(projectDir, 'nodegx.security.json');
+    session = await connect(projectDir, true);
+    await reveal(session, 'backend');
+  });
+
+  afterAll(async () => {
+    if (session) await session.close();
+    if (backend) {
+      backend.proc.kill('SIGTERM');
+      fs.rmSync(backend.backendsDir, { recursive: true, force: true });
+      fs.rmSync(backend.dataDir, { recursive: true, force: true });
+    }
+    fs.rmSync(projectDir, { recursive: true, force: true });
+    if (prevBackendsDir === undefined) delete process.env.NODEGX_BACKENDS_DIR;
+    else process.env.NODEGX_BACKENDS_DIR = prevBackendsDir;
+  });
+
+  // P144 CHA-001: opening something to assistants is a rule like any other, so it leaves this machine with the project.
+  it('opens a collection and a function to chat assistants, on the backend and in the file, and closes them', async () => {
+    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: ['create'] })).isError).toBe(false);
+    expect(readJson(rules).collections.Books.assistants).toEqual(['create']);
+    expect((await call(session, 'set_function_permissions', { function: 'Send Reminder', assistants: true })).isError).toBe(false);
+    expect(readJson(rules).functions['Send Reminder']).toEqual({ assistants: true });
+    // Another field of the same rule does not close it.
+    expect((await call(session, 'set_collection_permissions', { collection: 'Books', creatorOwns: true })).isError).toBe(false);
+    expect(readJson(rules).collections.Books.assistants).toEqual(['create']);
+    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: false })).isError).toBe(false);
+    expect(readJson(rules).collections.Books.assistants).toBe(false);
+    expect((await call(session, 'set_collection_permissions', { collection: 'Books', assistants: ['delete'] })).isError).toBe(true);
+    expect((await call(session, 'set_function_permissions', { function: 'Send Reminder', reset: true })).isError).toBe(false);
+    expect((await call(session, 'reset_collection_permissions', { collection: 'Books' })).isError).toBe(false);
   });
 });
