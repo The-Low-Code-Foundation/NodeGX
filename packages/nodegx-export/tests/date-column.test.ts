@@ -140,7 +140,7 @@ describe('§C — the wire contract, read from its two sources', () => {
   const REPO = path.join(__dirname, '..', '..', '..');
   test('C1 the backend wraps a stored Date column as the envelope on the way out', () => {
     const facade = fs.readFileSync(path.join(REPO, 'packages', 'nodegx-backend', 'src', 'persistence', 'AdapterFacade.ts'), 'utf8');
-    expect(facade).toContain("} else if (col && col.type === 'Date' && typeof value === 'string') {\n        out[key] = { __type: 'Date', iso: value };");
+    expect(facade).toContain("if (col.type === 'Date' && typeof value === 'string') return { __type: 'Date', iso: value };");
   });
   test('C2 the interpreter reads the envelope as a Date, and sends one back', () => {
     const cloudstore = fs.readFileSync(path.join(REPO, 'packages', 'noodl-runtime', 'src', 'api', 'cloudstore.js'), 'utf8');

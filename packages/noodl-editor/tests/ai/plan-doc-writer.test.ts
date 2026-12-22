@@ -32,7 +32,10 @@ function docOp(baseline: string | null, proposed = PROPOSED): AppliedPlanDocOper
 }
 
 /** Undo/redo write asynchronously (the platform filesystem has no sync write). */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+/** Undo and redo write asynchronously: wait for `done`, up to five seconds, not for a guessed time. The assertion after it decides. */
+const until = async (done: () => boolean) => {
+  for (const end = Date.now() + 5000; !done() && Date.now() < end; ) await new Promise((resolve) => setTimeout(resolve, 10));
+};
 
 describe('AIX-011 criterion 7 — createPlanDocWriter on real files', () => {
   let dir: string;
@@ -64,11 +67,11 @@ describe('AIX-011 criterion 7 — createPlanDocWriter on real files', () => {
     UndoQueue.instance.push(group);
     expect(UndoQueue.instance.getHistory().length).toBe(1);
     UndoQueue.instance.undo();
-    await settle();
+    await until(() => read() === BASELINE);
     expect(read()).toBe(BASELINE);
 
     UndoQueue.instance.redo();
-    await settle();
+    await until(() => read() === PROPOSED);
     expect(read()).toBe(PROPOSED);
   });
 
@@ -81,7 +84,7 @@ describe('AIX-011 criterion 7 — createPlanDocWriter on real files', () => {
 
     UndoQueue.instance.push(group);
     UndoQueue.instance.undo();
-    await settle();
+    await until(() => !fs.existsSync(file()));
     expect(fs.existsSync(file())).toBe(false);
   });
 

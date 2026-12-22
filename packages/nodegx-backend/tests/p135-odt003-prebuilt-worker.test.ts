@@ -20,7 +20,6 @@ const PACKAGES = path.resolve(__dirname, '..', '..');
 const REPO = path.resolve(PACKAGES, '..');
 const FIXTURE = path.join(REPO, 'dev-docs', 'tasks', 'phase-115-online-on-your-own-account', 'fixtures', 'c-campus');
 const CHECKOUT_ENGINE = path.join(PACKAGES, 'noodl-preview', 'dist', 'nodegx-deploy.cjs');
-const CLOUD_BUNDLE = path.join(PACKAGES, 'noodl-mcp', 'dist', 'cloud-bundle.cjs');
 
 let tmp: string;
 let kit: string;
@@ -30,8 +29,9 @@ beforeAll(() => {
   kit = path.join(tmp, 'kit');
   const built = spawnSync(process.execPath, [path.join(PACKAGES, 'noodl-mcp', 'build-cloudflare-copy.mjs'), '--out', kit], { encoding: 'utf8' });
   if (built.status !== 0) throw new Error(`build-cloudflare-copy failed:\n${built.stdout}${built.stderr}`);
-  fs.copyFileSync(CLOUD_BUNDLE, path.join(kit, 'cloud-bundle.cjs'));
-  fs.copyFileSync(path.join(PACKAGES, 'noodl-mcp', 'dist', 'package.json'), path.join(kit, 'package.json'));
+  // Built here, not copied from `noodl-mcp/dist`, which a fresh checkout does not have. It writes its package.json beside it.
+  const bundled = spawnSync(process.execPath, [path.join(PACKAGES, 'noodl-mcp', 'build-cloud-bundle.mjs'), path.join(kit, 'cloud-bundle.cjs')], { encoding: 'utf8' });
+  if (bundled.status !== 0) throw new Error(`build-cloud-bundle failed:\n${bundled.stdout}${bundled.stderr}`);
 }, 180_000);
 
 afterAll(() => {
