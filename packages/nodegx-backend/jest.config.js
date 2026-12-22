@@ -34,7 +34,12 @@ module.exports = {
     // P137 STK S2: the where-contract (its validator runs at the ingest route) and its conformance harness, by real
     // path for the same reason as the backend contract's conformance suite above.
     '^@nodegx/where-contract$': '<rootDir>/../nodegx-where-contract/src/index.ts',
-    '^@nodegx/where-contract/(.*)$': '<rootDir>/../nodegx-where-contract/$1'
+    '^@nodegx/where-contract/(.*)$': '<rootDir>/../nodegx-where-contract/$1',
+    // P137-BACKENDDIST: the drives import the MCP server's source, which imports these two. Their `main` is a build
+    // product no fresh checkout has, so without this 47 suites could not start in CI. As noodl-mcp's own config maps them.
+    '^@nodegx/export$': '<rootDir>/../nodegx-export/src/index.ts',
+    '^@nodegx/export/(.*)$': '<rootDir>/../nodegx-export/src/$1',
+    '^@nodegx/node-spec$': '<rootDir>/../nodegx-node-spec/src/browser.ts'
   },
   setupFiles: ['<rootDir>/tests/setup-logging.js'],
   testMatch: ['**/tests/**/*.test.ts', '**/tests/**/*.test.tsx'],

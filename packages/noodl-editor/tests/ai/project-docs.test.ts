@@ -521,8 +521,8 @@ describe('AIX-009 doc proposals', () => {
 
     const undone = UndoQueue.instance.undo();
     expect(undone).toBeDefined();
-    // The undo action writes asynchronously; give it the microtask + IO turn.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The undo action writes asynchronously: wait for the write, up to five seconds, not for a guessed time.
+    for (const until = Date.now() + 5000; read() !== ARCHITECTURE && Date.now() < until; ) await new Promise((resolve) => setTimeout(resolve, 10));
     expect(read()).toBe(ARCHITECTURE);
   });
 
