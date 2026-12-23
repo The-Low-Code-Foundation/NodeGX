@@ -66,6 +66,13 @@ jobs:
       # this line compiling and names the method. The other half runs in
       # `test:packages` (tests/brg-003-conformance-gate.test.ts).
       - run: npm run typecheck:contract
+      # REL1222-PREVIEWTESTTYPES. `@nodegx/preview` is not in the root program either,
+      # and no workflow called its `typecheck:preview` script. Two errors sat in one of
+      # its tests from 26 October to 22 December 2026 while its suite stayed green,
+      # because jest does not type-check. Its tsconfig covers `src/` and `tests/`.
+      # The only build output its program reads is `noodl-runtime/dist-types`, which
+      # `npm run typecheck` above has built by now (`pretypecheck`).
+      - run: npm run typecheck:preview
       # ✅ D17 (phase 69). The editor's own program, not the root one.
       #
       # ⚠️ It overlaps `npm run typecheck` above heavily and deliberately: the root

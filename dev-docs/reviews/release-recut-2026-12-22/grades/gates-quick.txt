@@ -1,0 +1,42 @@
+The quick gates on the second build (harness/gates-quick2.sh), 22 December 2026
+Each line: the gate, its exit code, its seconds, and the count of 'error TS' lines in its log.
+
+quick gates start 18:44:15 at 1743a29cc
+tc-backend exit=0 secs=16 errors=0
+tc-client exit=0 secs=2 errors=0
+tc-mcp exit=0 secs=27 errors=0
+tc-where-contract exit=0 secs=1 errors=0
+tc-backend-contract exit=0 secs=2 errors=0
+tc-viewer-cloud exit=0 secs=1 errors=0
+tc-runtime exit=0 secs=16 errors=0
+tc-viewer-react exit=0 secs=19 errors=0
+tc-node-spec exit=0 secs=10 errors=0
+tc-export exit=0 secs=21 errors=0
+tc-editor exit=0 secs=30 errors=0
+tc-backend-tests exit=0 secs=57 errors=0
+tc-preview exit=2 secs=18 errors=2
+canon-check exit=0 secs=0 errors=0
+catalog-check exit=0 secs=5 errors=0
+spec-golden-check exit=0 secs=24 errors=0
+lint-ci exit=1 secs=2 errors=0
+colors exit=0 secs=1 errors=0
+vocabulary exit=0 secs=2 errors=0
+type exit=0 secs=1 errors=0
+icons-css exit=0 secs=0 errors=0
+tsfixme exit=0 secs=20 errors=0
+bugs-check exit=1 secs=0 errors=0
+lockfile-workspaces exit=0 secs=1 errors=0
+QUICK GATES DONE 18:48:51
+quick gates end 18:48:51
+
+What the three non-zero exits are
+- tc-preview exit=2: two type errors, both in one test file (tests/dep-002-full-stack-deploy.test.ts, lines 191 and 228:
+  "Property 'automations' does not exist on type"). The same two on the first build. Since 26 October (8494038c5).
+  GitHub's Typecheck job does not run this check. Row REL1222-PREVIEWTESTTYPES.
+- lint-ci exit=1: ESLint stops in 2 seconds on 'PluginConflictError: Plugin "react" was conflicted between ".eslintrc.js"
+  and "../../../.eslintrc.js"': this worktree sits inside the main checkout. Row REL1222-LINTNESTEDWORKTREE. GitHub's
+  Lint job passed on ddfd1aaf8 (run 51088066698).
+- bugs-check exit=1: 210 header problems in dev-docs/bugs, all in rows older than this session. None names a REL1222 row.
+
+The first build's run of the same gates is first-build/gates-quick.txt: the same three, with 207 header problems
+(the merge of cline-dev brought three more).

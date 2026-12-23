@@ -1,0 +1,62 @@
+The test suites of the release rebuild of 22 December 2026
+==========================================================
+
+Every line below is copied from a run's own result line (harness/chain2.sh for the second build, harness/chain-suites.sh
+and harness/chain-rest.sh for the first). One suite at a time, jest --runInBand, headless, on this Mac.
+
+SECOND BUILD: the branch at 34b6fe56f (cline-dev ddfd1aaf8 merged in, tarballs packed at 7f0e342e9)
+---------------------------------------------------------------------------------------------------
+  chain2 starts 17:10:17 at 34b6fe56f
+  security-node exit=1 secs=35 | files 14 (failed 1, skipped 2); tests 250: passed 129, failed 11, skipped 110; failed files: p144-chat-approvals.test.ts
+  security-workerd exit=1 secs=39 | files 2 (failed 1, skipped 0); tests 110: passed 103, failed 7, skipped 0; failed files: p144-workerd.test.ts
+  client exit=0 secs=3 | # tests 23 # pass 23 # fail 0 # skipped 0 
+  backend-npm exit=0 secs=5 | # tests 11 # pass 11 # fail 0 # skipped 0 
+  create-nodegx exit=0 secs=2 | # tests 45 # pass 45 # fail 0 # skipped 0 
+  viewer-cloud exit=0 secs=4 | files 18 (failed 0, skipped 0); tests 275: passed 275, failed 0, skipped 0
+  export-date exit=0 secs=7 | files 1 (failed 0, skipped 0); tests 12: passed 12, failed 0, skipped 0
+  runtime-script exit=0 secs=12 | files 1 (failed 0, skipped 0); tests 28: passed 28, failed 0, skipped 0
+  preview exit=0 secs=121 | files 32 (failed 0, skipped 0); tests 165: passed 165, failed 0, skipped 0
+  mcp exit=0 secs=1195 | files 326 (failed 0, skipped 2); tests 5249: passed 5237, failed 0, skipped 12
+  backend exit=1 secs=4193 | files 404 (failed 2, skipped 14); tests 4759: passed 4373, failed 3, skipped 383; failed files: ac2-page-editor-drag-drive.test.ts, def009-public-write-default.test.ts
+  CHAIN2 DONE (security-node security-workerd client backend-npm create-nodegx viewer-cloud export-date runtime-script preview mcp backend) 18:43:53
+
+  security-node is the eight ncb-*.test.ts files, the licence-split and file-address tests, p144-chat-approvals and
+  p144-run-sign-in. Its 11 failures are all in p144-chat-approvals.test.ts, and every one is
+  "429 Rate limit exceeded for admin requests (300/min, burst 100)" in a set-up call. The ten security files: 91 of 91.
+  security-workerd is ncb-workerd.test.ts (66 of 66) and p144-workerd.test.ts (37 of 44, the 7 the same 429).
+
+Re-runs, to separate a fault of the test from a fault of the product
+--------------------------------------------------------------------
+  p144-node-only-CHA-004: Tests: 39 skipped, 7 passed, 46 total
+  p144-node-only-CHA-006: Tests: 42 skipped, 4 passed, 46 total
+  p144-workerd-only-CHA-004: Tests: 37 skipped, 7 passed, 44 total
+  def009-alone-1: Tests: 18 passed, 18 total
+  def009-alone-2: Tests: 18 passed, 18 total
+
+  The two p144 groups on Node are the 7 + 4 = 11 tests that failed in the whole file; the workerd group is the 7.
+  None of these three logs holds a 429. In the whole backend suite, at a load of 75 to 100, p144-chat-approvals
+  passed whole (PASS, 88 s). def009-public-write-default failed 2 of 18 in the whole suite and passed alone twice.
+
+FIRST BUILD: cline-dev at 7ff752605 plus 95f612cd2 (superseded; kept because the export, the runtime and the viewer
+have the same source in both builds)
+---------------------------------------------------------------------------------------------------
+  backend-no-browser exit=1 secs=4797 | files 339 (failed 4, skipped 12); tests 3927: passed 3665, failed 26, skipped 236; red files: ont-005-mutants.test.ts, fed-003-live-cache.test.ts, p115-hst015-durable-object-reds.test.ts, brg-005-conformance-postgres.tes
+  export exit=1 secs=6202 | files 187 (failed 3, pending 0); tests 5732: passed 5698, failed 3, pending 31; red/skipped files: html-state-and-scripts.test.ts, the-same-graph-in-swift-s3.test.ts, html-a-drag.test.ts, the-same-graph-in-swift-s2.test.ts, the-same
+  runtime exit=1 secs=2410 | files 220 (failed 2, skipped 1); tests 4036: passed 3766, failed 132, skipped 138; failed files: conformance.test.ts, script-contract.test.ts
+  viewer-react exit=0 secs=57 | files 177 (failed 0, skipped 0); tests 2040: passed 2040, failed 0, skipped 0
+
+Re-runs on the first build
+--------------------------
+  conformance-three-seed20809: Tests: 3 failed, 9 skipped, 1 passed, 13 total
+  conformance-three-seed20800: Tests: 9 skipped, 4 passed, 13 total
+  dep002-alone-1: Tests: 13 passed, 13 total
+  dep002-alone-2: Tests: 1 failed, 12 passed, 13 total
+  dep002-alone-3: Tests: 13 passed, 13 total
+  export-html-state-and-scripts-alone: Tests: 26 passed, 26 total
+  export-html-the-small-kinds-alone: Tests: 11 passed, 11 total
+  p115-hst015-python314: Tests: 7 passed, 7 total
+  brg005-conformance-alone: Tests: 21 failed, 21 total
+
+  brg005-conformance-alone failed 21 of 21 on the first build's afternoon, alone, on a time limit in its set-up
+  against the local Postgres (the Mac was at a load of 100 to 500). In the second build's suite the same file
+  passed (PASS, 45 s). The "red files" lists of the first build's lines name failed and skipped files together.

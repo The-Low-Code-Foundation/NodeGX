@@ -1,0 +1,27 @@
+== S4 deploy 14:01:21
+1. Cloud functions   (help: https://the-low-code-foundation.github.io/NodeGX/docs/deploy/cloudflare#cloud-functions)
+  fetching @nodegx/mcp@0.2.16 with npx: NodeGX's cloud-function bundler (the editor's own exporter), because this project has 1 cloud function(s). It is GPL-3.0 and runs as a separate program; @nodegx/backend itself is MIT.
+  fetching @nodegx/preview@0.2.12 with npx: NodeGX's site builder (its production engine and viewer), because this project has 2 page(s). It is GPL-3.0 and runs as a separate program; @nodegx/backend itself is MIT.
+  Cloud functions deployed: /#__cloud__/hello.
+Running on workerd at http://127.0.0.1:8894 (log: /private/tmp/claude-501/s/988798684601/scratchpad/recut/s4/dep/wrangler-dev.log). Ctrl-C stops it; its data stays in /private/tmp/claude-501/s/988798684601/scratchpad/recut/s4/dep/.state.
+ok   the deploy says it fetches @nodegx/mcp@0.2.16 (the bundler)
+ok   the deploy says it fetches @nodegx/preview@0.2.12 (the site builder)
+ok   the local registry served @nodegx/mcp (1 requests)
+ok   the local registry served @nodegx/preview (1 requests)
+app.mjs printed-code.mjs worker.mjs 
+ok   dist holds the worker and the bundled function (app.mjs)
+ok   GET /health: 200
+ok   GET / is the site's page (HTML)
+POST /functions/hello: {"result":{}} 200
+ok   the graph function answers on workerd
+listeners left on 8894: 0
+lines naming "wrangler deploy" in the log: 0
+sha1 of the packs after S4:
+06a693f71534dc4aceb2e34943e3087feac378c7  create-nodegx-0.2.19.tgz
+9586b300aec8e4e95a9c31671cac697b59b8104d  create-nodegx-cline-0.2.19.tgz
+23163ba8605608c0e37cc38eceef1a525e346395  create-nodegx-vibe-0.2.19.tgz
+e806b0153c42c923905371bed0a6de073dec10b0  nodegx-backend-0.1.8.tgz
+db4b27499fb379c2d5acb281ca4bbb33035da4a6  nodegx-export-0.2.8.tgz
+fa4fadf15343d6be2ea850d2de024af452228a47  nodegx-mcp-0.2.16.tgz
+8c8b122bdc254322d5b8b23e7efcab9803b9f864  nodegx-preview-0.2.12.tgz
+S4: GREEN

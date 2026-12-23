@@ -1,0 +1,67 @@
+# GitHub's PR workflow, run 51053485801, on c621421fd (cline-dev, 22 Dec 2026). Read with gh, nothing changed.
+# Jobs:
+failure | Test (editor)
+failure | Test (runtime, backend, viewer, mcp, preview)
+success | Build (viewer + editor bundles)
+success | Check build artefacts
+success | Docs origin reachable (LIB-008)
+success | Docs site builds (HLT-013)
+success | Lesson bundles (FIX-027)
+success | Library check (LIB-001)
+success | Lint
+success | Node catalog freshness
+success | Renderer errors (HLT-010)
+success | Test (platform-node)
+success | Typecheck
+
+# Package test job, one pair of lines per package (from the failed log):
+@noodl/backend-contract: Test Suites: 10 passed, 10 total
+@noodl/backend-contract: Tests:       237 passed, 237 total
+@nodegx/project-contract: Test Suites: 26 passed, 26 total
+@nodegx/project-contract: Tests:       501 passed, 501 total
+@nodegx/module-inject: Test Suites: 3 passed, 3 total
+@nodegx/module-inject: Tests:       41 passed, 41 total
+@nodegx/node-kit-types: Test Suites: 6 passed, 6 total
+@nodegx/node-kit-types: Tests:       116 passed, 116 total
+@noodl/runtime: Test Suites: 1 failed, 4 skipped, 215 passed, 216 of 220 total
+@noodl/runtime: Tests:       3 failed, 227 skipped, 3806 passed, 4036 total
+@nodegx/kit-catalog: Test Suites: 3 passed, 3 total
+@nodegx/kit-catalog: Tests:       83 passed, 83 total
+@nodegx/kit-scaffold: Test Suites: 5 passed, 5 total
+@nodegx/kit-scaffold: Tests:       82 passed, 82 total
+@nodegx/render-measure: Test Suites: 9 passed, 9 total
+@nodegx/render-measure: Tests:       57 passed, 57 total
+@noodl/git: Test Suites: 1 passed, 1 total
+@noodl/git: Tests:       17 passed, 17 total
+@noodl/nodegx-backend: Test Suites: 48 failed, 19 skipped, 334 passed, 382 of 401 total
+@noodl/nodegx-backend: Tests:       3 failed, 638 skipped, 3444 passed, 4085 total
+@nodegx/canvas-look: Test Suites: 1 passed, 1 total
+@nodegx/canvas-look: Tests:       3 passed, 3 total
+@nodegx/core: Test Suites: 3 passed, 3 total
+@nodegx/core: Tests:       69 passed, 69 total
+@nodegx/export: Test Suites: 1 failed, 186 passed, 187 total
+@nodegx/export: Tests:       1 failed, 31 skipped, 5700 passed, 5732 total
+@nodegx/node-spec: Test Suites: 43 passed, 43 total
+@nodegx/node-spec: Tests:       18 skipped, 2124 passed, 2142 total
+@noodl/observe: Test Suites: 1 passed, 1 total
+@noodl/observe: Tests:       23 passed, 23 total
+@noodl/noodl-core-ui: Test Suites: 30 passed, 30 total
+@noodl/noodl-core-ui: Tests:       575 passed, 575 total
+@nodegx/mcp: Test Suites: 2 skipped, 324 passed, 324 of 326 total
+@nodegx/mcp: Tests:       14 skipped, 5234 passed, 5248 total
+@nodegx/preview: Test Suites: 4 skipped, 28 passed, 28 of 32 total
+@nodegx/preview: Tests:       16 skipped, 153 passed, 169 total
+@noodl/cloud-runtime: Test Suites: 18 passed, 18 total
+@noodl/cloud-runtime: Tests:       275 passed, 275 total
+@noodl/noodl-viewer-react: Test Suites: 177 passed, 177 total
+@noodl/noodl-viewer-react: Tests:       2040 passed, 2040 total
+
+# Why 47 backend files could not start:
+@noodl/nodegx-backend:     Cannot find module '@nodegx/export' from '../noodl-mcp/src/catalog.ts'
+# Why p135-odt003-prebuilt-worker.test.ts failed 3 tests:
+ENOENT: no such file or directory, copyfile '/home/runner/work/NodeGX/NodeGX/packages/noodl-mcp/dist/cloud-bundle.cjs' -> '/tmp/odt003-rjYryJ/kit/cloud-bundle.cjs'
+
+# Editor job:
+Jasmine: 3090 specs, 1 failures (failed).
+  FAILED: AIX-011 criterion 7 — createPlanDocWriter on real files writes the proposed file, and one undo restores the previous bytes exactly
+[test-runner] 3090 specs, 1 failures, seed 99234, HEAD c621421f

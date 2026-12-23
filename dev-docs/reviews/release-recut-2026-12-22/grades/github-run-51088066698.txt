@@ -1,0 +1,89 @@
+GitHub's run 51088066698 on cline-dev at ddfd1aaf8 (the commit the second build is based on), 22 December 2026
+===============================================================================================================
+Read with `gh run view 51088066698` and `--log-failed`. Started 14:53 UTC, ended 17:08 UTC. Conclusion: failure.
+
+Jobs: 12 of 13 passed.
+  passed: Typecheck, Lint, Build (viewer + editor bundles), Test (editor), Test (platform-node), Check build artefacts,
+          Node catalog freshness, Library check (LIB-001), Lesson bundles (FIX-027), Docs site builds (HLT-013),
+          Docs origin reachable (LIB-008), Renderer errors (HLT-010)
+  failed: Test (runtime, backend, viewer, mcp, preview)
+
+The failed job ran all 21 packages. Nineteen were green. Each package's own totals, copied from the log:
+  @noodl/backend-contract: Test Suites: 10 passed, 10 total
+  @noodl/backend-contract: Tests: 237 passed, 237 total
+  @nodegx/project-contract: Test Suites: 26 passed, 26 total
+  @nodegx/project-contract: Tests: 501 passed, 501 total
+  @nodegx/module-inject: Test Suites: 3 passed, 3 total
+  @nodegx/module-inject: Tests: 41 passed, 41 total
+  @nodegx/node-kit-types: Test Suites: 6 passed, 6 total
+  @nodegx/node-kit-types: Tests: 116 passed, 116 total
+  @noodl/runtime: Test Suites: 1 failed, 4 skipped, 215 passed, 216 of 220 total
+  @noodl/runtime: Tests: 3 failed, 227 skipped, 3806 passed, 4036 total
+  @nodegx/kit-catalog: Test Suites: 3 passed, 3 total
+  @nodegx/kit-catalog: Tests: 83 passed, 83 total
+  @nodegx/kit-scaffold: Test Suites: 5 passed, 5 total
+  @nodegx/kit-scaffold: Tests: 82 passed, 82 total
+  @nodegx/render-measure: Test Suites: 9 passed, 9 total
+  @nodegx/render-measure: Tests: 57 passed, 57 total
+  @noodl/git: Test Suites: 1 passed, 1 total
+  @noodl/git: Tests: 17 passed, 17 total
+  @noodl/nodegx-backend: Test Suites: 9 failed, 20 skipped, 375 passed, 384 of 404 total
+  @noodl/nodegx-backend: Tests: 34 failed, 684 skipped, 4023 passed, 4741 total
+  @nodegx/canvas-look: Test Suites: 1 passed, 1 total
+  @nodegx/canvas-look: Tests: 3 passed, 3 total
+  @nodegx/client: # pass 23
+  @nodegx/client: # fail 0
+  @nodegx/core: Test Suites: 3 passed, 3 total
+  @nodegx/core: Tests: 69 passed, 69 total
+  @nodegx/export: Test Suites: 187 passed, 187 total
+  @nodegx/export: Tests: 31 skipped, 5701 passed, 5732 total
+  @nodegx/node-spec: Test Suites: 43 passed, 43 total
+  @nodegx/node-spec: Tests: 18 skipped, 2124 passed, 2142 total
+  @noodl/observe: Test Suites: 1 passed, 1 total
+  @noodl/observe: Tests: 23 passed, 23 total
+  @noodl/noodl-core-ui: Test Suites: 30 passed, 30 total
+  @noodl/noodl-core-ui: Tests: 575 passed, 575 total
+  @nodegx/mcp: Test Suites: 2 skipped, 324 passed, 324 of 326 total
+  @nodegx/mcp: Tests: 14 skipped, 5235 passed, 5249 total
+  @nodegx/preview: Test Suites: 4 skipped, 28 passed, 28 of 32 total
+  @nodegx/preview: Tests: 16 skipped, 153 passed, 169 total
+  @noodl/cloud-runtime: Test Suites: 18 passed, 18 total
+  @noodl/cloud-runtime: Tests: 275 passed, 275 total
+  @noodl/noodl-viewer-react: Test Suites: 177 passed, 177 total
+  @noodl/noodl-viewer-react: Tests: 2040 passed, 2040 total
+
+The two red packages
+--------------------
+@noodl/runtime: 3 tests, all in test/node-spec/conformance.test.ts on the day's seed, 20809. The same three as on this
+  Mac (grades/suites.txt): surviving mutants, no divergence of the runtime. Rows P137-DAYSEED, P137-DAYSEEDWS and
+  N11-SEED20799 on cline-dev; REL1222-SEED20809 on the release branch is a duplicate of them.
+
+@noodl/nodegx-backend: 9 files, 34 tests. This was the first run in which the backend's browser-driven files could
+  start on GitHub at all (row P137-BACKENDDIST, fixed by 4fc2974cc). Failing files, with the first message of each:
+    tests/ac2-page-editor-drag-drive.test.ts (448.342 s)
+    tests/dep-002-serve-app.test.ts
+    tests/isl046-d81-routine-dates-drive.test.ts (11.736 s)
+    tests/p140-staff-backoffice-phone.test.ts (21.99 s)
+    tests/sb004-publication-invariant.test.ts (31.269 s)
+    tests/tpl008-projects-drive.test.ts (28.21 s)
+    tests/tpl008-recurring-demo-drive.test.ts (25.005 s)
+    tests/tpl008-todo-drive.test.ts (71.206 s)
+    tests/two-005-kinds-drive.test.ts (34.035 s)
+
+  Their causes, as another session read them the same day (its rows are on cline-dev, not on the release branch):
+    tpl008-projects-drive, tpl008-todo-drive, tpl008-recurring-demo-drive, isl046-d81-routine-dates-drive,
+    two-005-kinds-drive: "calendar open: gave up after 5000ms". The runner has no mouse, and the Date Picker draws
+      its own calendar only where there is one; elsewhere it keeps the browser's date control. Not a product fault.
+      Row P137-NOPOINTER.
+    sb004-publication-invariant: "settings:2 themes:2", expected 1 and 1, in an arm that switches a load-time fetch
+      back on. The shipped graph has it off. Row P137-TWOFETCHES.
+    p140-staff-backoffice-phone: "ENOTEMPTY … rmdir" in its clean-up; no case was red. Row P137-P140PROFILE.
+    dep-002-serve-app: one backend answers 429 where the other answers 401. Row CI1203-DEP002ADMIN429.
+    ac2-page-editor-drag-drive: the row known since 3 December, CI1203-AC2DEFECTQUERY.
+
+  On this Mac, on the second build, the same nine files: seven passed, ac2 failed the same way, and dep-002 passed
+  (grades/suites.txt).
+
+After this run, cline-dev gained four commits that address these (383bbe277, ea246df2b, b21cc46f8, deaa10596). They
+are NOT in the tarballs of this release. GitHub's run on the newest of them, 51123031668, had not ended when this
+was written.

@@ -1,6 +1,6 @@
 {
   "name": "@nodegx/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plain code beside a NodeGX backend: sign-in, records, upsert, functions, files and live updates in one import. No dependencies; browser, Node 18+ and Cloudflare Workers.",
   "author": "The Low Code Foundation <contact@thelowcodefoundation.com>",
   "license": "MIT",

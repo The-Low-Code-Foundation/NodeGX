@@ -1,0 +1,31 @@
+After the test-fix branch was merged into the release branch (harness/after-merge.sh), 22 December 2026, evening
+=================================================================================================================
+The merge is 29ac72eaf: the branch claude/xenodochial-diffie-3d80d9 (five REL1222 test and tooling fixes, and cline-dev
+as of deaa10596). No file that ships changed, and the eight tarballs were not rebuilt. One check at a time, headless.
+
+  after-merge starts 21:16:28 at 29ac72eaf; load 6.27 5.21 7.24
+  typecheck-preview exit=0 | error TS lines: 0
+  lint-ci exit=0 | Baseline: 3916 errors ✓ 3022 fewer error(s) than the baseline. Lower it with `npm run lint:baseline`. 
+  p144-node-whole-1 exit=0 | Tests: 49 passed, 49 total | Time: 72.628 s, estimated 89 s | 429 lines: 0 | load before: 16.90
+  p144-node-whole-2 exit=0 | Tests: 49 passed, 49 total | Time: 74.617 s | 429 lines: 0 | load before: 76.77
+  p144-node-whole-3 exit=0 | Tests: 49 passed, 49 total | Time: 70.535 s, estimated 75 s | 429 lines: 0 | load before: 79.33
+  p144-workerd-whole-1 exit=0 | Tests: 44 passed, 44 total | Time: 71.448 s | 429 lines: 0 | load before: 44.79
+  p144-workerd-whole-2 exit=0 | Tests: 44 passed, 44 total | Time: 75.75 s | 429 lines: 0 | load before: 23.55
+  def009 exit=0 | Tests: 18 passed, 18 total
+  hst015-apple-python-first exit=0 | Tests: 7 passed, 7 total
+  preview-dep-002-test exit=0 | Tests: 9 passed, 9 total
+  tracked files changed by these runs: 0
+  AFTER-MERGE DONE 21:24:31
+
+How to read the p144 lines. The fault (REL1222-CHATESTADMINLIMIT) showed on a quiet Mac, at a load of 4, where the file
+ran in 6 seconds. These runs were at a load of 17 to 79 and took about 72 seconds each, and at such a load the unfixed
+file passes too (it passed whole in the second build's backend suite). So these five passes show that the merged files
+run, not that the fix works. What shows the fix is the fixing session's own control, recorded in the bug row: with the
+limiter's refill cut to a twentieth, the unfixed file failed 11 of 46 and the fixed one passed 46 of 46. That control
+was not repeated here. The mechanism: the test tells its own backend, through PUT /admin/ops, that its admin requests
+are not limited; the product's default is unchanged.
+
+lint-ci: the ratchet now runs in this worktree, which sits inside the main checkout. 3916 - 3022 = 894 errors, the
+count GitHub's Lint job reports. The baseline's slack is row REL1222-LINTBASELINESLACK, open.
+
+The publish gate (kit learnings) after the merge: 14 bug rows had changed or arrived; all marked; exit 0 at 21:17.

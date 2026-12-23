@@ -11,6 +11,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { FullStackReading } from '../src/fullStack';
+
 const PKG_ROOT = path.resolve(__dirname, '..');
 const REPO = path.resolve(PKG_ROOT, '../..');
 const ENGINE_BUNDLE = path.join(PKG_ROOT, 'dist/nodegx-deploy.cjs');
@@ -31,12 +33,8 @@ interface Report {
   message?: string;
   files?: string[];
   blank?: string | null;
-  fullStack?: {
-    uses: { records: boolean; users: boolean; files: boolean; functions: string[] };
-    functionFailures: { name: string; reason: string }[];
-    rules: boolean;
-    buildId: string;
-  };
+  /** The deploy's own type, so a field the deploy gains is one this file may read (REL1222-PREVIEWTESTTYPES). */
+  fullStack?: FullStackReading;
 }
 
 let work: string;

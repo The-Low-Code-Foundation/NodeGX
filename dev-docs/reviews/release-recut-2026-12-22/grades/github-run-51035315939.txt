@@ -1,0 +1,14 @@
+# GitHub's PR workflow, run 51035315939, on 7ff752605 (the commit the release was built from).
+failure | Test (runtime, backend, viewer, mcp, preview)
+success | Build (viewer + editor bundles)
+success | Check build artefacts
+success | Docs origin reachable (LIB-008)
+success | Docs site builds (HLT-013)
+success | Lesson bundles (FIX-027)
+success | Library check (LIB-001)
+success | Lint
+success | Node catalog freshness
+success | Renderer errors (HLT-010)
+success | Test (editor)
+success | Test (platform-node)
+success | Typecheck

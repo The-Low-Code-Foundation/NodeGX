@@ -1,0 +1,87 @@
+What is uncommitted in the main checkout, read on 22 December 2026 at about 19:00
+=================================================================================
+The main checkout is ~/vscode_projects/OpenNoodl, on cline-dev at deaa10596. Read with
+`GIT_OPTIONAL_LOCKS=0 git --no-optional-locks status --porcelain -uall`, which writes nothing there, not even the index.
+Nothing in it was changed.
+
+`git status` as a person sees it (untracked folders collapsed): 7,071 paths. With every untracked file counted: 45,358.
+
+By status:
+  45141 ??
+   212  M
+     4  D
+     1 MM
+
+By top folder:
+  45064 dev-docs
+   219 templates
+    47 library
+    17 packages
+     2 scripts
+     1 sheet.png
+     1 sheet.html
+     1 final-phone.png
+     1 final-desktop.png
+     1 demo3-desktop.png
+     1 demo2-desktop.png
+     1 demo1-desktop.png
+     1 .github
+     1 .claude
+
+Uncommitted paths under each package that ships, or that a shipped package is built from:
+  packages/nodegx-backend: 0
+  packages/nodegx-backend-npm: 0
+  packages/noodl-preview: 0
+  packages/noodl-mcp: 15
+  packages/noodl-viewer-cloud: 0
+  packages/nodegx-client: 0
+  packages/nodegx-export: 0
+  packages/create-nodegx: 0
+  packages/create-nodegx-vibe: 0
+  packages/create-nodegx-cline: 0
+  packages/noodl-runtime: 0
+  packages/noodl-viewer-react: 0
+  packages/nodegx-node-spec: 2
+  packages/nodegx-project-contract: 0
+  packages/nodegx-canvas-look: 0
+  packages/nodegx-backend-kit: 0
+
+Every uncommitted path under packages/, scripts/, .github/ and .claude/:
+   M packages/nodegx-node-spec/golden/DbModel2.json
+   M packages/nodegx-node-spec/scenarios/DbModel2.json
+   M scripts/devtools/drive-ply-rocket.js
+  ?? .claude/launch.json
+  ?? .github/workflows/nightbook-desktop.yml
+  ?? packages/noodl-mcp/tests/tpl011Checkin.test.ts
+  ?? packages/noodl-mcp/tests/tpl011Checkin.ts
+  ?? packages/noodl-mcp/tests/tpl011Cloud.ts
+  ?? packages/noodl-mcp/tests/tpl011Components.ts
+  ?? packages/noodl-mcp/tests/tpl011Face.ts
+  ?? packages/noodl-mcp/tests/tpl011I18nSpike.ts
+  ?? packages/noodl-mcp/tests/tpl011Kit.test.ts
+  ?? packages/noodl-mcp/tests/tpl011Look.ts
+  ?? packages/noodl-mcp/tests/tpl011Screens.test.ts
+  ?? packages/noodl-mcp/tests/tpl011Secrets.test.ts
+  ?? packages/noodl-mcp/tests/tpl011Secrets.ts
+  ?? packages/noodl-mcp/tests/tpl011Strings.ts
+  ?? packages/noodl-mcp/tests/tpl011Template.test.ts
+  ?? packages/noodl-mcp/tests/tpl011Template.ts
+  ?? packages/noodl-mcp/tests/tpl011Theme.ts
+  ?? scripts/generate-nightbook-template.ts
+
+What those are
+- packages/noodl-mcp/tests/tpl011*.ts (15, untracked, dated 26 to 27 September), templates/nightbook (219 untracked),
+  library/modules/nightbook-kit (47 untracked), scripts/generate-nightbook-template.ts and
+  .github/workflows/nightbook-desktop.yml: one template that was never committed. No file of it is in any tarball.
+- packages/nodegx-node-spec/golden/DbModel2.json and scenarios/DbModel2.json (changed at 17:38 on 22 December, 13 and
+  635 lines): another session's work in progress on the test scenarios, after its commit 383bbe277.
+- scripts/devtools/drive-ply-rocket.js (changed on 11 December, 54 lines added): a drive script. No tarball contains it.
+- Tracked files changed or deleted elsewhere: 159 screenshots under phase 121's shots folder (a backend test run rewrites
+  them), and 55 more files under dev-docs/.
+- Untracked under dev-docs/: 35,948 files under phase 124's `editor` folder and 7,756 under phase 112's task folder
+  (own-032: 6,661; own-035: 1,088), then smaller folders.
+- Paths that name phase 143 or phase 144: 0.
+- One stash: "WIP on cline-dev: ff74bcc9 docs(phase-21): the partial live pass…". Its content was not read.
+
+Worktrees: the main checkout, OpenNoodl-worktrees/n2-kit-mcp-bugs, .claude/worktrees/chat-approvals-d851ab (not entered),
+and this session's. The security work's own worktree no longer exists; its branch is merged into cline-dev.

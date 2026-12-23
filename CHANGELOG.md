@@ -17,14 +17,19 @@ Each NodeGX release links to its page on GitHub, where you can download it.
   (dev-docs/guidelines/RELEASE-PROCESS.md, step 10).
 -->
 
-## npm 0.2.19 · 2026-12-12
+## npm 0.2.19 · 2026-12-23
 
 **A backend you can use from your own code, and an app that asks a person before it acts.**
 
-This release is npm only: `@nodegx/mcp` 0.2.16, `@nodegx/backend` 0.1.8, `@nodegx/preview` 0.2.11, `@nodegx/export`
+This release is npm only: `@nodegx/mcp` 0.2.16, `@nodegx/backend` 0.1.8, `@nodegx/preview` 0.2.12, `@nodegx/export`
 0.2.8, `@nodegx/node-spec` 0.2.4, `@nodegx/project-contract` 0.2.3, `@nodegx/canvas-look` 0.1.1, `@nodegx/backend-kit`
-0.2.0, and `create-nodegx`, `create-nodegx-vibe` and `create-nodegx-cline` at 0.2.19. `@nodegx/client` 0.1.0 is new.
-The editor stays at 0.4.7 and Studio at 0.2.1.
+0.2.0, and `create-nodegx`, `create-nodegx-vibe` and `create-nodegx-cline` at 0.2.19. `@nodegx/client` is new, at
+0.1.1. The editor stays at 0.4.7 and Studio at 0.2.1.
+
+`@nodegx/client` 0.1.0, `@nodegx/node-spec`, `@nodegx/project-contract`, `@nodegx/canvas-look`, `@nodegx/backend-kit`
+and `@nodegx/preview` 0.2.11 were published on 13 December. `@nodegx/preview` 0.2.12 replaces 0.2.11. It carries the
+security changes and the approvals from a chat app listed below, and 0.2.11 carries neither. `@nodegx/client` 0.1.1
+replaces 0.1.0.
 
 ### New
 
@@ -47,6 +52,20 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
   what they click in frustration. Your AI coder can read the same summary.
 - **Claude on the web or a phone can connect to your deployed backend** by signing in, with no key to copy. The API
   keys page lists the connected apps, and you can end one.
+- **An assistant that signs in changes nothing until you open it.** It reads what its person may read. To let
+  assistants add or change rows in a table, switch that on for the table. The same switch is on each function and
+  each workflow. It is on the Permissions page. Your AI coder can set it too. An assistant never deletes. It never
+  gets its person's admin rights.
+- **A workflow can be a tool in the chat.** Open a callable workflow to assistants, and Claude or ChatGPT lists it as
+  a tool. The tool is described by the workflow's `description` and `inputs`. It answers one of three things: done,
+  waiting for a person, or waiting until a time. When it waits for a person, the answer carries the link to the
+  request.
+- **A request keeps who asked for it.** The approval page shows the person and the app they asked through. The
+  person who asked can read how the request stands. They do not see the values or the reason. A request asked twice
+  answers with the first one.
+- **An approved run finishes as the person who asked.** Their account and roles are read again at that moment.
+- **The people who decide can open the request.** *Waiting for you* opens to anyone in a role that a waiting request
+  names. A link ending `#/inbox/<id>` opens that one request, also after signing in.
 - **"Never twice" is declared with the table.** One vote each, one booking per court per hour: the backend refuses
   the second one even when two arrive at the same moment.
 - **A key for one table**, so an hourly script can write its numbers and nothing else.
@@ -57,9 +76,24 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
   `keepGuest()` turns the guest into a real account with the same saves.
 - **Your AI coder can test what a page does tomorrow.** When it drives a page it can set the date and time or move
   the clock on. A habit tracker's change of day can now be checked. It can also switch the page to dark mode.
+- **A table can be append-only.** Mark it, and no row in it can be changed or deleted afterwards. A key cannot do it,
+  nor a workflow, a function or the admin. A record of who approved what stays as it was written. The mark cannot be
+  taken off.
+- **New tables can start closed.** With `newCollections: "closed"`, a table that has no rule refuses everyone but the
+  admin until you write one.
+- **Every upload can be private unless you say otherwise** (`privateByDefault`).
+- **The sign-in can be kept in a cookie that the page's scripts cannot read** (`sessions.carry: "cookie"`).
+- **A sign-in can end a set number of days after it began** (`sessions.maxDays`), however much it is used.
+- **You choose how many sign-in codes one address may be sent in 15 minutes** (`sendsPerAddress`). It stays at 5
+  unless you change it.
+- **E-mail works on Cloudflare.** Sign-in codes and every other e-mail can go over Brevo's HTTP API
+  (`transport: "api"`). A Cloudflare Worker cannot use SMTP.
 
 ### Changed
 
+- **An API key approves requests only if it was made with "may approve".** A key that approved requests before this
+  release no longer does. Make a new key with "may approve" ticked. Reading the requests still works. A chat
+  connection can never approve.
 - **Your AI coder can clean up its test rows and test accounts.** A new tool deletes the rows and accounts it names,
   only on the backend on your computer, never online, and asks your approval each time. An admin account is never
   deleted this way.
@@ -79,8 +113,16 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
   checked close up, not in a full-page screenshot. One field that a role may change goes through a callable
   workflow. `upsert` takes one field.
 
+- **Sign-ins are stored as hashes.** A copy of the database no longer holds a sign-in that someone could use.
+  People who are signed in stay signed in.
+- **The limits on e-mailed codes, links and password resets are kept in storage.** They hold when the backend
+  restarts.
+
 ### Fixed
 
+- **On Cloudflare, a caller could get past every sending limit by writing its own `X-Forwarded-For` header.** The
+  backend now takes the caller's address from Cloudflare.
+- **A private file that nobody signed in had uploaded could be read by every signed-in person.** It no longer can.
 - **A first deploy to Cloudflare keeps your "never twice" rules.** A new table arrived without them, so the same
   site and hour could be saved twice.
 - **A field your AI coder typed as `string` is kept.** It was left off the table without a word, and the table's
@@ -105,13 +147,17 @@ The editor stays at 0.4.7 and Studio at 0.2.1.
 
 ### Good to know
 
-- The Icon and status-bar fixes reach an app through `@nodegx/mcp` 0.2.16 and `@nodegx/preview` 0.2.11. The desktop
+- The Icon and status-bar fixes reach an app through `@nodegx/mcp` 0.2.16 and `@nodegx/preview` 0.2.12. The desktop
   editor gets them with its next release.
+- The new security settings are off until you switch them on, so an app that updates behaves as it did. Two changes
+  reach every app at once: sign-ins are stored as hashes, and the sending limits hold across a restart.
 - `@nodegx/client`, `@nodegx/backend` and `@nodegx/project-contract` are MIT, so your own code can ship with them
   under any licence. `@nodegx/backend` no longer carries NodeGX's cloud-function bundler or depends on its site
   builder. When an app has pages, or cloud functions made of nodes, the deploy fetches those tools (`@nodegx/mcp`,
   `@nodegx/preview`, both GPL) with `npx`, says so, and runs them as separate programs. An app that is only a backend
   fetches neither.
+- `@nodegx/client` 0.1.1 changes no behaviour. Its types and its README describe who asked for a request, who decided
+  it and what came of it.
 - Update `@nodegx/mcp` and `@nodegx/backend` together. `create-nodegx` 0.2.19 pins `@nodegx/mcp` 0.2.16.
 - Studio 0.2.1 carries its own copy of `@nodegx/mcp` 0.2.11 and does not get these changes until it is cut again.
 

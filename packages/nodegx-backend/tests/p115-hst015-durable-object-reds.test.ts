@@ -110,9 +110,45 @@ for i, s in enumerate(sent):
 print(json.dumps({'statements': len(sent), 'limit': db.getlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH), 'tooDeep': too_deep}))
 `;
 
+/**
+ * A Python whose `sqlite3` can set a limit (`Connection.setlimit`, Python 3.11 and later), found once
+ * (REL1222-PY39FIRSTONPATH). `python3` is asked first, as before. On a Mac the first `python3` on the path can be
+ * Xcode's 3.9 while a newer one sits beside it under its own name (`python3.14`), so every `python3` and `python3.N`
+ * on the path is asked in turn, newest first, and each is asked for the method itself, not for its version.
+ * `NODEGX_PYTHON` names one outright. With none, the two depth cases fail and say what was asked: the depth cap is one
+ * of the three reds this file grades, and a skipped case would read as a pass.
+ */
+let depthPython: string | undefined;
+function pythonWithSetlimit(): string {
+  if (depthPython) return depthPython;
+  const versioned = new Set<string>();
+  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      continue; // a folder on the path that is not there
+    }
+    for (const name of names) if (/^python3\.\d+$/.test(name)) versioned.add(name);
+  }
+  const minor = (name: string) => Number(name.slice('python3.'.length));
+  const candidates = [...(process.env.NODEGX_PYTHON ? [process.env.NODEGX_PYTHON] : []), 'python3', ...[...versioned].sort((x, y) => minor(y) - minor(x))];
+  const asked: string[] = [];
+  for (const candidate of candidates) {
+    const probe = spawnSync(candidate, ['-c', "import sqlite3, sys; print(sys.version.split()[0]); sys.exit(0 if hasattr(sqlite3.Connection, 'setlimit') else 3)"], { encoding: 'utf8' });
+    if (probe.status === 0) return (depthPython = candidate);
+    asked.push(`${candidate} (${probe.error ? 'did not start' : `Python ${String(probe.stdout).trim() || '?'}, no setlimit`})`);
+  }
+  throw new Error(
+    `the depth replay needs a Python whose sqlite3 has Connection.setlimit (Python 3.11 or later), and none was found. Asked: ${asked.join(', ')}. ` +
+      'Install one, or name one in NODEGX_PYTHON.'
+  );
+}
+
 function replayAtDepth100(sent: Sent[]): { statements: number; limit: number; tooDeep: Array<{ i: number; sql: string; error: string }> } {
-  const r = spawnSync('python3', ['-c', REPLAY], { input: JSON.stringify(sent), maxBuffer: 1 << 28, encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`the depth replay could not run (needs python3 3.11+ for sqlite3.setlimit): ${r.stderr || r.error}`);
+  const python = pythonWithSetlimit();
+  const r = spawnSync(python, ['-c', REPLAY], { input: JSON.stringify(sent), maxBuffer: 1 << 28, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`the depth replay could not run (${python}): ${r.stderr || r.error}`);
   return JSON.parse(r.stdout);
 }
 

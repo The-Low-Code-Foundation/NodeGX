@@ -1,0 +1,7 @@
+the backend tarball served: e806b0153c42c923905371bed0a6de073dec10b0  nodegx-backend-0.1.8.tgz
+control: on this backend the owner's assistant is offered 4 tools that change these two new tables (ChaBille9100a_create, ChaBille9100a_update, ChaNotee9100a_create, ChaNotee9100a_update)
+control: ChaNotee9100a_create was accepted; rows written: 1
+
+the guard is ABSENT here, as expected of the first build (http://127.0.0.1:8892)
+cha-arm --control exit 0 (0 means: the guard is absent on the first build, so the script can tell the two apart)
+listeners left on 8892: 0

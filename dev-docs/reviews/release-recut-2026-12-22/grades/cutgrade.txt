@@ -1,0 +1,146 @@
+== registry 17:08:43
+kit registry on http://127.0.0.1:4881: create-nodegx@0.2.19, create-nodegx-cline@0.2.19, create-nodegx-vibe@0.2.19, @nodegx/backend@0.1.8, @nodegx/client@0.1.1, @nodegx/export@0.2.8, @nodegx/mcp@0.2.16, @nodegx/preview@0.2.12
+== S1: npm create nodegx, the server from .mcp.json, open_studio 17:08:45
+npm create nodegx app: exit 0
+npm create nodegx app2: exit 0
+@nodegx/studio@0.2.1 @nodegx/mcp@0.2.16 
+nodegx-first-project nodegx-making-a-game nodegx-plain-code-beside nodegx-practice-round nodegx-putting-it-online nodegx-your-own-backend-editor nodegx-your-own-editor 
+. .. .claude .mcp.json .vibe AGENTS.md CLAUDE.md opencode.json 
+S1 exit 0
+ok   the server from the folder's .mcp.json starts and says its version: noodl-mcp 0.2.16 in 7 s
+ok   before a project it advertises seven tools: list_examples, get_example, list_projects, find_tools, call_tool, create_project, open_project
+ok   create_project writes a project: nodegx.project.json
+ok   the authoring tools arrive in the same conversation: 25 tools
+ok   open_studio answers an address, and GET on it is 200 with a page: http://127.0.0.1:63087/ → 200, 850328 bytes
+5/5 (pages)
+== create-nodegx: tonight's notes and skill sentences, in the folder it made 17:08:56
+kit-check exit 0
+ok   the folder's notes (AGENTS.md, CLAUDE.md) give the deploy command with --no-bucket, and say when to leave it out (YT1212-NOBUCKET)
+ok   every line that gives the deploy command, in the notes and both skills, carries --no-bucket: 4 lines; without: none
+ok   the notes and the online skill say Node.js 22.12 (YT1212-NODE22)
+ok   the online skill: the deploy takes either sign-in, and the old "don't use it for this" is gone (YT1212-SKILLWRANGLER)
+ok   the online skill: tell the person, then wait for their answer before step 2 (YT1212-SECURITYASK)
+ok   first-project skill: after a restart, open_project brings the tools back (harvest)
+ok   first-project skill: zoom in on the small shapes (harvest)
+ok   plain-code skill: one field changes through a callable workflow (harvest)
+ok   plain-code skill: upsert takes one field (harvest)
+ok   no task or bug id in the three skills or the notes
+10/10 (the kit's notes and skills)
+== @nodegx/mcp: tonight's drive_page fixes on the packed server 17:08:56
+drive exit 0
+ok   the server from the folder's .mcp.json starts and says its version: noodl-mcp 0.2.16 in 1 s
+ok   before a project it advertises seven tools: list_examples, get_example, list_projects, find_tools, call_tool, create_project, open_project
+ok   open_project binds the project the first drive made
+ok   drive_page's description names the clock step (YT1212-NOCLOCK)
+ok   the clock step: set before the app mounts, runs on over midnight, moves on two days, holds across a reload: [[true,"Tue Mar 04 2031 23:59:58 GMT+0100 (Central European Standard Time)"],[true,2031],[true,""],[true,"Fri Mar 07 2031 00:00:00 GMT+0100 (Central European Standard Time)"],[true,"2031-3-7"],[true,""],[true,"2031-3-7"]]
+ok   the headless page carries the project's head code (YT1212-HEADLESSHEAD): {"n":1,"do":"read","ok":true,"value":"in the head","ms":2}
+ok   the color_scheme step switches what the page reads, dark then light: [[true,"dark"],[true,true],[true,"light"],[true,false]]
+ok   a read option sent as a step is refused with the step written the right way (YT1212-DRIVESTEPHINT): Step 1 names no verb: `console_errors` is something a `read` step reads, not a step of its own. Write it as {"read":{"console_errors":true},"expect":[]}. No step ran: every step is checked before the first one does.
+8/8 (drive)
+== @nodegx/preview: a page deployed by the packed nodegx-deploy 17:09:02
+nodegx-deploy hello: exit 0 {"ok":true,"outDir":"/private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/out-hello","projectName":"Hello","format":"v2","nodeTypes":163,"copied":12
+nodegx-deploy hello-dollar: exit 0
+preview-check exit 0
+ok   the deployed page names the app for a home screen: one apple-mobile-web-app-title, "Hello" (YT1212-HOMENAME): ["Hello"]
+ok   it carries no status-bar-style tag, and still opens full screen (YT1212-STATUSBAR): <meta name="apple-mobile-web-app-capable" content="yes" /> <meta name="apple-mobile-web-app-title" content="Hello" />
+ok   the project's head code is in the deployed head
+ok   the page's runtime is the packed production build (under 3 MB, a webpack bundle): noodl.deploy.js 1820809 bytes
+ok   a "$" in the title goes online as written: "Cash $$ and $& Co" (W4YT-DOLLARHEAD): {"tab":"Cash $$ and $& Co","home":["Cash $$ and $&amp; Co"]}
+5/5 (a page deployed by the packed @nodegx/preview)
+== S2: a backend-only project, then npx @nodegx/preview starts its backend again 17:09:08
+S2 exit 0
+ok   the server from the folder's .mcp.json starts and says its version: noodl-mcp 0.2.16 in 1 s
+ok   before a project it advertises seven tools: list_examples, get_example, list_projects, find_tools, call_tool, create_project, open_project
+ok   create_project (backend only) writes a project with no pages
+ok   a field typed "string" is written as String (W3SC-LOWERCASETYPEDROPSCOLUMN): [{"name":"code","type":"String"},{"name":"total","type":"Number"}]
+ok   provision_backend starts the backend, with no warning about the unique rule: http://127.0.0.1:8578; warnings: []
+ok   the backend start answers /health: Orders on node:sqlite
+ok   the project file holds each column once and the unique index as built: {"columns":["code","total"],"indexes":[[["code"],true,true]]}
+7/7 (backend)
+preview start: http://127.0.0.1:8578; /health {"ok":true,"service":"nodegx-backend","backendId":"backend_mxywfjpcn652s","backendName":"Orders","uptimeMs":576,"persist; /_admin 200
+noodl-preview — /private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/app2/orders (v2)
+  this app has no pages: it is a backend for code of your own
+  ✓ started the app's backend (backend_mxywfjpcn652s) on http://127.0.0.1:8578
+  → backend:     http://127.0.0.1:8578   (your own page talks to it here, with @nodegx/client)
+  → back office: http://127.0.0.1:8578/_admin   (sign in with your own account)
+  Ctrl-C to stop
+listeners left on 8578: 0
+== S3: npx @nodegx/backend deploy cloudflare --local, then P138's two arms with the packed client 17:09:16
+1. Cloud functions   (help: https://the-low-code-foundation.github.io/NodeGX/docs/deploy/cloudflare#cloud-functions)
+5. wrangler dev   (help: https://the-low-code-foundation.github.io/NodeGX/docs/deploy/cloudflare#upload)
+  Collections made: Score, Save.
+  Rules: the backend already enforces nodegx.security.json.
+  Workflows and triggers: the backend already runs the project's (1 and 0).
+  Cloud functions: none in this project.
+The refusal email is not set up: if the app goes over its plan, it says so to visitors and in the Worker's log only (--alert-to, --alert-from).
+Running on workerd at http://127.0.0.1:8892 (log: /private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/dep/wrangler-dev.log). Ctrl-C stops it; its data stays in /private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/dep/.state.
+npm install @nodegx/client: exit 0; 0.1.1
+/private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/arms/worker-arm.mjs:1
+/private/tmp/claude-501/s/988798684601/scratchpad/recut/cutgrade/arms/proposals-arm.mjs:1
+worker-arm exit 0
+ok   GET /health answers: 200
+ok   GET /_admin is the back office (HTML): 200 text/html; charset=utf-8
+ok   GET / is the backend-only page naming /_admin: <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport"
+ok   two players sign up: ada-mxywftm8, bea-mxywftm8
+ok   the callable workflow answers as the caller: first, kept, raised: [{"best":10,"outcome":"first"},{"best":10,"outcome":"kept"},{"best":15,"outcome":"raised"}]
+ok   /classes/Score: a visitor reads the board (public find): [{"id":"68fe46b4-1497-4ed7-be38-82ad148320b5","createdAt":"2026-12-22T16:09:23.352Z","updatedAt":"2026-12-22T16:09:23.398Z","player":"3c9c025b-0a31-4c59-afde-603343eb7702","points":15,"owner":{"__type":"Pointer","className":"_User","objectId":"3c9c025b-0a31-4c59-afde-603343eb7702"}}]
+ok   count: 1
+ok   another player cannot change ada's row (update: creator): 404 Object not found.
+ok   a visitor cannot call the workflow (functions rule: authenticated): 403 Permission denied for function "submit-score".
+ok   a save is the player's own; a visitor is refused (locked defaults): own save read back; visitor 403
+ok   files: upload, a signed address that serves it: a ghost run
+ok   signed out: logOut, then a call needing a session is refused: 403
+
+12/12 against http://127.0.0.1:8892
+proposals-arm exit 0
+http://127.0.0.1:8892 — @nodegx/client proposals on workerd
+ok   the approver signs in: w3-cafe-6301a7
+ok   list: what waits for this person, and none of another role's: 9 waiting; 0 of the manager's 7
+ok   get: one proposal, with what it proposes and no snapshot: {"item":"flat white","price":3.2}
+ok   edit: the run carries on with the edited value: {"item":"flat white","price":3.4}
+ok   approve: the run carries on as proposed: {"item":"cortado","price":3}
+ok   reject: the rejected route runs, with the note kept: {"kept":true}
+ok   a second decision is the backend's 409: 409 This proposal was already rejected on 2026-12-22T16:09:24.141Z.
+ok   an edit the step did not open is refused (400), and it still waits: 400 "item" may not be changed here; approve or reject it as proposed.
+ok   a signed-in person outside the deciders: an empty list, 403 to read, 403 to decide: 0 listed; 403; 403 Only the role "approver" may decide this proposal.
+ok   a visitor (nobody signed in) is refused 401 in the backend's words: 401 Sign in to see the things waiting for a person.
+ok   paging: limit and skip count this person's own (the manager's 7 sit between); all() joins the pages: 6 in one page, in pages of 2 and from all()
+ok   a session the backend no longer knows: signed out (209), the stored session cleared: 400 code 209
+ok   after every refusal the proposal still waits, as proposed: waiting
+
+13/13 against http://127.0.0.1:8892
+ok   the client installed by a ^0.1.0 range is 0.1.1
+cha-arm exit 0
+ok   the sign-in is the chat sign-in: an assistant gets the two new tables to read: ChaBillde1215_find, ChaBillde1215_get, ChaNotede1215_find, ChaNotede1215_get
+ok   on a new table the owner's own assistant is offered nothing that changes it: changing tools offered: 0
+ok   it is refused when it calls a change it was not offered, and nothing is written: refused: true; rows: 0; said: No tool named "ChaNotede1215_create" is open to you on this 
+ok   the consent page says that nothing is open to change yet: "Now: nothing. The owner can open something later, without asking you again."
+ok   once the owner opens the one table, add and change are offered for it, never delete, and no other table: ChaNotede1215_create, ChaNotede1215_update
+ok   then the assistant adds a row, and the other table still refuses it: added: true; other refused: true; rows: 1 and 0
+ok   closing it again holds on the next request: changing tools: 0; update refused: true; the row reads "from the chat"
+ok   a setting it does not understand is refused, not read as open: answered 400
+
+8/8 against http://127.0.0.1:8892
+listeners left on 8892: 0
+lines naming "wrangler deploy" in the log: 0
+== @nodegx/backend on Node.js 20: the packed bin says 22.12 before wrangler starts (YT1212-NODE22) 17:09:27
+that Node.js: v20.11.1
+npm install @nodegx/backend: exit 0; 0.1.8
+ok   `whoami cloudflare` on Node.js 20 stops with NodeGX's own words (exit 1): @nodegx/backend: `npx @nodegx/backend whoami cloudflare` runs wrangler, Cloudflare's own command line, and wrangler 4 needs Node.js 22.12 or newer. This is Node.js 20.11.1, so wrangler was not started. 
+ok   `sign-in cloudflare` on Node.js 20 stops with NodeGX's own words (exit 1): @nodegx/backend: `npx @nodegx/backend sign-in cloudflare` runs wrangler, Cloudflare's own command line, and wrangler 4 needs Node.js 22.12 or newer. This is Node.js 20.11.1, so wrangler was not started. 
+ok   `deploy cloudflare --local` on Node.js 20 stops the same way before wrangler (exit 1): This step runs wrangler, Cloudflare's own command line, and wrangler 4 needs Node.js 22.12 or newer. This is Node.js 20.11.1, so wrangler was not started. Run the same command on a newer Node.js: install one from https:/
+node20 check: 3/3
+== @nodegx/export: --version from the pack (W4RC-EXPORTVERSIONCONST) 17:09:28
+nodegx --version: '0.2.8' ok
+== browser opens caught by the shim:
+2026-12-22T16:08:54Z open http://127.0.0.1:63087/
+== sha1 of the packs after the grade (must equal the pack's list):
+06a693f71534dc4aceb2e34943e3087feac378c7  create-nodegx-0.2.19.tgz
+9586b300aec8e4e95a9c31671cac697b59b8104d  create-nodegx-cline-0.2.19.tgz
+23163ba8605608c0e37cc38eceef1a525e346395  create-nodegx-vibe-0.2.19.tgz
+32ce7ec47cb4ee9af94d518021f119699bb9ee7d  nodegx-backend-0.1.8.tgz
+298afe821b447c8d2900990f27b6afe9888cd091  nodegx-client-0.1.1.tgz
+db4b27499fb379c2d5acb281ca4bbb33035da4a6  nodegx-export-0.2.8.tgz
+0668ae34188bdfb3f5c3795bafdcf4fc2f405553  nodegx-mcp-0.2.16.tgz
+287e39edd4ba35623d653f5a14430f6e60304811  nodegx-preview-0.2.12.tgz
+CUTGRADE DONE 17:09:29

@@ -1,4 +1,9 @@
 module.exports = {
+  // This is the repository's config, and ESLint stops looking here. Without it ESLint also reads every
+  // `.eslintrc.*` in the folders above. A worktree inside a checkout (`<checkout>/.claude/worktrees/<name>`,
+  // where the Claude desktop app puts them) then merged the outer checkout's copy of this file with its own and
+  // stopped on `Plugin "react" was conflicted`, having linted nothing (REL1222-LINTNESTEDWORKTREE).
+  root: true,
   env: {
     browser: true,
     es2021: true,
