@@ -195,5 +195,49 @@
     "because": "Shows the declared equivalent for States' frame end (equivalent-mutants.ts: a dropped frame-end `set` shows only at the NEXT settle) on every seed. No generated sequence can draw `to-First` / `to-Last`, no other scenario asks for them, and this play ends at that frame end. Until v5, seed 13 showed it only on frame ends that raised a failure; v5's warnings made those visible at once, and the package test reads a declaration that fires 0 times as dead",
     "params": { "states": "First,Last" },
     "steps": ["settle", { "signal": "to-Last" }, { "signal": "to-First" }, "settle"]
+  },
+  {
+    "name": "a States list arriving after an unknown state was asked for: Start State is entered, and the editor's unknown-state sentence goes",
+    "because": "P137-DAYSEEDREACH2: states.ts :277-289 (a list written while no state is current enters Start State or the first), through `scheduleGoToState` :722-724, which withdraws the sentence (v5)",
+    "params": {
+      "states": "",
+      "startState": "B"
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "currentState",
+        "value": "Z"
+      },
+      "settle",
+      {
+        "set": "states",
+        "value": "A,B"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a Toggle with an empty States list: Failure at once and Error says there is nowhere to go; the list written, the first state is entered and the next Toggle moves on",
+    "because": "P137-DAYSEEDREACH2: states.ts :372-378 → :691-696 `_failNoStates`: refused where it is asked, never queued for the frame's end",
+    "params": {
+      "states": ""
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "toggle"
+      },
+      "settle",
+      {
+        "set": "states",
+        "value": "A,B"
+      },
+      "settle",
+      {
+        "signal": "toggle"
+      },
+      "settle"
+    ]
   }
 ]

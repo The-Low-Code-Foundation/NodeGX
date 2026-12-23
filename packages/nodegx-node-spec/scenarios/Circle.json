@@ -106765,5 +106765,42 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "a finger put down on a draggable Shape and lifted once pointer events are off: the hold is over, so waiting picks nothing up; pointer events on again, a new touch held picks it up",
+    "because": "P137-DAYSEEDREACH2: drag-drop.ts :308-323 `onPointerUp` is the window's listener: it ends the gesture though the Shape hears no Pointer Up",
+    "params": {
+      "draggable": true
+    },
+    "steps": [
+      "settle",
+      {
+        "act": "touch"
+      },
+      {
+        "set": "pointerEventsEnabled",
+        "value": false
+      },
+      {
+        "act": "lift"
+      },
+      "settle",
+      {
+        "advance": 1000
+      },
+      "settle",
+      {
+        "set": "pointerEventsEnabled",
+        "value": true
+      },
+      {
+        "act": "touch"
+      },
+      "settle",
+      {
+        "advance": 1000
+      },
+      "settle"
+    ]
   }
 ]

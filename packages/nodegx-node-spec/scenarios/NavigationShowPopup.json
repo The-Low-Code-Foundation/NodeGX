@@ -809,5 +809,101 @@
       "settle",
       "settle"
     ]
+  },
+  {
+    "name": "a popup is open and a Show names something that is no component: the open one is Dismissed first, then the Show is Failure, and Error says why",
+    "because": "P137-DAYSEEDREACH2: showpopup.ts :1240-1242 (Replace It dismisses the stack before anything is made), then :291-297 (the popup that could not be opened)",
+    "params": {
+      "target": "Popup"
+    },
+    "steps": [
+      {
+        "signal": "show"
+      },
+      "settle",
+      {
+        "set": "target",
+        "value": 0
+      },
+      {
+        "signal": "show"
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "popup": {
+        "components": [
+          "Popup",
+          "Other"
+        ]
+      }
+    }
+  },
+  {
+    "name": "a popup closes with results in the frame a Show names a missing component: Closed with its Close Results, and the Show is Failure with its Error",
+    "because": "P137-DAYSEEDREACH2: nodecontext.ts :1284-1300 (the leave at the frame's start), then showpopup.ts :291-297 — both in one frame, nothing left on the stack to dismiss",
+    "params": {
+      "target": "Popup"
+    },
+    "wiredOutputs": [
+      "closeResult-name"
+    ],
+    "steps": [
+      {
+        "signal": "show"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      {
+        "set": "target",
+        "value": "Missing"
+      },
+      {
+        "signal": "show"
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "popup": {
+        "components": [
+          "Popup",
+          "Other"
+        ],
+        "events": [
+          {
+            "at": 1,
+            "close": {
+              "results": {
+                "name": "A",
+                "ok": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nothing can hold a popup and the Target is empty: the Show is Done once, and the next frame says nothing more",
+    "because": "P137-DAYSEEDREACH2: nodecontext.ts :1213 — no host: nothing opens and the promise resolves (showpopup.ts :288-290); the press is answered once",
+    "params": {
+      "target": ""
+    },
+    "steps": [
+      {
+        "signal": "show"
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "popup": {
+        "host": false
+      }
+    }
   }
 ]

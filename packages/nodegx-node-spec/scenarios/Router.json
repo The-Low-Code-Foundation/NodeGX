@@ -6732,5 +6732,157 @@
     "height": 800
    }
   }
- }
+ },
+  {
+    "name": "a Reset whose query changed, in the frame the router leaves the page: Will Unmount, Done, the Page Inputs handed the change — and the next Reset is still answered, Unchanged",
+    "because": "P137-DAYSEEDREACH2: resetAsync (the parameters move: Done, no page built) with componentWillUnmount in the same frame; ASyncQueue: a request that ends without a build frees the queue, so the next one runs",
+    "params": {
+      "pages": {
+        "routes": [
+          "Home",
+          "Product",
+          "About",
+          "Twice"
+        ],
+        "startPage": "Home"
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "reset"
+      },
+      {
+        "act": "traverse",
+        "value": "https://app.example/"
+      },
+      {
+        "set": "mounted",
+        "value": false
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "reset"
+      },
+      "settle",
+      "settle"
+    ],
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "location": "https://app.example/?tab=x",
+      "projectSettings": {
+        "navigationPathType": "path"
+      }
+    }
+  },
+  {
+    "name": "a navigate that waited for the router and a Reset, in the frame it mounts: the waiting page is built and pushed, the Reset then reads its URL and is Done, and so is the next one",
+    "because": "P137-DAYSEEDREACH2: router-handler.ts registerRouter :69-96 (what waited for that name runs, no reset of its own), then the frame's Reset behind it in the ASyncQueue",
+    "params": {
+      "pages": {
+        "routes": [
+          "Home",
+          "Product",
+          "About",
+          "Twice"
+        ],
+        "startPage": "Home"
+      },
+      "mounted": false
+    },
+    "steps": [
+      {
+        "act": "navigate",
+        "value": {
+          "router": "Main",
+          "target": "Product",
+          "params": {
+            "id": 8
+          }
+        }
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      {
+        "signal": "reset"
+      },
+      {
+        "set": "mounted",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "reset"
+      },
+      "settle"
+    ],
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "location": "https://app.example/product/a%25b?tab=x",
+      "projectSettings": {
+        "navigationPathType": "path"
+      }
+    }
+  },
+  {
+    "name": "the same with no Pages: the waiting navigate still shows its page and is Done, and the Reset beside it is Failure router/no-pages, as is the next one",
+    "because": "P137-DAYSEEDREACH2: router-handler.ts registerRouter :69-96 (a navigate builds a component whatever its Page nodes); resetAsync refuses with no Pages, answered after the build it waited behind",
+    "params": {
+      "mounted": false
+    },
+    "steps": [
+      {
+        "act": "navigate",
+        "value": {
+          "target": "Twice"
+        }
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      {
+        "set": "mounted",
+        "value": true
+      },
+      {
+        "signal": "reset"
+      },
+      {
+        "act": "navigate",
+        "value": {
+          "target": "Product",
+          "params": {
+            "id": "a/b c"
+          }
+        }
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "reset"
+      },
+      "settle"
+    ],
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "location": "https://app.example/product/a%25b?tab=x",
+      "projectSettings": {
+        "navigationPathType": "path"
+      }
+    }
+  }
 ]

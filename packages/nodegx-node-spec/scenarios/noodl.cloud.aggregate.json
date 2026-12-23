@@ -2486,5 +2486,220 @@
         }
       ]
     }
+  },
+  {
+    "name": "a Filter written over another: the class is totalled again, under the new Filter with the value already wired in",
+    "because": "P137-DAYSEEDREACH2: aggregatenode.js :327 — a Filter write asks for one aggregation at the frame's end; the value it needs is kept by its bare name (registerInputIfNeeded)",
+    "params": {
+      "collectionName": "Score",
+      "aggregates": "total",
+      "aggprop-total": "points",
+      "aggop-total": "sum",
+      "visualFilter": {
+        "conditions": [
+          {
+            "field": "points",
+            "operator": "greaterThan",
+            "valuePortName": "qp-min",
+            "valueSource": "connected"
+          }
+        ],
+        "type": "and"
+      },
+      "qp-min": 0
+    },
+    "wiredOutputs": [
+      "agg-total"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "visualFilter",
+        "value": {
+          "conditions": [
+            {
+              "field": "name",
+              "operator": "equalTo",
+              "valuePortName": "qp-min",
+              "valueSource": "connected"
+            }
+          ],
+          "type": "and"
+        }
+      },
+      "settle"
+    ],
+    "world": {
+      "collections": [
+        {
+          "name": "Score",
+          "schema": {
+            "properties": {
+              "points": {
+                "type": "Number"
+              },
+              "name": {
+                "type": "String"
+              },
+              "done": {
+                "type": "Boolean"
+              }
+            }
+          }
+        }
+      ],
+      "host": {
+        "cloudServices": {
+          "appId": "app1",
+          "masterKey": "mk",
+          "endpoint": "http://127.0.0.1:8577"
+        }
+      },
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 7
+                }
+              ]
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 12
+                }
+              ]
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 3
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "Limit written once, then twice in one frame, under a Filter: one aggregation each frame, of the same class under the same Filter and value",
+    "because": "P137-DAYSEEDREACH2: aggregatenode.js :383-395 userInputSetter — a setting kept by name asks for one aggregation at the frame's end however often it is written, and touches neither the Class, the Filter nor its value",
+    "params": {
+      "collectionName": "Result",
+      "aggregates": "total",
+      "aggprop-total": "points",
+      "aggop-total": "sum",
+      "visualFilter": {
+        "conditions": [
+          {
+            "field": "points",
+            "operator": "greaterThan",
+            "valuePortName": "qp-min",
+            "valueSource": "connected"
+          }
+        ],
+        "type": "and"
+      },
+      "qp-min": 17
+    },
+    "wiredOutputs": [
+      "agg-total"
+    ],
+    "steps": [
+      "settle",
+      {
+        "set": "limit",
+        "value": 5
+      },
+      "settle",
+      {
+        "set": "limit",
+        "value": 6
+      },
+      {
+        "set": "limit",
+        "value": 7
+      },
+      "settle"
+    ],
+    "world": {
+      "collections": [
+        {
+          "name": "Result",
+          "schema": {
+            "properties": {
+              "points": {
+                "type": "Number"
+              },
+              "name": {
+                "type": "String"
+              },
+              "done": {
+                "type": "Boolean"
+              }
+            }
+          }
+        }
+      ],
+      "host": {
+        "cloudServices": {
+          "appId": "app1",
+          "masterKey": "mk",
+          "endpoint": "http://127.0.0.1:8577"
+        }
+      },
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 7
+                }
+              ]
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 12
+                }
+              ]
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 200,
+            "body": {
+              "results": [
+                {
+                  "total": 3
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
   }
 ]

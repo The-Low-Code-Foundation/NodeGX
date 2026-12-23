@@ -12,5 +12,127 @@
     "params": {},
     "steps": [{ "signal": "read" }, "settle", { "set": "userId", "value": "u1" }, { "signal": "read" }, "settle", { "advance": 5 }, "settle"],
     "world": { "host": { "services": ["roles"], "answers": [{ "answer": { "ok": { "outcome": "done", "roles": ["staff"] } }, "after": 5 }] } }
+  },
+  {
+    "name": "Treat Unchanged As failure: a user in no roles empties Roles and is Failure, with the backend's sentence on Error; written back to unchanged, the same answer is Unchanged",
+    "because": "P137-DAYSEEDREACH2: getuserroles.ts doRead; the outcome shared by every node with Treat Unchanged As (outcome/unchanged-as-failure)",
+    "params": {
+      "userId": "u1"
+    },
+    "steps": [
+      {
+        "signal": "read"
+      },
+      "settle",
+      {
+        "set": "treatUnchangedAs",
+        "value": "failure"
+      },
+      {
+        "signal": "read"
+      },
+      "settle",
+      {
+        "set": "treatUnchangedAs",
+        "value": "unchanged"
+      },
+      {
+        "signal": "read"
+      },
+      "settle"
+    ],
+    "world": {
+      "host": {
+        "services": [
+          "roles"
+        ],
+        "answers": [
+          {
+            "times": 1,
+            "answer": {
+              "ok": {
+                "outcome": "done",
+                "roles": [
+                  "staff"
+                ]
+              }
+            }
+          },
+          {
+            "times": 1,
+            "answer": {
+              "ok": {
+                "outcome": "unchanged",
+                "roles": [],
+                "error": "Nothing to do."
+              }
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "outcome": "unchanged",
+                "roles": []
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "after a read that worked, one the backend refuses and one with no answer: Failure each time, each with its own sentence on Error, and Roles keeps what it held",
+    "because": "P137-DAYSEEDREACH2: getuserroles.ts doRead's answer; system-roles.ts role/failed and role/no-answer",
+    "params": {
+      "userId": "u1"
+    },
+    "steps": [
+      {
+        "signal": "read"
+      },
+      "settle",
+      {
+        "signal": "read"
+      },
+      "settle",
+      {
+        "signal": "read"
+      },
+      "settle"
+    ],
+    "world": {
+      "host": {
+        "services": [
+          "roles"
+        ],
+        "answers": [
+          {
+            "times": 1,
+            "answer": {
+              "ok": {
+                "outcome": "done",
+                "roles": [
+                  "staff"
+                ]
+              }
+            }
+          },
+          {
+            "times": 1,
+            "answer": {
+              "ok": {
+                "outcome": "failure",
+                "error": "No such user."
+              }
+            }
+          },
+          {
+            "answer": {
+              "ok": null
+            }
+          }
+        ]
+      }
+    }
   }
 ]

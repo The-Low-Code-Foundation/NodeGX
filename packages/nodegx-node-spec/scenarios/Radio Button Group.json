@@ -1056,5 +1056,18 @@
     "steps": [
       "settle"
     ]
+  },
+  {
+    "name": "Mounted turned off before the first frame ends: placed with Did Mount, taken off with Will Unmount in that same frame",
+    "because": "P137-DAYSEEDREACH2: react-component-node.ts :982-990 — the first render is the placing, not the frame end, so a group taken off at once has still been on the page",
+    "params": {},
+    "steps": [
+      {
+        "set": "mounted",
+        "value": false
+      },
+      "settle",
+      "settle"
+    ]
   }
 ]
