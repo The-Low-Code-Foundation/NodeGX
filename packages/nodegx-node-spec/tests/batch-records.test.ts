@@ -189,7 +189,9 @@ describe('NSP-014 AC5 / AC6 — failures carry their sentence; a call is made on
       'Connection lost (no close frame): Could not connect to ws://srv/a; gave up after 0 reconnect attempts',
       "Could not open WebSocket: The URL 'wss://bad host/' is invalid.",
       'URL is required to connect',
-      'URL must start with ws:// or wss:// — got: http://srv/a'
+      'URL must start with ws:// or wss:// — got: http://srv/a',
+      'URL must start with ws:// or wss:// — got: mumble',
+      'URL must start with ws:// or wss:// — got: nonsense'
     ]);
     for (const code of ['websocket/not-connected', 'websocket/nothing-to-send', 'websocket/queue-full']) expect([...errors.get(code)!].every((m) => m.length > 0)).toBe(true);
     const ops = (t: TraceEvent[]) => t.filter((e) => e.t === 'socket').map((e) => (e as TraceEvent & { op: string }).op);

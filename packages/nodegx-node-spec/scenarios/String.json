@@ -154,5 +154,81 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "Treat Unchanged as Done: a Set that stores the same text again reports Done, with no Changed; a frame with nothing pressed after it reports nothing",
+    "because": "P137-DAYSEEDREACH: variablebase.ts :207-216 with outcome.ts's Treat Unchanged As — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "set": "runOnChange-value",
+        "value": false
+      },
+      {
+        "set": "treatUnchangedAs",
+        "value": "done"
+      },
+      {
+        "set": "value",
+        "value": "abc"
+      },
+      {
+        "signal": "saveValue"
+      },
+      "settle",
+      {
+        "signal": "saveValue"
+      },
+      "settle",
+      {
+        "set": "value",
+        "value": "other"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "two Sets in one frame with a new text waiting: Changed once, the first Set is Done and the second Unchanged; nothing is reported again in the next frame",
+    "because": "P137-DAYSEEDREACH: variablebase.ts :199-209 — each Set runs at the frame's end in turn, so the second finds the text already stored — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "set": "runOnChange-value",
+        "value": false
+      },
+      {
+        "set": "value",
+        "value": "abc"
+      },
+      {
+        "signal": "saveValue"
+      },
+      {
+        "signal": "saveValue"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "value",
+        "value": "abcd"
+      },
+      {
+        "signal": "saveValue"
+      },
+      {
+        "signal": "saveValue"
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Set before any Value is Unchanged, and is not reported a second time in the frame after",
+    "because": "P137-DAYSEEDREACH: variablebase.ts :257 — the drop-set of this frame's end leaves the Set in the batch, which only a second frame shows — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "signal": "saveValue"
+      },
+      "settle",
+      "settle"
+    ]
   }
 ]

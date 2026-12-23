@@ -1,9 +1,10 @@
 ---
 id: P137-DAYSEEDREACH
 title: "23 of the 29 day seeds from 2026-12-22 to 2027-01-19 turn the runtime's conformance run red, in 19 specs: mutants only generated sequences kill"
-status: open
+status: fixed
 severity: medium
 kit: node-spec
+regression: "`packages/nodegx-node-spec/scenarios/`: the scenarios of 19 specs whose `because` starts P137-DAYSEEDREACH"
 area: "`packages/noodl-runtime/test/node-spec/conformance.test.ts` (every spec, 200 sequences on the UTC day's seed, every mutant); hand scenarios in `packages/nodegx-node-spec/scenarios/`"
 found: P137, 2026-12-22, checking every spec after P137-DAYSEED
 evidence: "Interpreter, all 125 specs, seeds 20809 to 20837, scenarios as of bae2f686b. On the runtime, all nine predicted spec-and-day pairs tried were red, mutant survivors only, no divergence: SSE and Button 20813; SSE, Dropdown (`net.noodl.controls.options`) and JavaScriptFunction 20814; Drag 20816; String 20817; Timer and Boolean To String 20824"
@@ -54,5 +55,26 @@ window: States has by far the most (about 26,000, from combinations of its field
 
 Giving an unlucky day more sequences would clear three of the 23 days.
 
-**What would close it:** hand scenarios for the 19 specs, as P137-DAYSEED did for Record. That clears the days above. A day
-after 01-19 can still draw a rare branch of another spec, so the check needs running again before then.
+**Fixed 2026-12-23** with 173 hand scenarios across the 19 specs. Each one's `because` starts with P137-DAYSEEDREACH. No runtime
+file changed, and neither did the 200 sequences or the day's seed.
+
+- **Forecast again** (interpreter): seeds 20809 to 20868 (2026-12-22 to 2027-02-19) have no red day in any of the 19, and no mutant left that only sequences kill.
+- **On the runtime:** all 19 conform, each on at least one of its own red days in the table above. Seeds 20814, 20817, 20818,
+  20824, 20826, 20828, 20835 and 20837 were run; so was 20813, for all but Text and Text Input. WebSocket ran again on 20819 after a wording fix.
+- **The three that were not told apart:** one WebSocket swap and the Text Input `person.leave` swap are now killed, so they were
+  real holes. The other WebSocket swap is equivalent and listed with its reason: a rebuild with no turn pending is handed a patch
+  that writes the turn false, which it already is.
+- **Four more declared equivalent**, on Text Input: a field leaving the page with an empty Insert Text waiting. It is the
+  existing "not pressed, handed the twin that was" row, which didn't cover a waiting queue.
+
+- **The stranger targets** (`stranger.test.ts`) guard three of the changed files: Boolean To String, Timer and Dropdown. All 13 nodes
+  were graded again and conform with no change to a stranger file, so the three hashes are refreshed. That test now plays each
+  item on the stranger once instead of once per mutant, and skips mutants already declared equivalent. The verdicts are the same,
+  and cutting the suite to three plays still turns it red. The file took 2,228 s on CI and takes 179 s on Richard's Mac.
+- **`batch-records.test.ts`** lists every sentence the WebSocket scenarios show. Two new bad-URL sentences were added to that list.
+
+**What is not covered:** other specs still have mutants only sequences kill (States, PageStackNavigateBack and Model2 have the
+most). None of them was red up to 2027-01-19, and nothing was checked for them after that date. Run the check again before then.
+
+**Cost:** the conformance batch has one 1,800 s limit for every spec, and CI run 51170515313 used 1,383 s of it before this
+change. The new scenarios add an estimated 25 to 135 s. The next large set of scenarios should look at that limit first.

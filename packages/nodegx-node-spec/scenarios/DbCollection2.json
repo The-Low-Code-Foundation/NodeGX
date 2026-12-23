@@ -3567,5 +3567,550 @@
         ]
       }
     }
+  },
+  {
+    "name": "a Backend the project has not, from the placing: Failure; Do again is Failure with the same Error; Subscribe To Changes on is Realtime Failure alone; the Backend cleared then queries and subscribes on the project's own",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — the refusal of the query and of the reconnect are two branches of the frame's end, and an Error said twice is a third — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "backendId": "wraith",
+      "runOnChange-qp-min": true
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "realtime",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "set": "backendId"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Subscribe To Changes on with a Class and a filter the translator refuses, then another Class: Failure, and the subscription moves to the new Class; Do and a cleared Search after it are Failure each, the subscription kept",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — a frame's end that refuses the query while it moves the subscription — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "realtime": true,
+      "visualFilter": {
+        "type": "and",
+        "conditions": [
+          {
+            "field": "owner",
+            "operator": "pointsTo",
+            "valueSource": "static",
+            "value": "u1"
+          }
+        ]
+      }
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "collectionName",
+        "value": "Note"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "search"
+      },
+      "settle",
+      {
+        "set": "search",
+        "value": "ada"
+      },
+      "settle",
+      {
+        "set": "visualFilter"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Subscribe To Changes off and the sort cleared in one frame: the query goes out again without the sort and the subscription is disposed after it; a Do in the quiet frame after opens none",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — the sort asks for the query before the box asks for the reconnect, so one frame's end does both in that order — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "realtime": true,
+      "visualSort": [
+        {
+          "property": "title",
+          "order": "ascending"
+        }
+      ]
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "visualSort"
+      },
+      {
+        "set": "realtime",
+        "value": false
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle",
+      {
+        "set": "visualSort",
+        "value": [
+          {
+            "property": "title",
+            "order": "descending"
+          }
+        ]
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "rows shown, then a Backend the project has not and Subscribe To Changes on in one frame, the query asked for first: Failure, then Realtime Failure; the rows stay",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — both refusals in one frame's end, in the order they were asked for — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "realtime": false
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "search",
+        "value": "ada"
+      },
+      {
+        "signal": "storageFetch"
+      },
+      {
+        "set": "backendId",
+        "value": "wraith"
+      },
+      {
+        "set": "realtime",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "set": "search",
+        "value": "eve"
+      },
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "subscribed, then a Backend the project has not and the Class cleared in one frame: Failure, the subscription disposed and none asked for — no Realtime Failure",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — with no Class there is nothing to subscribe to, so only the query is refused — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "realtime": true
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "backendId",
+        "value": "wraith"
+      },
+      {
+        "set": "collectionName"
+      },
+      "settle",
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle",
+      {
+        "set": "backendId"
+      },
+      {
+        "set": "collectionName",
+        "value": "Lesson"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "subscribed, then Search and another Backend written in one frame, Search first: the query and then the subscription move to the new Backend; back again the same way",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — the Backend's write finds the query already asked for and asks for the reconnect behind it — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "collectionName": "Lesson",
+      "realtime": true
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "backends": [
+          "main",
+          "other"
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "search",
+        "value": "ada"
+      },
+      {
+        "set": "backendId",
+        "value": "other"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "qp-min",
+        "value": 5
+      },
+      {
+        "set": "search",
+        "value": "eve"
+      },
+      {
+        "set": "backendId",
+        "value": "main"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "the Limit box off and an empty Backend written at the placing, and a Query Parameter written with its box off: the query goes to the project's own backend with no filter, and the parameter asks for none",
+    "because": "P137-DAYSEEDREACH: dbcollectionnode2.ts — a write that moves nothing the query reads; its swap with a write of the filter was killed by generated sequences only",
+    "params": {
+      "storageEnableLimit": false,
+      "collectionName": "Lesson",
+      "backendId": "",
+      "qp-min": 0,
+      "runOnChange-qp-min": false
+    },
+    "world": {
+      "backend": {
+        "answers": [
+          {
+            "match": {
+              "op": "subscribe"
+            },
+            "answer": {
+              "stream": [
+                {
+                  "at": 1,
+                  "status": "subscribed"
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "ok": {
+                "results": [
+                  {
+                    "objectId": "r1",
+                    "title": "a",
+                    "n": 1
+                  },
+                  {
+                    "objectId": "r2",
+                    "title": "b",
+                    "n": 2
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "qp-min",
+        "value": 3
+      },
+      "settle",
+      {
+        "signal": "storageFetch"
+      },
+      "settle",
+      {
+        "set": "realtime",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
   }
 ]

@@ -393,5 +393,106 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "three items waiting under Max Size 3, then Max Size 2 and Flush Size 2: the next Add drops the two oldest and hands over the rest — Overflowed, Flushed, one Done; the Add after it starts afresh",
+    "because": "P137-DAYSEEDREACH: stream-buffer.ts :283-298 — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "maxSize": 3
+    },
+    "steps": [
+      {
+        "set": "data",
+        "value": "a"
+      },
+      {
+        "signal": "add"
+      },
+      {
+        "set": "data",
+        "value": "b"
+      },
+      {
+        "signal": "add"
+      },
+      {
+        "set": "data",
+        "value": "c"
+      },
+      {
+        "signal": "add"
+      },
+      "settle",
+      {
+        "set": "maxSize",
+        "value": 2
+      },
+      {
+        "set": "flushSize",
+        "value": 2
+      },
+      {
+        "set": "data",
+        "value": "d"
+      },
+      {
+        "signal": "add"
+      },
+      "settle",
+      {
+        "set": "data",
+        "value": "e"
+      },
+      {
+        "signal": "add"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Max Size 0.5 and a Flush Interval, and the first Add after a flush: it goes past the cap and starts the timer in one go — Overflowed and Done — and the item is flushed when the clock reaches it",
+    "because": "P137-DAYSEEDREACH: stream-buffer.ts :283-300 — the batch before it was flushed, so the overflowing Add is the one that arms — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "set": "data",
+        "value": "a"
+      },
+      {
+        "signal": "add"
+      },
+      {
+        "set": "data",
+        "value": "b"
+      },
+      "settle",
+      {
+        "set": "flushInterval",
+        "value": 100
+      },
+      {
+        "advance": 100
+      },
+      "settle",
+      {
+        "set": "maxSize",
+        "value": 0.5
+      },
+      {
+        "signal": "add"
+      },
+      "settle",
+      {
+        "advance": 99
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 200
+      },
+      "settle"
+    ]
   }
 ]

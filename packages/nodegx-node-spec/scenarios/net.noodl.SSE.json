@@ -2469,5 +2469,557 @@
       ]
     },
     "because": "conn :876-880; sse :232-235"
+  },
+  {
+    "name": "Connect pressed at one URL and again at another before the first answers: the first Connect is Unchanged, the second asks the new URL and is Done; on the open stream, two Connects with the URL written after each are both Unchanged, and the last URL waits for a Connect",
+    "because": "P137-DAYSEEDREACH: sse :232-235, conn — a Connect with a stream under way cancels it, and the frame's end does the same for a new URL — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/a",
+      "autoConnect": false
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              }
+            ]
+          },
+          "after": 3
+        }
+      ]
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/b"
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/c"
+      },
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/d"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "advance": 5
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed and the URL written in the same frame, Auto Connect on: the Connect is Unchanged and the new URL is asked — before any answer, and again once a stream is open",
+    "because": "P137-DAYSEEDREACH: sse — the frame's end rebuilds the stream for a new address and settles the Connect that waited — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/e",
+      "autoConnect": true
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              }
+            ]
+          },
+          "after": 3
+        }
+      ]
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/f"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/g"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed again before the stream answers, in one frame, and then a frame later with the URL written as it stands: the replaced Connect is Unchanged, the last is Done",
+    "because": "P137-DAYSEEDREACH: sse :232-235 — the second Connect moves only the request, not the address — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/j",
+      "autoConnect": false
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              }
+            ]
+          },
+          "after": 3
+        }
+      ]
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "https://api.example/j"
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a Connect with no URL, then a Connect by EventSource where there is none, in one frame: On Error, On Close and Failure for each, and again for the next; by fetch with a real URL it connects",
+    "because": "P137-DAYSEEDREACH: conn :735-739 with Transport EventSource — a construction the browser refuses, replacing a stream that asked — reached by generated sequences only, so its mutants could survive a day",
+    "params": {},
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              },
+              {
+                "at": 2,
+                "text": "id: 7\ndata: 42\n\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "transport",
+        "value": "eventsource"
+      },
+      {
+        "set": "url",
+        "value": {}
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "transport",
+        "value": "fetch"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/k"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 2
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Auto Connect turned on over a slow server, then another URL and a Connect in one frame before it answers: each URL is asked once, and the Connect waits through the first failure",
+    "because": "P137-DAYSEEDREACH: sse — Auto Connect on after the placing schedules a stream of its own — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/l",
+      "autoConnect": false
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 500,
+            "body": "no"
+          },
+          "after": 3
+        }
+      ]
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "https://api.example/m"
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Auto Connect written as it stands, on and then off, asks nothing more; on with a stream already open leaves it",
+    "because": "P137-DAYSEEDREACH: sse — a write that moves nothing is a branch of its own, and its swap with the write that schedules was killed by generated sequences only",
+    "params": {
+      "url": "https://api.example/p",
+      "autoConnect": false
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              },
+              {
+                "at": 2,
+                "text": "id: 7\ndata: 42\n\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/q"
+      },
+      "settle",
+      {
+        "advance": 5
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Method, Headers, Transport, With Credentials, Event Types and Auto Reconnect written as nothing at the placing: each keeps its default, and the first request asks with them",
+    "because": "P137-DAYSEEDREACH: sse — nothing written on a setting abstains; its swap with the write that moves it was killed by generated sequences only",
+    "params": {
+      "url": "https://api.example/s",
+      "autoConnect": true,
+      "method": null,
+      "headers": null,
+      "transport": null,
+      "withCredentials": null,
+      "eventTypes": null,
+      "autoReconnect": null
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: hello\n\n"
+              },
+              {
+                "at": 2,
+                "text": "id: 7\ndata: 42\n\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a Connect and a new URL in one frame, over a server that cannot be reached: the Connect is Unchanged, the new URL is asked, and it is tried again",
+    "because": "P137-DAYSEEDREACH: sse — the frame's end finds a connection already waiting to retry — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/u",
+      "autoConnect": true
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "error": "Failed to fetch"
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "https://api.example/v"
+      },
+      {
+        "advance": 0
+      },
+      "settle",
+      {
+        "advance": 60000
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a stream that ends in the middle of its last message: the end delivers it — On Message and Connection State reconnecting together — and the next stream is asked for",
+    "because": "P137-DAYSEEDREACH: conn :876-880 — the event a server never closed with a blank line is still an event — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "https://api.example/w",
+      "autoConnect": true,
+      "reconnectOnStreamEnd": true
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "chunks": [
+              {
+                "at": 1,
+                "text": "data: one\n\n"
+              },
+              {
+                "at": 2,
+                "text": "event: done\ndata: tail"
+              },
+              {
+                "at": 4,
+                "end": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 3
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 8000
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Auto Reconnect written on as it already is, at the placing and again later, over a server that fails: every failure is followed by a retry",
+    "because": "P137-DAYSEEDREACH: sse — written as it stands Auto Reconnect moves nothing; its swap with the write that turns it off was killed by generated sequences only",
+    "params": {
+      "url": "https://api.example/x",
+      "autoConnect": true,
+      "autoReconnect": true
+    },
+    "world": {
+      "network": [
+        {
+          "answer": {
+            "status": 500,
+            "body": "no"
+          }
+        }
+      ]
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 60000
+      },
+      "settle",
+      {
+        "set": "autoReconnect",
+        "value": true
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 60000
+      },
+      "settle"
+    ]
   }
 ]

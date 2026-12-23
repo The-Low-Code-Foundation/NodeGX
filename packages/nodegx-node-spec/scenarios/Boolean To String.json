@@ -68,5 +68,35 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "String for true written as the text it already holds publishes nothing, picked or not; a new text while it is picked is published",
+    "because": "P137-DAYSEEDREACH: booleantostring.ts :43, the same-value guard on String for true — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "set": "trueString",
+        "value": ""
+      },
+      {
+        "set": "input",
+        "value": true
+      },
+      "settle",
+      {
+        "set": "trueString",
+        "value": ""
+      },
+      "settle",
+      {
+        "set": "trueString",
+        "value": "yes"
+      },
+      "settle",
+      {
+        "set": "trueString",
+        "value": "yes"
+      },
+      "settle"
+    ]
   }
 ]

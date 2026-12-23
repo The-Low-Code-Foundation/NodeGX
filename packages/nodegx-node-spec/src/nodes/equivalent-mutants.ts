@@ -347,6 +347,15 @@ const DECLARED: Readonly<Record<string, EquivalentMutant[]>> = {
   ],
   'net.noodl.controls.textinput': [
     ...leftUnpressed(['type', 'key']),
+    // P137-DAYSEEDREACH — the same with an empty Insert Text waiting: the frame's end also empties the queue and reports Unchanged, on
+    // both sides alike. Only that one: an Insert or a Set that writes or settles a text carries it in the example, and is killed
+    ...LEAVE_PULSES.map((pulses) => ({
+      reducer: 'afterInputs',
+      kind: 'swap-branch' as const,
+      branch: `"onPage","queue"],"emit":[${pulses},"outcome":null,"outcomes":["insert:unchanged"]`,
+      swappedWith: `"onPage","pressed","queue"],"emit":[${pulses},"outcome":null,"outcomes":["insert:unchanged"]`,
+      why: LEFT_UNPRESSED
+    })),
     { reducer: 'world.place', kind: 'drop-set', branch: '"set":[],"emit":[]', why: PLACED_OFF_PAGE },
     ...['hover', 'leave', 'touch', 'lift'].map((act) => ({ reducer: `person.${act}`, kind: 'drop-set' as const, branch: '"set":[],"emit":[]', why: ACT_OFF_PAGE })),
     // a frame's end with no callback scheduled and nothing to paint writes nothing (the Button's afterInputs always syncs; this one consumes a queue only when it held something)
@@ -434,6 +443,11 @@ const DECLARED: Readonly<Record<string, EquivalentMutant[]>> = {
     { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: WS_OFF_WRITE },
     { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: ALREADY_HELD('an Auto Connect write with a rebuild already scheduled') },
     { reducer: 'autoConnect', kind: 'swap-branch', branch: '{"set":["autoConnect","autoConnectTurnedOn"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnect","autoConnectTurnedOn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: ALREADY_HELD('Auto Connect turned on with a rebuild already scheduled') },
+    // P137-DAYSEEDREACH — a rebuild that puts a connection away and makes none, with no turn pending: its twin's example writes the
+    // same three things (no connection, nothing scheduled, the same outputs sent) and the turn false, which it is already — a turn
+    // pending would have put the key in this branch's own set. A rebuild that also closed a socket is a branch of its own. The
+    // other way round (the turn left pending) IS killed: scenario "Auto Connect turned on with no URL and a failed connection put away …"
+    { reducer: 'afterInputs', kind: 'swap-branch', branch: '{"set":["conn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', swappedWith: '{"set":["autoConnectTurnedOn","conn","scheduled"],"emit":[],"outcome":null,"outcomes":[],"request":false}', why: WS_TURN_HELD },
     // a constructor the script refuses: the socket id the spec drew for it was never kept, so the counter is all that moved
     { reducer: 'connect', kind: 'drop-set', branch: '"set":["nextId"],"emit":["onError"],"outcome":"failure"', why: 'the spec\'s own id counter is all the branch moves (the refused socket was never kept); ids are not on the wire' },
     // Heartbeat Interval written blank again on a live connection: the connection's copy goes 0 → NaN, and both mean "no heartbeat"

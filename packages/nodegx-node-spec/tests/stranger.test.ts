@@ -190,13 +190,50 @@ for (const round of rounds.ROUNDS) {
         // there changes only what the node tells the editor (runConformance's `editorOnly`), graded where there is one
         const truth: TraceEvent[][] = [];
         for (const item of suite) truth.push(await play(interpreterAdapter({ resolve: () => spec }), spec.type, item.params, item.steps, worldFor(spec, item.world), item.wired, item.context));
+        // P137-DAYSEEDREACH — the stranger's side of an item is the same for every mutant (a fresh target and world per play, and the
+        // mutant is only ever the reference), so each item is played on it once, when first wanted, and its trace or refusal kept
+        const strangerPlays = new Map<number, TraceEvent[] | PlayError>();
+        const strangerPlay = async (i: number): Promise<TraceEvent[] | PlayError> => {
+          let played = strangerPlays.get(i);
+          if (!played) {
+            const item = suite[i];
+            try {
+              played = await play(strangerTarget(), spec.type, item.params, item.steps, worldFor(spec, item.world), item.wired, item.context);
+            } catch (e) {
+              if (!(e instanceof PlayError)) throw e;
+              played = e;
+            }
+            strangerPlays.set(i, played);
+          }
+          return played;
+        };
         const survivors: string[] = [];
         let editorOnly = 0;
+        let equivalent = 0;
+        // P137-DAYSEEDREACH — the order the suite is tried in, as `runConformance` has it (s52): the plays that last caught one of this
+        // reducer's mutants, then those that last caught any, then file order. Only the speed changes: a mutant is caught exactly when
+        // some play tells it apart. In file order the Dropdown's later scenarios are reached after ninety others, for every mutant.
+        const recentByReducer = new Map<string, number[]>();
+        const recent: number[] = [];
+        const remember = (list: number[], i: number) => {
+          const at = list.indexOf(i);
+          if (at >= 0) list.splice(at, 1);
+          list.unshift(i);
+          if (list.length > 8) list.pop();
+        };
         for (const m of mutants) {
+          // nothing tells a declared equivalent apart, so it would play the whole suite for a verdict that is not read
+          if (declaredEquivalent(spec.type, m)) {
+            equivalent++;
+            continue;
+          }
           const mutant = interpreterAdapter({ resolve: () => m.spec });
           let caught: string | undefined;
           let seenByEditor = false;
-          for (const [i, item] of suite.entries()) {
+          let last = -1;
+          for (const i of new Set([...(recentByReducer.get(m.reducer) ?? []), ...recent, ...suite.keys()])) {
+            const item = suite[i];
+            last = i;
             let reference: TraceEvent[];
             try {
               const full = await play(mutant, spec.type, item.params, item.steps, worldFor(spec, item.world), item.wired, item.context);
@@ -206,12 +243,9 @@ for (const round of rounds.ROUNDS) {
               caught = `${item.name}: the mutant broke a spec rule (${(e as Error).message})`;
               break;
             }
-            let actual: TraceEvent[];
-            try {
-              actual = await play(strangerTarget(), spec.type, item.params, item.steps, worldFor(spec, item.world), item.wired, item.context);
-            } catch (e) {
-              if (!(e instanceof PlayError)) throw e;
-              caught = `${item.name}: the stranger threw (${e.message})`;
+            const actual = await strangerPlay(i);
+            if (actual instanceof PlayError) {
+              caught = `${item.name}: the stranger threw (${actual.message})`;
               break;
             }
             if (compareTraces(reference, actual).index >= 0) {
@@ -219,11 +253,16 @@ for (const round of rounds.ROUNDS) {
               break;
             }
           }
+          if (caught) {
+            if (!recentByReducer.has(m.reducer)) recentByReducer.set(m.reducer, []);
+            remember(recentByReducer.get(m.reducer)!, last);
+            remember(recent, last);
+          }
           if (!caught && seenByEditor) editorOnly++;
-          else if (!caught && !declaredEquivalent(spec.type, m)) survivors.push(`${m.reducer} ${m.kind} on ${m.branch}${m.swappedWith ? ' ↔ ' + m.swappedWith : ''}`);
+          else if (!caught) survivors.push(`${m.reducer} ${m.kind} on ${m.branch}${m.swappedWith ? ' ↔ ' + m.swappedWith : ''}`);
         }
         // eslint-disable-next-line no-console
-        console.log(`${spec.type}: ${mutants.length - survivors.length - editorOnly} / ${mutants.length} mutants caught by the stranger's target${editorOnly ? `, ${editorOnly} seen only by an editor` : ''}`);
+        console.log(`${spec.type}: ${mutants.length - survivors.length - editorOnly - equivalent} / ${mutants.length} mutants caught by the stranger's target${editorOnly ? `, ${editorOnly} seen only by an editor` : ''}${equivalent ? `, ${equivalent} declared equivalent` : ''}`);
         expect(survivors).toEqual([]);
       }, 300_000);
     }

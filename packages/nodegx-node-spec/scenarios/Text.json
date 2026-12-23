@@ -101472,5 +101472,75 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "a mouse button held on a draggable Text that then stops taking the pointer — Pointer Events off, then Visible off — and let go: no Pointer Up, but the press is over, so a move across it once it takes the pointer again picks nothing up",
+    "because": "P137-DAYSEEDREACH: drag-drop.ts — the press ends on the window's release, whatever the element lets through by then. Reached by one generated sequence in six thousand (seed 20817)",
+    "params": {
+      "draggable": true,
+      "pointerEventsMode": "explicit",
+      "pointerEventsEnabled": true
+    },
+    "steps": [
+      "settle",
+      {
+        "act": "press"
+      },
+      {
+        "set": "pointerEventsEnabled",
+        "value": false
+      },
+      {
+        "act": "release"
+      },
+      "settle",
+      {
+        "set": "pointerEventsEnabled",
+        "value": true
+      },
+      "settle",
+      {
+        "act": "move",
+        "value": "mouse"
+      },
+      "settle",
+      {
+        "act": "click"
+      },
+      "settle",
+      {
+        "act": "press"
+      },
+      {
+        "set": "visible",
+        "value": false
+      },
+      {
+        "act": "release"
+      },
+      "settle",
+      {
+        "set": "visible",
+        "value": true
+      },
+      "settle",
+      {
+        "act": "move",
+        "value": "mouse"
+      },
+      "settle",
+      {
+        "act": "press"
+      },
+      {
+        "act": "move",
+        "value": "mouse"
+      },
+      "settle",
+      {
+        "act": "release"
+      },
+      "settle"
+    ]
   }
 ]

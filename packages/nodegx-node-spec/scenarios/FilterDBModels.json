@@ -2480,5 +2480,60 @@
       },
       "backend": {}
     }
+  },
+  {
+    "name": "a filter parameter's box set at the placing changes no other setting: with Use Limit on and Skip 1, the first of three rows is left out",
+    "because": "P137-DAYSEEDREACH: run-on-value-change.ts — the box records its answer and nothing else. Its swap with the write that moves the settings was killed by generated sequences only",
+    "params": {
+      "items": {
+        "$array": "rows"
+      },
+      "filterEnableLimit": true,
+      "filterSkip": 1,
+      "filterLimit": 10,
+      "runOnChange-fp-min": true
+    },
+    "world": {
+      "registry": {
+        "models": {
+          "r1": {
+            "title": "a",
+            "n": 1
+          },
+          "r2": {
+            "title": "b",
+            "n": 2
+          },
+          "r3": {
+            "title": "a",
+            "n": 3
+          }
+        },
+        "collections": {
+          "rows": [
+            "r1",
+            "r2",
+            "r3"
+          ]
+        },
+        "classes": {
+          "r1": "Lesson",
+          "r2": "Lesson",
+          "r3": "Lesson"
+        }
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "runOnChange-fp-min",
+        "value": false
+      },
+      "settle",
+      {
+        "signal": "filter"
+      },
+      "settle"
+    ]
   }
 ]

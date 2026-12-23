@@ -8377,5 +8377,461 @@
       },
       "location": "https://app.example/#/home"
     }
+  },
+  {
+    "name": "Mounted off and a push in the same frame, with its start page alone: Will Unmount; the push waits and is Done when the stack is back on the page, and the same push again is Unchanged",
+    "because": "P137-DAYSEEDREACH: component-stack.ts — an act's paint takes the stack off the page before the request reaches it (navigation-stack.tsx's unmount) — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings",
+      "useRoutes": true
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": false
+      },
+      {
+        "act": "push",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "act": "push",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Mounted off and a replace in the same frame, with its start page alone: Will Unmount; the replace waits and is Done when the stack is back on the page, and a push after it is Done",
+    "because": "P137-DAYSEEDREACH: component-stack.ts — an act's paint takes the stack off the page before the request reaches it (navigation-stack.tsx's unmount) — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings",
+      "useRoutes": true
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": false
+      },
+      {
+        "act": "replace",
+        "value": {
+          "target": "p3",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "act": "push",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Mounted off and a back in the same frame, with its start page alone: Will Unmount; back on the page the stack stands as it was, and a push on it is Done",
+    "because": "P137-DAYSEEDREACH: component-stack.ts — an act's paint takes the stack off the page before the request reaches it (navigation-stack.tsx's unmount) — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings",
+      "useRoutes": true
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": false
+      },
+      {
+        "act": "back",
+        "value": {}
+      },
+      "settle",
+      "settle",
+      {
+        "set": "mounted",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "act": "push",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "off the page with a replace the stack cannot find waiting, then Mounted on and the browser's Back or Forward in the same frame: Did Mount, the replace answered Failure, and the stack builds the page the address names",
+    "because": "P137-DAYSEEDREACH: component-stack.ts — the act's paint mounts the stack, whose reset answers what waited behind it before the location moves — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings",
+      "mounted": false,
+      "useRoutes": true
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      {
+        "act": "replace",
+        "value": {
+          "target": "nope",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      {
+        "set": "mounted",
+        "value": true
+      },
+      {
+        "act": "traverse",
+        "value": "#/detail"
+      },
+      "settle",
+      "settle",
+      {
+        "act": "push",
+        "value": {
+          "target": "p3",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "Reset and a push of a page the stack does not list, behind it in one frame: the Reset is Done, then the push is Failure",
+    "because": "P137-DAYSEEDREACH: navigation-stack.tsx — ASyncQueue: one at a time, the answers in the order they were asked — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings"
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "signal": "reset"
+      },
+      {
+        "act": "push",
+        "value": {
+          "target": "nope",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "a replace, the same replace again, and a push of that page with other Params, in one frame: Done, Unchanged, Done",
+    "because": "P137-DAYSEEDREACH: navigation-stack.tsx — ASyncQueue; an instant transition ends before the next request is looked at — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "pages": [
+        {
+          "id": "p1",
+          "label": "Home"
+        },
+        {
+          "id": "p2",
+          "label": "Detail"
+        },
+        {
+          "id": "p3",
+          "label": "Settings"
+        }
+      ],
+      "pageComp-p1": "Home",
+      "pageComp-p2": "Detail",
+      "pageComp-p3": "Settings"
+    },
+    "world": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "act": "replace",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "Push",
+            "timing": {
+              "curve": [
+                0,
+                0,
+                0.58,
+                1
+              ],
+              "dur": 0,
+              "delay": 0
+            }
+          }
+        }
+      },
+      {
+        "act": "replace",
+        "value": {
+          "target": "p2",
+          "transition": {
+            "type": "Push",
+            "timing": {
+              "curve": [
+                0,
+                0,
+                0.58,
+                1
+              ],
+              "dur": 0,
+              "delay": 0
+            }
+          }
+        }
+      },
+      {
+        "act": "push",
+        "value": {
+          "target": "p2",
+          "params": {
+            "id": 2
+          },
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "two Replaces and a Push with no target waiting as Reset is pressed, and the start page has no component: Reset is Failure, the Replace to a page that has one is Done, and the Replace to a page the stack no longer lists and the Push are Failure",
+    "because": "P137-DAYSEEDREACH: page-stack.ts — a Reset that fails still lets what waited behind it run, and each caller hears its own answer — reached by generated sequences only, so its mutants could survive a day",
+    "steps": [
+      {
+        "act": "replace",
+        "value": {
+          "target": "p3",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      {
+        "act": "replace",
+        "value": {
+          "target": "p1",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      {
+        "set": "pageComp-p3",
+        "value": "Home"
+      },
+      {
+        "act": "push",
+        "value": {}
+      },
+      {
+        "set": "pages",
+        "value": [
+          {
+            "id": "p2",
+            "label": "Detail"
+          },
+          {
+            "id": "p3",
+            "label": "Settings"
+          }
+        ]
+      },
+      {
+        "signal": "reset"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "act": "push",
+        "value": {
+          "target": "p3",
+          "transition": {
+            "type": "None"
+          }
+        }
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
   }
 ]

@@ -52,5 +52,47 @@
     "because": "timer.ts :85-87 assign the value raw; timerscheduler.ts :139-143 `duration > 0` and `(now - start) / (duration * 1)`",
     "params": { "duration": "5" },
     "steps": [{ "signal": "start" }, "settle", { "advance": 4 }, "settle", { "advance": 1 }, "settle", { "set": "duration", "value": null }, { "signal": "start" }, "settle", "settle"]
+  },
+  {
+    "name": "Stop with nothing running or queued, then Start, in one frame: Stop is Unchanged, Start is Done, and the countdown it began still finishes — Started once, Finished once, and a quiet frame after",
+    "because": "P137-DAYSEEDREACH: timer.ts :111-121 (nothing queued yet, so there is nothing to cancel); timerscheduler.ts :177-197. The Unchanged Stop, and the frame that both starts and finishes a countdown, were killed by generated sequences only",
+    "steps": [
+      {
+        "signal": "stop"
+      },
+      {
+        "signal": "start"
+      },
+      "settle",
+      "settle",
+      "settle",
+      {
+        "signal": "stop"
+      },
+      "settle",
+      {
+        "signal": "start"
+      },
+      {
+        "signal": "stop"
+      },
+      "settle",
+      "settle"
+    ]
+  },
+  {
+    "name": "a Start Delay below zero is no delay: Started and Finished in the frame after Start, and nothing in the one after that",
+    "because": "P137-DAYSEEDREACH: timerscheduler.ts :177-197, :132-159 — the frame that starts a countdown and finishes it; left undone it would fire both again — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "startDelay": -1
+    },
+    "steps": [
+      {
+        "signal": "start"
+      },
+      "settle",
+      "settle",
+      "settle"
+    ]
   }
 ]

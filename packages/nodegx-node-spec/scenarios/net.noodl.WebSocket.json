@@ -3050,5 +3050,1231 @@
       }
     },
     "because": "P137-DAYSEEDWS (2026-12-22, seed 20809): conn :715-737 — a reply with no ping pending changes nothing; its swap with the reply that measures a ping survived. The Latency here (7) is no other scenario's, so a connection put back from another play shows"
+  },
+  {
+    "name": "Auto Connect turned on with no URL and a failed connection put away; then a URL, a Connect and a Disconnect in one frame: the connection stays closed — the turning on was spent with the first rebuild and opens nothing",
+    "because": "P137-DAYSEEDREACH: P107-C158, ws :791-834 — `autoConnectTurnedOn` left pending by the rebuild with no address would open the connection the Disconnect just closed. No sequence did this, so the swap of the two rebuilds survived whenever a day reached both",
+    "params": {
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "protocols",
+        "value": "chat"
+      },
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/umber"
+      },
+      {
+        "signal": "connect"
+      },
+      {
+        "signal": "disconnect"
+      },
+      "settle",
+      {
+        "advance": 5
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/umber"
+      },
+      "settle",
+      {
+        "advance": 5
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "an address the browser refuses, at load: On Error; a good one after it connects; then an address that is no WebSocket's closes it with On Error, and Connect fails twice, the same way",
+    "because": "P137-DAYSEEDREACH: ws :791-834 (the rebuild), conn :735-739 — each refusal, with and without a socket to close, is a branch of the frame's end — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "wss://bad host/"
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/alder"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "nonsense"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "protocols",
+        "value": ""
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Auto Connect off and an address the browser refuses: Connect fails, and again; Send holds the message and nothing connects; a good address and a Connect send it",
+    "because": "P137-DAYSEEDREACH: conn — a refused construction moves only the socket's number, and a second one moves nothing else — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "wss://bad host/",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "message",
+        "value": "held"
+      },
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/birch"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "an open connection, then an address the browser refuses: the old socket is closed, the new one is On Error, and a Connect on it fails",
+    "because": "P137-DAYSEEDREACH: ws :791-834 — the rebuild closes, then connects — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/cypress"
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "wss://bad host/"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/cedar"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a Send held before any connection, then Connect, with a Heartbeat Interval: the open that sends the held message also starts the heartbeat",
+    "because": "P137-DAYSEEDREACH: conn :870 — the heartbeat's timer is armed by the open — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/elder",
+      "autoConnect": false,
+      "message": "first",
+      "heartbeatInterval": 20
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "signal": "send"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "no Connect pressed, a Send while the first connection opens, with a heartbeat: On Open and On Message Sent, no outcome but the Send's",
+    "because": "P137-DAYSEEDREACH: conn — the queue sent by an open nobody pressed for — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/fir",
+      "message": "early",
+      "heartbeatInterval": 20
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/fir"
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed on an open connection, with a Send behind it: it reconnects — On Open, On Reconnect, On Message Sent, Connect Done",
+    "because": "P137-DAYSEEDREACH: conn :472-529 — the open after an open is a reconnect, and it sends what was held — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/ginkgo",
+      "message": "again"
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "send"
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed on an open connection, with a Send behind it and a Heartbeat Interval: it reconnects and sends, and the heartbeat runs again",
+    "because": "P137-DAYSEEDREACH: conn :870 — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/hazel",
+      "message": "again",
+      "heartbeatInterval": 20
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "signal": "send"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a heartbeat nobody answers drops the connection, and the retry opens it again: On Open and On Reconnect, the heartbeat running again",
+    "because": "P137-DAYSEEDREACH: conn :906 (missed), :816-819 (the retry) — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/ivy",
+      "heartbeatInterval": 20,
+      "reconnectDelay": 1000
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 1000
+      },
+      "settle",
+      {
+        "advance": 1000
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a heartbeat nobody answers with Max Retries 0: On Error and On Close, the socket closed, and nothing tried again",
+    "because": "P137-DAYSEEDREACH: conn :906 — a missed heartbeat with no retry left — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/juniper",
+      "heartbeatInterval": 20,
+      "maxRetries": 0
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 20
+      },
+      "settle",
+      {
+        "advance": 60000
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed and the address written to one that is no WebSocket's in the same frame: the socket is closed, Connect is Unchanged, On Error",
+    "because": "P137-DAYSEEDREACH: ws :375-386, :791-834 — the rebuild cancels the waiting Connect — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/larch",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "nonsense"
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/kapok"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a connection that failed and waits to retry, with Connect still waiting, then Protocols written: Connect is Unchanged and a new socket is made at once",
+    "because": "P137-DAYSEEDREACH: ws :791-834 — there is no socket to close between two tries — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/maple",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "times": 1,
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "error": true
+                },
+                {
+                  "at": 1,
+                  "close": {
+                    "code": 1006
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "protocols",
+        "value": "chat"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a connection that failed and waits to retry: a second Connect settles the first as Unchanged and tries at once",
+    "because": "P137-DAYSEEDREACH: ws :375-386 — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/nutmeg",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "times": 1,
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "error": true
+                },
+                {
+                  "at": 1,
+                  "close": {
+                    "code": 1006
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a connection that failed and waits to retry: Disconnect settles the Connect as Unchanged and is Done, On Close, and nothing is tried again",
+    "because": "P137-DAYSEEDREACH: conn :496-529 — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/oak",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "times": 1,
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "error": true
+                },
+                {
+                  "at": 1,
+                  "close": {
+                    "code": 1006
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "disconnect"
+      },
+      "settle",
+      {
+        "advance": 60000
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "the address cleared while connected: the socket is closed and nothing said; a Connect and a clearing in one frame: Connect Unchanged",
+    "because": "P137-DAYSEEDREACH: ws :791-834 — no address is no error — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "ws://srv/poplar"
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": ""
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/pine"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": ""
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/quince"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Connect pressed and Protocols written while it connects, Auto Connect turned on in the same frame: Connect Unchanged, the socket replaced; the server closes that one, and the address written as it was does not bring the retry forward",
+    "because": "P137-DAYSEEDREACH: P107-C158 — `autoConnectTurnedOn` lasts one rebuild (ws :791-834): left on, the next write of the same address would open the closed connection again. Sequences did not tell the two rebuilds apart",
+    "params": {
+      "url": "ws://srv/teak"
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                },
+                {
+                  "at": 5,
+                  "close": {
+                    "code": 1000,
+                    "reason": "done"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      "settle",
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "protocols",
+        "value": "chat"
+      },
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle",
+      {
+        "advance": 4
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/teak"
+      },
+      "settle",
+      {
+        "advance": 10
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "a Connect with no URL, and an address that is no WebSocket's written behind it in the same frame: the Connect fails for want of a URL, and the frame's end is On Error for the address",
+    "because": "P137-DAYSEEDREACH: ws :791-834 — a rebuild with a failed connection to put away, Auto Connect on all along — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "protocols": ""
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      {
+        "set": "url",
+        "value": "mumble"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/willow"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Auto Connect turned on alone over an address that is no WebSocket's, at the first frame: On Error once",
+    "because": "P137-DAYSEEDREACH: ws :791-834, P107-C158 — the rebuild that makes the connection it then fails — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "drivel",
+      "autoConnect": false
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      "settle",
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/zelkova"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "an object on URL is no address: Connect fails for want of one, and a real one after it connects",
+    "because": "P137-DAYSEEDREACH: ws — URL takes text; anything else counts as none — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": {}
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "signal": "connect"
+      },
+      "settle",
+      {
+        "set": "url",
+        "value": "ws://srv/acacia"
+      },
+      "settle",
+      {
+        "advance": 1
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "placed with Auto Connect on, an address that is no WebSocket's and an empty list of Protocols: On Error once, no socket; turned off and on again with a Connect behind it, On Error and the Connect's Failure",
+    "because": "P137-DAYSEEDREACH: ws :791-834 — an empty Protocols list is the same as none — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "url": "nonsense",
+      "autoConnect": true,
+      "protocols": []
+    },
+    "world": {
+      "sockets": {
+        "answers": [
+          {
+            "match": {
+              "url": "wss://bad*"
+            },
+            "answer": {
+              "throws": "The URL 'wss://bad host/' is invalid."
+            }
+          },
+          {
+            "answer": {
+              "events": [
+                {
+                  "at": 1,
+                  "open": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      "settle",
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": false
+      },
+      "settle",
+      {
+        "set": "autoConnect",
+        "value": true
+      },
+      {
+        "signal": "connect"
+      },
+      "settle",
+      "settle"
+    ]
   }
 ]

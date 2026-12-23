@@ -752,5 +752,57 @@
       },
       "settle"
     ]
+  },
+  {
+    "name": "a run after a throw that works because an input changed, with no Run pressed: Error is cleared to blank text and Success fires; the frame after is quiet",
+    "because": "P137-DAYSEEDREACH: simplejavascript.ts :645-652 — the clearing on a run nobody pressed for — reached by generated sequences only, so its mutants could survive a day",
+    "params": {
+      "functionScript": "await null;\nOutputs.late = Inputs.a;\nif (Inputs.b) throw new Error(\"late\")",
+      "in-b": true
+    },
+    "steps": [
+      "settle",
+      {
+        "set": "in-a",
+        "value": 4
+      },
+      {
+        "set": "in-b",
+        "value": false
+      },
+      "settle",
+      "settle",
+      {
+        "set": "in-a",
+        "value": 5
+      },
+      "settle"
+    ]
+  },
+  {
+    "name": "Run pressed at load with a script that calls a wired signal: the signal, Success and Done once — a quiet frame after runs nothing more",
+    "because": "P137-DAYSEEDREACH: simplejavascript.ts :600-618 — a run left scheduled would call the signal again in the next frame. Its drop-set was killed by generated sequences only",
+    "params": {
+      "functionScript": "Outputs.count = Inputs.a;\nOutputs.ping()"
+    },
+    "wiredOutputs": [
+      "out-ping"
+    ],
+    "steps": [
+      {
+        "signal": "run"
+      },
+      "settle",
+      "settle",
+      {
+        "set": "in-a",
+        "value": 1
+      },
+      {
+        "signal": "run"
+      },
+      "settle",
+      "settle"
+    ]
   }
 ]
