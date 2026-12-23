@@ -61,6 +61,7 @@ file changed, and neither did the 200 sequences or the day's seed.
 - **Forecast again** (interpreter): seeds 20809 to 20868 (2026-12-22 to 2027-02-19) have no red day in any of the 19, and no mutant left that only sequences kill.
 - **On the runtime:** all 19 conform, each on at least one of its own red days in the table above. Seeds 20814, 20817, 20818,
   20824, 20826, 20828, 20835 and 20837 were run; so was 20813, for all but Text and Text Input. WebSocket ran again on 20819 after a wording fix.
+  Drag passed on 20816 too, so all nine spec-and-day pairs first seen red now pass. All 125 specs conform on 20810 (2026-12-23).
 - **The three that were not told apart:** one WebSocket swap and the Text Input `person.leave` swap are now killed, so they were
   real holes. The other WebSocket swap is equivalent and listed with its reason: a rebuild with no turn pending is handed a patch
   that writes the turn false, which it already is.
@@ -74,7 +75,8 @@ file changed, and neither did the 200 sequences or the day's seed.
 - **`batch-records.test.ts`** lists every sentence the WebSocket scenarios show. Two new bad-URL sentences were added to that list.
 
 **What is not covered:** other specs still have mutants only sequences kill (States, PageStackNavigateBack and Model2 have the
-most). None of them was red up to 2027-01-19, and nothing was checked for them after that date. Run the check again before then.
+most). None of them was red up to 2027-01-19. A second forecast, to 2027-02-19, found eight of them red on 11 days, the first on
+2027-01-23: that is its own record, P137-DAYSEEDREACH2. Nothing is checked after 2027-02-19 for any spec.
 
 **Cost:** the conformance batch has one 1,800 s limit for every spec, and CI run 51170515313 used 1,383 s of it before this
 change. The new scenarios add an estimated 25 to 135 s. The next large set of scenarios should look at that limit first.
