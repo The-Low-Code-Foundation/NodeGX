@@ -150,7 +150,7 @@ function landLegal(raw, bp, x, y) {
 function landPlace(raw, bp, x, y, id) {
   var why = landLegal(raw, bp, x, y);
   if (why) return { ok: false, error: why, id: '' };
-  var nid = typeof id === 'string' && id ? id.slice(0, 40) : newId('b');
+  var nid = typeof id === 'string' && id ? id.slice(0, 40) : newId('b', raw.buildings);
   var spec = blueprintSpec(bp), have = {};
   for (var i = 0; i < spec.parts.length; i++) have[spec.parts[i].item] = 0;
   raw.buildings = Array.isArray(raw.buildings) ? raw.buildings : [];

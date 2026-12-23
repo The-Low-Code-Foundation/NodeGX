@@ -263,6 +263,26 @@ describe('[base] IW-007 save — her land in the profile, the codes, buying a bl
     expect(p.owned).toEqual(['spa']);
   });
 
+  it('[base] 🔴 P108-IDCLASH: buildings placed and animals bought in one millisecond on one random draw get an id each, and all survive the save', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1766520000000);
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      const m = rich();
+      const p = active(m);
+      const land: any = { buildings: [], animals: [] };
+      p.island.land = land;
+      expect([L.landPlace(land, 'spa', 3, 1).ok, L.landPlace(land, 'refuge', 3, 3).ok]).toEqual([true, true]);
+      land.buildings[1].have = { plank: 6, stone: 4 };
+      expect([L.buyItem(p, 'rabbit').ok, L.buyItem(p, 'sheep').ok]).toEqual([true, true]);
+      const kept = active(runScript(DECODE_SAVE_SCRIPT, { code: runScript(ENCODE_SAVE_SCRIPT, { model: m }).code }).model).island.land;
+      expect([kept.buildings.map((b: any) => b.bp), kept.animals.map((a: any) => a.kind)]).toEqual([['spa', 'refuge'], ['rabbit', 'sheep']]);
+      expect(new Set([...kept.buildings, ...kept.animals].map((x: any) => x.id)).size).toBe(4);
+    } finally {
+      now.mockRestore();
+      random.mockRestore();
+    }
+  });
+
   it('[base] a short balance says how many more for a blueprint and an animal', () => {
     const m = kid();
     const p = active(m);

@@ -1854,7 +1854,13 @@ var ANIMALS = ${ANIMALS_JSON};
 var LAND_W = ${PLOT_W}, LAND_H = ${PLOT_H};
 /** P108 s8: her land's sources by id, the most each holds (land.left, as the island last wrote it, is bounded by it). */
 var LAND_LEFT_MAX = ${JSON.stringify(Object.fromEntries(LAND_SOURCES.map((t) => [String(t.id), Number(t.max)])))};
-function newId(prefix) { return prefix + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+/** P108-IDCLASH: a new id, never one a row of 'rows' has (two made in one millisecond could match, and a save keeps one row per id). */
+function newId(prefix, rows) {
+  var base = prefix + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), id = base, used = {};
+  for (var i = 0; rows && i < rows.length; i++) if (rows[i]) used[String(rows[i].id)] = 1;
+  for (var n = 2; used[id] === 1; n++) id = base + 'x' + n;
+  return id;
+}
 function tricksOf(raw) {
   var out = {};
   for (var i = 0; i < TRICK_KEYS.length; i++) { var v = raw && raw[TRICK_KEYS[i]]; out[TRICK_KEYS[i]] = v === 'bloom' || v === 'sprout' ? v : (TRICK_KEYS[i] === 'n1' ? 'sprout' : 'seed'); }
@@ -2196,15 +2202,15 @@ function buyItem(p, id, opts) {
     var spec = robotSpec(it.robot), lang = p.lang === 'fr' ? 'fr' : 'en', n = 1;
     for (var k = 0; k < p.island.robots.length; k++) if (robotKindOf(p.island.robots[k]) === it.robot) n++;
     var nm = typeof o.name === 'string' ? o.name.trim().slice(0, ROBOT_NAME_MAX) : '';
-    var nid = newId('r');
+    var nid = newId('r', p.island.robots);
     p.island.robots.push({ id: nid, kind: spec.id, name: nm || (spec.defaultName[lang] + ' ' + n).slice(0, ROBOT_NAME_MAX), color: spec.colour, eye: 'round', hat: 'none' });
     out.robotId = nid;
   } else if (it.kind === 'brain') row.brain = it.size;
   else if (it.kind === 'animal') {
     // P108 IW-007 (s5 base): her name for it, else the shop's name; its bowl starts empty (she feeds it).
     var anm = typeof o.name === 'string' ? o.name.trim().slice(0, ROBOT_NAME_MAX) : '';
-    var aid = newId('a');
     if (!p.island.land) p.island.land = { buildings: [], animals: [] };
+    var aid = newId('a', p.island.land.animals);
     p.island.land.animals.push({ id: aid, kind: it.animal, name: anm, at: pen.at, slot: pen.slot, fed: 0 });
     out.animalId = aid;
   }
