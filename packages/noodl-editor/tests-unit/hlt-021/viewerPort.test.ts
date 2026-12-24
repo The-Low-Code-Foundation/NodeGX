@@ -14,9 +14,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 let mockBound: unknown;
-jest.mock('@electron/remote', () => ({ getGlobal: (name: string) => (name === 'noodlBoundPort' ? mockBound : undefined) }), {
-  virtual: true
-});
+// Never `virtual`: the package is installed, and jest keeps one lookup cache per worker. A file that asked for the real
+// package first (`bld-014/renderCapture`) left its real path there, and a virtual mock was then passed over (CI, 2026-12-23).
+jest.mock('@electron/remote', () => ({ getGlobal: (name: string) => (name === 'noodlBoundPort' ? mockBound : undefined) }));
 
 import {
   BOUND_PORT_GLOBAL,

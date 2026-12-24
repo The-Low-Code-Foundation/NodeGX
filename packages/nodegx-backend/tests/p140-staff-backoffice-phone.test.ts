@@ -188,7 +188,17 @@ describe('P140 SBO-004: the back office at 390 px', () => {
     }
     await service?.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
-    if (profile) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // Chrome's helper processes can write for a moment after Chrome itself has exited. `maxRetries` does not help: it
+    // retries removing the folder, not the files that arrived since (CI, 2026-12-23). So each try starts afresh, and a
+    // temp folder that still will not go is left behind: no case here is about it.
+    for (let i = 0; profile && i < 20; i++) {
+      try {
+        fs.rmSync(profile, { recursive: true, force: true });
+        break;
+      } catch {
+        await sleep(250);
+      }
+    }
   });
 
   it('Marie: the orders as cards, nothing wider than the phone, and no operator page in her menu', async () => {

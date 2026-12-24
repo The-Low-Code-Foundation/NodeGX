@@ -194,10 +194,10 @@ describe('IW-006 / IW-008 — the purchase rule (buyItem) and the wallet (sessio
       const m = funded(1000);
       const p = m.profiles[0];
       while (p.island.robots.length < CREW_CAP) expect(buy(p, 'robot:pip').ok).toBe(true);
-      const ids = p.island.robots.map((r: any) => r.id);
+      const ids = p.island.robots.map((r: { id: string }) => r.id);
       expect(new Set(ids).size).toBe(CREW_CAP);
       const back = runScript(DECODE_SAVE_SCRIPT, { code: runScript(ENCODE_SAVE_SCRIPT, { model: m }).code }).model;
-      expect(back.profiles[0].island.robots.map((r: any) => r.id)).toEqual(ids);
+      expect(back.profiles[0].island.robots.map((r: { id: string }) => r.id)).toEqual(ids);
     } finally {
       now.mockRestore();
       random.mockRestore();

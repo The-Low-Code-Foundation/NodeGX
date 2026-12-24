@@ -269,14 +269,14 @@ describe('[base] IW-007 save — her land in the profile, the codes, buying a bl
     try {
       const m = rich();
       const p = active(m);
-      const land: any = { buildings: [], animals: [] };
+      const land: { buildings: Array<{ id: string; bp: string; have: Record<string, number> }>; animals: Array<{ id: string; kind: string }> } = { buildings: [], animals: [] };
       p.island.land = land;
       expect([L.landPlace(land, 'spa', 3, 1).ok, L.landPlace(land, 'refuge', 3, 3).ok]).toEqual([true, true]);
       land.buildings[1].have = { plank: 6, stone: 4 };
       expect([L.buyItem(p, 'rabbit').ok, L.buyItem(p, 'sheep').ok]).toEqual([true, true]);
       const kept = active(runScript(DECODE_SAVE_SCRIPT, { code: runScript(ENCODE_SAVE_SCRIPT, { model: m }).code }).model).island.land;
-      expect([kept.buildings.map((b: any) => b.bp), kept.animals.map((a: any) => a.kind)]).toEqual([['spa', 'refuge'], ['rabbit', 'sheep']]);
-      expect(new Set([...kept.buildings, ...kept.animals].map((x: any) => x.id)).size).toBe(4);
+      expect([kept.buildings.map((b: { bp: string }) => b.bp), kept.animals.map((a: { kind: string }) => a.kind)]).toEqual([['spa', 'refuge'], ['rabbit', 'sheep']]);
+      expect(new Set([...kept.buildings, ...kept.animals].map((x: { id: string }) => x.id)).size).toBe(4);
     } finally {
       now.mockRestore();
       random.mockRestore();
